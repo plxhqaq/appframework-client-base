@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  中央包版本管理（Central Package Management，执行计划任务 A5 / A6 / A7）。
+
+  为什么需要它：勘察基线下 94 条 PackageReference 分散在 47 个 csproj，
+  44 个包中 12 个被 2 处以上重复声明（HandyControl 12 处、ReactiveUI 11 处…），
+  且已经真实发生过一次 NU1605 包降级事故——docs/architecture.md §2 记录：
+  「Microsoft.Extensions.DependencyInjection.Abstractions 不得低于 SignalR 10.0.9
+   的要求（已统一为 10.0.12），否则报 NU1605 包降级」。
+  那次靠人工纪律修复；本文件把纪律变成机制。
+
+  约定：各 csproj 的 PackageReference **只写 Include，不写 Version**。
+  新增依赖时在此处登记版本，而不是在 csproj 里写。
+-->
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ══════════ .NET 平台扩展（统一 10.0.12，见上方 NU1605 事故说明） ══════════ -->
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.12" />
+
+    <!--
+      A6（§5.2）：原先 AppFramework.Core 声明 9.0.8、FY072 与 Scan.Serial 声明 10.0.12。
+      Core 被几乎所有工程引用，NuGet 会统一到 10.0.12，导致 Core 编译在 9.0.8、
+      运行在 10.0.12 上——而 Core 里正是 ScanUtils.cs（1,554 行串口/Socket/键盘钩子）。
+      串口是工业设备最关键通路之一，编译期与运行期版本必须一致。
+    -->
+    <PackageVersion Include="System.IO.Ports" Version="10.0.12" />
+
+    <!-- USB 扫码枪 Alt 码中文出码需 GB2312(936) 码页：.NET 10 需注册 CodePages 编码提供程序 -->
+    <PackageVersion Include="System.Text.Encoding.CodePages" Version="10.0.12" />
+
+    <!-- DPAPI（ProtectedData）：客户端授权缓存 license.key/license.state 的当前用户加密。
+         .NET 10 不再自带该 API，需显式引用（仅 Windows 可用，客户端本就是 Windows 专用）。
+         版本取 NuGet 上已有的 10.0.0 稳定线（与运行时大版本对齐，不跟随 10.0.12 的补丁号）。 -->
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+
+    <!-- ══════════ ASP.NET Core / SignalR（H2/§5.3-2：从 10.0.9 统一到 10.0.12，与 Microsoft.Extensions.* 对齐） ══════════ -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.12" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="2.17.10" />
+
+    <!--
+      ══════════ EF Core（H2/§5.3-1：9.0.8 → 10.0.12，与 net10.0 平台对齐） ══════════
+      提供程序收敛：客户端实际只用 SQLite（G3-4 已从 csproj 摸掉 SqlServer/Npgsql/MySql），
+      服务端只用 Npgsql。因此 Pomelo 与 SqlServer 两个 PackageVersion 已无任何 csproj 引用，
+      作为死条目删除（本属 A5/G3-4 hygiene，顺带在此一并清）。原先担心的
+      “Pomelo 无 EF Core 10 兼容版”因此不构成阻塞。
+      ⚠ 升级后需重生成单一 InitialSchema 迁移（服务端 + 客户端）并做快照等价比对（R6），
+      且查询翻译（Contains/GroupBy/子查询）需跑集成测试回归（H2 步骤⑤）。
+    -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.12" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+
+    <!-- ══════════ 日志：Serilog（log4net 已于任务 A10 移除，属纯死依赖） ══════════ -->
+    <PackageVersion Include="Serilog" Version="4.4.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Enrichers.Thread" Version="4.0.0" />
+    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+
+    <!-- ══════════ 安全 ══════════ -->
+    <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
+    <PackageVersion Include="Konscious.Security.Cryptography.Blake2" Version="1.1.1" />
+
+    <!--
+      ══════════ WPF UI 基座 ══════════
+      A7（§5.4-2，第三轮决策）：HandyControl **保持在 3.6.0-rc2，不升级到稳定版**。
+      降险手段不是升级，而是：
+        · H3 —— 减少 17 个 Ant*.xaml 对 HC 内部样式键（BaseStyle / DataGridBaseStyle /
+                TextBoxExtendBaseStyle 等，不属于 HC 公共 API 承诺）的 BasedOn 耦合，
+                改为 BasedOn 本框架自己的语义资源；
+        · H4 —— 评估自研控件与 HC 现成件的重叠并收敛
+                （SideBarControl / DataTimePicker / TimeSelector / CalendarWithClock 等）。
+      升级的回归面是 12 个工程 + 约 3,880 行重模板 XAML，模板里的 TemplateBinding、
+      PART_* 命名部件、视觉状态名一旦上游改名就会静默失效。
+      因此此处**精确 pin**（不写浮动范围），变更需人工确认。
+    -->
+    <PackageVersion Include="HandyControl" Version="3.6.0-rc2" />
+    <PackageVersion Include="HandyControl.Lang.en" Version="3.6.0-rc2" />
+    <!--
+      老结构工位截图（AppFramework.Rendering）用：老程序工位界面是 SunnyUI（WinForms）控件，
+      要「像素级一致」就必须用同款控件离屏 DrawToBitmap —— 原生 WinForms 按钮/输入框/下拉框
+      的圆角、填充色、边框色都对不上。版本与老工程 packages\SunnyUI.3.8.5 一致。
+    -->
+    <PackageVersion Include="SunnyUI" Version="3.8.5" />
+    <PackageVersion Include="ReactiveUI" Version="24.1.0" />
+    <PackageVersion Include="ReactiveUI.WPF" Version="24.1.0" />
+    <PackageVersion Include="SharpVectors" Version="1.8.5" />
+
+    <!--
+      ══════════ 图表 ══════════
+      ScottPlot 与 LiveCharts 当前并存；统一到 ScottPlot 属于任务 H5（§5.5-2），
+      LiveCharts 仅剩 DataStatisticsView 一处使用。此处保持原状不动。
+    -->
+    <PackageVersion Include="ScottPlot.WPF" Version="5.0.56" />
+    <!-- AppFramework.Rendering 离屏渲染只需基础包（不经 WPF 控件），与 ScottPlot.WPF 同版本线。 -->
+    <PackageVersion Include="ScottPlot" Version="5.0.56" />
+    <PackageVersion Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.1" />
+
+    <!-- ══════════ 硬件 / 通信 ══════════ -->
+    <PackageVersion Include="HslCommunication" Version="13.0.0" />
+    <PackageVersion Include="MQTTnet" Version="4.3.7.1207" />
+    <PackageVersion Include="Flee" Version="2.0.0" />
+
+    <!--
+      ══════════ 数据 / 序列化 ══════════
+      NPOI 与 MiniExcel 并存、Newtonsoft.Json 与 System.Text.Json 并存，
+      收敛分别属于任务 H6（§5.5-3）与 H7（§5.5-4）。
+      H7 注意：HistoryRecordData.PayloadJson 绑在 Newtonsoft 上，需按 PayloadVersion 分支迁移。
+    -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageVersion Include="NPOI" Version="2.7.3" />
+    <PackageVersion Include="MiniExcel" Version="1.41.4" />
+    <PackageVersion Include="ZXing.Net" Version="0.16.10" />
+    <!-- 扫码登录：管理端上传二维码图片时服务端解码（跨平台像素解码，Ubuntu 部署不用 System.Drawing）。 -->
+    <PackageVersion Include="SixLabors.ImageSharp" Version="3.1.6" />
+
+    <!-- 设备身份：客户端 WMI 查询 SMBIOS UUID / 硬盘序列号（仅 Windows 工程引用）。 -->
+    <PackageVersion Include="System.Management" Version="10.0.12" />
+
+    <!--
+      新平台 SDK（迁移批次 M1）：只依赖 Platform.Contracts 与 BCL，不拖入服务端实现。
+      包来自 nuget.config 的 appframework-platform-local 源（artifacts/packages）。
+      ⚠ 同版本号重打包后本地全局包缓存会保留旧 DLL：升级请改版本号，或先执行
+        `dotnet nuget locals global-packages` 的 clear 子命令再还原。
+    -->
+    <PackageVersion Include="AppFramework.Platform.Client" Version="0.5.0-preview.4" />
+
+    <!--
+      ══════════ 测试（任务 G1-1，从阶段 G 提前到阶段 B 之前） ══════════
+      版本取自 dotnet new xunit 模板在 SDK 10.0.401 下生成的组合，已验证可还原。
+      Microsoft.AspNetCore.Mvc.Testing 必须与 Microsoft.AspNetCore.* 同版本线
+      （10.0.12），否则 WebApplicationFactory 与宿主框架版本错配。
+    -->
+    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,190 @@
+<UserControl x:Class="AppFramework.View.SysUser.RoleManagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.View.SysUser"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.SysUser"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d" 
+             d:DesignHeight="800" d:DesignWidth="800"
+             d:DataContext="{d:DesignInstance vm:RoleManagementViewModel}">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter" />
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+    </UserControl.Resources>
+    <Grid>
+        <!-- 主布局：仅保留左侧列表区域 -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="10">
+            <hc:ElementGroup Orientation="Horizontal" Layout="Stack" DockPanel.Dock="Top" Margin="0 0 0 10">
+                <!-- 纯图标刷新按钮：IconRotation 带动图标旋转（动画目标在控件属性上，不再需模板内部命名元素） -->
+                <customControls:IconButtonControl x:Name="RefreshButton" ToolTip="{Binding [RMV_RefreshButtonTooltip], Source={x:Static lang:LanguageManager.Instance}}"
+                        IconGlyph="&#xe78a;"
+                        Style="{StaticResource SettingButtonStyle}">
+                    <customControls:IconButtonControl.Triggers>
+                        <EventTrigger RoutedEvent="Button.Click">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="(customControls:IconButtonControl.IconRotation)"
+                                                     From="0" To="360"
+                                                     Duration="{x:Static stylemanager:MotionManager.SpinDuration}">   
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </customControls:IconButtonControl.Triggers>
+                </customControls:IconButtonControl>
+                <customControls:IconButtonControl x:Name="AddRoleButton"
+                        IconGlyph="&#xe65a;" Content="{Binding [RMV_AddRoleButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingPrimaryButtonStyle}" />
+            </hc:ElementGroup>
+
+            <!-- 字号、行高、列头高与列头/行号样式均由 AntTable 的 AntDataGridBaseStyle 统一提供（字体放大时自动伸缩），
+                 此处只写本表自己的差异 -->
+            <DataGrid x:Name="RoleDataGrid"
+                      AutoGenerateColumns="False" CanUserAddRows="False" 
+                      IsReadOnly="True" DockPanel.Dock="Bottom"
+                      LoadingRow="DataGrid_LoadingRow">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{Binding [RMV_DataGridHeader_RoleName], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Role.RoleName}"/>
+                    <DataGridTextColumn Header="{Binding [RMV_DataGridHeader_RoleDescription], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Role.RoleDescription}"/>
+                    <DataGridTextColumn Header="{Binding [RMV_DataGridHeader_CreateTime], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Role.CreateTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}"/>
+                    <DataGridTextColumn Header="{Binding [RMV_DataGridHeader_UpdateTime], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Role.UpdateTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}"/>
+                    <!-- 操作列：针对当前行角色执行操作 -->
+                    <DataGridTemplateColumn Header="{Binding [RMV_DataGridHeader_Action], Source={x:Static lang:LanguageManager.Instance}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <hc:ElementGroup Orientation="Horizontal" Layout="Stack">
+                                    <customControls:IconButtonControl Command="{Binding DataContext.EditRoleRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            IconGlyph="&#xe7e5;" Content="{Binding [RMV_RowEditButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Style="{StaticResource SettingPrimaryButtonStyle}"
+                                            IsEnabled="{Binding CanEditRow}" />
+                                    <customControls:IconButtonControl Command="{Binding DataContext.DeleteRoleRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            IconGlyph="&#xe6a8;" Content="{Binding [RMV_RowDeleteButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                            IsEnabled="{Binding CanDeleteRow}" />
+                                </hc:ElementGroup>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell" BasedOn="{StaticResource AntDataGridCellStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </DataGrid.CellStyle>
+            </DataGrid>
+        </DockPanel>
+
+        <!-- 居中弹出编辑界面：遮罩 + 弹窗内容（外层容器只负责遮罩底色与开合动画：遮罩淡入淡出、卡片 8px 上浮，关闭侧动画跑完才折叠） -->
+        <customControls:OverlayTransitionHost x:Name="EditDialogHost" Panel.ZIndex="100" Background="{DynamicResource DarkOpacityBrush}">
+            <Border Width="Auto" MinWidth="520" MaxHeight="600" Padding="16" Background="{DynamicResource RegionBrush}" CornerRadius="6"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 标题 -->
+                    <TextBlock x:Name="DialogTitleText" Grid.Row="0" Style="{StaticResource SettingTitleTextBlockStyle}"/>
+
+                    <!-- 表单内容 -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="30 10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [RMV_Label_RoleName], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <Grid Grid.Row="0" Grid.Column="1">
+                                <hc:TextBox Text="{Binding EditRole.RoleName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                    <hc:TextBox.Style>
+                                        <Style TargetType="{x:Type hc:TextBox}" BasedOn="{StaticResource SettingHcTextBoxStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasRoleNameError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsRoleEditReadOnly}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsRoleEditReadOnly}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </hc:TextBox.Style>
+                                </hc:TextBox>
+                                <TextBlock x:Name="RoleNameReadOnlyTextBlock" Text="{Binding EditRole.RoleName}" Style="{StaticResource SettingTextBlockStyle}"/>
+                            </Grid>
+                            <TextBlock x:Name="RoleNameErrorTextBlock" Grid.Row="1" Grid.Column="1" Height="auto" FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" Margin="8 0 0 0" Foreground="{DynamicResource DangerBrush}"/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [RMV_Label_RoleDescription], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <hc:TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EditRole.RoleDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingHcTextBoxStyle}"/>
+
+                            <Label Grid.Row="3" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [RMV_PermissionSelectText], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <customControls:Transfer Grid.Row="3" Grid.Column="1" SelectedItems="{Binding SelectedPermissionList, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                                     ItemSource="{Binding PermissionList}" DisplayMemberPath="Name" MaxHeight="290"
+                                                     IsMoveEnable="{Binding IsPermissionReadOnly, Converter={StaticResource Boolean2BooleanReConverter}}"
+                                                     TitleFontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                     FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                     LeftTitle="{Binding [RMV_AvailablePermissons], Source={x:Static lang:LanguageManager.Instance}}" RightTitle="{Binding [RMV_SelectedPermissons], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                            <Label Grid.Row="4" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [RMV_Label_CreateTime], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding EditRole.CreateTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SettingTextBlockStyle}">
+                                        <Setter Property="Opacity" Value="0.7"/>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <Label Grid.Row="5" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [RMV_Label_UpdateTime], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Grid.Row="5" Grid.Column="1" Height="auto" VerticalAlignment="Center" Text="{Binding EditRole.UpdateTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SettingTextBlockStyle}">
+                                        <Setter Property="Opacity" Value="0.7"/>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- 底部操作按钮 -->
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0 10 0 0">
+                        <customControls:IconButtonControl x:Name="CloseDialogButton" Margin="0 0 10 0"
+                                IconGlyph="&#xeca0;" Content="{Binding [RMV_CancelButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" />
+                        <customControls:IconButtonControl x:Name="SaveRoleButton" Margin="0 0 10 0"
+                                IconGlyph="&#xe63b;" Content="{Binding [RMV_SaveButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingPrimaryButtonStyle}" />
+                        <customControls:IconButtonControl x:Name="SaveAndNewButton"
+                                IconGlyph="&#xe65a;" Content="{Binding [RMV_SaveAndNewButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingPrimaryButtonStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </customControls:OverlayTransitionHost>
+    </Grid>
+</UserControl>

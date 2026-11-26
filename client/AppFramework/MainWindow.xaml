@@ -1,0 +1,179 @@
+<hc:Window x:Class="AppFramework.MainWindow"
+           xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+           xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+           xmlns:local="clr-namespace:AppFramework"
+           xmlns:hc="https://handyorg.github.io/handycontrol"
+           xmlns:ScottPlot="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF" 
+           xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI" 
+           xmlns:viewmodels="clr-namespace:AppFramework.ViewModels" 
+           xmlns:reactiveui="http://reactiveui.net"
+           xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+           xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+           d:DataContext="{d:DesignInstance Type=viewmodels:MainViewModel}"
+           mc:Ignorable="d"
+           Height="450" Width="800" 
+           WindowStartupLocation="CenterScreen" 
+           WindowState="Maximized"
+           BorderThickness="0"
+           ShowNonClientArea="True"
+           NonClientAreaBackground="{DynamicResource BackgroundBrush}"
+           Topmost="{Binding IsTopmostChecked, ElementName=NonClientAreaContent}"
+           Closing="Window_Closing"
+           Closed="Window_Closed"
+           IsVisibleChanged="Window_IsVisibleChanged">
+    <hc:Window.NonClientAreaContent>
+        <customControls:NonClientAreaContent x:Name="NonClientAreaContent" />
+    </hc:Window.NonClientAreaContent>
+    <Window.Resources>
+            <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+            <converter:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+            <converter:StringToUriConverter x:Key="StringToUriConverter"/>
+        </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="28" MaxHeight="28"/>
+        </Grid.RowDefinitions>
+        <!--主要显示区域：灰壳层（标题栏/侧栏/底栏同一底色）+ 中间浮起的白卡-->
+        <Grid Grid.Row="0" Background="{DynamicResource BackgroundBrush}">
+            <Grid.ColumnDefinitions>
+                <!-- 侧栏列宽 auto：宽度由分隔条直接写 SideBarControl.Width（收起即 0，列随之塌陷） -->
+                <ColumnDefinition Width="auto"/>
+                <!-- 侧栏分隔条独占一列：不能塞进侧栏列，否则收起后会跟着一起消失、无法再拖出来。
+                     列宽 Auto 由分隔条自己的 Width（6，见 ShellSplitterStyle）决定，避免两处各写一个数 -->
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <!-- 日志面板分隔条与面板：面板宽度由分隔条写 LogPanel.Width（隐藏即 0，面板列塌陷）；
+                     分隔条本列始终占 6px（它是隐藏态下双击重新展开的唯一落点），不会跟着一起消失 -->
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 自研 Ant Design 风格侧栏控件：用户信息区 + 权限过滤菜单；Width 只是会话初值，之后由分隔条改写 -->
+            <customControls:SideBarControl x:Name="SideMenuControl" Grid.Column="0" Width="200"/>
+
+            <!-- 分隔条：单击收起/展开侧栏，左右拖动改宽（拖到最小宽以下自动收起，收起态向右拖动可重新拉出） -->
+            <customControls:SideBarSplitterControl Grid.Column="1"
+                                                   Style="{StaticResource ShellSplitterStyle}"
+                                                   TargetElement="{Binding ElementName=SideMenuControl}"/>
+
+            <!-- 内容浮动卡：阴影投射层（空 Border）在下、卡体在上，两层同尺寸同圆角，卡体本身不加 Effect
+                 （Effect 挂到含整页内容的容器上会整棵子树重绘）。
+                 卡体不描边，与壳层的分界全靠阴影；左右两侧间距都由 6px 分隔条列充当，
+                 日志面板展开/隐藏两种状态下都对称（左 6、右 6）。
+                 外层宿主与卡体都不设 ClipToBounds，否则阴影被裁；
+                 圆角靠内层 RoundedClipBehavior 裁内容——Border.CornerRadius 不裁子元素，
+                 页面顶部标题条的整宽白底会把圆角盖成直角。
+                 内裁半径与 Border.CornerRadius 必须同为 10（无描边时两层边界重合）。 -->
+            <Grid Grid.Column="2" Margin="0,5,0,5">
+                <Border Style="{StaticResource ShellContentShadowStyle}"/>
+                <Border Style="{StaticResource ShellContentCardStyle}">
+                    <Grid customControls:RoundedClipBehavior.Radius="10">
+                        <!--内容显示区域（AnimatedContentControl：页面切换淡入 + 上移过渡，0.2s） -->
+                        <customControls:AnimatedContentControl x:Name="ContentControl" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+                        <!-- 搜索命中标记层：与页面同级、盖在其上（整层不吃命中、不设背景，故不影响任何操作）。
+                             必须待在内容格里而不是外层 Grid：环的坐标是相对本层算的，铺满窗口就等于把侧栏也算进可用区 -->
+                        <customControls:SearchMatchMarkLayer x:Name="MatchMarkLayer"
+                                                             VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                                                             Panel.ZIndex="100"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!--日志面板：默认宽度 0（隐藏），开合有三个入口：底部状态栏按钮、单击右边缘的 6px 分隔条、
+                拖动分隔条到最小宽以下收起（收起态向外拖出可重新拉出）。
+                分隔条常驻（不随面板一起 Visibility 塌陷），隐藏时贴窗口右缘、不画基础线，悬停才出现 2px
+                主色高亮作为可开合的视觉线索（抽屉已移除，面板不再遮住页面、可以边看日志边操作其余页面）。
+                展开后占据独立一列，内容卡自动收窄。
+                底色用壳层灰（BackgroundBrush）与左侧菜单栏一致，形成左右两条对称边栏；
+                ClipToBounds 保证宽度收窄时内部内容被裁掉、不溢出到内容区（与 SideBarControl 同一约定）。 -->
+            <customControls:SideBarSplitterControl x:Name="LogPanelSplitter" Grid.Column="3"
+                                                   Style="{StaticResource ShellLogSplitterStyle}"
+                                                   InitialWidth="400" MinExpandedWidth="240" MaxExpandedWidth="600"
+                                                   IsPanelVisible="False"
+                                                   TargetElement="{Binding ElementName=LogPanel}"/>
+
+            <!-- 宽度不写初值（NaN）：由 LogPanelSplitter 按 IsPanelVisible 给出 0 或 InitialWidth，
+                 写死 Width="0" 会让分隔条的绑定解析顺序变成隐患（IsCollapsed 推断不出初始隐藏态） -->
+            <Border x:Name="LogPanel" Grid.Column="4"
+                    Background="{DynamicResource BackgroundBrush}" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 标题栏：只做标题，不带关闭按钮（开合走底部状态栏按钮或双击分隔条） -->
+                    <TextBlock Grid.Row="0" Margin="10,5"
+                               Text="{Binding [MW_SystemLog], Source={x:Static lang:LanguageManager.Instance}}"
+                               Style="{StaticResource AntTextBlockTitleStyle}"
+                               HorizontalAlignment="Left" VerticalAlignment="Center"/>
+
+                    <!-- 操作按钮：图标 + 文字（最小宽 240 已保证两钮并排不裁字）；
+                         导出功能已移除，看日志直接打开日志目录；
+                         第三钮「历史日志」打开独立的查询窗（可按时间/级别/分类筛选落盘日志），
+                         故这里改用 WrapPanel：三钮在 240 最小宽下会换行而不是被裁掉 -->
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="10,5">
+                        <customControls:IconButtonControl x:Name="ClearLogsButton" IconGlyph="&#xe685;"
+                            Content="{Binding [MW_ClearLog], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource ButtonPrimary}"
+                            Margin="0 2.5"
+                            Padding="10,2"/>
+                        <customControls:IconButtonControl x:Name="OpenLogDirectoryButton" IconGlyph="&#xe792;"
+                            Content="{Binding [MW_OpenLogDirectory], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource ButtonDefault}"
+                            Margin="5 2.5"
+                            Padding="10,2"/>
+                        <customControls:IconButtonControl x:Name="HistoryLogButton" IconGlyph="&#xe64c;"
+                            Content="{Binding [MW_HistoryLog], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource ButtonDefault}"
+                            Margin="0 2.5"
+                            Padding="10,2"/>
+                    </WrapPanel>
+                    <!-- 日志列表（行模板与容器样式见 Themes/Controls/ShellStyles.xaml） -->
+                    <ListBox x:Name="LogsListBox" Grid.Row="2"
+                             Style="{StaticResource ShellLogListBoxStyle}"
+                             ItemTemplate="{StaticResource ShellLogItemTemplate}"/>
+                </Grid>
+            </Border>
+            <!--消息通知：Growl 通道宿主（在软件设置里选「Growl 通知」时才会用到），对齐内容卡右上角-->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Top" HorizontalAlignment="Right">
+                <StackPanel hc:Growl.GrowlParent="True" VerticalAlignment="Top" Margin="0,10,10,10" />
+            </ScrollViewer>
+            <!-- 顶部轻提示宿主（默认通道）：整块尺寸 = 提示卡片自身（居顶居中、不拉满），所以只占那一条区域；
+                 参与命中是必需的——否则卡片上的关闭叉点不到（父元素 IsHitTestVisible=False 会沿树失效）；
+                 跨五列居中 = 相对窗口居中（与 Ant Design Message 一致，日志面板展开时也不偏）。 -->
+            <customControls:AppToastHost Grid.ColumnSpan="5" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                         Margin="0,10,0,0" Panel.ZIndex="999" />
+            <!-- 右下角硬件报警宿主：设备故障报警大卡片（两档均自动消失，Error 停留更久且附确认按钮），
+                 按 Key 去重续期、自底向上堆叠；卡片较大，同屏最多 3 张；
+                 跨五列贴右下角（与顶部提示宿主同层），只占内容尺寸不挡交互 -->
+            <customControls:AlarmToastHost Grid.ColumnSpan="5" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                           Panel.ZIndex="999" />
+        </Grid>
+        <!--页脚显示区域：三段式状态栏自研控件（左 = 日期时间 + 运行时长，中 = 设备连接状态，右 = 系统日志）；
+            日志按钮与右侧日志面板的显隐双向同步（面板本身没有关闭叉，也不响应拖动收起；
+            直接双击分隔条也能开合同一个面板） -->
+        <Grid Grid.Row="1">
+            <customControls:StatusBarControl x:Name="ShellStatusBar"
+                                             IsLogPanelOpen="{Binding IsPanelVisible, ElementName=LogPanelSplitter, Mode=TwoWay}"/>
+        </Grid>
+        <!--托盘图标-->
+        <hc:NotifyIcon x:Name="MW_NotifyIcon" Visibility="Visible">
+            <hc:NotifyIcon.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Command="hc:ControlCommands.PushMainWindow2Top" Header="{Binding [MW_Tray_OpenApp], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <MenuItem Command="hc:ControlCommands.ShutdownApp" Header="{Binding [MW_Tray_ExitApp], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </ContextMenu>
+            </hc:NotifyIcon.ContextMenu>
+            <hc:Interaction.Triggers>
+                <hc:EventTrigger EventName="Click">
+                    <hc:EventToCommand Command="hc:ControlCommands.PushMainWindow2Top"/>
+                </hc:EventTrigger>
+            </hc:Interaction.Triggers>
+        </hc:NotifyIcon>
+    </Grid>
+</hc:Window>

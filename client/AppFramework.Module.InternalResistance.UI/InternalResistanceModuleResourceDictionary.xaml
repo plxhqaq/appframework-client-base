@@ -1,0 +1,31 @@
+<!-- ============================================================================
+     文件：InternalResistanceModuleResourceDictionary.xaml
+     说明：内腔电阻测试模块的隐式 DataTemplate 贡献字典（由宿主 App.xaml 合并）。
+           - 自定义工位主页：宿主 HomeView 的 ContentControl 按元素 VM 类型
+             隐式匹配本模板渲染（每启用子站一张结果卡片）；
+           - 设备调试工位卡片：宿主统一调试页 ItemsControl 按卡片 VM 类型渲染；
+           - 档案段编辑器：宿主档案页 ContentControl 按编辑器 VM 类型渲染；
+           - 工位设置面板：宿主硬件设置页按工位模块取出面板 ViewModel 后隐式渲染。
+     ========================================================================== -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:AppFramework.Module.InternalResistance.UI.ViewModels"
+                    xmlns:views="clr-namespace:AppFramework.Module.InternalResistance.UI.Views"
+                    xmlns:set="clr-namespace:AppFramework.Module.InternalResistance.Setting;assembly=AppFramework.Module.InternalResistance">
+    <!-- 自定义工位主页：工位名/状态/手动条码/开始测试 + 每启用子站一张结果卡片 -->
+    <DataTemplate DataType="{x:Type vm:InternalResistanceStationViewModel}">
+        <views:InternalResistanceStationView/>
+    </DataTemplate>
+    <!-- 设备调试工位卡片：仪器连接状态 + 常用命令按钮 + 自定义命令输入 + 响应回显 -->
+    <DataTemplate DataType="{x:Type vm:InternalResistanceDebugPanelViewModel}">
+        <views:InternalResistanceDebugPanelView/>
+    </DataTemplate>
+    <!-- 档案段编辑器：比较器/扫描模式/触发超时/通道总数/通道表 -->
+    <DataTemplate DataType="{x:Type set:InternalResistanceProfileSectionEditorViewModel}">
+        <views:InternalResistanceProfileSectionEditorView/>
+    </DataTemplate>
+    <!-- 工位设置面板：条码长度/NG 重测次数/子站列表（宿主硬件设置页隐式渲染） -->
+    <DataTemplate DataType="{x:Type set:InternalResistanceStationSettingsPanelViewModel}">
+        <views:InternalResistanceStationSettingsPanelView/>
+    </DataTemplate>
+</ResourceDictionary>

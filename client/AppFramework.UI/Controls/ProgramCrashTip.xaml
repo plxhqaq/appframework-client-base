@@ -1,0 +1,109 @@
+<hc:BlurWindow x:Class="AppFramework.UI.Controls.ProgramCrashTip"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+               xmlns:local="clr-namespace:AppFramework.UI.Controls"
+               xmlns:hc="https://handyorg.github.io/handycontrol"
+               xmlns:i18n="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+               mc:Ignorable="d"
+               Height="350" Width="650"
+               WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+               Background="{DynamicResource RegionBrush}"
+               ShowNonClientArea="True"
+               NonClientAreaBackground="Transparent" 
+               ShowIcon="False" 
+               ShowTitle="False"
+               Topmost="True">
+
+    <!-- Background 必须为不透明画刷（原为 Transparent）：hc:BlurWindow 的毛玻璃依赖 Win10 的
+         ACCENT_ENABLE_BLURBEHIND，Win11 22H2 已取消该效果，透明底会让客户区变黑/透视桌面，
+         而标题与描述正文只有深色文字画刷、无自身底色 → 只剩带底色的底部按钮可见 -->
+
+    <!-- 崩溃窗必须自包含样式源，禁止依赖 Application 级资源：
+         日志实证（Log20260930_001/_003）—— Restart/单实例竞态下 App.xaml 的 MergedDictionaries 尚未解包
+         （或 Dispatcher 已进入拆除），此时解析本窗会抛「无法找到名为 TextBlockBaseStyle 的资源」，
+         崩溃弹窗反而比原始异常先死，用户什么也看不到。
+         窗口级 MergedDictionaries 在内容之前解包，且 StaticResource 沿解析树向外查找时先命中窗级副本，
+         App 级资源在场与否都能解析；App 级在场时仍优先命中窗级（本地向外优先），行为可预期。
+         清单=本窗用到的键的最小闭包（键名同步 App.xaml 合并清单，新增依赖键时此处补挂）：
+         TextBlockBaseStyle←HC Theme.xaml；ButtonPrimary/ButtonDanger←AntButton；
+         MultilineTextBoxNoResizeStyle←AntInput；RegionBrush/BorderBrush 等←AntBrushes（Color 键←ColorsBlueLight 色板，
+         崩溃窗固定默认浅色皮肤，不随换肤变化）；EaseOutCubic←AntMotion；IconFont 原仅在 App.xaml 直资源定义，本地补一份 -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/AppFramework.Resources;component/Themes/Basic/Colors/ColorsBlueLight.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/AppFramework.UI;component/Themes/AntBrushes.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/AppFramework.UI;component/Themes/AntMotion.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/AppFramework.UI;component/Themes/Controls/AntButton.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/AppFramework.UI;component/Themes/Controls/AntInput.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <FontFamily x:Key="IconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid x:Name="mainGrid" Margin="20">
+        <!-- 头部区域：可爱的崩溃图标 -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer Panel.ZIndex="1" Grid.Row="0" VerticalScrollBarVisibility="Hidden" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <StackPanel hc:Growl.Token="ProgramCrashMsg" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,10,10,10" />
+        </ScrollViewer>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧：崩溃图标（插图需先在 AppFramework.Resources.csproj 里声明为 Resource，否则 pack URI 解析失败而空白） -->
+            <Image x:Name="CrashImage" Source="/AppFramework.Resources;component/Image/img_error_1.png" 
+                   Width="250" MaxHeight="250" 
+                   HorizontalAlignment="Center" 
+                   VerticalAlignment="Center" 
+                   Stretch="Uniform"/>
+
+            <!-- 右侧：错误信息（可滚动）；用 MaxHeight 而非 Height，窗口较矮时跟随行高而非裁掉底部 -->
+            <ScrollViewer Grid.Column="1" Margin="20,0" MaxHeight="{Binding ElementName=CrashImage, Path=ActualHeight}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource AntTextBlockBaseStyle}" Text="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_TitleText]}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" FontSize="28" FontWeight="Bold" Margin="0,0,0,10">
+                        <TextBlock.ToolTip>
+                            <ToolTip Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_TitleText]}"/>
+                        </TextBlock.ToolTip>
+                    </TextBlock>
+                    <TextBlock Grid.Row="1" Style="{StaticResource AntTextBlockBaseStyle}" Text="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_DescText]}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" FontSize="16" Margin="0,0,0,8">
+                        <TextBlock.ToolTip>
+                            <ToolTip Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_DescText]}"/>
+                        </TextBlock.ToolTip>
+                    </TextBlock>
+                    <TextBlock Grid.Row="2" Style="{StaticResource AntTextBlockBaseStyle}" Text="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_ErrorInfoLabel]}" FontSize="14" FontWeight="Medium" Margin="0,10,0,8"/>
+                    <!-- 多行堆栈信息：高度放开与内容行高解绑已收进 MultilineTextBoxStyle
+                         （旧写法必须在调用点补 ContentHeight=NaN + Height=Auto，否则堆栈被压成一行高、几乎不可见），
+                         该样式同时带来首行上间隙；崩溃窗内的堆栈只读且不拖，用无把手版 -->
+                    <TextBox Grid.Row="3" Margin="0 5 6 8" x:Name="ErrorInfoTextBox" MinHeight="120"
+                             Style="{StaticResource MultilineTextBoxNoResizeStyle}"
+                             IsReadOnly="True" FontSize="14"/>
+    
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- 底部：按钮区域 -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="CopyErrorButton" Margin="5" Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_CopyErrorButtonText]}" Click="CopyErrorButton_Click"/>
+            <Button x:Name="ContinueButton" Margin="5" Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_ContinueButtonText]}" Click="ContinueButton_Click"/>
+            <Button x:Name="RestartButton" Margin="5" Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_RestartButtonText]}" Style="{StaticResource ButtonPrimary}" Click="RestartButton_Click"/>
+            <Button x:Name="CloseButton" Margin="5" Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[PCT_CloseButtonText]}" Style="{StaticResource ButtonDanger}" Click="CloseButton_Click"/>
+        </StackPanel>
+    </Grid>
+</hc:BlurWindow>

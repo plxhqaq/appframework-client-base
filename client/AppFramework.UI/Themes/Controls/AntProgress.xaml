@@ -1,0 +1,251 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol"
+                    xmlns:controls="clr-namespace:AppFramework.UI.Controls"
+                    xmlns:converter="clr-namespace:AppFramework.UI.Converter"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources">
+
+    <!-- ==================================================================================
+         AntProgress：进度组件（条形 / 圆环）AntD 化
+         ==================================================================================
+         · 条形进度已本地化模板（AntProgressBarBaseStyle），契约三条：
+             ① 胶囊圆角按 ActualHeight 现算（ProgressBarRadiusConverter / track），不再写死 999，
+                所以视图可以自由调 Height，端部不会畸变；
+             ② 不定量沿用 hc 的“定宽条 + ScaleX 0.25 + RenderTransformOrigin 位移”滑过思路，
+                但滑块改用 Rectangle：RadiusX 预先按 1/0.25 放大、RadiusY 取 H/2，缩放后端帽还原成
+                正圆 —— 原 Border+CornerRadius 写法四角只能等距，被横向压扁后就是“两端尖、中间鼓”的
+                透镜形（Border 无法做 X/Y 分离补偿，故换 Rectangle）；
+             ③ 百分比文字由 ProgressBarEx.PercentMode 附加属性逐控件开启（None/Center/Right），
+                Center 为条内居中（正/反两份文字互斥，过半时用反白保证对比度），字号按条高（ActualHeight）现算以免被细条裁字；
+                Right 为条外右侧，不受条高约束，字号绑全局正文 FontSizeManager.BodyFontSize 并加粗，保证在细条上也清晰可读；
+                两种模式互斥 + 不定量时全隐 ⇒ 同一时刻只有一处显示百分比。
+                门禁只能走转换器绑定：模板元素上的 Binding 是本地值，优先级高于 ControlTemplate.Triggers，
+                用触发器改这些 Visibility 不会生效。
+             ④ 定量阶段保留 PART_GlowRect 内置扫过闪光（与 hc 一致）：Rectangle 命名 PART_GlowRect 即触发
+                WPF ProgressBar 基类的自动扫过动画；不定量触发器里把它 Collapsed（改走滑块动画，不叠加闪光）。
+             模板仍遵循 WPF ProgressBar 契约（PART_Track / PART_Indicator），条体单独包一层
+             ClipToBounds，百分比文字放在裁剪层之外，细条上不会被切字。
+         · 圆环进度仅调色，继续继承 hc 模板（最大程度保留组件行为与动画）：
+             前景（圆环弧） → PrimaryBrush；底环 → FillSecondaryBrush。
+         · 覆盖清单：
+             ProgressBar（隐式） / hc:CircleProgressBar（隐式）
+             ProgressBarSuccess / Info / Warning / Danger（扁平色变体）
+             ProgressBarSuccessCircle / InfoCircle / WarningCircle / DangerCircle（圆环色变体）
+         · 未覆盖（键存在但本工程零使用）：ProgressBarStripeBaseStyle / ProgressBarWaveBaseStyle。
+         · 闪屏 SplashWindow 与更新器提示窗各自内联 Template（6px 色带 + PART_GlowRect 闪光），不受本文件影响。
+         ================================================================================== -->
+
+    <!-- ===== 一、条形进度：本地模板 + 隐式 + 色变体 ===== -->
+    <Style x:Key="AntProgressBarBaseStyle" TargetType="{x:Type ProgressBar}">
+        <Setter Property="Height" Value="12" />
+        <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ProgressBar}">
+                    <ControlTemplate.Resources>
+                        <converter:ProgressBarRadiusConverter x:Key="BarRadiusConverter" />
+                        <!-- 定量扫过闪光的渐变（复刻 hc 的 ProgressBarIndicatorAnimatedFill）：
+                             配合下方 PART_GlowRect，WPF ProgressBar 基类会自动驱动其扫过动画（“移动闪光”）。 -->
+                        <LinearGradientBrush x:Key="AntProgressGlowFill" StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#00FFFFFF" Offset="0" />
+                            <GradientStop Color="#60FFFFFF" Offset="0.4" />
+                            <GradientStop Color="#60FFFFFF" Offset="0.6" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                        <converter:ProgressBarPercentTextConverter x:Key="BarPercentTextConverter" />
+                        <converter:ProgressBarPercentFontSizeConverter x:Key="BarPercentFontSizeConverter" />
+                        <converter:ProgressBarPercentModeToVisibilityConverter x:Key="BarPercentModeToVisibilityConverter" />
+                        <converter:ProgressBarOverHalfToVisibilityConverter x:Key="BarOverHalfToVisibilityConverter" />
+                        <!-- 不定量：整条 ScaleX=0.25 后，把变换原点从左外侧推到右外侧，形成匀速滑过效果。
+                             时长/关键帧与 hc 基线一致（2s 循环）。ScaleX 整程恒为 0.25，端帽半径才能按 1/0.25
+                             预补偿（见 ProgressBarRadiusConverter），改这个值必须同步改那个常量。 -->
+                        <Storyboard x:Key="AntProgressIndeterminate" RepeatBehavior="Forever">
+                            <DoubleAnimationUsingKeyFrames
+                                Storyboard.TargetName="IndeterminateBar"
+                                Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)">
+                                <EasingDoubleKeyFrame KeyTime="0" Value="0.25" />
+                                <EasingDoubleKeyFrame KeyTime="0:0:1" Value="0.25" />
+                                <EasingDoubleKeyFrame KeyTime="0:0:2" Value="0.25" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <PointAnimationUsingKeyFrames
+                                Storyboard.TargetName="IndeterminateBar"
+                                Storyboard.TargetProperty="(UIElement.RenderTransformOrigin)">
+                                <EasingPointKeyFrame KeyTime="0" Value="-0.5,0.5" />
+                                <EasingPointKeyFrame KeyTime="0:0:1" Value="0.5,0.5" />
+                                <EasingPointKeyFrame KeyTime="0:0:2" Value="1.5,0.5" />
+                            </PointAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </ControlTemplate.Resources>
+
+                    <Grid x:Name="TemplateRoot" SnapsToDevicePixels="True">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <!-- 条体单独包一层裁剪：只裁滑块/指示条，不裁下面那两份百分比文字 -->
+                            <Grid ClipToBounds="True">
+                                <Border x:Name="PART_Track"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BarRadiusConverter}}" />
+                                <!-- 宽度由 ProgressBar 基类按 Value 计算；圆角与轨道同口径。
+                                     内部挂 PART_GlowRect：基类检测到该部件名会自动驱动定量扫过动画（移动闪光），
+                                     内层 Grid ClipToBounds 把闪光裁到已填充区，不溢出到未填充轨道。 -->
+                                <Border x:Name="PART_Indicator"
+                                        HorizontalAlignment="Left"
+                                        Background="{TemplateBinding Foreground}"
+                                        CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BarRadiusConverter}}">
+                                    <Grid ClipToBounds="True">
+                                        <Rectangle x:Name="PART_GlowRect"
+                                                   Fill="{StaticResource AntProgressGlowFill}"
+                                                   HorizontalAlignment="Left"
+                                                   Width="100" Margin="-100,0,0,0" />
+                                    </Grid>
+                                </Border>
+                                <!-- 不定量滑块：铺满轨道后按 ScaleX 收窄；RadiusX 预放大 1/0.25 以抵消横向压扁 -->
+                                <Rectangle x:Name="IndeterminateBar"
+                                           Visibility="Collapsed"
+                                           Fill="{TemplateBinding Foreground}"
+                                           RadiusX="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BarRadiusConverter}, ConverterParameter=capX}"
+                                           RadiusY="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BarRadiusConverter}, ConverterParameter=capY}"
+                                           RenderTransformOrigin="0.5,0.5">
+                                    <Rectangle.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform />
+                                        </TransformGroup>
+                                    </Rectangle.RenderTransform>
+                                </Rectangle>
+                            </Grid>
+
+                            <!-- 条内居中百分比：正/反两份叠放互斥显示（填充过半时用反白），任一时刻只有一处可见。
+                                 可见性完全交给下方 MultiBinding（模板本地值优先级高于触发器，不能再写默认属性） -->
+                            <Grid x:Name="PercentCenterHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Grid.Visibility>
+                                    <MultiBinding Converter="{StaticResource BarPercentModeToVisibilityConverter}" ConverterParameter="Center">
+                                        <Binding Path="(controls:ProgressBarEx.PercentMode)" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        <Binding Path="IsIndeterminate" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    </MultiBinding>
+                                </Grid.Visibility>
+                                <TextBlock x:Name="PercentCenterOnFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           TextAlignment="Center" Foreground="{DynamicResource OnPrimaryTextBrush}"
+                                           FontSize="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BarPercentFontSizeConverter}}">
+                                    <TextBlock.Visibility>
+                                        <MultiBinding Converter="{StaticResource BarOverHalfToVisibilityConverter}">
+                                            <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        </MultiBinding>
+                                    </TextBlock.Visibility>
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource BarPercentTextConverter}">
+                                            <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                                <TextBlock x:Name="PercentCenterOnTrack" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           TextAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}"
+                                           FontSize="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BarPercentFontSizeConverter}}">
+                                    <TextBlock.Visibility>
+                                        <MultiBinding Converter="{StaticResource BarOverHalfToVisibilityConverter}" ConverterParameter="inverse">
+                                            <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        </MultiBinding>
+                                    </TextBlock.Visibility>
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource BarPercentTextConverter}">
+                                            <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </Grid>
+                        </Grid>
+
+                        <!-- 条外右侧百分比（与居中互斥，同样只在不定量之外显示）。
+                             位于条体裁剪层之外、不受 12px 条高约束，故字号绑全局正文（BodyFontSize）放大到清晰可读，
+                             而非条内那套按 ActualHeight 现算的小字号。 -->
+                        <TextBlock x:Name="PercentRight" Grid.Column="1" Margin="8,0,2,0"
+                                   VerticalAlignment="Center" TextAlignment="Right"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+                            <TextBlock.Visibility>
+                                <MultiBinding Converter="{StaticResource BarPercentModeToVisibilityConverter}" ConverterParameter="Right">
+                                    <Binding Path="(controls:ProgressBarEx.PercentMode)" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    <Binding Path="IsIndeterminate" RelativeSource="{RelativeSource TemplatedParent}" />
+                                </MultiBinding>
+                            </TextBlock.Visibility>
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource BarPercentTextConverter}">
+                                    <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard x:Name="AntProgressIndeterminateStoryboard"
+                                                 Storyboard="{StaticResource AntProgressIndeterminate}" />
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <StopStoryboard BeginStoryboardName="AntProgressIndeterminateStoryboard" />
+                            </Trigger.ExitActions>
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_GlowRect" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="IndeterminateBar" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource AntProgressBarBaseStyle}" />
+
+    <Style x:Key="ProgressBarSuccess" BasedOn="{StaticResource AntProgressBarBaseStyle}" TargetType="ProgressBar">
+        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarInfo" BasedOn="{StaticResource AntProgressBarBaseStyle}" TargetType="ProgressBar">
+        <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarWarning" BasedOn="{StaticResource AntProgressBarBaseStyle}" TargetType="ProgressBar">
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarDanger" BasedOn="{StaticResource AntProgressBarBaseStyle}" TargetType="ProgressBar">
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+
+    <!-- ===== 二、圆环进度：隐式 + 色变体（SaveButtonControl 的加载圈即取本隐式主色环） ===== -->
+    <Style TargetType="{x:Type hc:CircleProgressBar}" BasedOn="{StaticResource ProgressBarCircleBaseStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarSuccessCircle" BasedOn="{StaticResource ProgressBarCircleBaseStyle}" TargetType="hc:CircleProgressBar">
+        <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarInfoCircle" BasedOn="{StaticResource ProgressBarCircleBaseStyle}" TargetType="hc:CircleProgressBar">
+        <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarWarningCircle" BasedOn="{StaticResource ProgressBarCircleBaseStyle}" TargetType="hc:CircleProgressBar">
+        <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style x:Key="ProgressBarDangerCircle" BasedOn="{StaticResource ProgressBarCircleBaseStyle}" TargetType="hc:CircleProgressBar">
+        <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+
+</ResourceDictionary>

@@ -1,0 +1,530 @@
+<UserControl x:Class="AppFramework.View.DataManagement.DataManagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.DataManagement"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance viewmodels:DataManagementViewModel}"
+             d:DesignHeight="700" d:DesignWidth="1100">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+    </UserControl.Resources>
+    <!-- ===== 三个页签：数据清理（历史数据 / 测试数据文件 / 日志文件三张卡）+ 配置信息（配置文件 / 档案信息两张卡） + 临时数据 =====
+         分组一律用卡片（SettingCardStyle，定义在 App.xaml），页内不再出现 hc:Divider；
+         「纳入清理」等勾选项放在各自卡头右侧（多选语义，保留 CheckBox）。
+         每个页签内容占满剩余高度，底部各带一条与其它设置页一致的功能栏（顶分隔线 + 右对齐按钮 + 异步刷新加载圈）。
+         页签标题等菜单项字号固定，不接入字体大小管理；内容文本按需逐元素接入。 -->
+    <TabControl Margin="0 15 0 0" FontSize="20" Style="{StaticResource TabControlSliding}" BorderThickness="0 1 0 0">
+
+        <!-- ============ Tab1 数据清理（历史数据 / 测试数据文件 / 日志文件各一张卡） ============ -->
+        <TabItem Height="50" Header="{Binding [DM_TabDataCleanup], Source={x:Static lang:LanguageManager.Instance}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                    <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
+                         卡片区域到上方页签分界线与下方功能栏上边框的间距才一致 -->
+                    <StackPanel Margin="20,12,20,0" Grid.IsSharedSizeScope="True">
+
+                        <!-- 卡片一：历史数据（右上勾选决定是否纳入统一清理；卡体为容量统计 + 清理条件 + 压缩数据库） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [DM_TabHistory], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <CheckBox x:Name="CleanHistoryCheckBox" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Content="{Binding [DM_IncludeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Grid>
+
+                                <!-- 容量统计子面板：记录总数 / 载荷行数 / 数据库占用 -->
+                                <Border Style="{StaticResource SettingCardInnerStyle}" Margin="0,10,0,10">
+                                    <UniformGrid Rows="1" Columns="3">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding [DM_CardTotalRecords], Source={x:Static lang:LanguageManager.Instance}}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                       HorizontalAlignment="Center" Opacity="0.7"/>
+                                            <TextBlock x:Name="TotalRecordsValueText" HorizontalAlignment="Center"
+                                                       FontSize="{Binding TitleFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                       FontWeight="Bold" Margin="0,4,0,0" Foreground="{DynamicResource PrimaryBrush}"/>
+                                        </StackPanel>
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding [DM_CardTotalDatas], Source={x:Static lang:LanguageManager.Instance}}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                       HorizontalAlignment="Center" Opacity="0.7"/>
+                                            <TextBlock x:Name="TotalDatasValueText" HorizontalAlignment="Center"
+                                                       FontSize="{Binding TitleFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                       FontWeight="Bold" Margin="0,4,0,0" Foreground="{DynamicResource PrimaryBrush}"/>
+                                        </StackPanel>
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding [DM_CardDatabaseSize], Source={x:Static lang:LanguageManager.Instance}}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                       HorizontalAlignment="Center" Opacity="0.7"/>
+                                            <TextBlock x:Name="DatabaseSizeValueText" HorizontalAlignment="Center"
+                                                       FontSize="{Binding TitleFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                       FontWeight="Bold" Margin="0,4,0,0" Foreground="{DynamicResource PrimaryBrush}"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                </Border>
+
+                                <!-- 清理条件：
+                                     左右两栏：左=清理条件（保留天数 + 结果筛选 + 预览文本），右=压缩数据库按钮（右贴、纵向居中）。
+                                     x:Name 全部保持不变（RetentionDaysUpDown / ResultFilterComboBox / PreviewHistoryTextBlock / CompressPanel / CompactDatabaseButton），
+                                     代码后置对命名元素的绑定与显隐逻辑零改动复用。 -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <!-- 左：清理条件 + 预览 -->
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Label Content="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource SettingLabelStyle}"/>
+                                            <hc:NumericUpDown x:Name="RetentionDaysUpDown" Grid.Column="1" Style="{StaticResource SettingNumberUpDownStyle}"
+                                                              Width="160" Margin="0,0,20,0" Minimum="1" Maximum="36500"/>
+                                            <Label Grid.Column="2" Content="{Binding [DM_ResultFilterLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource SettingLabelStyle}"/>
+                                            <ComboBox x:Name="ResultFilterComboBox" Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}" Width="140">
+                                                <ComboBoxItem Content="{Binding [DM_ResultFilterAll], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                <ComboBoxItem Content="{Binding [DM_ResultFilterOk], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                <ComboBoxItem Content="{Binding [DM_ResultFilterNg], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            </ComboBox>
+                                        </Grid>
+                                        <!-- 预览结果（Danger 前景） -->
+                                        <TextBlock x:Name="PreviewHistoryTextBlock" TextWrapping="Wrap" Margin="0,10,0,0"
+                                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                   Foreground="{DynamicResource DangerBrush}"/>
+                                    </StackPanel>
+                                    <!-- 右：压缩数据库（仅 SQLite 可见，异步执行；压缩期间底部功能栏显示进度遮罩） -->
+                                    <StackPanel x:Name="CompressPanel" Grid.Column="1" Orientation="Horizontal"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Button x:Name="CompactDatabaseButton" Content="{Binding [DM_CompactButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 卡片二：测试数据文件（右上勾选决定是否纳入统一清理） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [DM_TabTestFiles], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <CheckBox x:Name="CleanTestFilesCheckBox" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Content="{Binding [DM_IncludeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Grid>
+                                <!-- 目录路径 + 打开 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Content="{Binding [DM_TestDataPathLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBlock x:Name="TestDataPathText" Grid.Column="1" VerticalAlignment="Center"
+                                               Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                                    <customControls:IconButtonControl x:Name="OpenTestDataDirButton" Grid.Column="2" IconGlyph="&#xe792;"
+                                            Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                                </Grid>
+                                <!-- 当前占用 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Content="{Binding [DM_UsageLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBlock x:Name="TestDataUsageTextBlock" Grid.Column="1" VerticalAlignment="Center"
+                                               Style="{StaticResource SettingTextBlockStyle}"/>
+                                </Grid>
+                                <!-- 清理：N 天前的文件 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Content="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="TestFileDaysUpDown" Grid.Column="1" Style="{StaticResource SettingNumberUpDownStyle}" Width="120" HorizontalAlignment="Left"
+                                                      Minimum="1" Maximum="36500"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding [DM_DaysBeforeLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7"/>
+                                </Grid>
+                                <!-- 预览结果（Danger 前景） -->
+                                <TextBlock x:Name="TestFilePreviewTextBlock" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                           Foreground="{DynamicResource DangerBrush}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 卡片三：日志文件（右上勾选决定是否纳入统一清理） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [DM_TabLogs], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <CheckBox x:Name="CleanLogsCheckBox" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Content="{Binding [DM_IncludeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Grid>
+                                <!-- 目录路径 + 打开 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Content="{Binding [DM_LogPathLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBlock x:Name="LogPathText" Grid.Column="1" VerticalAlignment="Center"
+                                               Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                                    <customControls:IconButtonControl x:Name="OpenLogDirButton" Grid.Column="2" IconGlyph="&#xe792;"
+                                            Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                                </Grid>
+                                <!-- 当前占用 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Content="{Binding [DM_UsageLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBlock x:Name="LogUsageTextBlock" Grid.Column="1" VerticalAlignment="Center"
+                                               Style="{StaticResource SettingTextBlockStyle}"/>
+                                </Grid>
+                                <!-- 清理：N 天前的文件 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Content="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="LogDaysUpDown" Grid.Column="1" Style="{StaticResource SettingNumberUpDownStyle}" Width="120" HorizontalAlignment="Left"
+                                                      Minimum="1" Maximum="36500"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding [DM_DaysBeforeLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7"/>
+                                </Grid>
+                                <!-- 预览结果（Danger 前景） -->
+                                <TextBlock x:Name="LogPreviewTextBlock" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                           Foreground="{DynamicResource DangerBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 底部功能栏：预览 / 导出后清理 / 立即清理（作用于所有勾选类型）+ 异步刷新（加载圈）；
+                     压缩数据库期间按钮隐藏，改显示进度提示 -->
+                <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+                    <Grid Margin="0,15,20,20" MinHeight="40">
+                        <StackPanel x:Name="ActionButtonsPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <customControls:IconButtonControl x:Name="PreviewButton" IconGlyph="&#xec8f;"
+                                    Content="{Binding [DM_PreviewButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}" Margin="0,0,8,0"/>
+                            <customControls:IconButtonControl x:Name="ExportCleanButton" IconGlyph="&#xe66c;"
+                                    Content="{Binding [DM_ExportCleanButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingDangerButtonStyle}" MinWidth="120" Margin="0,0,8,0"/>
+                            <customControls:IconButtonControl x:Name="CleanButton" IconGlyph="&#xe6a8;"
+                                    Content="{Binding [DM_CleanButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingDangerButtonStyle}" MinWidth="120" Margin="0,0,8,0"/>
+                            <customControls:SaveButtonControl x:Name="RefreshButtonTab1" Content="{Binding [DM_RefreshButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}" IconGlyph="&#xe78a;" MinWidth="100"
+                                    CompletedShowTime="500"/>
+                        </StackPanel>
+                        <!-- 压缩进行中遮罩（加载圈与保存按钮 Saving 态同款：CircleProgressBar 不定量 + PrimaryBrush） -->
+                        <StackPanel x:Name="CompactingIndicatorPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <hc:CircleProgressBar Width="22" Height="22" Margin="0,0,10,0"
+                                                  IsIndeterminate="True" ArcThickness="2"
+                                                  Background="Transparent" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBlock Text="{Binding [DM_CompactingText], Source={x:Static lang:LanguageManager.Instance}}"
+                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <!-- ============ Tab2 配置信息（配置文件 / 档案信息两张卡） ============ -->
+        <TabItem Height="50" Header="{Binding [DM_TabConfig], Source={x:Static lang:LanguageManager.Instance}}">
+            <!-- 外层 Grid 不再给左右 Margin：底部功能栏的上边框要像数据清理页那样贯通整宽，
+                 两侧留白改由卡片自己的 Margin（20）提供 -->
+            <Grid Margin="0,5,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 配置文件卡：路径 + 表头 + 列表 -->
+                <Border Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="20,0,20,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                   Text="{Binding [DM_CardConfigFiles], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <!-- 目录路径 + 打开 -->
+                        <Grid Grid.Row="1" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Content="{Binding [DM_ConfigPathLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Style="{StaticResource SettingLabelStyle}"/>
+                            <TextBlock x:Name="ConfigPathText" Grid.Column="1" VerticalAlignment="Center"
+                                       Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                            <customControls:IconButtonControl x:Name="OpenConfigDirButton" Grid.Column="2" IconGlyph="&#xe792;"
+                                    Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                        </Grid>
+                        <Grid Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <!-- 列表表头 -->
+                            <Grid Margin="8,10,8,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="170"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding [DM_ColFileName], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [DM_ColFileSize], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding [DM_ColFileModified], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            </Grid>
+                            <!-- 配置文件列表 -->
+                            <ListBox x:Name="ConfigFilesListBox" Grid.Row="1" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
+                                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type viewmodels:ConfigFileItem}">
+                                        <Grid Margin="8,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="170"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding FileName}" Style="{StaticResource ListItemTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Style="{StaticResource ListItemTextBlockStyle}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" Style="{StaticResource ListItemTextBlockStyle}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- 档案信息卡：路径 + 表头 + 列表 -->
+                <Border Grid.Row="1" Style="{StaticResource SettingCardStyle}" Margin="20,0,20,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                   Text="{Binding [DM_ProfileSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <!-- 档案目录路径 + 打开 -->
+                        <Grid Grid.Row="1" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Content="{Binding [DM_ProfilePathLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Style="{StaticResource SettingLabelStyle}"/>
+                            <TextBlock x:Name="ProfilePathText" Grid.Column="1" VerticalAlignment="Center"
+                                       Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                            <customControls:IconButtonControl x:Name="OpenProfileDirButton" Grid.Column="2" IconGlyph="&#xe792;"
+                                    Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                        </Grid>
+                        <Grid Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <!-- 档案列表表头 -->
+                            <Grid Margin="8,10,8,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="170"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding [DM_ColFileName], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [DM_ColFileSize], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding [DM_ColFileModified], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            </Grid>
+                            <!-- 档案文件列表 -->
+                            <ListBox x:Name="ProfileFilesListBox" Grid.Row="1" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
+                                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type viewmodels:ConfigFileItem}">
+                                        <Grid Margin="8,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="170"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding FileName}" Style="{StaticResource ListItemTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Style="{StaticResource ListItemTextBlockStyle}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" Style="{StaticResource ListItemTextBlockStyle}"
+                                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- 底部功能栏：导出配置/档案备份 + 异步刷新（加载圈），与数据清理页同一版式 -->
+                <Border Grid.Row="2" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,15,20,20" MinHeight="40">
+                        <customControls:IconButtonControl x:Name="ExportConfigButton" IconGlyph="&#xe66c;"
+                                Content="{Binding [DM_ExportConfigButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" Margin="0,0,8,0"/>
+                        <customControls:IconButtonControl x:Name="ExportProfileButton" IconGlyph="&#xe66c;"
+                                Content="{Binding [DM_ExportProfileButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" Margin="0,0,8,0"/>
+                        <customControls:SaveButtonControl x:Name="RefreshButtonTab2" Content="{Binding [DM_RefreshButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" IconGlyph="&#xe78a;" MinWidth="100"
+                                CompletedShowTime="500"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <!-- ============ Tab3 临时数据（扫描 {app}\Temp 全部一级子目录分类） ============ -->
+        <TabItem Height="50" Header="{Binding [DM_TabTempData], Source={x:Static lang:LanguageManager.Instance}}">
+            <!-- 同配置信息页：左右留白交给卡片，底部功能栏上边框贯通整宽 -->
+            <Grid Margin="0,5,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 临时分类列表卡：无标题行，表头 + 列表 + 合计 -->
+                <Border Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="20,0,20,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <!-- 列表表头：勾选 / 名称 / 大小 / 文件数 -->
+                        <Grid Margin="8,0,8,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="32"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="120"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="1" Text="{Binding [DM_TempColName], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding [DM_TempColSize], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            <TextBlock Grid.Column="3" Text="{Binding [DM_TempColCount], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Opacity="0.7"
+                                       FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        </Grid>
+                        <!-- 临时分类列表（每行一个勾选框） -->
+                        <ListBox x:Name="TempListBox" Grid.Row="1" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
+                                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type viewmodels:TempCategoryRow}">
+                                    <Grid Margin="8,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="32"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="120"/>
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding CategoryName}" Style="{StaticResource ListItemTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" Style="{StaticResource ListItemTextBlockStyle}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding FileCount}" Style="{StaticResource ListItemTextBlockStyle}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <!-- 合计文本 -->
+                        <TextBlock x:Name="TempTotalSizeTextBlock" Grid.Row="2" Margin="8,6" Opacity="0.8"
+                                   Style="{StaticResource SettingTextBlockStyle}"
+                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                    </Grid>
+                </Border>
+
+                <!-- 底部功能栏：刷新 + 清理选中，与数据清理/配置页同一版式 -->
+                <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,15,20,20" MinHeight="40">
+                        <customControls:IconButtonControl x:Name="CleanTempButton" IconGlyph="&#xe6a8;"
+                                Content="{Binding [DM_CleanTempButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingDangerButtonStyle}" MinWidth="120" Margin="0,0,8,0"/>
+                        <customControls:SaveButtonControl x:Name="RefreshButtonTab3" Content="{Binding [DM_RefreshButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" IconGlyph="&#xe78a;" MinWidth="100"
+                                CompletedShowTime="500"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+    </TabControl>
+</UserControl>

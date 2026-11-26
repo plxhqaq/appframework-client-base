@@ -1,0 +1,400 @@
+using AppFramework.Core.Internationalization;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
+using AppFramework.Data.Processing.Models;
+using AppFramework.FiniteStateMachine.Abstractions;
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.DataAcquisition.Plugins;
+using AppFramework.Hardware.Instrument;
+using AppFramework.Hardware.Manager;
+using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
+using AppFramework.Module.ResistanceTest.Models;
+using AppFramework.Module.ResistanceTest.Protocol;
+using AppFramework.Module.ResistanceTest.Testing;
+using AppFramework.Service.Profile.Models;
+
+namespace AppFramework.Module.ResistanceTest;
+
+/// <summary>独立测试类型的工位运行时；PLC 协议集中在 Protocol，仪表逻辑集中在各 Engine。</summary>
+public sealed class ResistanceTestContext : IStationRuntime
+{
+    private readonly IHardwareRegistry? _hardwareRegistry;
+    private readonly object _pendingLock = new();
+    private readonly SemaphoreSlim _pollGate = new(1, 1);
+    private readonly List<string> _pendingRuns = [];
+    private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PlcAcknowledgement> _acknowledged = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _pollBackoff = new(StringComparer.Ordinal);
+    private readonly Func<DateTimeOffset> _clock;
+    private static readonly TimeSpan PollBackoff = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CleanupIoTimeout = TimeSpan.FromSeconds(2);
+    private IPlcClient? _plc;
+    private IPlcWordAccess? _testWordAccess;
+    private IInstrumentDevice? _instrument;
+    private DateTime _lastResolveAttempt = DateTime.MinValue;
+    private string? _lastPollError;
+    private string? _pendingBarcode;
+    private string? _serialNumber;
+    private GraphExecutionResult? _currentResult;
+
+    public ResistanceTestContext(ResistanceTestDefinition definition, int stationNumber, string stationName,
+        string? profileName, string? instrumentName, string? plcName, string? moduleSectionJson,
+        IHardwareRegistry hardwareRegistry, Func<DateTimeOffset>? clock = null)
+    {
+        Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+        _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        StationNumber = stationNumber;
+        StationName = stationName;
+        ProfileName = profileName ?? string.Empty;
+        InstrumentName = instrumentName ?? string.Empty;
+        PlcName = plcName ?? string.Empty;
+        StationSettings = ResistanceTestStationSectionSerializer.Parse(moduleSectionJson);
+    }
+
+    internal ResistanceTestContext(ResistanceTestDefinition definition, int stationNumber, string stationName,
+        ResistanceTestStationSection stationSection, IPlcWordAccess wordAccess,
+        Func<DateTimeOffset>? clock = null, IInstrumentDevice? instrument = null)
+    {
+        Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        StationNumber = stationNumber;
+        StationName = stationName;
+        ProfileName = string.Empty;
+        InstrumentName = string.Empty;
+        PlcName = string.Empty;
+        StationSettings = stationSection;
+        _testWordAccess = wordAccess;
+        _instrument = instrument;
+    }
+
+    public ResistanceTestDefinition Definition { get; }
+    public int StationNumber { get; }
+    public string StationName { get; }
+    public string ProfileName { get; set; }
+    public string InstrumentName { get; }
+    public string PlcName { get; }
+    public ResistanceTestStationSection StationSettings { get; }
+    public TestProfile? Profile { get; set; }
+    public ResistanceTestSubStationRunner? Runner { get; init; }
+    public IInsulationSafetyFixture? SafetyFixture { get; init; }
+    public PreTestValidationPipeline? PreTestValidation { get; init; }
+    public IStateMachine? Machine { get; private set; }
+    public string? ErrorMessage { get; set; }
+    public DateTime? TestStartedAt { get; set; }
+    public DateTime? TestFinishedAt { get; set; }
+    public int ScanTimeoutMs { get; set; }
+    public ResistanceTestProfileSection? RunSettings => Profile?.ModuleSection as ResistanceTestProfileSection;
+    public ResistanceTestProfileSection ResolveRunSettings() => RunSettings ?? Definition.CreateProfile();
+
+    public string? SerialNumber
+    {
+        get => _serialNumber;
+        set { if (_serialNumber == value) return; _serialNumber = value; SerialNumberChanged?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public GraphExecutionResult? CurrentResult
+    {
+        get => _currentResult;
+        set { _currentResult = value; ResultUpdated?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public event EventHandler? ResultUpdated;
+    public event EventHandler? SerialNumberChanged;
+    public event EventHandler<StationErrorEventArgs>? ErrorReported;
+    public event EventHandler<ResistanceTestSubStationCompletedEventArgs>? SubStationCompleted;
+
+    public void AttachMachine(IStateMachine machine) => Machine = machine;
+    public Task FireEventAsync(string eventName, CancellationToken cancellationToken = default) =>
+        Machine is null ? Task.CompletedTask : Machine.TriggerEventAsync(eventName, cancellationToken);
+    public void SetCurrentResult(GraphExecutionResult result) => CurrentResult = result;
+    public void PublishSubStationCompleted(ResistanceTestSubStationCompletedEventArgs args)
+    {
+        if (SubStationCompleted is not { } handlers) return;
+        foreach (EventHandler<ResistanceTestSubStationCompletedEventArgs> handler in handlers.GetInvocationList()
+                     .OfType<EventHandler<ResistanceTestSubStationCompletedEventArgs>>())
+        {
+            try { handler(this, args); } catch (Exception ex) { ReportError($"子站结果订阅者失败：{ex.Message}"); }
+        }
+    }
+    public void ReportError(string message)
+    {
+        ErrorMessage = message;
+        ErrorReported?.Invoke(this, new StationErrorEventArgs(StationName, StationNumber, message, requiresUnlock: true));
+    }
+
+    public IInstrumentDevice? ResolveInstrument() { EnsureDevices(); return _instrument; }
+    public IPlcClient? ResolvePlc() { EnsureDevices(); return _plc; }
+    public IPlcWordAccess? ResolveWordAccess() { EnsureDevices(); return _testWordAccess; }
+
+    private void EnsureDevices()
+    {
+        if (_hardwareRegistry is null || (_testWordAccess is not null && _instrument is not null)) return;
+        DateTime now = DateTime.UtcNow;
+        if ((now - _lastResolveAttempt).TotalSeconds < 1) return;
+        _lastResolveAttempt = now;
+        if (_testWordAccess is null && PlcName.Length > 0
+            && _hardwareRegistry.Get(HardwareCategory.Plc, PlcName) is IPlcClient plc)
+        {
+            _plc = plc;
+            _testWordAccess = new PlcClientWordAccess(plc);
+        }
+        _instrument ??= _hardwareRegistry.Get(HardwareCategory.Instrument, InstrumentName) as IInstrumentDevice
+            ?? _hardwareRegistry.Devices.OfType<IInstrumentDevice>()
+                .FirstOrDefault(d => d.TypeId == Definition.InstrumentTypeId);
+    }
+
+    /// <summary>编排层约 100ms 调用；只接受 PLC 启动请求，不对手动条码直接启动。</summary>
+    public async Task PollIdleAsync(CancellationToken cancellationToken = default)
+    {
+        if (Machine is { } machine && !string.Equals(machine.CurrentState, ResistanceTestStates.Wait, StringComparison.Ordinal)) return;
+        if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false)) return;
+        try
+        {
+            IPlcWordAccess? plc = ResolveWordAccess();
+            if (plc is null) { ReportPollErrorOnce("未解析到 PLC，请检查工位 PLC 绑定"); return; }
+            IReadOnlyList<SectionValidationError> addressErrors = [.. ResistanceTestSectionValidator
+                .ValidateStation(StationSettings, ResolveRunSettings())
+                .Where(e => e.Key is "RT_Err_AddressRange" or "RT_Err_AddressOverlap" or "RT_Err_BarcodeLength")];
+            if (addressErrors.Count > 0)
+            {
+                ReportPollErrorOnce("PLC 地址/条码配置无效：" + string.Join(";", addressErrors.Select(e => e.Member)));
+                return;
+            }
+            await ReconcileAcknowledgementsAsync(plc, cancellationToken).ConfigureAwait(false);
+            bool anyQueued = false;
+            foreach (ResistanceTestSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
+            {
+                if (_pollBackoff.TryGetValue(sub.Name, out DateTimeOffset retryAt) && _clock() < retryAt) continue;
+                ResistanceTestPlcHandshake handshake = new(plc, sub.AddressStart);
+                try
+                {
+                    ResistanceTestPlcSnapshot snapshot = await handshake.ReadAsync(cancellationToken).ConfigureAwait(false);
+                    if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站 {sub.Name} 应答字非法：{snapshot.AckWord}");
+                    bool hasAck;
+                    lock (_pendingLock) hasAck = _acknowledged.ContainsKey(sub.Name);
+                    if (snapshot.ResetRequest)
+                    {
+                        await handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken).ConfigureAwait(false);
+                        await handshake.WriteResultAsync(0, cancellationToken).ConfigureAwait(false);
+                        ForgetAcknowledgement(sub.Name);
+                    }
+                    else if (!snapshot.StartRequest)
+                    {
+                        if (hasAck)
+                        {
+                            await handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken).ConfigureAwait(false);
+                            await handshake.WriteResultAsync(0, cancellationToken).ConfigureAwait(false);
+                            ForgetAcknowledgement(sub.Name);
+                        }
+                    }
+                    else if (!hasAck && !snapshot.IsBusy && !snapshot.IsResultReady
+                             && string.Equals(Machine?.CurrentState, ResistanceTestStates.Wait, StringComparison.Ordinal))
+                    {
+                        string barcode = await handshake.ReadBarcodeAsync(StationSettings.BarcodeLength, cancellationToken).ConfigureAwait(false);
+                        if (barcode.Length == 0) barcode = TakePendingBarcode() ?? string.Empty;
+                        if (barcode.Length == 0 && StationSettings.TimestampFallbackWhenBarcodeEmpty)
+                            barcode = _clock().ToString("yyyyMMddHHmmssfff");
+                        await handshake.WriteAckAsync(ResistanceTestAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
+                        lock (_pendingLock)
+                        {
+                            _acknowledged[sub.Name] = new(barcode.Length == 0 ? PlcAcknowledgementStage.ResultOwed : PlcAcknowledgementStage.Testing);
+                            _barcodes[sub.Name] = barcode;
+                            if (barcode.Length > 0 && !_pendingRuns.Contains(sub.Name)) _pendingRuns.Add(sub.Name);
+                        }
+                        anyQueued |= barcode.Length > 0;
+                        if (barcode.Length == 0)
+                        {
+                            await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false);
+                            ReportError("PLC 条码为空且无手动兜底，已回写 NG");
+                        }
+                    }
+                    lock (_pendingLock) _pollBackoff.Remove(sub.Name);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    lock (_pendingLock)
+                    {
+                        if (!_acknowledged.ContainsKey(sub.Name)) _pollBackoff[sub.Name] = _clock() + PollBackoff;
+                    }
+                    ReportPollErrorOnce($"子站 {sub.Name} 握手失败：{ex.Message}");
+                }
+            }
+            if (anyQueued) await FireEventAsync(ResistanceTestEvents.Start, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _pollGate.Release(); }
+    }
+
+    private async Task ReconcileAcknowledgementsAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
+    {
+        string[] names;
+        lock (_pendingLock) names = [.. _acknowledged.Keys];
+        foreach (string name in names)
+        {
+            ResistanceTestSubStation? sub = StationSettings.SubStations.FirstOrDefault(s => s.Enabled && s.Name == name);
+            if (sub is null) continue;
+            if (_pollBackoff.TryGetValue(name, out DateTimeOffset retryAt) && _clock() < retryAt) continue;
+            try { await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false); lock (_pendingLock) _pollBackoff.Remove(name); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lock (_pendingLock) _pollBackoff[name] = _clock() + PollBackoff;
+                ReportPollErrorOnce($"子站 {name} 握手恢复失败：{ex.Message}");
+            }
+        }
+    }
+
+    private async Task ReconcileSideAsync(IPlcWordAccess plc, ResistanceTestSubStation sub,
+        CancellationToken cancellationToken, bool abort = false)
+    {
+        ResistanceTestPlcHandshake handshake = new(plc, sub.AddressStart);
+        ResistanceTestPlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站 {sub.Name} 应答字非法：{snapshot.AckWord}");
+        PlcAcknowledgementStage stage;
+        lock (_pendingLock)
+        {
+            if (!_acknowledged.TryGetValue(sub.Name, out PlcAcknowledgement? ack)) return;
+            stage = ack.Stage;
+        }
+        if (snapshot.ResetRequest || (!snapshot.StartRequest && snapshot.AckWord == ResistanceTestAddressTable.AckTesting)
+            || (stage == PlcAcknowledgementStage.AwaitingReset && !snapshot.StartRequest))
+        {
+            await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+            ForgetAcknowledgement(sub.Name);
+            return;
+        }
+        if ((stage is PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing)) && snapshot.StartRequest)
+        {
+            await BoundedAsync(() => handshake.WriteResultAsync(ResistanceTestAddressTable.ResultNg, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckResultReady, cancellationToken), cancellationToken).ConfigureAwait(false);
+            lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.AwaitingReset);
+            return;
+        }
+        if (stage == PlcAcknowledgementStage.ResultWritten && snapshot.StartRequest)
+        {
+            await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckResultReady, cancellationToken), cancellationToken).ConfigureAwait(false);
+            lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.AwaitingReset);
+            return;
+        }
+        if (stage == PlcAcknowledgementStage.Testing && !snapshot.StartRequest)
+        {
+            await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+            ForgetAcknowledgement(sub.Name);
+        }
+    }
+
+    internal Task ReconcilePlcAcknowledgementsAsync()
+    {
+        IPlcWordAccess? plc = ResolveWordAccess();
+        if (plc is null) return Task.CompletedTask;
+        string[] names;
+        lock (_pendingLock) names = [.. _acknowledged.Keys];
+        return Task.WhenAll(names.Select(async name =>
+        {
+            ResistanceTestSubStation? sub = StationSettings.SubStations.FirstOrDefault(s => s.Enabled && s.Name == name);
+            if (sub is null) return;
+            try { await ReconcileSideAsync(plc, sub, CancellationToken.None, abort: true).ConfigureAwait(false); }
+            catch (Exception ex) { ReportPollErrorOnce($"子站 {name} 清理失败：{ex.Message}"); }
+        }));
+    }
+
+    private static async Task BoundedAsync(Func<Task> operation, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(CleanupIoTimeout);
+        await operation().WaitAsync(cts.Token).ConfigureAwait(false);
+    }
+    private static async Task<T> BoundedAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(CleanupIoTimeout);
+        return await operation().WaitAsync(cts.Token).ConfigureAwait(false);
+    }
+
+    private void ForgetAcknowledgement(string name)
+    {
+        lock (_pendingLock)
+        {
+            _acknowledged.Remove(name); _barcodes.Remove(name); _pendingRuns.Remove(name); _pollBackoff.Remove(name);
+        }
+    }
+    internal bool HasPlcAcknowledgement(string name) { lock (_pendingLock) return _acknowledged.ContainsKey(name); }
+    internal void MarkPlcResultWritten(string name)
+    {
+        lock (_pendingLock) { if (_acknowledged.ContainsKey(name)) _acknowledged[name] = new(PlcAcknowledgementStage.ResultWritten); }
+    }
+    internal void MarkResultWritten(string name)
+    {
+        lock (_pendingLock) { if (_acknowledged.ContainsKey(name)) _acknowledged[name] = new(PlcAcknowledgementStage.AwaitingReset); _pendingRuns.Remove(name); }
+    }
+    internal IReadOnlyList<string> TakePendingRuns() { lock (_pendingLock) { IReadOnlyList<string> runs = [.. _pendingRuns]; _pendingRuns.Clear(); return runs; } }
+    internal string GetBarcode(string name) { lock (_pendingLock) return _barcodes.GetValueOrDefault(name, string.Empty); }
+    internal void ClearPendingRuns() { lock (_pendingLock) { _pendingRuns.Clear(); _barcodes.Clear(); } }
+    private enum PlcAcknowledgementStage { Testing, ResultOwed, ResultWritten, AwaitingReset }
+    private sealed record PlcAcknowledgement(PlcAcknowledgementStage Stage);
+
+    public void SetPendingBarcode(string barcode) => Volatile.Write(ref _pendingBarcode, barcode);
+    internal string? PendingBarcode => Volatile.Read(ref _pendingBarcode);
+    private string? TakePendingBarcode() => Interlocked.Exchange(ref _pendingBarcode, null);
+    private void ReportPollErrorOnce(string message)
+    {
+        if (_lastPollError == message) return;
+        _lastPollError = message;
+        AppLogger.Warn($"[{StationName}] {message}", Definition.ModuleId, category: LogCategory.Device);
+    }
+
+    public string ModuleId => Definition.ModuleId;
+    public object? ModuleProfileSection => Profile?.ModuleSection;
+    public IStateMachine StateMachine => Machine!;
+    public bool IsIdle => string.Equals(Machine?.CurrentState, ResistanceTestStates.Wait, StringComparison.Ordinal);
+    public bool IsTesting => string.Equals(Machine?.CurrentState, ResistanceTestStates.Testing, StringComparison.Ordinal);
+    public string StationCode => SerialNumber ?? string.Empty;
+    public IReadOnlyList<LiveCurveSnapshot> GetLiveCurves() => [];
+    public RuntimePhase GetPhase(string stateName) => stateName == ResistanceTestStates.Testing ? RuntimePhase.RunForward : RuntimePhase.Idle;
+    public string CurrentStateDisplayName => IsTesting
+        ? LanguageManager.Instance.TryGet("RT_StateTesting") ?? "测试中"
+        : LanguageManager.Instance.TryGet("RT_StateWait") ?? "待机";
+
+    public Task StartFromIdleAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_pendingLock)
+        {
+            if (_pendingRuns.Count > 0) return FireEventAsync(ResistanceTestEvents.Start, cancellationToken);
+        }
+        throw new InvalidOperationException("仅支持 PLC 启动；手动条码只用于 PLC 请求的兜底");
+    }
+    public Task SubmitSerialNumberAsync(string barcode, CancellationToken cancellationToken = default)
+    { SetPendingBarcode(barcode); return Task.CompletedTask; }
+    public Task ClearSerialNumberAndResetAsync(CancellationToken cancellationToken = default)
+    { TakePendingBarcode(); ClearPendingRuns(); SerialNumber = null; return FireEventAsync(ResistanceTestEvents.Reset); }
+    public Task OnStationStartedAsync(CancellationToken cancellationToken)
+    {
+        AppLogger.Info($"[{StationName}] PLC={ResolvePlc()?.Name ?? "-"} 仪器={ResolveInstrument()?.Name ?? "-"}",
+            Definition.ModuleId, category: LogCategory.Device);
+        return Task.CompletedTask;
+    }
+    public IPlcClient? PlcClient => ResolvePlc();
+    public Task PushRunParametersAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public void RebindCollector(StationCollectorBinding binding) { }
+    public void RebindPlc(IPlcClient plc, int stationNumber) { }
+    public bool IsScanAwaitingState(string stateName) => false;
+    public Task SignalPreemptiveScanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task ClearPreemptiveScanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public void AttachPreemptiveClaimSource(IPreemptiveClaimSource? source) { }
+    public Task NotifyScanCheckTimeoutAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+public sealed class ResistanceTestSubStationCompletedEventArgs(
+    ResistanceTestRunResult result, GraphExecutionResult graph, string subStationName,
+    string serialNumber, DateTime startedAt, DateTime finishedAt) : EventArgs
+{
+    public ResistanceTestRunResult Result { get; } = result;
+    public GraphExecutionResult Graph { get; } = graph;
+    public string SubStationName { get; } = subStationName;
+    public string SerialNumber { get; } = serialNumber;
+    public DateTime StartedAt { get; } = startedAt;
+    public DateTime FinishedAt { get; } = finishedAt;
+}

@@ -1,0 +1,261 @@
+// ============================================================================
+//  文件：TorqueTestProfileSectionEditorViewModel.cs
+//  说明：扭力测试模块档案段编辑器 ViewModel（迁移自宿主 ArchiveSettingViewModel 的
+//        「测试参数」转发属性区）。承载一个 TorqueTestProfileSection 实例，属性直接
+//        读写该实例；变更时经宿主注入的 changed 回调标脏。宿主仅经 IProfileSectionEditor
+//        契约载入/取回段实例，不认识扭力私有字段（依赖倒置）。
+// ============================================================================
+
+using System.Runtime.CompilerServices;
+using AppFramework.Core.Share.ViewModels;
+using AppFramework.Module.TorqueTest.Models;
+using AppFramework.Service.Profile.Models;
+using ReactiveUI;
+
+namespace AppFramework.Module.TorqueTest.UI.ViewModels
+{
+    /// <summary>
+    /// 扭力档案段编辑器：把 <see cref="TorqueTestProfileSection"/> 各字段以可绑定属性暴露给
+    /// <c>TorqueTestProfileSectionEditorView</c>，编辑直接落到载入的段实例。
+    /// </summary>
+    public sealed class TorqueTestProfileSectionEditorViewModel : ViewModelBase, IProfileSectionEditor
+    {
+        private TorqueTestProfileSection _section = new();
+        private Action _changed = () => { };
+
+        /// <inheritdoc />
+        public IModuleProfileSection? Section => _section;
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// 宿主每次进入编辑区都新建本实例后调用一次 <see cref="Load"/>（换段发生在绑定建立前，
+        /// 无需逐项通知刷新）；传入段类型不符（异常档案）时回退默认段。
+        /// </remarks>
+        public void Load(IModuleProfileSection? section, Action changed)
+        {
+            _changed = changed ?? (() => { });
+            _section = section as TorqueTestProfileSection ?? new TorqueTestProfileSection();
+        }
+
+        /// <summary>字段写入：值变化才落段实例、通知视图并回调宿主标脏</summary>
+        private void Set<T>(T value, T current, Action<T> assign, [CallerMemberName] string? name = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(current, value))
+            {
+                return;
+            }
+
+            assign(value);
+            this.RaisePropertyChanged(name);
+            _changed();
+        }
+
+        #region 速度
+
+        public double SpeedPos
+        {
+            get => _section.SpeedPos;
+            set => Set(value, _section.SpeedPos, v => _section.SpeedPos = v);
+        }
+
+        public double SpeedNeg
+        {
+            get => _section.SpeedNeg;
+            set => Set(value, _section.SpeedNeg, v => _section.SpeedNeg = v);
+        }
+
+        public double SpaceSpeedPos
+        {
+            get => _section.SpaceSpeedPos;
+            set => Set(value, _section.SpaceSpeedPos, v => _section.SpaceSpeedPos = v);
+        }
+
+        public double SpaceSpeedNeg
+        {
+            get => _section.SpaceSpeedNeg;
+            set => Set(value, _section.SpaceSpeedNeg, v => _section.SpaceSpeedNeg = v);
+        }
+
+        #endregion
+
+        #region 角度与时间
+
+        public double AngleLow
+        {
+            get => _section.AngleLow;
+            set => Set(value, _section.AngleLow, v => _section.AngleLow = v);
+        }
+
+        public double AngleHigh
+        {
+            get => _section.AngleHigh;
+            set => Set(value, _section.AngleHigh, v => _section.AngleHigh = v);
+        }
+
+        public double BackPauseTime
+        {
+            get => _section.BackPauseTime;
+            set => Set(value, _section.BackPauseTime, v => _section.BackPauseTime = v);
+        }
+
+        public double WaitTime
+        {
+            get => _section.WaitTime;
+            set => Set(value, _section.WaitTime, v => _section.WaitTime = v);
+        }
+
+        public int SpaceTimes
+        {
+            get => _section.SpaceTimes;
+            set => Set(value, _section.SpaceTimes, v => _section.SpaceTimes = v);
+        }
+
+        #endregion
+
+        #region 扭矩保护
+
+        public bool TorqueChecked
+        {
+            get => _section.TorqueChecked;
+            set => Set(value, _section.TorqueChecked, v => _section.TorqueChecked = v);
+        }
+
+        public double TorqueLimitLow
+        {
+            get => _section.TorqueLimitLow;
+            set => Set(value, _section.TorqueLimitLow, v => _section.TorqueLimitLow = v);
+        }
+
+        public double TorqueLimitHigh
+        {
+            get => _section.TorqueLimitHigh;
+            set => Set(value, _section.TorqueLimitHigh, v => _section.TorqueLimitHigh = v);
+        }
+
+        public double TorqueLimitPercentHigh
+        {
+            get => _section.TorqueLimitPercentHigh;
+            set => Set(value, _section.TorqueLimitPercentHigh, v => _section.TorqueLimitPercentHigh = v);
+        }
+
+        public double TorqueLimitPercentLow
+        {
+            get => _section.TorqueLimitPercentLow;
+            set => Set(value, _section.TorqueLimitPercentLow, v => _section.TorqueLimitPercentLow = v);
+        }
+
+        #endregion
+
+        #region 变位检测
+
+        public bool PositionChangeEnableGo
+        {
+            get => _section.PositionChangeEnableGo;
+            set => Set(value, _section.PositionChangeEnableGo, v => _section.PositionChangeEnableGo = v);
+        }
+
+        public double PositionChangeTorqueGo
+        {
+            get => _section.PositionChangeTorqueGo;
+            set => Set(value, _section.PositionChangeTorqueGo, v => _section.PositionChangeTorqueGo = v);
+        }
+
+        public double PositionChangePositionGo
+        {
+            get => _section.PositionChangePositionGo;
+            set => Set(value, _section.PositionChangePositionGo, v => _section.PositionChangePositionGo = v);
+        }
+
+        public double PositionChangeXTheoryPositionGo
+        {
+            get => _section.PositionChangeXTheoryPositionGo;
+            set => Set(value, _section.PositionChangeXTheoryPositionGo, v => _section.PositionChangeXTheoryPositionGo = v);
+        }
+
+        public bool PositionChangeXReverseEnableGo
+        {
+            get => _section.PositionChangeXReverseEnableGo;
+            set => Set(value, _section.PositionChangeXReverseEnableGo, v => _section.PositionChangeXReverseEnableGo = v);
+        }
+
+        #endregion
+
+        #region 启测力检测
+
+        public bool StartCheckEnableZero
+        {
+            get => _section.StartCheckEnableZero;
+            set => Set(value, _section.StartCheckEnableZero, v => _section.StartCheckEnableZero = v);
+        }
+
+        public double StartCheckTorqueZero
+        {
+            get => _section.StartCheckTorqueZero;
+            set => Set(value, _section.StartCheckTorqueZero, v => _section.StartCheckTorqueZero = v);
+        }
+
+        public double StartCheckAngleZero
+        {
+            get => _section.StartCheckAngleZero;
+            set => Set(value, _section.StartCheckAngleZero, v => _section.StartCheckAngleZero = v);
+        }
+
+        public bool StartCheckEnableTestStart
+        {
+            get => _section.StartCheckEnableTestStart;
+            set => Set(value, _section.StartCheckEnableTestStart, v => _section.StartCheckEnableTestStart = v);
+        }
+
+        public double StartCheckTorqueTestStart
+        {
+            get => _section.StartCheckTorqueTestStart;
+            set => Set(value, _section.StartCheckTorqueTestStart, v => _section.StartCheckTorqueTestStart = v);
+        }
+
+        #endregion
+
+        #region 电机减速比
+
+        public int ReductionRatioNumerator
+        {
+            get => _section.ReductionRatioNumerator;
+            set => Set(value, _section.ReductionRatioNumerator, v => _section.ReductionRatioNumerator = v);
+        }
+
+        public int ReductionRatioDenominator
+        {
+            get => _section.ReductionRatioDenominator;
+            set => Set(value, _section.ReductionRatioDenominator, v => _section.ReductionRatioDenominator = v);
+        }
+
+        #endregion
+
+        #region 采集设置（自旧档案通用段下移）
+
+        public double DegInterval
+        {
+            get => _section.DegInterval;
+            set => Set(value, _section.DegInterval, v => _section.DegInterval = v);
+        }
+
+        public bool IsIgnoreOrigin
+        {
+            get => _section.IsIgnoreOrigin;
+            set => Set(value, _section.IsIgnoreOrigin, v => _section.IsIgnoreOrigin = v);
+        }
+
+        public bool IsIgnoreMutationAngle
+        {
+            get => _section.IsIgnoreMutationAngle;
+            set => Set(value, _section.IsIgnoreMutationAngle, v => _section.IsIgnoreMutationAngle = v);
+        }
+
+        public double AngleMutationInterval
+        {
+            get => _section.AngleMutationInterval;
+            set => Set(value, _section.AngleMutationInterval, v => _section.AngleMutationInterval = v);
+        }
+
+        #endregion
+    }
+}

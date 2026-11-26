@@ -1,0 +1,52 @@
+<UserControl x:Class="AppFramework.UI.Controls.SixDigitKeyInput"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="72" d:DesignWidth="380"
+             HorizontalAlignment="Center">
+    <!-- 6 位分格密钥输入：纯表现层控件，不含任何业务/网络逻辑。
+         每框仅接受 1 位数字、填满自动跳到下一框、退格回退到上一框、屏蔽粘贴、聚焦即全选。
+         对外聚合为只读语义的 Key 依赖属性，并在凑满 6 位时触发 Completed 事件。 -->
+    <UserControl.Resources>
+        <Style x:Key="DigitBoxStyle" TargetType="TextBox">
+            <Setter Property="Width" Value="52"/>
+            <Setter Property="Height" Value="64"/>
+            <Setter Property="Margin" Value="5 0"/>
+            <Setter Property="MaxLength" Value="1"/>
+            <Setter Property="FontSize" Value="32"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                CornerRadius="10"
+                                Background="{DynamicResource RegionBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel x:Name="BoxHost" Orientation="Horizontal" HorizontalAlignment="Center">
+        <TextBox x:Name="Box0" Style="{StaticResource DigitBoxStyle}"/>
+        <TextBox x:Name="Box1" Style="{StaticResource DigitBoxStyle}"/>
+        <TextBox x:Name="Box2" Style="{StaticResource DigitBoxStyle}"/>
+        <TextBox x:Name="Box3" Style="{StaticResource DigitBoxStyle}"/>
+        <TextBox x:Name="Box4" Style="{StaticResource DigitBoxStyle}"/>
+        <TextBox x:Name="Box5" Style="{StaticResource DigitBoxStyle}"/>
+    </StackPanel>
+</UserControl>

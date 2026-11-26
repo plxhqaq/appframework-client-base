@@ -1,0 +1,9 @@
+<UserControl x:Class="AppFramework.UI.Controls.ScottPlotChartControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scottPlot="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+             Focusable="False">
+    <Grid>
+        <scottPlot:WpfPlot x:Name="PlotView" ClipToBounds="True" />
+    </Grid>
+</UserControl>

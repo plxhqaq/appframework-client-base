@@ -1,0 +1,90 @@
+<UserControl x:Class="AppFramework.UI.Controls.Transfer" 
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" 
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" 
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.UI.Controls" 
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             mc:Ignorable="d" d:DesignHeight="450" d:DesignWidth="800">
+    <UserControl.Resources>
+        <!-- 注册字体资源 -->
+        <FontFamily x:Key="CustomIconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
+        
+        <!-- 字符串转可见性转换器 -->
+        <local:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+    </UserControl.Resources>
+
+    <Grid Margin="5">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="auto" MinWidth="150" />
+            <ColumnDefinition Width="auto" />
+            <ColumnDefinition Width="auto" MinWidth="150" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- 左侧可用列表 -->
+        <TextBlock Grid.Column="0" Grid.Row="0" Text="{Binding Path=LeftTitle, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" 
+                   Visibility="{Binding Path=LeftTitle, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}, Converter={StaticResource StringToVisibilityConverter}}" 
+                   FontSize="{Binding Path=TitleFontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" 
+                   TextWrapping="Wrap" Width="{Binding ActualWidth, ElementName=LeftListBox}" 
+                   Margin="0 0 0 5" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"/>
+        <ListBox Grid.Column="0" Grid.Row="1" x:Name="LeftListBox" SelectionMode="Multiple" VerticalAlignment="Stretch" Height="auto" Style="{StaticResource AppListBoxSmallStyle}"
+                 ItemsSource="{Binding Path=LeftItems, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}"
+                 FontSize="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" 
+                 HorizontalContentAlignment="Stretch" Width="Auto" MinWidth="150">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle.Small}">
+                    <Setter Property="FontSize" Value="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+
+
+        <!-- 中间控制按钮 -->
+        <StackPanel Grid.Column="1" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="5">
+            <Button x:Name="ToRightButton" FontSize="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" Width="{Binding Path=Width,RelativeSource={RelativeSource AncestorType={x:Type StackPanel}}}" HorizontalAlignment="Stretch" Height="auto" Margin="5" Padding="20 12" Click="ToRightButton_Click">
+                <TextBlock FontFamily="{StaticResource CustomIconFont}" Text="&#xe61d;"/>
+            </Button>
+            <Button x:Name="ToAllRightButton" FontSize="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" Width="{Binding Path=Width,RelativeSource={RelativeSource AncestorType={x:Type StackPanel}}}" HorizontalAlignment="Stretch" Height="auto" Margin="5" Padding="20 12" Click="ToAllRightButton_Click">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="{StaticResource CustomIconFont}" Text="&#xe639;"/>
+                </StackPanel>
+            </Button>
+            <Button x:Name="ToAllLeftButton" FontSize="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" Width="{Binding Path=Width,RelativeSource={RelativeSource AncestorType={x:Type StackPanel}}}" HorizontalAlignment="Stretch" Height="auto" Margin="5" Padding="20 12" Click="ToAllLeftButton_Click">
+                <StackPanel Margin="-3 0 0 0" Orientation="Horizontal">
+                    <TextBlock FontFamily="{StaticResource CustomIconFont}" Text="&#xe639;">
+                        <TextBlock.LayoutTransform>
+                            <RotateTransform Angle="180"/>
+                        </TextBlock.LayoutTransform>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+            <Button x:Name="ToLeftButton" FontSize="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" Width="{Binding Path=Width,RelativeSource={RelativeSource AncestorType={x:Type StackPanel}}}" HorizontalAlignment="Stretch" Height="auto" Margin="5" Padding="20 12" Click="ToLeftButton_Click">
+                <TextBlock Margin="-3 0 0 0" FontFamily="{StaticResource CustomIconFont}" Text="&#xe61d;">
+                    <TextBlock.LayoutTransform>
+                        <RotateTransform Angle="180"/>
+                    </TextBlock.LayoutTransform>
+                </TextBlock>
+            </Button>
+        </StackPanel>
+        
+        <!-- 右侧已选列表 -->
+        <TextBlock Grid.Column="2" Grid.Row="0" Text="{Binding Path=RightTitle, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" 
+                   Visibility="{Binding Path=RightTitle, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}, Converter={StaticResource StringToVisibilityConverter}}" 
+                   FontSize="{Binding Path=TitleFontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}" 
+                   TextWrapping="Wrap" Width="{Binding ActualWidth, ElementName=RightListBox}" 
+                   Margin="0 0 0 5" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"/>
+        <ListBox Grid.Column="2" Grid.Row="1" x:Name="RightListBox" SelectionMode="Multiple" Style="{StaticResource AppListBoxSmallStyle}"
+                 ItemsSource="{Binding Path=SelectedItems, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}"
+                 HorizontalContentAlignment="Stretch" Width="Auto" MinWidth="150">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle.Small}">
+                    <Setter Property="FontSize" Value="{Binding Path=FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:Transfer}}}"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+    </Grid>
+</UserControl>

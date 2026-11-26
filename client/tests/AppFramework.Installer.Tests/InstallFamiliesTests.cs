@@ -1,0 +1,133 @@
+using AppFramework.Installer.Model;
+using AppFramework.Installer.Models;
+
+namespace AppFramework.Installer.Tests;
+
+/// <summary>
+/// ST-18：安装器「测试家族」清单护栏。事实源与生产同路径（InstallManifest.Load()：
+/// exe 旁 sidecar 优先，回退 bootstrapper 内嵌 components.manifest.json）。
+/// 锁的是决策冻结项（家族 Id 集合、默认家族、full=空集合全加载、hipot 无额外驱动、
+/// 推荐组件必须存在于组件目录）；不锁驱动推荐清单的具体增减。
+/// </summary>
+public class InstallFamiliesTests
+{
+    private static readonly InstallManifest Manifest = InstallManifest.Load();
+
+    [Fact]
+    public void Families_ContainTorqueHipotFull()
+    {
+        string[] ids = Manifest.Families.Select(f => f.Id).ToArray();
+        Assert.Contains("torque", ids);
+        Assert.Contains("hipot", ids);
+        Assert.Contains("full", ids);
+    }
+
+    [Fact]
+    public void Families_ContainResistanceHipotFull()
+    {
+        string[] ids = Manifest.Families.Select(f => f.Id).ToArray();
+        Assert.Contains("resistance", ids);
+        Assert.Contains("hipot", ids);
+        Assert.Contains("full", ids);
+    }
+
+    [Fact]
+    public void Families_ContainResistance_WithNoDriverComponents()
+    {
+        FamilyDef resistance = Manifest.Families.Single(f => f.Id == "resistance");
+        Assert.Equal("电容电阻测试", resistance.ProductName);
+        Assert.Equal(new[]
+        {
+            "InternalResistance", "InsulationResistance", "Capacitance", "EcgResistance"
+        }, resistance.ModuleIds);
+        Assert.Equal(new[]
+        {
+            "KeyenceMc", "TH2518A30", "Keithley2602", "LcrSerial", "ScanUsb", "ScanSerial",
+            "ScanEthernetClient", "ScanEthernetServer"
+        }, resistance.HardwareIds);
+        Assert.DoesNotContain(resistance.RecommendedComponents,
+            c => c.StartsWith("drv_", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Families_HaveExactlyOneDefault_AndItIsFull()
+    {
+        FamilyDef only = Assert.Single(Manifest.Families, f => f.IsDefault);
+        Assert.Equal("full", only.Id);
+    }
+
+    [Fact]
+    public void Families_HipotFamily_HasNoDriverComponents()
+    {
+        // 「绝缘耐压无需额外驱动」：推荐组件不得含任何 drv_ 前缀（决策冻结）
+        FamilyDef hipot = Manifest.Families.Single(f => f.Id == "hipot");
+        Assert.DoesNotContain(hipot.RecommendedComponents,
+            c => c.StartsWith("drv_", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Families_TorqueFamily_RecommendsExpectedDrivers()
+    {
+        FamilyDef torque = Manifest.Families.Single(f => f.Id == "torque");
+        Assert.Contains("drv_c2a4", torque.RecommendedComponents);
+        Assert.Contains("drv_usb485", torque.RecommendedComponents);
+        Assert.Contains("drv_scanner", torque.RecommendedComponents);
+    }
+
+    [Fact]
+    public void Families_FullFamily_UsesEmptyCollections_LoadAll()
+    {
+        // 空集合 = 客户端不裁剪（全加载）——前向兼容未来新增模块/硬件自动纳入
+        FamilyDef full = Manifest.Families.Single(f => f.Id == "full");
+        Assert.Empty(full.ModuleIds);
+        Assert.Empty(full.HardwareIds);
+    }
+
+    [Fact]
+    public void Families_RecommendedComponents_AllExistInComponentCatalog()
+    {
+        HashSet<string> known = Manifest.Components.Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (FamilyDef family in Manifest.Families)
+        {
+            foreach (string id in family.RecommendedComponents)
+            {
+                Assert.True(known.Contains(id), $"家族 {family.Id} 推荐了组件目录中不存在的 Id：{id}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Families_ToSelection_MapsAllFields()
+    {
+        FamilyDef hipot = Manifest.Families.Single(f => f.Id == "hipot");
+        BranchSelection selection = hipot.ToSelection();
+        Assert.Equal(hipot.Id, selection.Branch);
+        Assert.Equal(hipot.Label, selection.DisplayName);
+        Assert.Equal(hipot.ModuleIds, selection.ModuleIds);
+        Assert.Equal(hipot.HardwareIds, selection.HardwareIds);
+    }
+
+    [Fact]
+    public void Steps_GrantDataAcl_RunsAfterCopyApp_WithDataTarget()
+    {
+        // B3：{app}\Data 授权必须在文件拷完后执行（Data 根已存在），且目标固定为 Data 根
+        int copyIndex = Manifest.Steps.ToList().FindIndex(s => s.Type == "CopyFiles" && s.Target == "{app}");
+        int aclIndex = Manifest.Steps.ToList().FindIndex(s => s.Type == "GrantDirectoryWrite");
+
+        Assert.True(copyIndex >= 0, "清单缺少 copy_app（CopyFiles → {app}）步骤");
+        Assert.True(aclIndex > copyIndex, "GrantDirectoryWrite 必须排在 copy_app 之后（先拷文件再授权）");
+
+        StepDef acl = Manifest.Steps[aclIndex];
+        Assert.Equal("app", acl.Component);
+        Assert.NotNull(acl.Targets);
+        Assert.Contains("{app}\\Data", acl.Targets!);
+    }
+
+    [Fact]
+    public void Steps_ContainSingleWriteVersionBranchStep()
+    {
+        StepDef step = Assert.Single(Manifest.Steps, s => s.Type == "WriteVersionBranchJson");
+        Assert.Equal("app", step.Component);
+        Assert.Equal("{app}\\VersionBranch.json", step.Target);
+    }
+}

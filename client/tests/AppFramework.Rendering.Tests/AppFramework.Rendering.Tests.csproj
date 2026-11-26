@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    渲染工程测试（批量导出的图像产物护栏）。
+
+    为什么单独建一个工程：图像产物要求「老结构 = 老程序同款（ZedGraph + WinForms 整机面板）」，
+    这类断言必须能真正拉起 WinForms/WPF 离屏渲染，宿主 Clients.Tests（net10.0-windows 且无 UI 栈）
+    做不到；同时模块的 ChartSpec / 面板模板 JSON / 描述符三接口接线也在这里验证——
+    它们是「模块只给声明式数据」这条边界的唯一护栏。
+
+    TFM 取 net10.0-windows10.0.19041.0：模块 .UI 工程用的是该 TFM，低版本无法引用。
+    Nullable / ImplicitUsings / LangVersion 由仓库根 Directory.Build.props 提供；
+    包版本由 Directory.Packages.props 集中管理。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>AppFramework.Rendering.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Rendering.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- 离屏渲染要真实控件：与渲染工程保持同一套 UI 栈 -->
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：渲染工程（ZedGraph 图表 + 面板合成 + 图像流水线） -->
+    <ProjectReference Include="..\..\AppFramework.Rendering\AppFramework.Rendering.csproj" />
+    <!-- 被测：两个模块的图表规格 / 面板模板 / 描述符三接口接线 -->
+    <ProjectReference Include="..\..\AppFramework.Module.TorqueTest\AppFramework.Module.TorqueTest.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Module.TorqueTest.UI\AppFramework.Module.TorqueTest.UI.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Module.VirtualPosition\AppFramework.Module.VirtualPosition.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Module.VirtualPosition.UI\AppFramework.Module.VirtualPosition.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

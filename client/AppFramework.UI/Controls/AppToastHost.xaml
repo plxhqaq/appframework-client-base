@@ -1,0 +1,143 @@
+<UserControl x:Class="AppFramework.UI.Controls.AppToastHost"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:notif="clr-namespace:AppFramework.UI.Notifications"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d"
+             d:DesignHeight="200" d:DesignWidth="560"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             Background="Transparent"
+             Loaded="OnHostLoaded" Unloaded="OnHostUnloaded">
+
+    <!-- ==================================================================================
+         顶部轻提示宿主（样式参考 Ant Design 的 Message）：顶部居中、自上而下堆叠、自动消失。
+
+         本控件只显示不决策：集合、超时、条数上限都在 ToastCenter 里，
+         因此"提示该留多久"不会因为换宿主而变；宿主换了（切页、重载）也不丢历史逻辑。
+
+         命中测试：整块参与命中（不再写 IsHitTestVisible=False）。上一版在宿主根上关了命中、
+         只在卡片上补 True，结果是“关闭叉完全点不到”：WPF 的 IsHitTestVisible 沿树向下失效
+         ——父元素为 false 时，子元素的本地值设成 true 也不生效（官方文档明说 effective value 仍为 false）。
+         而本宿主是内容尺寸（顶部居中一条，宽不超卡片 MaxWidth），不是全屏遮罩层，
+         不需要屏蔽命中；代价仅为“提示在屏的几秒内、卡片那一条区域不可点”，与 Ant Design Message 一致。
+         
+         字号：宿主根绑 FontSizeManager.BodyFontSize（本程序正文基线 20），卡片内文字与关闭图标继承它，
+         因此“提示偏小”与“字号跟随设置”是同一个改动；不写死 FontSize（改动前本控件没写 FontSize，
+         实际落在 WPF 默认 12 上，比正文小一档）。
+
+         显隐一律走 Opacity + RenderTransform，不用 Visibility：
+         Visibility 一变元素直接从布局里消失，退场动画就没有载体可播。
+
+         悬停不暂停计时：卡片 MouseEnter/MouseLeave 只把事件交给 ToastCenter.SetHover，
+         "到期时鼠标还在→挂起到移开再收"的判定全在 ToastCenter（本控件不掺时间决策）。
+         ================================================================================== -->
+    <UserControl.Resources>
+        <!-- 卡片皮肤：继承弹层基座（ElevatedBrush 底色 + 圆角 + 主题阴影），
+             阴影口径与侧栏弹出菜单完全一致，不新造阴影令牌；基座自带 RenderTransform 供动画使用 -->
+        <Style x:Key="ToastCardStyle" TargetType="Border" BasedOn="{StaticResource SideBarPopupBorderStyle}">
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="Padding" Value="16,10" />
+        </Style>
+
+        <!-- 左侧状态色条：级别 → 颜色用模板触发器表达，不额外造转换器。
+             Info 用主色、Success/Warning/Error 用既成语义色令牌（均在 AntBrushes.xaml 已定义）。 -->
+        <Style x:Key="ToastAccentStyle" TargetType="Border">
+            <Setter Property="Width" Value="4"/>
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="Success">
+                    <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                    <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Error">
+                    <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <ItemsControl ItemsSource="{Binding Items, Source={x:Static notif:ToastCenter.Instance}}"
+                  VerticalAlignment="Top" HorizontalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Vertical"/>
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border x:Name="CardBorder" Style="{StaticResource ToastCardStyle}" MaxWidth="720"
+                        MouseEnter="OnCardMouseEnter" MouseLeave="OnCardMouseLeave">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource ToastAccentStyle}" Margin="0,0,8,0"/>
+
+                        <!-- 消息文本：允许换行，超宽自动撑到 MaxWidth 后折行 -->
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Text="{Binding Message}" TextOptions.TextFormattingMode="Display"/>
+
+                        <!-- 关闭：复用统一码位 eca0（关闭/取消），纯图标不占文字槽。
+                             图标不再写 FontSize=12（那是“点不到”之外“太小”的第二处来源），跟宿主正文号；
+                             MinWidth/MinHeight 28 是为了可点区域不随图标尺寸走窄（Padding 只撑内容） -->
+                        <Button Grid.Column="2" Style="{StaticResource AntGhostButtonStyle}"
+                                Background="Transparent" BorderThickness="0" Padding="6,0"
+                                MinWidth="28" MinHeight="28" Margin="12,0,0,0"
+                                VerticalAlignment="Center" Focusable="False" Cursor="Hand"
+                                Click="OnCloseClick">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xeca0;"
+                                       Opacity="0.75" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        </Button>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <!-- 入场：淡入 + 自上向下滑入 12px。动画用 From/To，元素本身 Opacity 保持 1 ⇒
+                         即使系统关掉动画或模板被复用，卡片仍然可见（不会退化成"隐形提示"）。
+                         FillBehavior 必须为 Stop：默认 Hold 会把 Opacity/Y 锁在动画输出上，
+                         退场 Storyboard 与它竞争时观感会被吃掉（表现为"消失没有动画"）；
+                         Stop 下动画结束即回落到基值（Opacity=1、Y=0），视觉结果完全一致。 -->
+                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Opacity"
+                                                 From="0" To="1" Duration="{x:Static stylemanager:MotionManager.LocalDuration}" FillBehavior="Stop"
+                                                 EasingFunction="{StaticResource EaseOutCubic}"/>
+                                <DoubleAnimation Storyboard.TargetName="CardBorder"
+                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                 From="-12" To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}" FillBehavior="Stop"
+                                                 EasingFunction="{StaticResource EaseOutCubic}"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                    <!-- 退场：ToastCenter 置 IsClosing 后播淡出上滑，动画时长（slow 档 0.25s）与
+                         ToastCenter.ExitDuration 同源（后者直读 MotionManager.SlowTimeSpan），它到点后把条目从集合移除；
+                         上滑位移取 -16（比入场大），让"收走"这个动作可感知 -->
+                    <DataTrigger Binding="{Binding IsClosing}" Value="True">
+                        <DataTrigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Opacity"
+                                                     To="0" Duration="{x:Static stylemanager:MotionManager.SlowDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    <DoubleAnimation Storyboard.TargetName="CardBorder"
+                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                     To="-16" Duration="{x:Static stylemanager:MotionManager.SlowDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </DataTrigger.EnterActions>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

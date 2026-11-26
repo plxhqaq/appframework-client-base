@@ -1,0 +1,18 @@
+using AppFramework.Data.Processing.Models;
+
+namespace AppFramework.Service.Persistence
+{
+    /// <summary>
+    /// 模块持久化信息（由上层从 IModulePersistenceContribution 转换而来）。
+    /// 避免 Service 直接引用 Module 接口导致循环依赖。
+    /// </summary>
+    /// <param name="ContentKinds">模块声明的需要持久化的内容类别</param>
+    /// <param name="FileContentProviders">
+    /// 模块自定义文件内容提供者。
+    /// 每项：(Kind, GenerateContent) —— GenerateContent 接受运行时上下文，返回 (RelativePath, Content) 列表。
+    /// </param>
+    public sealed record ModulePersistenceInfo(
+        PersistenceContentKind ContentKinds,
+        IReadOnlyList<(PersistenceContentKind Kind, Func<ModuleContentGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>> GenerateContent)> FileContentProviders
+    );
+}

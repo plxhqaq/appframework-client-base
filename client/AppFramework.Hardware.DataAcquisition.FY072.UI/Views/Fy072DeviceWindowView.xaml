@@ -1,0 +1,456 @@
+<UserControl x:Class="AppFramework.Hardware.DataAcquisition.FY072.UI.Views.Fy072DeviceWindowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.DataAcquisition.FY072.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="1120"
+             d:DataContext="{d:DesignInstance Type=vm:Fy072DeviceWindowViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+        <!-- 分区标题 -->
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <!-- 行内标签 -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+        <!-- 收发日志：Consolas 文本模板 -->
+        <DataTemplate x:Key="LogLineTemplate">
+            <TextBlock Text="{Binding}" FontFamily="Consolas" TextWrapping="Wrap"
+                       FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="6" MinWidth="1040" MinHeight="620">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="520"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*" MinWidth="460"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== 左：网口（UDP） ===================== -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 实时读数条 -->
+            <Border Grid.Row="0" Padding="12,8" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+                <UniformGrid Rows="1">
+                    <StackPanel>
+                        <TextBlock Text="{Binding [DWF_Fy072_Force], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.6"
+                                   FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <TextBlock Text="{Binding WeightText}" FontSize="20" FontWeight="SemiBold" FontFamily="Consolas"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding [DWF_Fy072_Displacement], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.6"
+                                   FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <TextBlock Text="{Binding EncoderText}" FontSize="20" FontWeight="SemiBold" FontFamily="Consolas"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding [DWF_Collector_SampleRate], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.6"
+                                   FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <TextBlock Text="{Binding SampleRateText}" FontSize="20" FontWeight="SemiBold" FontFamily="Consolas"/>
+                    </StackPanel>
+                </UniformGrid>
+            </Border>
+
+            <!-- 网口状态 + 提示 -->
+            <Border Grid.Row="1" Margin="0,8,0,0" Padding="10,6" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding [DWF_Fy072_UdpState], Source={x:Static lang:LanguageManager.Instance}}"
+                               Style="{StaticResource FieldLabel}" FontWeight="SemiBold"/>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding UdpStateText}" VerticalAlignment="Center" FontFamily="Consolas"/>
+                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" Text="{Binding StatusMessage}" Opacity="0.7"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
+                </DockPanel>
+            </Border>
+
+            <!-- 波形图 -->
+            <Border Grid.Row="2" Margin="0,8" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6">
+                <controls:ScottPlotChartControl x:Name="Chart" EnableCrosshair="True" RenderIntervalMs="50"
+                                                AutoFollowZoom="True"
+                                                ChartTitle="{Binding [DWF_Fy072_CurveTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </Border>
+
+            <!-- 控制命令 + 报警值（成列对齐，修原 WrapPanel 基线不齐） -->
+            <Border Grid.Row="3" Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Margin="0,0,8,0" MinWidth="88" Content="{Binding [DWF_Fy072_WeightZero], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding WeightZeroCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                        <Button Margin="0,0,8,0" MinWidth="88" Content="{Binding [DWF_Fy072_EncoderZero], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding EncoderZeroCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                        <Button MinWidth="88" Content="{Binding [DWF_Fy072_ClearCurve], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding ClearCurveCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- 写报警值：置于左侧 -->
+                        <Button Grid.Column="0" VerticalAlignment="Bottom" MinWidth="72" Margin="0,0,12,0"
+                                Content="{Binding [DWF_Fy072_WriteLimits], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding WriteLimitsCommand}" Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                        <!-- 上限：标签在输入框左上方（与参数读写一致） -->
+                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding [DWF_Fy072_UpperLimit], Source={x:Static lang:LanguageManager.Instance}}" Margin="2,0,0,3" Opacity="0.75"
+                                       FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            <hc:NumericUpDown Width="110" Height="30" HorizontalAlignment="Left" Margin="0"
+                                              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                              Minimum="-2147483648" Maximum="2147483647" DecimalPlaces="0" Increment="1"
+                                              Value="{Binding UpperLimit, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <!-- 下限：标签在输入框左上方（与参数读写一致） -->
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{Binding [DWF_Fy072_LowerLimit], Source={x:Static lang:LanguageManager.Instance}}" Margin="2,0,0,3" Opacity="0.75"
+                                       FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            <hc:NumericUpDown Width="110" Height="30" HorizontalAlignment="Left" Margin="0"
+                                              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                              Minimum="-2147483648" Maximum="2147483647" DecimalPlaces="0" Increment="1"
+                                              Value="{Binding LowerLimit, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 网口原始发送 + 通讯日志 -->
+            <Border Grid.Row="4" Margin="0,8,0,0" Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding [DWF_Fy072_RawSend], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SectionTitle}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBox Width="260" VerticalAlignment="Center" FontFamily="Consolas" hc:InfoElement.Placeholder="AA 55 FF ..."
+                                 Text="{Binding RawHex, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Button Margin="8,0,0,0" MinWidth="64" Content="{Binding [DWF_Fy072_Send], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding SendRawCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                        <Button Margin="8,0,0,0" MinWidth="64" Content="{Binding [DWF_Common_Clear], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding ClearUdpLogCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+                    <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                        <!-- 阶段 1（性能优化 A4）：UdpLog 上限 300 条，默认 StackPanel 不虚拟化；
+                             接 VirtualizingStackPanel 后仅渲染可见行，高频 Append 时 UI 开销不随列表变长而升。 -->
+                        <ItemsControl ItemsSource="{Binding UdpLog}" ItemTemplate="{StaticResource LogLineTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ===================== 右：串口（Modbus-RTU）——照老工具用页签切换 ===================== -->
+        <Border Grid.Column="2" Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+            <DockPanel DataContext="{Binding Modbus}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding [DWF_Fy072_ModbusTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SectionTitle}"/>
+
+                <!-- 连接配置栏：串口 / 波特率 / 从机地址 / 刷新 / 连接·断开（成列对齐，照老工具连接栏） -->
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding [DWF_Fy072_Port], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}"/>
+                    <hc:ComboBox Grid.Row="0" Grid.Column="1" MinWidth="120" VerticalAlignment="Center" IsEditable="True"
+                                 ItemsSource="{Binding Ports}" Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding [DWF_Fy072_BaudRate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}" Margin="10,0,6,0"/>
+                    <hc:ComboBox Grid.Row="0" Grid.Column="3" VerticalAlignment="Center"
+                                 ItemsSource="{Binding BaudRates}" SelectedItem="{Binding BaudRate}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="4" Text="{Binding [DWF_Fy072_SlaveId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}" Margin="10,0,6,0"/>
+                    <hc:NumericUpDown Grid.Row="0" Grid.Column="5" VerticalAlignment="Center"
+                                      Minimum="1" Maximum="247" DecimalPlaces="0" Increment="1"
+                                      Value="{Binding SlaveId, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="6" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Margin="0,0,8,0" MinWidth="64" Content="{Binding [DWF_Fy072_RefreshPorts], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding RefreshPortsCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                        <Button Margin="0,0,8,0" MinWidth="64" Content="{Binding [DWF_Fy072_Connect], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding ConnectCommand}" Style="{StaticResource SettingPrimaryButtonStyle}"
+                                Visibility="{Binding IsConnected, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>
+                        <Button Margin="0,0,8,0" MinWidth="64" Content="{Binding [DWF_Fy072_Disconnect], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding DisconnectCommand}" Style="{StaticResource SettingButtonStyle}"
+                                Visibility="{Binding IsConnected, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" Opacity="0.7" Margin="4,0,0,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 通讯日志（照老工具置于底部固定区） -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock Text="{Binding [DWF_Fy072_ComLog], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold"/>
+                        <Button HorizontalAlignment="Right" DockPanel.Dock="Right" MinWidth="56" Content="{Binding [DWF_Common_Clear], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding ClearSerialLogCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                    </DockPanel>
+                    <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                        <!-- 阶段 1（性能优化 A4）：SerialLog 同 UdpLog，上限 300 条，接 VSP 虚拟化。 -->
+                        <ItemsControl ItemsSource="{Binding SerialLog}" ItemTemplate="{StaticResource LogLineTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+
+                <!-- 功能区：照老工具 TabControl 分页（实时数据 / 参数读写 / 标定操作 / 串口助手） -->
+                <TabControl Margin="0,4,0,0">
+                    <!-- 实时数据：轮询/读一次 + 大字重量 + 5 状态徽章 + 5 操作（照老程序） -->
+                    <TabItem Header="{Binding [DWF_Fy072_TabRealtime], Source={x:Static lang:LanguageManager.Instance}}">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                                <Button Margin="0,0,8,0" MinWidth="96" Content="{Binding PollingToggleText}"
+                                        Command="{Binding TogglePollingCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                                <Button MinWidth="96" Content="{Binding [DWF_Fy072_ReadWeight], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding ReadWeightCommand}" Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                            </StackPanel>
+                            <Border Grid.Row="1" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding [DWF_Fy072_DisplayWeight], Source={x:Static lang:LanguageManager.Instance}}"
+                                               HorizontalAlignment="Center" Opacity="0.6"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayWeightText}" FontSize="56" FontWeight="Bold" FontFamily="Consolas"
+                                                   Foreground="{DynamicResource PrimaryBrush}"/>
+                                        <TextBlock Text="{Binding UnitText}" FontSize="22" VerticalAlignment="Bottom" Margin="6,0,0,10" Opacity="0.7"/>
+                                    </StackPanel>
+                                    <!-- 状态徽章（文字+颜色，色盲友好；照老程序 5 项） -->
+                                    <WrapPanel HorizontalAlignment="Center" Margin="0,10,0,0">
+                                        <Border CornerRadius="10" Padding="10,3" Margin="3,2" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#9E9E9E"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsStable}" Value="True">
+                                                            <Setter Property="Background" Value="#2E7D32"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding StableText}" FontWeight="Bold" Foreground="White" FontSize="13"/>
+                                        </Border>
+                                        <Border CornerRadius="10" Padding="10,3" Margin="3,2" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#9E9E9E"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsZero}" Value="True">
+                                                            <Setter Property="Background" Value="#1565C0"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding ZeroText}" FontWeight="Bold" Foreground="White" FontSize="13"/>
+                                        </Border>
+                                        <Border CornerRadius="10" Padding="10,3" Margin="3,2" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#00695C"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsNetMode}" Value="True">
+                                                            <Setter Property="Background" Value="#6A1B9A"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding NetModeText}" FontWeight="Bold" Foreground="White" FontSize="13"/>
+                                        </Border>
+                                        <Border CornerRadius="10" Padding="10,3" Margin="3,2" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#9E9E9E"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOverload}" Value="True">
+                                                            <Setter Property="Background" Value="#C62828"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding OverloadText}" FontWeight="Bold" Foreground="White" FontSize="13"/>
+                                        </Border>
+                                        <Border CornerRadius="10" Padding="10,3" Margin="3,2" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#9E9E9E"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsUnderload}" Value="True">
+                                                            <Setter Property="Background" Value="#EF6C00"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding UnderloadText}" FontWeight="Bold" Foreground="White" FontSize="13"/>
+                                        </Border>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <WrapPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                                <Button Margin="4" MinWidth="90" Content="{Binding [DWF_Fy072_OpZero], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding ZeroCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                                <Button Margin="4" MinWidth="90" Content="{Binding [DWF_Fy072_OpTare], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding TareCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                                <Button Margin="4" MinWidth="90" Content="{Binding [DWF_Fy072_OpClearTare], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding ClearTareCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                                <Button Margin="4" MinWidth="90" Content="{Binding [DWF_Fy072_OpX10], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding X10Command}" Style="{StaticResource SettingButtonStyle}"/>
+                                <Button Margin="4" MinWidth="90" Content="{Binding [DWF_Fy072_OpToggleGN], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding ToggleGrossNetCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                            </WrapPanel>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 参数读写 -->
+                    <TabItem Header="{Binding [DWF_Fy072_TabParams], Source={x:Static lang:LanguageManager.Instance}}">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                                <Button Margin="0,0,8,0" MinWidth="88" Content="{Binding [DWF_Fy072_ReadAll], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding ReadAllCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                                <Button MinWidth="88" Content="{Binding [DWF_Fy072_WriteAll], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding WriteAllCommand}" Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                            </StackPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <!-- 照老程序 18 项：标题在输入框左上方（InfoElement.TitlePlacement=Top），两列 UniformGrid 使输入框对齐 -->
+                                <ItemsControl ItemsSource="{Binding Parameters}" Margin="0,4">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="2"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <!-- 标签在输入框左上方（StackPanel 垂直排列，标签左贴），编辑器统一 Height+拉伸，两列对齐 -->
+                                            <StackPanel Margin="8,5">
+                                                <TextBlock Text="{Binding Label}" Margin="2,0,0,3" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                                                           FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                                <!-- 数值输入（Int16/Int32） -->
+                                                <hc:NumericUpDown Height="30" HorizontalAlignment="Stretch" Margin="0"
+                                                                  Visibility="{Binding IsNumeric, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                                  FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                  Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
+                                                                  DecimalPlaces="0" Increment="1"
+                                                                  Value="{Binding NumericValue, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <!-- 下拉选择（单位/采样速率） -->
+                                                <hc:ComboBox Height="30" HorizontalAlignment="Stretch" Margin="0"
+                                                             Visibility="{Binding IsChoice, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                             ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"/>
+                                                <!-- 只读显示（软件版本/序列号/毛重） -->
+                                                <hc:TextBox Height="30" HorizontalAlignment="Stretch" Margin="0" IsReadOnly="True"
+                                                            VerticalContentAlignment="Center"
+                                                            Visibility="{Binding IsReadOnlyField, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                            Text="{Binding DisplayText, Mode=OneWay}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 标定操作 -->
+                    <TabItem Header="{Binding [DWF_Fy072_TabCalib], Source={x:Static lang:LanguageManager.Instance}}">
+                        <StackPanel Margin="10">
+                            <Border Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding [DWF_Fy072_CalibZeroHint], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.8" Margin="0,0,0,8"/>
+                                    <Button Content="{Binding [DWF_Fy072_CalibZero], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Command="{Binding CalibrateZeroCommand}" Style="{StaticResource SettingButtonStyle}" HorizontalAlignment="Left" MinWidth="112"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding [DWF_Fy072_CalibSpanHint], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.8" Margin="0,0,0,8"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding [DWF_Fy072_CalibWeight], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Width="120" VerticalAlignment="Center" Text="{Binding CalibWeightText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                    <Button Content="{Binding [DWF_Fy072_CalibSpan], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Command="{Binding CalibrateSpanCommand}" Style="{StaticResource SettingButtonStyle}" HorizontalAlignment="Left" MinWidth="112"/>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="{Binding [DWF_Fy072_ReadCalibStatus], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding ReadCalibStatusCommand}" Style="{StaticResource SettingButtonStyle}" MinWidth="112"/>
+                                <TextBlock Text="{Binding [DWF_Fy072_CalibStatus], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}" Margin="16,0,6,0"/>
+                                <TextBlock Text="{Binding CalibStatusText}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource PrimaryBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+
+                    <!-- 串口助手 -->
+                    <TabItem Header="{Binding [DWF_Fy072_SerialAssistant], Source={x:Static lang:LanguageManager.Instance}}">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock Text="{Binding [DWF_Fy072_RawSendHint], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.8" Margin="0,0,0,4"/>
+                                <TextBox FontFamily="Consolas" hc:InfoElement.Placeholder="01 03 00 00 00 02 C4 0B"
+                                         Text="{Binding RawHex, UpdateSourceTrigger=PropertyChanged}"/>
+                                <Button Content="{Binding [DWF_Fy072_Send], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding SendRawCommand}" Style="{StaticResource SettingButtonStyle}" HorizontalAlignment="Left" MinWidth="96" Margin="0,8,0,0"/>
+                            </StackPanel>
+                            <Border Grid.Row="1" Padding="8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <TextBlock Text="{Binding RawResponseText, Mode=OneWay}" FontFamily="Consolas" TextWrapping="Wrap"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

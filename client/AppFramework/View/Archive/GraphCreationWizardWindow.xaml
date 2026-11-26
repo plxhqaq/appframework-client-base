@@ -1,0 +1,734 @@
+<controls:AntWindow x:Class="AppFramework.View.Archive.GraphCreationWizardWindow"
+           xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+           xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+           xmlns:hc="https://handyorg.github.io/handycontrol"
+           xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+           xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+           xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+           xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive"
+           xmlns:sys="clr-namespace:System;assembly=mscorlib"
+           mc:Ignorable="d"
+           d:DataContext="{d:DesignInstance viewmodels:GraphCreationWizardViewModel}"
+           Width="1280" Height="900" MinWidth="1024" MinHeight="640"
+           ResizeMode="CanResize"
+           WindowStartupLocation="CenterScreen"
+           ShowTitle="False"
+           Title="{Binding [GCW_Title], Source={x:Static lang:LanguageManager.Instance}}">
+    <!-- 表格模式向导：导入老程序档案（可选）→ 表格批量校对/手工填写测试项与计算项 → 一键生成（整图替换、一步可撤销）。
+         版式对齐应用内其它功能窗：标题（SettingTitleTextBlockStyle）→ 工具条（底部分割线）→ 页签表格 → 诊断卡片 → 右对齐底栏。
+         列宽一律 Auto（按内容+表头实测），只有长文本列吃剩余（*）+ 省略号，保证「列不被均分压到看不见」；
+         窗口缩到比内容窄时出横向滚动条而不是截断。 -->
+    <controls:AntWindow.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        <!-- 行号列宽：表头占位与两张表的 RowHeaderWidth 共用一份（写成资源而不是绑定：仓库 XAML 字符串绑定计数只降不升） -->
+        <sys:Double x:Key="WizardRowHeaderWidth">52</sys:Double>
+        <viewmodels:LegacyTestTypeTextConverter x:Key="TestTypeTextConverter"/>
+        <viewmodels:LegacyCalcTypeTextConverter x:Key="CalcTypeTextConverter"/>
+        <viewmodels:LegacyCurveTextConverter x:Key="CurveTextConverter"/>
+        <!-- 表格长文本列：超出列宽省略 + 悬停看全文（ToolTip 跟自身 Text 走，一份样式复用到名称/范围/分级） -->
+        <Style x:Key="GraphTableTextStyle" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+
+        <!-- 向导录入表专用 DataGrid 模板：
+             hc 的 DataGridBaseStyle 把两条滚动条常态写成 Opacity=0（鼠标进入才淡入），
+             行/列一多就“看着像没有滚动条、内容被截断”。这里用常显（0.8）的精简模板：
+             表头 + 内容 + 两条滚动条，去掉全选角按钮与空态占位（空态由本窗口自绘提示覆盖）；
+             PART_* 部件名与 Computed* 绑定必须保留，否则 ScrollViewer 认不出部件、滚动失效。
+             注：行号列（行头）在行内左侧占位，所以表头包了一层 Grid 先让出一个行号列宽；
+             不这么做表头会比内容左偏一个行头宽（表头“判定”下面是上一列的勾选框）。 -->
+        <Style x:Key="WizardDataGridStyle" TargetType="DataGrid" BasedOn="{StaticResource AntDataGridBaseStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGrid">
+                        <Border SnapsToDevicePixels="True"
+                                CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="DG_ScrollViewer" Focusable="False"
+                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                <ScrollViewer.Template>
+                                    <ControlTemplate TargetType="ScrollViewer">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <!-- 横向滚动条独占一行：不叠在内容上，最后一行不被盖住 -->
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <!-- 本模板只给向导两张表用（都开 HeadersVisibility=All 显示行号），
+                                                 列头行恒显示，不接 DataGrid 的 HeadersVisibility 派生 -->
+                                            <Grid Grid.Row="0" Grid.Column="0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <!-- 与内容区行头同宽的空占位，保证表头不与内容错位 -->
+                                                <Border Width="{StaticResource WizardRowHeaderWidth}"/>
+                                                <DataGridColumnHeadersPresenter x:Name="PART_ColumnHeadersPresenter" Grid.Column="1"/>
+                                            </Grid>
+                                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Row="1" Grid.Column="0"
+                                                                    CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="1" Grid.Column="1"
+                                                       Orientation="Vertical" Opacity="0.8"
+                                                       Style="{DynamicResource ScrollBarBaseStyle}"
+                                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                                            <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="2" Grid.Column="0"
+                                                       Orientation="Horizontal" Opacity="0.8"
+                                                       Style="{DynamicResource ScrollBarBaseStyle}"
+                                                       Maximum="{TemplateBinding ScrollableWidth}"
+                                                       ViewportSize="{TemplateBinding ViewportWidth}"
+                                                       Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                       Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </ScrollViewer.Template>
+                                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </controls:AntWindow.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <!-- 标题 -->
+            <RowDefinition Height="Auto"/>
+            <!-- 工具条：导入 / 路径 / 档案切换 / 滤波摘要 -->
+            <RowDefinition Height="Auto"/>
+            <!-- 顶部提示 -->
+            <RowDefinition Height="*"/>
+            <!-- 表格页签 -->
+            <RowDefinition Height="Auto"/>
+            <!-- 诊断 + 生成摘要 -->
+            <RowDefinition Height="Auto"/>
+            <!-- 底栏按钮 -->
+        </Grid.RowDefinitions>
+
+        <!-- ==================== 标题 ==================== -->
+        <TextBlock Grid.Row="0" Text="{Binding [GCW_Title], Source={x:Static lang:LanguageManager.Instance}}"
+                   Style="{StaticResource SettingTitleTextBlockStyle}" Margin="0,0,0,14"/>
+
+        <!-- ==================== 工具条 ==================== -->
+        <Border Grid.Row="1" Background="{DynamicResource RegionBrush}"
+                BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 第一行：导入（可选）+ 来源路径 -->
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <controls:IconButtonControl Grid.Column="0" IconGlyph="&#xe668;"
+                                                Style="{StaticResource SettingButtonStyle}" MinWidth="150" MinHeight="36"
+                                                Command="{Binding ImportCommand}"
+                                                Content="{Binding [GCW_ImportArchive], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                    <!-- 只读路径框：空态用覆盖提示，避免空 TextBox 看不出「还没导入」；有值时省略号截断、悬浮看全路径 -->
+                    <Border Grid.Column="1" Margin="10,0,0,0" MinHeight="36" CornerRadius="6"
+                            Background="{DynamicResource SecondaryRegionBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <Grid>
+                            <TextBlock Text="{Binding SourcePath}" ToolTip="{Binding SourcePath}"
+                                       Margin="12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Visibility="{Binding HasSource, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBlock Margin="12,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Style="{StaticResource SettingHintTextBlockStyle}"
+                                       Text="{Binding [GCW_NoFileHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                       Visibility="{Binding HasSource, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=Inverse}"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- 第二行：档案切换（左）+ 滤波摘要徽标（右）。
+                     必须分列排：旧版把徽标与下拉放进同一单元格且都左对齐，后声明的徽标会盖住 ComboBox
+                     （背景是实色，命中测试也算在徽标上），导入含多个档案的导出文件后下拉被挡、点不开。 -->
+                <Grid Grid.Row="1" Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding ShowArchiveSelector, Converter={StaticResource Boolean2VisibilityConverter}}">
+                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Style="{StaticResource SettingTextBlockStyle}"
+                                   Text="{Binding [GCW_ArchiveSelect], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <hc:ComboBox MinWidth="240" MinHeight="32" VerticalAlignment="Center"
+                                     Style="{StaticResource SettingComboBoxStyle}"
+                                     ItemsSource="{Binding Archives}" SelectedItem="{Binding SelectedArchive}"
+                                     DisplayMemberPath="DisplayName"/>
+                    </StackPanel>
+
+                    <!-- 滤波摘要徽标：档案级滤波在新 app 里只能落成数据链节点，这行把「会不会生成、生成什么」说清；
+                         手工模式显示为「不生成滤波节点」，与导入后的描述共用同一个 VM 属性 -->
+                    <Border Grid.Column="2" HorizontalAlignment="Right" Padding="10,5" CornerRadius="6" VerticalAlignment="Center"
+                            Background="{DynamicResource SecondaryRegionBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <TextBlock Text="{Binding FilterSummary}" TextWrapping="Wrap" MaxWidth="420"
+                                   Style="{StaticResource SettingValueTextBlockStyle}"/>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ==================== 顶部提示 ==================== -->
+        <TextBlock Grid.Row="2" Text="{Binding NoticeText}" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Style="{StaticResource SettingErrorTextBlockStyle}"
+                   Visibility="{Binding HasNotice, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+        <!-- ==================== 表格页签 ==================== -->
+        <TabControl Grid.Row="3" Margin="0,12,0,0" MinHeight="240" Background="Transparent"
+                    BorderThickness="0,1,0,0" Style="{StaticResource TabControlSliding}">
+            <TabItem Height="50" Header="{Binding TestItemsHeader}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 行工具条：新增/删除（图标化 + ElementGroup，对齐档案管理顶部按钮；表格删空后这里仍可点，空态不挡住它） -->
+                    <hc:ElementGroup Grid.Row="0" Orientation="Horizontal" Layout="Stack" HorizontalAlignment="Left" Margin="0,0,0,8">
+                        <controls:IconButtonControl IconGlyph="&#xe65a;" Style="{StaticResource SettingPrimaryButtonStyle}" MinWidth="110" MinHeight="32"
+                                Command="{Binding AddTestItemCommand}"
+                                Content="{Binding [GCW_AddTestItem], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <controls:IconButtonControl IconGlyph="&#xe6a8;" Style="{StaticResource SettingDangerButtonStyle}" MinWidth="110" MinHeight="32"
+                                Command="{Binding RemoveTestItemCommand}"
+                                Content="{Binding [GCW_RemoveRow], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </hc:ElementGroup>
+
+                    <Grid Grid.Row="1">
+                        <!-- 字号、行高、列头样式由全局隐式 AntDataGridBaseStyle 统一提供，这里只写本表差异；
+                             列宽口径见上方表格（Auto 按内容实测，长文本列 MaxWidth + 省略号，分级吃剩余） -->
+                        <DataGrid x:Name="TestItemsGrid" ItemsSource="{Binding TestItems}" SelectedItem="{Binding SelectedRow}"
+                                  Style="{StaticResource WizardDataGridStyle}" Background="{DynamicResource RegionBrush}"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  CanUserSortColumns="False"
+                                  SelectionMode="Single" SelectionUnit="CellOrRowHeader"
+                                  HeadersVisibility="All" GridLinesVisibility="None" MinRowHeight="34"
+                                  RowHeaderWidth="{StaticResource WizardRowHeaderWidth}" LoadingRow="OnWizardGridLoadingRow"
+                                  UnloadingRow="OnWizardGridUnloadingRow"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <!-- 行号列（行头）：点行号即按 CellOrRowHeader 选中整行，「删除行」才有目标；
+                                 全局行头内距 20,0 是给 Auto 宽行头用的，这里定宽 52 必须收窄内距，
+                                 否则两位数行号就被挤成一条缝 -->
+                            <DataGrid.RowHeaderStyle>
+                                <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
+                                    <Setter Property="Padding" Value="8,0"/>
+                                </Style>
+                            </DataGrid.RowHeaderStyle>
+                            <!-- 列宽口径：Auto 按「内容 + 表头」实测，只有长文本列给 MaxWidth 兜底并省略；分级吃剩余（*）。
+                                 排序必须禁用：录入表里点列头排序会与未提交的单元格编辑事务冲突
+                                 （“在 AddNew 或 EditItem 事务过程中不允许 Sorting”）。 -->
+                            <DataGrid.Columns>
+                                <!-- 序号 / 补偿 K、B 用数值控件常驻；滚轮未聚焦时交回表格滚动（见 code-behind） -->
+                                <!-- 固定宽列同时写 MinWidth：列宽合计超出视口时 WPF 会把固定宽列压到 MinWidth（默认 20），
+                                     96 会被压成 78、64 会被压成 46（表头两个字被裁成一个）——锁定设计宽后超出走横向滚动 -->
+                                <DataGridTemplateColumn Width="96" MinWidth="96"
+                                                        Header="{Binding [GCW_ColSort], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <!-- MinHeight=0/Padding 覆盖 NumericUpDownBaseStyle 的 32/11,0（表格行高 34，控件要高 28） -->
+                                            <hc:NumericUpDown Style="{StaticResource NumericUpDownBaseStyle}" Margin="4,2" Height="28"
+                                                              MinHeight="0" Padding="6,0"
+                                                              HorizontalAlignment="Stretch"
+                                                              Minimum="0" Maximum="999999" DecimalPlaces="0" Increment="1"
+                                                              Value="{Binding SortNumberInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              PreviewMouseWheel="OnGridNumberWheel"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Width="Auto" MinWidth="150" MaxWidth="400"
+                                                    Header="{Binding [GCW_ColName], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                    ElementStyle="{StaticResource GraphTableTextStyle}"/>
+                                <!-- 测试类型：只读态显示「码 · 名称」，双击进入编辑态才出下拉（避免整表都是下拉框拖慢渲染） -->
+                                <DataGridTemplateColumn Width="Auto" MinWidth="150" MaxWidth="400"
+                                                        Header="{Binding [GCW_ColTestType], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock VerticalAlignment="Center" Margin="4,0"
+                                                       Text="{Binding TestTypeInfo, Converter={StaticResource TestTypeTextConverter}}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <ComboBox MinHeight="28"
+                                                      MinWidth="120"
+                                                      ItemsSource="{Binding DataContext.TestTypeOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                      SelectedValuePath="Code"
+                                                      SelectedValue="{Binding TestTypeCode, UpdateSourceTrigger=PropertyChanged}"
+                                                      DisplayMemberPath="Display"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Width="Auto" MinWidth="72" MaxWidth="90" IsReadOnly="True"
+                                                    Header="{Binding [GCW_ColCurve], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding Curve, Converter={StaticResource CurveTextConverter}}"
+                                                    ElementStyle="{StaticResource GraphTableTextStyle}"/>
+                                <!-- 范围列：与节点编辑窗的范围框一致——既可直接键入，也可双击/点右侧小按钮开可视化编辑器
+                                     （编辑器为模态，确定后写回并即时刷新）。输入过滤同源（ASCII + RangeStripPattern），
+                                     避免中文标点/全角括号混进范围串。 -->
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160" MaxWidth="300"
+                                                        Header="{Binding [GCW_ColTorqueRange], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" VerticalAlignment="Center"
+                                                         Style="{StaticResource TextBoxExtend}"
+                                                         Height="28" MinHeight="0" Padding="6,0" Margin="0"
+                                                         hc:InfoElement.MinContentHeight="28"
+                                                         VerticalContentAlignment="Center"
+                                                         controls:AsciiInput.Filter="True"
+                                                         controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                                         ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                         Text="{Binding TorqueRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         MouseLeftButtonDown="OnTorqueRangeCellClick"/>
+                                                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                                                            Style="{StaticResource SettingButtonStyle}" FontSize="12"
+                                                                            MinWidth="0" MinHeight="0" Width="24" Height="24" Padding="0" Margin="2,0,0,0"
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                            Command="{Binding DataContext.EditTorqueRangeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160" MaxWidth="300"
+                                                        Header="{Binding [GCW_ColAngleRange], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" VerticalAlignment="Center"
+                                                         Style="{StaticResource TextBoxExtend}"
+                                                         Height="28" MinHeight="0" Padding="6,0" Margin="0"
+                                                         hc:InfoElement.MinContentHeight="28"
+                                                         VerticalContentAlignment="Center"
+                                                         controls:AsciiInput.Filter="True"
+                                                         controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                                         ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                         Text="{Binding AngleRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         MouseLeftButtonDown="OnAngleRangeCellClick"/>
+                                                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                                                            Style="{StaticResource SettingButtonStyle}" FontSize="12"
+                                                                            MinWidth="0" MinHeight="0" Width="24" Height="24" Padding="0" Margin="2,0,0,0"
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                            Command="{Binding DataContext.EditAngleRangeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160"
+                                                        Header="{Binding [GCW_ColK], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <hc:NumericUpDown Style="{StaticResource NumericUpDownBaseStyle}" Margin="4,2" Height="28"
+                                                              MinHeight="0" Padding="6,0"
+                                                              HorizontalAlignment="Stretch"
+                                                              Minimum="-1000000" Maximum="1000000" DecimalPlaces="6" Increment="0.0001"
+                                                              Value="{Binding CompensationK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              PreviewMouseWheel="OnGridNumberWheel"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160"
+                                                        Header="{Binding [GCW_ColB], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <hc:NumericUpDown Style="{StaticResource NumericUpDownBaseStyle}" Margin="4,2" Height="28"
+                                                              MinHeight="0" Padding="6,0"
+                                                              HorizontalAlignment="Stretch"
+                                                              Minimum="-1000000" Maximum="1000000" DecimalPlaces="6" Increment="0.0001"
+                                                              Value="{Binding CompensationB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              PreviewMouseWheel="OnGridNumberWheel"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- 三个开关用 CheckBox 模板列：单击即生效；DataGridCheckBoxColumn 需要先进入编辑态点两次 -->
+                                <DataGridTemplateColumn Width="64" MinWidth="64"
+                                                        Header="{Binding [GCW_ColJudge], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding JudgeEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="64" MinWidth="64"
+                                                        Header="{Binding [GCW_ColVisible], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsHidden, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="64" MinWidth="64"
+                                                        Header="{Binding [GCW_ColEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Width="*" MinWidth="120" IsReadOnly="True"
+                                                    Header="{Binding [GCW_ColLevels], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding LevelSummary}"
+                                                    ElementStyle="{StaticResource GraphTableTextStyle}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- 空态：与历史记录页同款空盒图标（NothingControl 根据 Background 明暗自适明/暗图），
+                             IsHitTestVisible=False 不拦截命中，否则会盖住上方工具条让人以为不能新增行 -->
+                        <controls:NothingControl HorizontalAlignment="Center" VerticalAlignment="Center" Width="150"
+                                   IsHitTestVisible="False" Background="{DynamicResource RegionBrush}"
+                                   Text="{Binding [GCW_NoRowsHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Visibility="{Binding HasTestItems, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=Inverse}"/>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Height="50" Header="{Binding CalculationsHeader}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 行工具条：新增/删除（图标化 + ElementGroup，与测试项页签同口径：表格删空后仍可点新增） -->
+                    <hc:ElementGroup Grid.Row="0" Orientation="Horizontal" Layout="Stack" HorizontalAlignment="Left" Margin="0,0,0,8">
+                        <controls:IconButtonControl IconGlyph="&#xe65a;" Style="{StaticResource SettingPrimaryButtonStyle}" MinWidth="110" MinHeight="32"
+                                Command="{Binding AddCalculationCommand}"
+                                Content="{Binding [GCW_AddCalculation], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <controls:IconButtonControl IconGlyph="&#xe6a8;" Style="{StaticResource SettingDangerButtonStyle}" MinWidth="110" MinHeight="32"
+                                Command="{Binding RemoveCalculationCommand}"
+                                Content="{Binding [GCW_RemoveRow], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </hc:ElementGroup>
+
+                    <Grid Grid.Row="1">
+                        <DataGrid x:Name="CalculationsGrid" ItemsSource="{Binding Calculations}" SelectedItem="{Binding SelectedCalculation}"
+                                  Style="{StaticResource WizardDataGridStyle}" Background="{DynamicResource RegionBrush}"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  CanUserSortColumns="False"
+                                  SelectionMode="Single" SelectionUnit="CellOrRowHeader"
+                                  HeadersVisibility="All" GridLinesVisibility="None" MinRowHeight="34"
+                                  RowHeaderWidth="{StaticResource WizardRowHeaderWidth}" LoadingRow="OnWizardGridLoadingRow"
+                                  UnloadingRow="OnWizardGridUnloadingRow"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <DataGrid.RowHeaderStyle>
+                                <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
+                                    <Setter Property="Padding" Value="8,0"/>
+                                </Style>
+                            </DataGrid.RowHeaderStyle>
+                            <DataGrid.Columns>
+                                <!-- 序号：数值控件常驻（滚轮未聚焦时交回表格滚动，同测试项） -->
+                                <DataGridTemplateColumn Width="96" MinWidth="96"
+                                                        Header="{Binding [GCW_ColSort], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <hc:NumericUpDown Style="{StaticResource NumericUpDownBaseStyle}" Margin="4,2" Height="28"
+                                                              MinHeight="0" Padding="6,0"
+                                                              HorizontalAlignment="Stretch"
+                                                              Minimum="0" Maximum="999999" DecimalPlaces="0" Increment="1"
+                                                              Value="{Binding SortNumberInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              PreviewMouseWheel="OnGridNumberWheel"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Width="Auto" MinWidth="120" MaxWidth="260"
+                                                    Header="{Binding [GCW_ColName], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                    ElementStyle="{StaticResource GraphTableTextStyle}"/>
+                                <!-- 计算类型：只读态显「码 · 名称」，双击进编辑态才出下拉（同测试类型列） -->
+                                <DataGridTemplateColumn Width="Auto" MinWidth="150" MaxWidth="360"
+                                                        Header="{Binding [GCW_ColCalcType], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock VerticalAlignment="Center" Margin="4,0"
+                                                       Text="{Binding CalculateTypeCode, Converter={StaticResource CalcTypeTextConverter}}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <ComboBox MinHeight="28" MinWidth="120"
+                                                      ItemsSource="{Binding DataContext.CalcTypeOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                      SelectedValuePath="Code"
+                                                      SelectedValue="{Binding CalculateTypeCode, UpdateSourceTrigger=PropertyChanged}"
+                                                      DisplayMemberPath="Display"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- 表达式：只读文本（来自编辑器回写的预览）+ 右侧小按钮开编辑器；双击文本同开 -->
+                                <DataGridTemplateColumn Width="*" MinWidth="180"
+                                                        Header="{Binding [GCW_ColExpression], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" VerticalAlignment="Center"
+                                                         Style="{StaticResource TextBoxExtend}"
+                                                         Height="28" MinHeight="0" Padding="6,0" Margin="0"
+                                                         hc:InfoElement.MinContentHeight="28"
+                                                         VerticalContentAlignment="Center" IsReadOnly="True"
+                                                         Text="{Binding ExpressionPreview, Mode=OneWay}"
+                                                         ToolTip="{Binding [GCW_EditExpression], Source={x:Static lang:LanguageManager.Instance}}"
+                                                         MouseLeftButtonDown="OnCalcExpressionCellClick"/>
+                                                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                                                            Style="{StaticResource SettingButtonStyle}" FontSize="12"
+                                                                            MinWidth="0" MinHeight="0" Width="24" Height="24" Padding="0" Margin="2,0,0,0"
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip="{Binding [GCW_EditExpression], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                            Command="{Binding DataContext.EditCalculationExpressionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- 选取/判定范围：可直接键入（挂 AsciiInput 清洗中文标点/全角），与测试项范围列同口径：
+                                     双击或点右侧小按钮开可视化范围编辑器（与测试项力矩/角度列同一套 RangeEditorLauncher）。 -->
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160" MaxWidth="300"
+                                                        Header="{Binding [GCW_ColSelectRange], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" VerticalAlignment="Center"
+                                                         Style="{StaticResource TextBoxExtend}"
+                                                         Height="28" MinHeight="0" Padding="6,0" Margin="0"
+                                                         hc:InfoElement.MinContentHeight="28"
+                                                         VerticalContentAlignment="Center"
+                                                         controls:AsciiInput.Filter="True"
+                                                         controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                                         ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                         Text="{Binding SelectRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         MouseLeftButtonDown="OnSelectRangeCellClick"/>
+                                                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                                                            Style="{StaticResource SettingButtonStyle}" FontSize="12"
+                                                                            MinWidth="0" MinHeight="0" Width="24" Height="24" Padding="0" Margin="2,0,0,0"
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                            Command="{Binding DataContext.EditSelectRangeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160" MaxWidth="300"
+                                                        Header="{Binding [GCW_ColJudgeRange], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" VerticalAlignment="Center"
+                                                         Style="{StaticResource TextBoxExtend}"
+                                                         Height="28" MinHeight="0" Padding="6,0" Margin="0"
+                                                         hc:InfoElement.MinContentHeight="28"
+                                                         VerticalContentAlignment="Center"
+                                                         controls:AsciiInput.Filter="True"
+                                                         controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                                         ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                         Text="{Binding JudgeRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         MouseLeftButtonDown="OnJudgeRangeCellClick"/>
+                                                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                                                            Style="{StaticResource SettingButtonStyle}" FontSize="12"
+                                                                            MinWidth="0" MinHeight="0" Width="24" Height="24" Padding="0" Margin="2,0,0,0"
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip="{Binding [GCW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                            Command="{Binding DataContext.EditJudgeRangeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160"
+                                                        Header="{Binding [GCW_ColK], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <hc:NumericUpDown Style="{StaticResource NumericUpDownBaseStyle}" Margin="4,2" Height="28"
+                                                              MinHeight="0" Padding="6,0"
+                                                              HorizontalAlignment="Stretch"
+                                                              Minimum="-1000000" Maximum="1000000" DecimalPlaces="6" Increment="0.0001"
+                                                              Value="{Binding CompensationK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              PreviewMouseWheel="OnGridNumberWheel"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="160"
+                                                        Header="{Binding [GCW_ColB], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <hc:NumericUpDown Style="{StaticResource NumericUpDownBaseStyle}" Margin="4,2" Height="28"
+                                                              MinHeight="0" Padding="6,0"
+                                                              HorizontalAlignment="Stretch"
+                                                              Minimum="-1000000" Maximum="1000000" DecimalPlaces="6" Increment="0.0001"
+                                                              Value="{Binding CompensationB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              PreviewMouseWheel="OnGridNumberWheel"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="64" MinWidth="64"
+                                                        Header="{Binding [GCW_ColJudge], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding JudgeEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="64" MinWidth="64"
+                                                        Header="{Binding [GCW_ColVisible], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsHidden, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="64" MinWidth="64"
+                                                        Header="{Binding [GCW_ColEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Width="*" MinWidth="120" IsReadOnly="True"
+                                                    Header="{Binding [GCW_ColLevels], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding LevelSummary}"
+                                                    ElementStyle="{StaticResource GraphTableTextStyle}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <controls:NothingControl HorizontalAlignment="Center" VerticalAlignment="Center" Width="150"
+                                   IsHitTestVisible="False" Background="{DynamicResource RegionBrush}"
+                                   Text="{Binding [GCW_CalcEmptyHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Visibility="{Binding HasCalculations, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=Inverse}"/>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- ==================== 诊断 + 生成摘要 ==================== -->
+        <!-- 标题、诊断计数、生成摘要同处一行（垂直居中），诊断卡片独占下一行：
+             旧版把摘要放在卡片右侧并底对齐，卡片一高就和左侧标题错位，看起来「不在一条线上」。 -->
+        <Grid Grid.Row="4" Margin="0,14,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                           Style="{StaticResource SettingSubHeaderTextBlockStyle}"
+                           Text="{Binding [GCW_SectionDiagnostics], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                           Style="{StaticResource SettingHintTextBlockStyle}"
+                           Text="{Binding DiagnosticsCountText}"/>
+                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" MaxWidth="600"
+                           TextAlignment="Right" TextWrapping="Wrap"
+                           Style="{StaticResource SettingValueTextBlockStyle}"
+                           Text="{Binding GenerateSummary}"/>
+            </Grid>
+
+            <Border Grid.Row="1" Padding="10,8" CornerRadius="6" MaxHeight="140"
+                    Background="{DynamicResource SecondaryRegionBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Diagnostics}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,1">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource SettingHintTextBlockStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
+                                                    <Setter Property="Opacity" Value="1"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DarkWarningBrush}"/>
+                                                    <Setter Property="Opacity" Value="1"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 底栏：预检 / 取消 / 生成 ==================== -->
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <controls:IconButtonControl IconGlyph="&#xe676;" Style="{StaticResource SettingButtonStyle}" MinWidth="110" MinHeight="40" Margin="0,0,8,0"
+                    Command="{Binding RefreshDiagnosticsCommand}"
+                    Content="{Binding [GCW_RefreshDiagnostics], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <controls:IconButtonControl IconGlyph="&#xeca0;" Style="{StaticResource SettingButtonStyle}" MinWidth="110" MinHeight="40" Margin="0,0,8,0"
+                    Command="{Binding CancelCommand}"
+                    Content="{Binding [GCW_Cancel], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <controls:IconButtonControl IconGlyph="&#xec86;" Style="{StaticResource SettingPrimaryButtonStyle}" MinWidth="140" MinHeight="40"
+                    Command="{Binding GenerateCommand}"
+                    Content="{Binding [GCW_Generate], Source={x:Static lang:LanguageManager.Instance}}"/>
+        </StackPanel>
+    </Grid>
+</controls:AntWindow>

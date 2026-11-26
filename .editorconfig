@@ -1,0 +1,109 @@
+# 仓库级编辑器与格式化约定（执行计划任务 A3）
+#
+# 落地策略（与计划一致）：
+#   1. 本文件只启用「命名 / 格式 / 编码」类规则，不启用风格建议（IDE 偏好类）。
+#   2. 分析器规则一律设为 suggestion —— 在 IDE 里可见、进 CI 报告，
+#      但**不产生构建警告、不阻断构建**。待客户端 22 个存量警告清零后，
+#      再逐条提升到 warning（见 §4.1-3 的推进顺序）。
+#   3. 刻意不修改任何 CSxxxx 编译器诊断的严重级别，保持编译器默认，
+#      以确保本阶段「警告数不高于基线」这一约束成立。
+#
+# 编码约定（对应约束 K6）：源文件统一 UTF-8 **无 BOM**。
+# 三类例外必须带 BOM，原因各不相同：
+#   .ps1 —— PowerShell 5.1 按系统 ANSI 代码页读取无 BOM 脚本，含中文即乱码；
+#   .sln —— Visual Studio 保存时会重新加 BOM，去掉只会造成反复 churn；
+#   .iss —— Inno Setup 6 需要 BOM 才能正确显示中文组件文案（见 AppFramework.iss 文件头）。
+
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+# ── 编码例外：必须带 BOM ─────────────────────────────────────────────
+[*.{ps1,psm1,psd1}]
+charset = utf-8-bom
+
+[*.sln]
+charset = utf-8-bom
+end_of_line = crlf
+
+[*.iss]
+charset = utf-8-bom
+
+# ── XML / 工程文件：2 空格缩进 ───────────────────────────────────────
+[*.{csproj,props,targets,resx,ruleset,config,nuspec,xml,xsd}]
+indent_size = 2
+
+[*.{xaml,razor,cshtml,html,css,scss}]
+indent_size = 4
+
+[*.{yml,yaml,json,jsonc}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{sh,bash}]
+end_of_line = lf
+indent_size = 2
+
+# ── .NET 命名与格式（dotnet format 会依据这些规则）───────────────────
+[*.cs]
+# 命名：私有字段用 _camelCase（与现存代码一致，如 _configManager / _pendingAck）
+dotnet_naming_rule.private_fields_should_be_underscore_camel.severity = suggestion
+dotnet_naming_rule.private_fields_should_be_underscore_camel.symbols = private_fields
+dotnet_naming_rule.private_fields_should_be_underscore_camel.style = underscore_camel_case
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+
+# 命名：接口以 I 开头（现存代码 100% 遵守）
+dotnet_naming_rule.interfaces_should_be_prefixed_with_i.severity = suggestion
+dotnet_naming_rule.interfaces_should_be_prefixed_with_i.symbols = interface_types
+dotnet_naming_rule.interfaces_should_be_prefixed_with_i.style = prefix_i_pascal_case
+dotnet_naming_symbols.interface_types.applicable_kinds = interface
+dotnet_naming_style.prefix_i_pascal_case.required_prefix = I
+dotnet_naming_style.prefix_i_pascal_case.capitalization = pascal_case
+
+# 命名：类型与成员用 PascalCase
+dotnet_naming_rule.types_and_members_pascal_case.severity = suggestion
+dotnet_naming_rule.types_and_members_pascal_case.symbols = types_and_members
+dotnet_naming_rule.types_and_members_pascal_case.style = pascal_case_style
+dotnet_naming_symbols.types_and_members.applicable_kinds = class, struct, enum, method, property, event, delegate
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+# using 置于文件顶部、System 优先（现存代码风格）
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+csharp_using_directive_placement = outside_namespace:suggestion
+
+# ── 高价值分析器规则：先 suggestion，后续再提升 ──────────────────────
+# CA2007：await 未加 ConfigureAwait。现存 183 处 ConfigureAwait(false)，
+#         但库工程里仍有大量裸 await；直接设 warning 会产生数百条噪声。
+dotnet_diagnostic.CA2007.severity = suggestion
+
+# CA2000：Dispose 前未释放所有值（与服务端 IDbContextFactory 短生命周期模式相关）
+dotnet_diagnostic.CA2000.severity = suggestion
+
+# CA2213：IDisposable 字段未释放（对应 78 个 VM 中仅 9 个实现 IDisposable 的现状）
+dotnet_diagnostic.CA2213.severity = suggestion
+
+# IDE0063：using 语句可简化；IDE0059：未使用的值赋值
+dotnet_diagnostic.IDE0059.severity = suggestion
+dotnet_diagnostic.IDE0060.severity = suggestion
+
+# ── 显式关闭：与本项目既有风格冲突或噪声过大的规则 ──────────────────
+# 字段可改为只读（存量太多，且部分为刻意可变）
+dotnet_diagnostic.IDE0044.severity = none
+# 表达式体成员偏好（现存代码以块体为主）
+dotnet_diagnostic.IDE0022.severity = none
+dotnet_diagnostic.IDE0021.severity = none
+# var 偏好（现存代码显式类型与 var 混用，不强制）
+csharp_style_var_for_built_in_types = false:none
+csharp_style_var_when_type_is_apparent = true:none
+csharp_style_var_elsewhere = true:none

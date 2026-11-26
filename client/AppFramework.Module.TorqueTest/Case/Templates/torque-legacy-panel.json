@@ -1,0 +1,141 @@
+﻿{
+    "Width":  631,
+    "Height":  928,
+    "BackColorHex":  "#FFFFFF",
+    "FontFamily":  "宋体",
+    "Elements":  [
+                     {
+                         "Kind":  "UIButton",
+                         "Name":  "btn_clearsncode_1",
+                         "X":  67,
+                         "Y":  34,
+                         "Width":  58,
+                         "Height":  33,
+                         "Text":  "清空",
+                         "FontFamily":  "宋体",
+                         "FontSize":  15,
+                         "Bold":  true
+                     },
+                     {
+                         "Kind":  "UITextBox",
+                         "Name":  "tb_setsncode_1",
+                         "X":  132,
+                         "Y":  34,
+                         "Width":  423,
+                         "Height":  33,
+                         "Text":  "",
+                         "FontFamily":  "宋体",
+                         "FontSize":  15,
+                         "TextAlign":  "MiddleLeft",
+                         "RectColorHex":  "#ADB2B5",
+                         "RadiusSides":  "None",
+                         "Padding":  "5"
+                     },
+                     {
+                         "Kind":  "UIButton",
+                         "Name":  "btn_setsncode_1",
+                         "X":  3,
+                         "Y":  34,
+                         "Width":  58,
+                         "Height":  33,
+                         "Text":  "设置",
+                         "FontFamily":  "宋体",
+                         "FontSize":  15,
+                         "Bold":  true
+                     },
+                     {
+                         "Kind":  "PictureBox",
+                         "Name":  "pbx_qrcode_show_1",
+                         "X":  562,
+                         "Y":  2,
+                         "Width":  65,
+                         "Height":  65,
+                         "ImageResource":  "image_select_success.png"
+                     },
+                     {
+                         "Kind":  "Chart",
+                         "Name":  "zedGraphControl1",
+                         "X":  3,
+                         "Y":  135,
+                         "Width":  624,
+                         "Height":  389
+                     },
+                     {
+                         "Kind":  "UILabel",
+                         "Name":  "uiLabel57",
+                         "X":  3,
+                         "Y":  2,
+                         "Width":  122,
+                         "Height":  29,
+                         "Text":  "{Station}#测试档案",
+                         "FontFamily":  "宋体",
+                         "FontSize":  12,
+                         "ForeColorHex":  "#303030",
+                         "TextAlign":  "MiddleCenter"
+                     },
+                     {
+                         "Kind":  "UIComboBox",
+                         "Name":  "cbx_testwork_1",
+                         "X":  132,
+                         "Y":  2,
+                         "Width":  423,
+                         "Height":  29,
+                         "Text":  "{Archive}",
+                         "FontFamily":  "宋体",
+                         "FontSize":  12,
+                         "TextAlign":  "MiddleLeft",
+                         "FillColorHex":  "#FFFFFF",
+                         "RectColorHex":  "#ADB2B5",
+                         "RadiusSides":  "None",
+                         "Padding":  "0,0,30,2"
+                     },
+                     {
+                         "Kind":  "Panel",
+                         "Name":  "panel_detail_1",
+                         "X":  3,
+                         "Y":  72,
+                         "Width":  413,
+                         "Height":  62,
+                         "Table":  "Detail"
+                     },
+                     {
+                         "Kind":  "UILabel",
+                         "Name":  "la_level_1",
+                         "X":  422,
+                         "Y":  72,
+                         "Width":  100,
+                         "Height":  62,
+                         "Text":  "{Level}",
+                         "FontFamily":  "宋体",
+                         "FontSize":  50,
+                         "Bold":  true,
+                         "ForeColorHex":  "{LevelForeColor}",
+                         "BackColorHex":  "{LevelBackColor}",
+                         "TextAlign":  "MiddleCenter"
+                     },
+                     {
+                         "Kind":  "UILabel",
+                         "Name":  "la_outcome_1",
+                         "X":  527,
+                         "Y":  72,
+                         "Width":  100,
+                         "Height":  62,
+                         "Text":  "{Result}",
+                         "FontFamily":  "宋体",
+                         "FontSize":  50,
+                         "Bold":  true,
+                         "ForeColorHex":  "{ResultForeColor}",
+                         "BackColorHex":  "{ResultBackColor}",
+                         "TextAlign":  "MiddleCenter"
+                     },
+                     {
+                         "Kind":  "Panel",
+                         "Name":  "panel_archive_1",
+                         "X":  3,
+                         "Y":  526,
+                         "Width":  624,
+                         "Height":  399,
+                         "Table":  "Archive"
+                     }
+                 ]
+}

@@ -1,0 +1,182 @@
+<customControls:AntWindow x:Class="AppFramework.View.SysUser.LoginView"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+               xmlns:local="clr-namespace:AppFramework.View.SysUser"
+               xmlns:viewmodel="clr-namespace:AppFramework.ViewModels.SysUser"
+               xmlns:hc="https://handyorg.github.io/handycontrol"
+               xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+               xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+               xmlns:reactiveui="http://reactiveui.net"
+               xmlns:i18n="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+               d:DataContext="{d:DesignInstance viewmodel:LoginViewModel}"
+               mc:Ignorable="d"
+               d:DesignHeight="610" d:DesignWidth="650"
+               Width="650" SizeToContent="Height" MinHeight="320"
+               ShowTitle="False"
+               ShowPin="False"
+               WindowStartupLocation="CenterScreen"
+               ResizeMode="NoResize"
+               Topmost="True">
+    <Grid Background="Transparent" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+        <Grid.Resources>
+            <converter:BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        </Grid.Resources>
+        <Border CornerRadius="0" Background="Transparent" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource BorderBrush}">
+            <Grid Margin="40 20 40 20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <!--标题-->
+                <TextBlock x:Name="MainShowTitle" Margin="10 0 10 10" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="0" Text="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_LoginTitle]}" FontSize="40" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                <!--登录方式分段页签：账号密码（含无密码登录，本质同为账号密码登录）/ 单次密钥 / 扫描二维码。
+                    后两者仅服务器在线时加入（代码按 IsSingleLoginVisible 增删 TabItem，离线时只剩账号密码页并隐藏页签条）。
+                    页签内容经 SelectedContent 懒实例化，故绑定一律走 DataContext（构造里置为本窗 VM）。-->
+                <customControls:SegmentTabControl x:Name="LoginTabs" Grid.Row="1" ShowTabStrip="True" SelectedIndex="0">
+                    <!--① 账号密码（无密码登录本质也是账号密码登录，合并到本页：登录按钮下方提供“无密码登录”整宽按钮）-->
+                    <TabItem x:Name="AccountTab" Header="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_LoginTabAccount]}">
+                        <Grid Margin="0 10 0 0" VerticalAlignment="Top">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="auto"/>
+                                <RowDefinition Height="auto"/>
+                                <RowDefinition Height="auto"/>
+                                <RowDefinition Height="auto"/>
+                                <RowDefinition Height="auto"/>
+                                <RowDefinition Height="auto"/>
+                            </Grid.RowDefinitions>
+                            <customControls:LabeledField Grid.Row="0" Margin="0 10 0 10" LabelPlacement="Top" TextElement.FontSize="22"
+                                        Label="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_UserNameTitle]}">
+                                <hc:TextBox x:Name="UserNameTextBox" FontSize="25" Padding="11,10" Style="{StaticResource TextBoxExtend}"
+                                            hc:InfoElement.ShowClearButton="True"
+                                            hc:InfoElement.Placeholder="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_EnterUserNamePlaceholder]}"/>
+                            </customControls:LabeledField>
+                            <customControls:LabeledField Grid.Row="1" Margin="0 10 0 10" LabelPlacement="Top" TextElement.FontSize="22"
+                                        Label="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_PasswordTitle]}">
+                                <hc:PasswordBox x:Name="PasswordBox" FontSize="25" Padding="11,10"
+                                                hc:InfoElement.ShowClearButton="True"
+                                                hc:InfoElement.Placeholder="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_EnterPasswordPlaceholder]}" ShowEyeButton="True"/>
+                            </customControls:LabeledField>
+                            <!--错误消息-->
+                            <TextBlock x:Name="ErrorMessageTextBlock" Grid.Row="2" FontSize="20" Margin="8 0 8 10" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource DangerBrush}"
+                                       Text="{Binding ErrorMessage}" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"/>
+                            <CheckBox x:Name="RememberUserCheckBox" Grid.Row="3" Margin="0 4 0 10" FontSize="23" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                      Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_AutoLoginNextTimeContent]}" IsChecked="{Binding IsRememberUser, Mode=TwoWay}"/>
+                            <!--无密码登录（原独立页签并入本页；多用户时仍弹选择抽屉）-->
+                            <Button x:Name="CommonLoginButton" Grid.Row="4" Margin="0 10" FontSize="30" Height="56" Command="{Binding NoPasswordLoginCommand}"
+                                    Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_NoPasswordLoginButtonText]}"
+                                    Style="{StaticResource ButtonDefault}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                            <!-- 登录页登录按钮按需求不带图标（整屏只有一个主操作，文字已足够表意） -->
+                            <Button x:Name="LoginButton" Grid.Row="5" Margin="0 10" FontSize="30" Height="56"
+                                    Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_LoginButtonText]}" Click="LoginButton_Click"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    Style="{StaticResource ButtonPrimary}"/>
+                            
+                        </Grid>
+                    </TabItem>
+                    <!--② 单次密钥（原抽屉的 6 位分格输入内联到页签；仅服务器在线时加入）-->
+                    <TabItem x:Name="SingleKeyTab" Header="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_LoginTabSingleKey]}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="0 10">
+                            <TextBlock FontSize="20" Margin="0 0 0 12" HorizontalAlignment="Center"
+                                       Text="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_SingleKeyDrawerTitle]}"/>
+                            <customControls:SixDigitKeyInput x:Name="SingleKeyInput" Key="{Binding SingleKeyInput, Mode=TwoWay}" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="SingleKeyErrorText" Margin="0 16 0 0" FontSize="20"
+                                       Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
+                                       Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Center"
+                                       MaxWidth="560" TextTrimming="CharacterEllipsis" Text="{Binding ErrorMessage}"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            <TextBlock x:Name="SingleKeyRemainText" Margin="0 6 0 0" FontSize="18"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"
+                                       Text="{Binding SingleKeyRemainingText}"/>
+                            <Button x:Name="SingleKeyLoginButton" Margin="0 10 0 0" FontSize="30" Height="56"
+                                    Content="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_SingleKeyLoginButtonText]}"
+                                    Command="{Binding SingleKeyLoginCommand}"
+                                    Style="{StaticResource ButtonPrimary}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                        </StackPanel>
+                    </TabItem>
+                    <!--③ 扫描二维码（复用 QrLoginPanel；仅服务器在线时加入）-->
+                    <TabItem x:Name="QrTab" Header="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_LoginTabQr]}">
+                        <customControls:QrLoginPanel x:Name="QrPanel" Margin="0 6"
+                            HintText="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_QrScanHint]}"
+                            ExpiredText="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_QrExpiredText]}"
+                            RefreshText="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_QrRefreshButtonText]}"
+                            QrImage="{Binding QrImage}"
+                            RemainingText="{Binding QrRemainingText}"
+                            IsExpired="{Binding IsQrExpired}"
+                            RefreshCommand="{Binding QrRefreshCommand}"/>
+                    </TabItem>
+                </customControls:SegmentTabControl>
+
+                <!-- 登录成功触发关窗的隐式载体（置于页签外，始终实例化）-->
+                <TextBlock Grid.Row="1" x:Name="CheckLoginState" Visibility="Collapsed" IsEnabled="{Binding IsLoginSuccess}" IsEnabledChanged="CheckLoginState_IsEnabledChanged"/>
+            </Grid>
+        </Border>
+
+        <!-- 无密码用户选择抽屉（多用户时弹出）。自研 AntDrawer 基于宿主窗体模板的 AdornerDecorator/AdornerLayer 渲染浮层：
+             浮层不参与布局测量，故窗体 SizeToContent="Height" 时关闭态无需再折叠可见性（内容不会顶高窗口）。
+             由 AntDrawer 自身依据 IsOpen 管理显隐与滑入/滑出动画；Dock 默认右侧。
+             列表侧 MaxHeight 兜住用户数较多的情况（超出由 ListBox 自带滚动条承接），避免窗口长过屏幕。
+             CloseButtonPlacement="None"：本抽屉内容顶部已自带左上返回箭头（ControlCommands.Close），
+             不再叠一个右上角标关闭，避免两个关闭入口。 -->
+        <customControls:AntDrawer Name="DrawerNoPasswordUsers" MaskCanClose="True" IsOpen="{Binding IsShowNoPasswordUsers, Mode=TwoWay}"
+                   CloseButtonPlacement="None"
+                   Closed="DrawerNoPasswordUsers_Closed">
+            <Border Background="{DynamicResource RegionBrush}" Width="650" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <customControls:IconButtonControl Visibility="Visible" Grid.Row="0" Command="hc:ControlCommands.Close" Style="{StaticResource ButtonBaseStyle}" 
+                            IconGlyph="&#xeca0;"
+                            HorizontalAlignment="Left" 
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource PrimaryTextBrush}" 
+                            BorderThickness="0" 
+                            Margin="10"
+                            FontSize="36"
+                            Height="auto" />
+                    <!-- 标题栏 -->
+                    <Grid Grid.Row="1" Margin="10 0 10 10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" FontSize="35" Margin="20" Text="{Binding Source={x:Static i18n:LanguageManager.Instance}, Path=[LIV_SelectUserToLoginTitle]}" Style="{StaticResource AntTextBlockTitleStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- 用户列表 -->
+                    <ListBox x:Name="NopasswordListBox" Style="{StaticResource AppListBoxStyle}" 
+                             Grid.Row="2" 
+                             Margin="20"
+                             MaxHeight="420"
+                             VerticalAlignment="Stretch"
+                             HorizontalAlignment="Stretch"
+                             BorderThickness="0" 
+                             Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ItemsSource="{Binding NoPasswordUsers}"
+                             SelectedItem="{Binding SelectedNoPasswordUser, Mode=TwoWay}"
+                             >
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <!-- 使用自定义头像控件 -->
+                                    <customControls:LoggedAvatarControl Width="350" HorizontalAlignment="Left" IsLoggedIn="True" IsAllowClick="False" CurrentUserName="{Binding ShowUserName}" CurrentUserRole="{Binding ShowRoleName}" Avatar="{Binding AvatarPath}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+                                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                <Setter Property="Height" Value="100"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </customControls:AntDrawer>
+    </Grid>
+</customControls:AntWindow>

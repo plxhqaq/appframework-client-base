@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    扭力测试模块单元测试工程（执行计划任务 G1-5）。
+
+    约束 R1：TorqueTest / VirtualPosition 的状态机骨架是「模块逻辑完全隔离」的刻意设计，
+    两模块各自建独立测试工程、各自写单元测试，不建共享测试基类、不复用对方用例。
+    本工程的 RootNamespace / AssemblyName 均与模块同名加 .Tests，与被测模块一一对应。
+
+    Nullable / ImplicitUsings / LangVersion 由仓库根 Directory.Build.props 提供；
+    包版本由 Directory.Packages.props 集中管理，此处只写 Include。
+
+    本轮优先覆盖「纯确定性、无需硬件/线程机」的行为：
+      · PLC 工位地址映射 TorqueTestPlcAddresses.CreateForStation（纯函数，含 ScanFlag 硬编码特例：240 / 242 / else=236）；
+      · PLC 地址权限表 TorqueTestPlcAddressTable.Create（逻辑键→读写权限声明）。
+    G6-5 追加：帧数据处理 TorqueTestContext.OnChannelFrame（原点/突变过滤、超量程保护、
+      扭矩上限提前回程、角度间隔分组取均值——纯内存确定性，经假 PLC 构造上下文、直接投递帧断言），
+      以及条码通配符规则 SequenceCheckState.MatchesWildcardFilter（均经 InternalsVisibleTo 暴露 internal 接缝）。
+    G7-7 选项②（第三增量）追加：工位上下文入每工位 DI 状态容器的装配面（多工位各一份互不串台、
+      同容器重复解析得同实例、容器不含根单例、容器释放回收工位专属服务、工厂拆两步后状态机仍挂回
+      上下文并注册到管理器）——根容器经 AddTorqueTestSystem 组装，先登记 Python 算子不可用替身
+      挡住内置工具对 IConfigManager 的依赖，PLC/档案走假实现；依 R1 本工程自带假硬件、自成断言。
+    急停/清零检查的轮询握手经「脚本化假 PLC + 记录型状态机」覆盖（只测状态类自身的读写与事件，
+      不驱动真实线程机）；其余「异步轮询转移」需真实线程机与全套 GraphEngine 依赖的路径仍归后续阶段。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Module.TorqueTest.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Module.TorqueTest.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：扭力测试模块（传递 Core / Hardware / Hardware.PLC / Data.Processing 等） -->
+    <ProjectReference Include="..\..\AppFramework.Module.TorqueTest\AppFramework.Module.TorqueTest.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

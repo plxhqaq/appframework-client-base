@@ -1,0 +1,41 @@
+using AppFramework.Data.Processing.Models;
+using AppFramework.Service.Persistence.Models;
+
+namespace AppFramework.Service.Persistence.Writers
+{
+    /// <summary>
+    /// 详细数据 CSV 写入器。
+    /// 在 {runDirectory}\{详细数据目录} 下写入测试项全集（名称/数值/X/Y/等级/结果/是否判定）。
+    /// </summary>
+    internal static class TestItemDetailFileWriter
+    {
+        /// <summary>
+        /// 写详细数据 CSV（测试项全集）。
+        /// </summary>
+        public static void Write(string runDirectory, PersistencePayload payload)
+        {
+            if (payload.ItemResults.Count == 0)
+            {
+                return;
+            }
+
+            string folder = Path.Combine(runDirectory, WriterHelpers.DetailsFolderName);
+            Directory.CreateDirectory(folder);
+            using StreamWriter writer = new(Path.Combine(folder, WriterHelpers.DetailsFolderName + ".csv"), false, WriterHelpers.Utf8NoBom);
+            writer.WriteLine(WriterHelpers.BuildCsvLine(["名称", "数值", "X", "Y", "等级", "结果", "是否判定"]));
+            foreach (TestItemResult item in payload.ItemResults)
+            {
+                writer.WriteLine(WriterHelpers.BuildCsvLine(
+                [
+                    item.ItemName,
+                    item.Value.HasValue ? WriterHelpers.FormatDouble(item.Value.Value) : item.StringValue ?? string.Empty,
+                    WriterHelpers.FormatDouble(item.XValue),
+                    WriterHelpers.FormatDouble(item.YValue),
+                    item.Level ?? string.Empty,
+                    WriterHelpers.DescribeJudgeResult(item),
+                    item.IsJudged ? "是" : "否"
+                ]));
+            }
+        }
+    }
+}

@@ -1,0 +1,188 @@
+<UserControl x:Class="AppFramework.View.SysUser.UserInfoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.View.SysUser"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d" 
+             d:DesignHeight="700" d:DesignWidth="800" FontSize="20">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+        <converter:StringToUriConverter x:Key="StringToUriConverter"/>
+
+    </UserControl.Resources>
+    <Grid>
+        <!-- 无用户信息提示 -->
+        <Border Panel.ZIndex="1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsUserAvailable}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <customControls:NothingControl Width="100" FontSize="15" Text="{Binding [UIV_NothingText], Source={x:Static lang:LanguageManager.Instance}}" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource RegionBrush}" />
+        </Border>
+
+        <hc:Watermark Mark="{Binding SysUser.ShowUserName}"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 用户信息显示/编辑表单（与 LoginSettingView 风格一致：标签在左，内容在右） -->
+                <Grid x:Name="UserInfoFormGrid" Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <!-- 头像 -->
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <!-- 用户名 -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- 备注 -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- 角色 -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- 电话 -->
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <!-- 邮箱 -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- 描述 -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- 上次登录 -->
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 头像 -->
+                    <customControls:AvatarControl x:Name="AvatarControlHost" Grid.Row="0" Grid.ColumnSpan="2" Margin="50 10" Width="100" Height="100"
+                                                 HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                 IsAllowClick="True">
+                        <customControls:AvatarControl.Style>
+                            <Style TargetType="customControls:AvatarControl">
+                                <!-- 默认使用 Gravatar，当存在自定义头像时切换为自定义头像路径 -->
+                                <Setter Property="Avatar" Value="{Binding SysUser.Gavatar}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasCustomAvatar}" Value="True">
+                                        <Setter Property="Avatar" Value="{Binding SysUser.Avatar}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </customControls:AvatarControl.Style>
+                    </customControls:AvatarControl>
+
+                    <!-- 分割线：用户信息 -->
+                    <hc:Divider Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalContentAlignment="Left" LineStrokeThickness="2">
+                        <ToggleButton x:Name="UserInfoEditToggle" Style="{StaticResource AntGhostToggleButtonStyle}" hc:StatusSwitchElement.HideUncheckedElement="True">
+                            <hc:StatusSwitchElement.CheckedElement>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding [UIV_UserInfoTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource DividingTextBlockStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="&#xebe6;" Style="{StaticResource DividingTextBlockIconStyle}"/>
+                                </Grid>
+                            </hc:StatusSwitchElement.CheckedElement>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding [UIV_UserInfoTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource DividingTextBlockStyle}"/>
+                                <TextBlock Grid.Column="1" Text="&#xe7e5;" Style="{StaticResource DividingTextBlockIconStyle}"/>
+                            </Grid>
+                        </ToggleButton>
+                    </hc:Divider>
+
+                    <!-- 用户名（只读） -->
+                    <Label Grid.Row="2" Grid.Column="0" Content="{Binding [UIV_UserNameLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SysUser.ShowUserName}" Style="{StaticResource SettingTextBlockStyle}"/>
+
+                    <!-- 描述： -->
+                    <Label Grid.Row="3" Grid.Column="0" Content="{Binding [UIV_DescriptionLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SysUser.Description}"
+                               Visibility="{Binding IsChecked, ElementName=UserInfoEditToggle, Converter={StaticResource InverseBooleanConverter}}"
+                               Style="{StaticResource SettingTextBlockStyle}"/>
+                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SysUser.Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingTextBoxStyle}"
+                             Visibility="{Binding IsChecked, ElementName=UserInfoEditToggle, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                    <!-- 角色 -->
+                    <Label Grid.Row="4" Grid.Column="0" Content="{Binding [UIV_RoleLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <Border Grid.Row="4" Grid.Column="1" Margin="5" Height="auto" CornerRadius="16" HorizontalAlignment="Left" VerticalAlignment="Center" Background="Transparent" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                        <TextBlock Grid.Row="4" Grid.Column="1" FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" Height="auto" Margin="15 2.5 15 2.5" Text="{Binding SysUser.ShowRoleName}" VerticalAlignment="Center" HorizontalAlignment="Left" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    </Border>
+
+                    <!-- 分割线：其他信息 -->
+                    <hc:Divider Grid.Row="5" Grid.ColumnSpan="2" Height="auto" VerticalAlignment="Center" HorizontalContentAlignment="Left" LineStrokeThickness="2">
+                        <ToggleButton x:Name="OtherInfoEditToggle" Style="{StaticResource AntGhostToggleButtonStyle}" hc:StatusSwitchElement.HideUncheckedElement="True">
+                            <hc:StatusSwitchElement.CheckedElement>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding [UIV_OtherInfoTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource DividingTextBlockStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="&#xebe6;" Style="{StaticResource DividingTextBlockIconStyle}"/>
+                                </Grid>
+                            </hc:StatusSwitchElement.CheckedElement>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding [UIV_OtherInfoTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource DividingTextBlockStyle}"/>
+                                <TextBlock Grid.Column="1" Text="&#xe7e5;" Style="{StaticResource DividingTextBlockIconStyle}"/>
+                            </Grid>
+                        </ToggleButton>
+                    </hc:Divider>
+
+                    <!-- 电话 -->
+                    <Label Grid.Row="6" Grid.Column="0" Content="{Binding [UIV_TelephoneLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SysUser.TelephoneNumber}"
+                               Style="{StaticResource SettingTextBlockStyle}"
+                               Visibility="{Binding IsChecked, ElementName=OtherInfoEditToggle, Converter={StaticResource InverseBooleanConverter}}"/>
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding SysUser.TelephoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                             Style="{StaticResource SettingTextBoxStyle}"
+                             Visibility="{Binding IsChecked, ElementName=OtherInfoEditToggle, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                    <!-- 邮箱 -->
+                    <Label Grid.Row="7" Grid.Column="0" Content="{Binding [UIV_EmailLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SysUser.Email}" VerticalAlignment="Center" HorizontalAlignment="Left" Style="{StaticResource SettingTextBlockStyle}"
+                               Visibility="{Binding IsChecked, ElementName=OtherInfoEditToggle, Converter={StaticResource InverseBooleanConverter}}"/>
+                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding SysUser.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingTextBoxStyle}"
+                             Visibility="{Binding IsChecked, ElementName=OtherInfoEditToggle, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                    <!-- 备注 -->
+                    <Label Grid.Row="8" Grid.Column="0" Content="{Binding [UIV_RemarkLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SysUser.Remark}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                               Visibility="{Binding IsChecked, ElementName=OtherInfoEditToggle, Converter={StaticResource InverseBooleanConverter}}"
+                               Style="{StaticResource SettingTextBlockStyle}"/>
+                    <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding SysUser.Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingTextBoxStyle}"
+                             Visibility="{Binding IsChecked, ElementName=OtherInfoEditToggle, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                    <!-- 上次登录 -->
+                    <Label Grid.Row="9" Grid.Column="0" Content="{Binding [UIV_LastLoginTimeLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding SysUser.LastLoginTime,StringFormat={}{0:yyyy-MM-dd HH:mm:ss.fff}}" Style="{StaticResource SettingTextBlockStyle}"/>
+                </Grid>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
+

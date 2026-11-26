@@ -1,0 +1,129 @@
+{
+  "_comment": "AppFramework 安装器构建素材清单（执行计划任务 H8 / §5.6-3）。素材根默认 other/驱动（不入库）。build-installer.ps1 在构建前按本清单逐文件核对 sha256，缺失或不符即 throw；fetch-media.ps1 按 artifactPath 从内部制品镜像自助下载。source 字段记录真实上游以留证。更新素材（换版本/换驱动）后须重算 sha256 并改本文件——谁改谁更新清单。",
+  "mediaRootDefault": "../../other/驱动",
+  "algorithm": "sha256",
+  "artifactRepoEnvVar": "APPFRAMEWORK_MEDIA_REPO",
+  "_artifactRepoNote": "fetch-media.ps1 从此环境变量指向的内部制品库根按 artifactPath 下载；本仓不硬编码内网地址。URL 未配置时 fetch-media 拒绝执行并给出指引，不影响 build-installer 的校验步骤（校验只比对本地素材根）。",
+  "files": [
+    {
+      "path": "C2A4采集卡/1_Mini Bus Setup V1.2.5.exe",
+      "size": 130006472,
+      "sha256": "6a38402a42bdb18d47229ea60574d74c989f5fe11f33fcc31235a92f540ed602",
+      "component": "drv_c2a4",
+      "source": { "kind": "vendor", "hint": "C2A4 采集卡 Mini Bus 驱动套件 V1.2.5（厂商随卡提供）" },
+      "artifactPath": "drivers/c2a4/1_Mini Bus Setup V1.2.5.exe"
+    },
+    {
+      "path": "C2A4采集卡/2_npcap-1.87.exe",
+      "size": 1318072,
+      "sha256": "142c234f09a9618d7cdc2c37f607d6fc06615fad5581f728b60d4ad659f906bd",
+      "component": "drv_c2a4",
+      "source": { "kind": "upstream", "hint": "nmap/npcap 1.87 官方安装包", "uri": "https://npcap.com/#download" },
+      "artifactPath": "drivers/c2a4/2_npcap-1.87.exe"
+    },
+    {
+      "path": "C2A4采集卡/MiniEcatLib.dll",
+      "size": 2271744,
+      "sha256": "c20e06d70c6926880c1946738e6bc627c08b8226ac61cae3105cee58b867f38d",
+      "component": "app",
+      "source": { "kind": "vendor", "hint": "C2A4 采集卡私有运行时 DLL（随应用发布根内嵌）" },
+      "artifactPath": "libs/c2a4/MiniEcatLib.dll"
+    },
+    {
+      "path": "Python运行环境/1_python-3.13.7-amd64.exe",
+      "size": 28808040,
+      "sha256": "b12e2e82461ac8e51fc43289050bc8eb937a32d84ce4d242e2c88258c37cf2bb",
+      "component": "py",
+      "source": { "kind": "upstream", "hint": "CPython 3.13.7 Windows x86-64 官方安装器", "uri": "https://www.python.org/ftp/python/3.13.7/python-3.13.7-amd64.exe" },
+      "artifactPath": "python/3.13.7/python-3.13.7-amd64.exe"
+    },
+    {
+      "path": "Python运行环境/2_包/joblib-1.5.3-py3-none-any.whl",
+      "size": 309071,
+      "sha256": "5fc3c5039fc5ca8c0276333a188bbd59d6b7ab37fe6632daa76bc7f9ec18e713",
+      "component": "py",
+      "source": { "kind": "pypi", "hint": "joblib 1.5.3", "uri": "https://pypi.org/project/joblib/1.5.3/" },
+      "artifactPath": "python/wheels/joblib-1.5.3-py3-none-any.whl"
+    },
+    {
+      "path": "Python运行环境/2_包/narwhals-2.22.0-py3-none-any.whl",
+      "size": 453815,
+      "sha256": "1421797ede01789cc1537619dbc3f36f840737240f748fdb24a60a0225fc80be",
+      "component": "py",
+      "source": { "kind": "pypi", "hint": "narwhals 2.22.0", "uri": "https://pypi.org/project/narwhals/2.22.0/" },
+      "artifactPath": "python/wheels/narwhals-2.22.0-py3-none-any.whl"
+    },
+    {
+      "path": "Python运行环境/2_包/numpy-2.4.6-cp313-cp313-win_amd64.whl",
+      "size": 12318598,
+      "sha256": "c4fc99836233ea196540b17ab0983aff60ed07941751930f5f4d05bc3b3b7359",
+      "component": "py",
+      "source": { "kind": "pypi", "hint": "numpy 2.4.6 (cp313 win_amd64)", "uri": "https://pypi.org/project/numpy/2.4.6/" },
+      "artifactPath": "python/wheels/numpy-2.4.6-cp313-cp313-win_amd64.whl"
+    },
+    {
+      "path": "Python运行环境/2_包/scikit_learn-1.9.0-cp313-cp313-win_amd64.whl",
+      "size": 8184330,
+      "sha256": "5808d98f15c6bf6d9d96d2348c1997392a5888ce7097e664105f930c4bca1277",
+      "component": "py",
+      "source": { "kind": "pypi", "hint": "scikit-learn 1.9.0 (cp313 win_amd64)", "uri": "https://pypi.org/project/scikit-learn/1.9.0/" },
+      "artifactPath": "python/wheels/scikit_learn-1.9.0-cp313-cp313-win_amd64.whl"
+    },
+    {
+      "path": "Python运行环境/2_包/scipy-1.17.1-cp313-cp313-win_amd64.whl",
+      "size": 36510943,
+      "sha256": "37425bc9175607b0268f493d79a292c39f9d001a357bebb6b88fdfaff13f6448",
+      "component": "py",
+      "source": { "kind": "pypi", "hint": "scipy 1.17.1 (cp313 win_amd64)", "uri": "https://pypi.org/project/scipy/1.17.1/" },
+      "artifactPath": "python/wheels/scipy-1.17.1-cp313-cp313-win_amd64.whl"
+    },
+    {
+      "path": "Python运行环境/2_包/threadpoolctl-3.6.0-py3-none-any.whl",
+      "size": 18638,
+      "sha256": "43a0b8fd5a2928500110039e43a5eed8480b918967083ea48dc3ab9f13c4a7fb",
+      "component": "py",
+      "source": { "kind": "pypi", "hint": "threadpoolctl 3.6.0", "uri": "https://pypi.org/project/threadpoolctl/3.6.0/" },
+      "artifactPath": "python/wheels/threadpoolctl-3.6.0-py3-none-any.whl"
+    },
+    {
+      "path": "Python运行环境/2_包/包安装顺序.txt",
+      "size": 536,
+      "sha256": "50992cd9860f03040dc2e9b7b82b64adadbdac388bd8323f551d3f480e5c71f5",
+      "component": "py",
+      "source": { "kind": "repo", "hint": "离线包安装顺序说明（pack-media 打包时固化进 af-media.json 的 packageOrder；安装时只认媒体顺序清单，本文件为人类备注）" },
+      "artifactPath": "python/wheels/包安装顺序.txt"
+    },
+    {
+      "path": "Python运行环境/3_程序/gmm_helper.py",
+      "size": 2393,
+      "sha256": "3a2c11e3e692f6c1ced53529d3ac5e60aa04bbe65bc5bbbd91ab358f59f91eff",
+      "component": "py",
+      "source": { "kind": "single-source", "hint": "唯一事实源为应用发布产物 PythonScripts/gmm_helper.py；素材副本仅供 build-installer 步骤 3 单源哈希比对，不参与打包" },
+      "artifactPath": "python/scripts/gmm_helper.py"
+    },
+    {
+      "path": "USB转485/CH341SER.EXE",
+      "size": 658240,
+      "sha256": "74d12019023390d27739625773005ecccf1bc6c4547e0c46088e86665e519524",
+      "component": "drv_usb485",
+      "source": { "kind": "upstream", "hint": "南京沁恒 WCH CH341 USB 转串口驱动", "uri": "https://www.wch.cn/downloads/CH341SER_EXE.html" },
+      "artifactPath": "drivers/usb485/CH341SER.EXE"
+    },
+    {
+      "path": "WPS文档工具/WPS_Setup_12358.exe",
+      "size": 236050944,
+      "sha256": "85ae19b3f0ced74f6ec914875ce7f80fd162a48560bcaa8041c20c2ab4c5b023",
+      "component": "tool_wps",
+      "source": { "kind": "vendor", "hint": "WPS Office 文档工具安装包（可选组件，体积较大）" },
+      "artifactPath": "tools/wps/WPS_Setup_12358.exe"
+    },
+    {
+      "path": "扫码枪/IDMVS_STD_4.1.0_240124.exe",
+      "size": 295384032,
+      "sha256": "0a7de647a405352100deb125d32d0346ce2cfa834f239388ed3db4a075f97599",
+      "component": "drv_scanner",
+      "source": { "kind": "vendor", "hint": "扫码枪 IDMVS 上位机/驱动 STD 4.1.0（厂商随设备提供）" },
+      "artifactPath": "drivers/scanner/IDMVS_STD_4.1.0_240124.exe"
+    }
+  ]
+}

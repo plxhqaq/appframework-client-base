@@ -1,0 +1,460 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:system="clr-namespace:System;assembly=mscorlib"
+                    xmlns:hc="https://handyorg.github.io/handycontrol"
+                    xmlns:controls="clr-namespace:AppFramework.UI.Controls"
+                    xmlns:interactivity="clr-namespace:HandyControl.Interactivity;assembly=HandyControl">
+
+    <!-- ==================================================================================
+         Ant Design 输入框样式库（TextBox / hc:TextBox / hc:PasswordBox）
+         ==================================================================================
+         覆盖键（视图零改动换肤）：TextBoxBaseStyle / TextBoxExtend / TextBoxPlusBaseStyle /
+         PasswordBoxPlusBaseStyle；本库新增键：MultilineTextBoxStyle（多行文本框，右下角可拖高）、
+         MultilineTextBoxNoResizeStyle（同度量但无把手，只读信息框用）；
+         隐式接线：hc:TextBox、hc:PasswordBox 的默认外观指向上述键
+         （hc 控件默认样式位于其程序集 Generic.xaml，应用级隐式样式是唯一接管路径；
+         已显式设置 Style 的视图走显式样式，不受影响）。
+         规范：圆角 6；默认高 32（内距 11,0）；hover 边框 → PrimaryBorderHoverBrush；
+               focus 边框 → PrimaryBrush + AntFocusGlowEffect 外发光；
+               禁用态 Opacity 0.45；占位符 TextQuaternaryBrush；
+               标题行 / 必填符号 / 验证错误模板沿用 hc 扩展属性（InfoElement / TitleElement）；
+               清除按钮（hover 出现）与密码眼睛按钮保持 hc 原语义。
+         光标起始位（本库唯一的对齐口径，实测值见下）：
+               内容左边缘距控件外沿 = Padding.Left 11 - 内容宿主 Margin -2 = 9，
+               TextBox / hc:TextBox / hc:PasswordBox / hc:NumericUpDown 四条链路的 -2 补偿分别在
+               本库模板、hc 的 WatermarkTextBox 内部模板、PasswordBoxPlusInternalStyle 里，值一致；
+               视图侧只准改 Padding 的上下值，左右必须保持 11（左值直接就是光标起点，
+               RecordQueryView 曾因 Padding=5 让同一行的日期选择框比文本框靠右 6px），
+               并且禁止再写 Margin 负值补偿。
+               自绘外框的 DataTimePicker 已把描边改成与内容同级覆盖（不再包住内容），不额外占位，天然同口径。
+         依赖：AntBrushes.xaml（AntFocusGlowEffect、主色系）、hc Theme.xaml（转换器 / 几何 / ButtonIcon）、
+               AppFramework.UI/Controls/TextBoxResizeGrip.cs（多行把手拖动改高度）。
+         ================================================================================== -->
+
+    <!-- ===== 一、模板 ===== -->
+
+    <!-- 普通 TextBox：标题（InfoElement.Title）+ 占位符 + 输入区 -->
+    <ControlTemplate x:Key="AntTextBoxTemplate" TargetType="TextBox">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition MinHeight="{Binding Path=(hc:InfoElement.MinContentHeight),RelativeSource={RelativeSource TemplatedParent}}"
+                               Height="{Binding Path=(hc:InfoElement.ContentHeight),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Double2GridLengthConverter}}" />
+            </Grid.RowDefinitions>
+            <DockPanel LastChildFill="True"
+                       Visibility="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource String2VisibilityConverter}}"
+                       HorizontalAlignment="{Binding Path=(hc:TitleElement.HorizontalAlignment),RelativeSource={RelativeSource TemplatedParent}}"
+                       Margin="{Binding Path=(hc:TitleElement.MarginOnTheTop),RelativeSource={RelativeSource TemplatedParent}}">
+                <ContentPresenter DockPanel.Dock="Right" TextElement.Foreground="{DynamicResource DangerBrush}" Margin="4,0,0,0"
+                                  Content="{Binding Path=(hc:InfoElement.Symbol),RelativeSource={RelativeSource TemplatedParent}}"
+                                  Visibility="{Binding Path=(hc:InfoElement.Necessary),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Boolean2VisibilityConverter}}" />
+                <TextBlock hc:TextBlockAttach.AutoTooltip="True" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           Text="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent}}" />
+            </DockPanel>
+            <Border x:Name="border" Grid.Row="1"
+                    CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+            <TextBlock x:Name="Placeholder" Grid.Row="1" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                       Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch"
+                       Foreground="{DynamicResource TextQuaternaryBrush}"
+                       Visibility="{TemplateBinding Text,Converter={StaticResource String2VisibilityReConverter}}"
+                       Text="{Binding Path=(hc:InfoElement.Placeholder),RelativeSource={RelativeSource TemplatedParent}}" />
+            <ScrollViewer Grid.Row="1" Margin="-2,0" Padding="{TemplateBinding Padding}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                          x:Name="PART_ContentHost" Focusable="false"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                <Setter TargetName="border" Property="Effect" Value="{DynamicResource AntFocusGlowEffect}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- hc:TextBox：AntTextBoxTemplate 结构 + 清除按钮（hover 出现，ShowClearButton 控制） -->
+    <ControlTemplate x:Key="AntHcTextBoxTemplate" TargetType="hc:TextBox">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition MinHeight="{Binding Path=(hc:InfoElement.MinContentHeight),RelativeSource={RelativeSource TemplatedParent}}"
+                               Height="{Binding Path=(hc:InfoElement.ContentHeight),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Double2GridLengthConverter}}" />
+            </Grid.RowDefinitions>
+            <DockPanel LastChildFill="True"
+                       Visibility="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource String2VisibilityConverter}}"
+                       HorizontalAlignment="{Binding Path=(hc:TitleElement.HorizontalAlignment),RelativeSource={RelativeSource TemplatedParent}}"
+                       Margin="{Binding Path=(hc:TitleElement.MarginOnTheTop),RelativeSource={RelativeSource TemplatedParent}}">
+                <ContentPresenter DockPanel.Dock="Right" TextElement.Foreground="{DynamicResource DangerBrush}" Margin="4,0,0,0"
+                                  Content="{Binding Path=(hc:InfoElement.Symbol),RelativeSource={RelativeSource TemplatedParent}}"
+                                  Visibility="{Binding Path=(hc:InfoElement.Necessary),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Boolean2VisibilityConverter}}" />
+                <TextBlock hc:TextBlockAttach.AutoTooltip="True" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           Text="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent}}" />
+            </DockPanel>
+            <Grid x:Name="root" Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="border" Grid.ColumnSpan="2"
+                        CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                        Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+                <TextBlock Grid.Column="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                           Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch"
+                           Foreground="{DynamicResource TextQuaternaryBrush}"
+                           Visibility="{TemplateBinding Text,Converter={StaticResource String2VisibilityReConverter}}"
+                           Text="{Binding Path=(hc:InfoElement.Placeholder),RelativeSource={RelativeSource TemplatedParent}}" />
+                <ScrollViewer Grid.Column="0" Margin="-2,0,0,0" Padding="{TemplateBinding Padding}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              x:Name="PART_ContentHost" Focusable="false"
+                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                <Button Name="ButtonClear" Grid.Column="1" Visibility="Collapsed" Focusable="False"
+                        Height="Auto" Width="Auto" HorizontalContentAlignment="Left"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        hc:IconElement.Width="14"
+                        Command="interactivity:ControlCommands.Clear"
+                        Style="{StaticResource AntIconButtonStyle}"
+                        Padding="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ThicknessSplitConverter}, ConverterParameter='0,0,1,0'}"
+                        hc:IconElement.Geometry="{StaticResource DeleteFillCircleGeometry}"
+                        Foreground="{DynamicResource TextTertiaryBrush}" />
+            </Grid>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderHoverBrush}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsMouseOver" Value="True" />
+                    <Condition Property="hc:InfoElement.ShowClearButton" Value="True" />
+                    <Condition Property="IsReadOnly" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible" TargetName="ButtonClear" />
+            </MultiTrigger>
+            <Trigger Property="IsFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                <Setter TargetName="border" Property="Effect" Value="{DynamicResource AntFocusGlowEffect}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="AntPasswordBoxInternalStyle" TargetType="PasswordBox" BasedOn="{StaticResource PasswordBoxPlusInternalStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <hc:SimplePanel>
+                        <TextBlock x:Name="placeholder" Text="{TemplateBinding hc:InfoElement.Placeholder}"
+                                   Margin="{TemplateBinding Control.Padding}"
+                                   HorizontalAlignment="Stretch" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}"
+                                   Foreground="{DynamicResource TextQuaternaryBrush}" Visibility="Collapsed" />
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                      Padding="{TemplateBinding Control.Padding}" x:Name="PART_ContentHost"
+                                      Margin="-2,0,-2,0" Focusable="False" />
+                    </hc:SimplePanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="hc:PasswordBoxAttach.PasswordLength" Value="0">
+                            <Setter TargetName="placeholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AntWatermarkTextBoxInternalStyle" TargetType="hc:WatermarkTextBox"
+           BasedOn="{StaticResource WatermarkTextBoxBaseStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="hc:WatermarkTextBox">
+                    <hc:SimplePanel>
+                        <TextBlock Text="{TemplateBinding hc:WatermarkTextBox.Watermark}"
+                                   Foreground="{DynamicResource TextQuaternaryBrush}"
+                                   Name="PART_Watermark" Margin="{TemplateBinding Control.Padding}"
+                                   VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}">
+                            <TextBlock.Visibility>
+                                <TemplateBinding Property="TextBox.Text">
+                                    <TemplateBindingExtension.Converter>
+                                        <hc:String2VisibilityReConverter />
+                                    </TemplateBindingExtension.Converter>
+                                </TemplateBinding>
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                      VerticalContentAlignment="{TemplateBinding Control.VerticalContentAlignment}"
+                                      Padding="{TemplateBinding Control.Padding}" Name="PART_ContentHost"
+                                      Margin="-2,0,-2,0" Focusable="False" />
+                    </hc:SimplePanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- hc:PasswordBox：密文/明文双输入 + 清除按钮 + 显示密码眼睛 -->
+    <ControlTemplate x:Key="AntPasswordBoxTemplate" TargetType="hc:PasswordBox">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition MinHeight="{Binding Path=(hc:InfoElement.MinContentHeight),RelativeSource={RelativeSource TemplatedParent}}"
+                               Height="{Binding Path=(hc:InfoElement.ContentHeight),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Double2GridLengthConverter}}" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <DockPanel Grid.ColumnSpan="3" LastChildFill="True"
+                       Visibility="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource String2VisibilityConverter}}"
+                       HorizontalAlignment="{Binding Path=(hc:TitleElement.HorizontalAlignment),RelativeSource={RelativeSource TemplatedParent}}"
+                       Margin="{Binding Path=(hc:TitleElement.MarginOnTheTop),RelativeSource={RelativeSource TemplatedParent}}">
+                <ContentPresenter DockPanel.Dock="Right" TextElement.Foreground="{DynamicResource DangerBrush}" Margin="4,0,0,0"
+                                  Content="{Binding Path=(hc:InfoElement.Symbol),RelativeSource={RelativeSource TemplatedParent}}"
+                                  Visibility="{Binding Path=(hc:InfoElement.Necessary),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Boolean2VisibilityConverter}}" />
+                <TextBlock hc:TextBlockAttach.AutoTooltip="True" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           Text="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent}}" />
+            </DockPanel>
+            <Border x:Name="border" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
+                    CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+            <PasswordBox Grid.Row="1" Grid.Column="0" x:Name="PART_PasswordBox"
+                         Visibility="{Binding ShowPassword,RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Boolean2VisibilityReConverter}}"
+                         HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                         VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                         Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                         Foreground="{TemplateBinding Foreground}"
+                         PasswordChar="{TemplateBinding PasswordChar}"
+                         hc:InfoElement.Placeholder="{Binding Path=(hc:InfoElement.Placeholder),RelativeSource={RelativeSource TemplatedParent}}"
+                         hc:PasswordBoxAttach.IsMonitoring="True"
+                         Style="{StaticResource AntPasswordBoxInternalStyle}" />
+            <hc:WatermarkTextBox Grid.Row="1" Grid.Column="0" x:Name="PART_TextBox"
+                                 Visibility="{Binding ShowPassword,RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Boolean2VisibilityConverter}}"
+                                 Padding="{TemplateBinding Padding}"
+                                 Watermark="{Binding Path=(hc:InfoElement.Placeholder),RelativeSource={RelativeSource TemplatedParent}}"
+                                 Style="{StaticResource AntWatermarkTextBoxInternalStyle}"
+                                 HorizontalAlignment="Stretch"
+                                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <Button Grid.Row="1" Grid.Column="1" Name="ButtonClear" Visibility="Collapsed" Focusable="False"
+                    Height="Auto" Width="Auto" HorizontalContentAlignment="Left"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    hc:IconElement.Width="14"
+                    Command="interactivity:ControlCommands.Clear"
+                    Style="{StaticResource AntIconButtonStyle}"
+                    Padding="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ThicknessSplitConverter}, ConverterParameter='0,0,1,0'}"
+                    hc:IconElement.Geometry="{StaticResource DeleteFillCircleGeometry}"
+                    Foreground="{DynamicResource TextTertiaryBrush}" />
+            <ToggleButton Grid.Row="1" Grid.Column="2" x:Name="ButtonEye"
+                          Height="Auto" Width="Auto" HorizontalContentAlignment="Left"
+                          VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                          hc:IconElement.Width="14"
+                          IsChecked="{Binding ShowPassword,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"
+                          Style="{StaticResource ToggleButtonIconTransparent}"
+                          Visibility="{TemplateBinding ShowEyeButton,Converter={StaticResource Boolean2VisibilityConverter}}"
+                          Padding="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ThicknessSplitConverter}, ConverterParameter='0,0,1,0'}"
+                          hc:IconSwitchElement.Geometry="{StaticResource EyeCloseGeometry}"
+                          hc:IconSwitchElement.GeometrySelected="{StaticResource EyeOpenGeometry}"
+                          Foreground="{DynamicResource TextTertiaryBrush}" Focusable="False" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsFocused" Value="True" SourceName="PART_PasswordBox">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                <Setter TargetName="border" Property="Effect" Value="{DynamicResource AntFocusGlowEffect}" />
+            </Trigger>
+            <Trigger Property="IsFocused" Value="True" SourceName="PART_TextBox">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                <Setter TargetName="border" Property="Effect" Value="{DynamicResource AntFocusGlowEffect}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsMouseOver" Value="True" />
+                    <Condition Property="hc:InfoElement.ShowClearButton" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible" TargetName="ButtonClear" />
+            </MultiTrigger>
+            <Trigger Property="ShowEyeButton" Value="True">
+                <Setter Property="Padding" Value="0,0,2,0" TargetName="ButtonClear" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- ===== 二、多行文本框 ===== -->
+
+    <!-- 右下角「三条斜线」把手（HTML textarea resize 同形）：命中区 14x14，斜线贴右下角再内缩 3px 避开圆角；
+         坐标 +0.5 是为 1px 画笔落在设备像素中心，否则斜线会糊成 2px 灰边；
+         默认不可见：只拖纵向，宽度归布局管，所以光标给 SizeNS；要不要把手由控件身上的
+         TextBoxResizeGrip.IsEnabled 说话（样式 setter 写入），故只读信息框可复用同一模板而不带把手 -->
+    <Style x:Key="AntTextBoxResizeGripStyle" TargetType="Thumb">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Cursor" Value="SizeNS" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="{TemplateBinding Background}">
+                        <Path x:Name="Lines" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,3"
+                              Data="M0.5,8.5 L8.5,0.5 M3.5,8.5 L8.5,3.5 M6.5,8.5 L8.5,6.5"
+                              Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- 悬停变主色：把手是唯一能改尺寸的入口，需要比默认灰更明确的可交互提示
+                             （该触发器必须写在模板里：Style 里的 Setter 不允许带 TargetName，改不了具名元素） -->
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Lines" Property="Stroke" Value="{DynamicResource PrimaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 多行 TextBox：与单行同度量（左起点 9），差别在内距上下各 4（AntD textarea 同值）
+         使首行文字与光标不再顶着上边缘，以及右下角可拖把手；
+         滚动条不再写死 Hidden，而是 TemplateBinding 给调用点（多行必须能滚），默认值与单行一致 -->
+    <ControlTemplate x:Key="AntMultilineTextBoxTemplate" TargetType="TextBox">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition MinHeight="{Binding Path=(hc:InfoElement.MinContentHeight),RelativeSource={RelativeSource TemplatedParent}}"
+                               Height="{Binding Path=(hc:InfoElement.ContentHeight),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Double2GridLengthConverter}}" />
+            </Grid.RowDefinitions>
+            <DockPanel LastChildFill="True"
+                       Visibility="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource String2VisibilityConverter}}"
+                       HorizontalAlignment="{Binding Path=(hc:TitleElement.HorizontalAlignment),RelativeSource={RelativeSource TemplatedParent}}"
+                       Margin="{Binding Path=(hc:TitleElement.MarginOnTheTop),RelativeSource={RelativeSource TemplatedParent}}">
+                <ContentPresenter DockPanel.Dock="Right" TextElement.Foreground="{DynamicResource DangerBrush}" Margin="4,0,0,0"
+                                  Content="{Binding Path=(hc:InfoElement.Symbol),RelativeSource={RelativeSource TemplatedParent}}"
+                                  Visibility="{Binding Path=(hc:InfoElement.Necessary),RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource Boolean2VisibilityConverter}}" />
+                <TextBlock hc:TextBlockAttach.AutoTooltip="True" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           Text="{Binding Path=(hc:InfoElement.Title),RelativeSource={RelativeSource TemplatedParent}}" />
+            </DockPanel>
+            <Border x:Name="border" Grid.Row="1"
+                    CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+            <TextBlock x:Name="Placeholder" Grid.Row="1" VerticalAlignment="Top"
+                       Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch"
+                       Foreground="{DynamicResource TextQuaternaryBrush}"
+                       Visibility="{TemplateBinding Text,Converter={StaticResource String2VisibilityReConverter}}"
+                       Text="{Binding Path=(hc:InfoElement.Placeholder),RelativeSource={RelativeSource TemplatedParent}}" />
+            <ScrollViewer Grid.Row="1" Margin="-2,0" Padding="{TemplateBinding Padding}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                          x:Name="PART_ContentHost" Focusable="false"
+                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" />
+            <!-- 把手浮在右下角，会与细滚动条（8px）尾端重叠一小块：它止于角上 14x14，
+                 而 AntD 细条常态只占 2px 且 hover 才加粗，实际拖动互不影响；把手默认 Collapsed，由下方触发器按需开启 -->
+            <Thumb Grid.Row="1" x:Name="PART_ResizeGrip" Style="{StaticResource AntTextBoxResizeGripStyle}"
+                   controls:TextBoxResizeGrip.Owner="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                <Setter TargetName="border" Property="Effect" Value="{DynamicResource AntFocusGlowEffect}" />
+            </Trigger>
+            <!-- 把手只在「样式开了把手」且「控件未禁用」时出现：写成单个 MultiTrigger 而不是两个 Property 触发器，
+                 同一属性上多触发器同时命中时后声明的会赢，分支靠声明顺序太脆；
+                 条件不满足时把手回到样式默认的 Collapsed，无需再写一条隐藏 Setter -->
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsEnabled" Value="True" />
+                    <Condition Property="controls:TextBoxResizeGrip.IsEnabled" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="PART_ResizeGrip" Property="Visibility" Value="Visible" />
+            </MultiTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- ===== 三、样式覆盖（键名与 hc 一致，视图零改动） ===== -->
+
+    <!-- 普通 TextBox 基础样式（DataTimePicker / ProgramCrashTip 等）：AntD 描边输入框 -->
+    <Style x:Key="TextBoxBaseStyle" TargetType="TextBox" BasedOn="{StaticResource TextBoxExtendBaseStyle}">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="hc:InfoElement.MinContentHeight" Value="32" />
+        <Setter Property="hc:BorderElement.CornerRadius" Value="6" />
+        <Setter Property="Template" Value="{StaticResource AntTextBoxTemplate}" />
+    </Style>
+
+    <!-- 带标题/占位符扩展的 TextBox（LoginView 等经此键） -->
+    <Style x:Key="TextBoxExtend" TargetType="TextBox" BasedOn="{StaticResource TextBoxBaseStyle}" />
+
+    <!-- hc:TextBox：Plus 模板（含清除按钮） -->
+    <Style x:Key="TextBoxPlusBaseStyle" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxBaseStyle}">
+        <Setter Property="Template" Value="{StaticResource AntHcTextBoxTemplate}" />
+    </Style>
+
+    <!-- hc:PasswordBox：清除按钮 + 密码眼睛按钮 -->
+    <Style x:Key="PasswordBoxPlusBaseStyle" TargetType="hc:PasswordBox" BasedOn="{StaticResource InputElementBaseStyle}">
+        <Setter Property="PasswordChar" Value="●" />
+        <Setter Property="AllowDrop" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalFirst" />
+        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="hc:InfoElement.Symbol" Value="●" />
+        <Setter Property="hc:InfoElement.ContentHeight" Value="{x:Static system:Double.NaN}" />
+        <Setter Property="hc:InfoElement.MinContentHeight" Value="32" />
+        <Setter Property="hc:PasswordBoxAttach.IsMonitoring" Value="True" />
+        <Setter Property="hc:BorderElement.CornerRadius" Value="6" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template" Value="{StaticResource AntPasswordBoxTemplate}" />
+    </Style>
+
+    <!-- 多行文本框（新增键，需视图侧显式引用）：在单行基样式上只改几件事 —— 模板、高度放开、上下内距、顶部对齐、
+         多行语义、滚动条、内容行高解锁、开把手；调用点无需再写 AcceptsReturn/TextWrapping/VerticalContentAlignment；
+         ContentHeight=NaN 是必要的：模板把内容行高绑到该值，基样式链给的是固定数，
+         不解绑则多行框永远只有一行高（ProgramCrashTip 旧写法就是在调用点补了这个 Setter） -->
+    <Style x:Key="MultilineTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource TextBoxBaseStyle}">
+        <Setter Property="Template" Value="{StaticResource AntMultilineTextBoxTemplate}" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="Padding" Value="11,4" />
+        <Setter Property="MinHeight" Value="54" />
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="hc:InfoElement.ContentHeight" Value="{x:Static system:Double.NaN}" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="controls:TextBoxResizeGrip.IsEnabled" Value="True" />
+    </Style>
+
+    <!-- 无把手版（只读信息框专用）：崩溃提示窗 / ErrorView 用本键，首行间隙与滚动行为同上，尺寸完全由布局定 -->
+    <Style x:Key="MultilineTextBoxNoResizeStyle" TargetType="TextBox" BasedOn="{StaticResource MultilineTextBoxStyle}">
+        <Setter Property="controls:TextBoxResizeGrip.IsEnabled" Value="False" />
+    </Style>
+
+    <!-- ===== 四、隐式接线（hc 控件默认外观；已显式设 Style 的视图不受影响） ===== -->
+    <Style TargetType="{x:Type hc:TextBox}" BasedOn="{StaticResource TextBoxPlusBaseStyle}" />
+    <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource PasswordBoxPlusBaseStyle}" />
+
+</ResourceDictionary>

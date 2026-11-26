@@ -1,0 +1,166 @@
+<Window x:Class="AppFramework.View.Licensing.LicenseActivationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+        xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+        mc:Ignorable="d"
+        d:DesignHeight="420" d:DesignWidth="560"
+        Title="{Binding [LIC_Lock_Title], Source={x:Static lang:LanguageManager.Instance}}"
+        Width="560" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen">
+    <!-- 授权码窗口，一份 XAML 两种用途（由 <see cref="LicenseActivationMode"/> 切换，见同名 xaml.cs）：
+         · Startup = 启动拦截窗：置顶、强制模态，只能「录入有效码」或「退出程序」（Alt+F4 也转退出程序）；
+         · Settings = 从「关于 → 授权信息 → 授权码设置」打开：非置顶、居中于主窗、左按钮为「关闭」。
+         外观借闪屏的形态（无边框、16px 大圆角、外扩阴影、卡片可拖动），但配色一律走主题画刷，
+         换肤后跟着变；因此不能直接套 SettingCardStyle（那是页面内的卡，没有外扩阴影与拖动语义）。
+         内容只有四段：标题 / 说明（+ 判定说明）/ 机器码+复制 / 授权码输入 + 按钮 —— 授权明细统一在关于页看。
+         启动拦截窗默认只摆「提示文字 + 退出程序 + 重新校验」，授权码录入区按判定结果展开，
+         机器码在收起时留一条只读折叠行（见 code-behind 的 RenderVerdict）；应用内设置窗始终带完整录入区。
+         XAML 写成启动拦截形态（置顶 + 屏幕居中）；应用内设置形态由 code-behind 关掉置顶并改为居中于主窗。
+         本目录在 LicenseGuard=false 时整目录排除，故内部不写 #if。 -->
+    <Border x:Name="Card" Margin="24" Padding="26,22" CornerRadius="16"
+            Background="{DynamicResource ElevatedBrush}"
+            BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1"
+            Effect="{DynamicResource EffectShadowWindow}"
+            MouseLeftButtonDown="OnCardMouseLeftButtonDown">
+        <StackPanel>
+            <!-- 标题与说明：文案全部走语言绑定，切语言自动刷新（无需在代码里重算） -->
+            <TextBlock x:Name="TitleText" Style="{StaticResource SettingCardTitleStyle}" FontSize="18"
+                       Text="{Binding [LIC_Lock_Title], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <TextBlock x:Name="DescText" Style="{StaticResource SettingCardHintStyle}" Margin="0,6,0,0"
+                       Text="{Binding [LIC_Lock_Desc], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+            <!-- 判定说明：直接取服务层当时的 Message（吊销/暂停/宽限期满/时钟回拨各有各的话），
+                 启动拦截窗靠它告诉现场「为什么进不去、该找谁」；它是那一次判定的快照文本，
+                 服务层已按当时语言本地化，所以不绑语言键。 -->
+            <TextBlock x:Name="VerdictText" Style="{StaticResource SettingCardHintStyle}"
+                       Margin="0,8,0,0" Foreground="{DynamicResource DangerBrush}"
+                       TextWrapping="Wrap" Visibility="Collapsed"/>
+
+            <!-- 快捷服务器连接入口：首次部署时连不上服务器/不确定地址与凭据，可在此直接配置并测试，
+                 不必先进主界面找完整设置页。独立窗口关闭不影响本窗的拦截语义。 -->
+            <Button x:Name="ServerSettingsButton" Margin="0,10,0,0" HorizontalAlignment="Left"
+                    Style="{StaticResource AntButtonLinkQuiet}" Padding="0"
+                    Content="{Binding [LIC_QuickServer_Open], Source={x:Static lang:LanguageManager.Instance}}"
+                    Click="OnServerSettingsClick"/>
+
+            <!-- 录入区：启动拦截下按判定结果显隐（见 code-behind 的 RenderVerdict）——
+                 管理端已吊销/暂停或时钟回拨时离线码无效，授权码输入整段收起，窗口也就只剩提示与两个按钮；
+                 机器码则留一条只读折叠入口（现场仍可能要把机器码报给管理端）。
+                 两段版式统一用 LabeledField 的 Top 形态（标签落在输入框左上角），不再用左列标签网格。 -->
+            <!-- 机器码折叠行。模板完整自包含并 OverridesDefaultStyle：不用任何基样式，
+                 因为 ToggleButton 的隐式样式（主题里那些开关风）会在 IsChecked=True 时把整行刷成主色底，
+                 而这里只想要一行能点的灰色文字。悬停靠降低不透明度给反馈。
+                 折叠头只在「离线码无效、机器码默认收起」时出现（见 RenderVerdict），展开后只带出机器码，
+                 不会带出授权码输入框。 -->
+            <ToggleButton x:Name="MachineCodeToggle" Visibility="Collapsed"
+                          Margin="0,12,0,0" HorizontalAlignment="Center"
+                          Background="Transparent" Focusable="False" Cursor="Hand"
+                          OverridesDefaultStyle="True"
+                          Foreground="{DynamicResource SecondaryTextBrush}"
+                          Click="OnMachineCodeToggleClick">
+                <ToggleButton.Template>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Body" Background="{TemplateBinding Background}" Padding="6,2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Body" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </ToggleButton.Template>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding [LIC_Act_ShowMachineCode], Source={x:Static lang:LanguageManager.Instance}}"
+                               VerticalAlignment="Center"/>
+                    <!-- 箭头用纯几何而不取图标码点：不依赖字体资源也能渲染；展开时转 180° -->
+                    <Path x:Name="MachineCodeChevron" Data="M 0 0 L 4 4 L 8 0"
+                          Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.4"
+                          Margin="8,3,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform x:Name="MachineCodeChevronRotate" Angle="0"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </StackPanel>
+            </ToggleButton>
+
+            <customControls:LabeledField x:Name="MachineCodeBlock" LabelPlacement="Top" Visibility="Collapsed"
+                                         Margin="0,10,0,0"
+                                         Label="{Binding [LIC_Card_MachineCode], Source={x:Static lang:LanguageManager.Instance}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- 机器码只读可选中，现场报给供应商。
+                         Margin 左右归零：Setting 输入样式自带 Margin=10（卡片内缩进的历史约定），
+                         本窗底部按钮无此缩进，保留会让输入框比按钮左右各窄一圈，这里只留垂直呼吸位。 -->
+                    <TextBox x:Name="MachineCodeTextBox" Grid.Column="0"
+                             IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                             Margin="0,10"
+                             Style="{StaticResource SettingTextBoxStyle}"/>
+                    <!-- 复制结果只看按钮状态（对勾/叉号），刻意不弹提示窗：
+                         居中提示窗自带 Topmost，会把启动闪屏顶到本窗上方（现场看到的“闪屏抢层”）。 -->
+                    <customControls:SaveButtonControl x:Name="CopyButton" Grid.Column="1"
+                                                      Margin="10,0,0,0" CompletedShowTime="1500"
+                                                      Style="{StaticResource SettingButtonStyle}"
+                                                      Content="{Binding [LIC_Card_Copy], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </Grid>
+            </customControls:LabeledField>
+
+            <customControls:LabeledField x:Name="OfflineCodeArea" LabelPlacement="Top" Visibility="Collapsed"
+                                         Margin="0,10,0,0"
+                                         Label="{Binding [LIC_Card_OfflineCode], Source={x:Static lang:LanguageManager.Instance}}">
+                <!-- 多行录入（整串码 147~214 字符可直接粘贴）：高度固定 60，超出走内部滚动，不按内容撑高。
+                     Margin 左右归零同机器码输入框：与底部按钮行左右缘对齐 -->
+                <TextBox x:Name="OfflineCodeTextBox" Height="60"
+                         Margin="0,10"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         FontFamily="Consolas"
+                         Style="{StaticResource SettingMultilineTextBoxNoResizeStyle}"/>
+            </customControls:LabeledField>
+
+            <!-- 录码成功但判定仍不可运行时的原因（服务层说明，如「授权已被吊销，请联系供应商」）：
+                 内联展示，不弹提示窗。没有这一段时，现场只能看到按钮对勾却进不了程序，
+                 误以为是程序卡住（实际是管理端意志优先于离线码：吊销/暂停下离线码不能解除）。 -->
+            <StackPanel x:Name="ResultPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                <TextBlock Style="{StaticResource SettingCardHintStyle}" FontWeight="Bold"
+                           Text="{Binding [LIC_Act_Blocked], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="ResultText" Style="{StaticResource SettingCardHintStyle}" Margin="0,2,0,0"
+                           Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- 按钮行：左侧「退出程序 / 关闭」（按用途切换），右侧依次为「重新校验」（仅启动拦截）
+                 与「授权码激活」（仅录入区在册时可见） -->
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="LeftButton" Grid.Column="0" MinWidth="100"
+                        Style="{StaticResource SettingDangerButtonStyle}"
+                        Content="{Binding [LIC_Lock_Quit], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <!-- 重新校验与激活按钮的间距挂在「激活」左侧而不是「重新校验」右侧：
+                     吊销/时钟回拨形态下激活按钮整列收起，右缘由重新校验顶到内容边缘，
+                     此时若间距还挂在重新校验上，它右侧会凭空缩进 10px，与上方机器码输入框右缘不齐。 -->
+                <customControls:SaveButtonControl x:Name="RecheckButton" Grid.Column="2" MinWidth="110"
+                                                 Visibility="Collapsed"
+                                                 Style="{StaticResource SettingButtonStyle}"
+                                                 Content="{Binding [LIC_Act_Recheck], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <customControls:SaveButtonControl x:Name="ApplyButton" Grid.Column="3" MinWidth="120"
+                                                 Margin="10,0,0,0"
+                                                 Visibility="Collapsed"
+                                                 Style="{StaticResource SettingPrimaryButtonStyle}"
+                                                 Content="{Binding [LIC_Act_Apply], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

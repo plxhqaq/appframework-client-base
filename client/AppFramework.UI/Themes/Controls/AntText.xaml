@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources">
+
+    <!-- ==================================================================================
+         AntText：本地 TextBlock / Label 基线样式（H3 A 类收敛·切分 1）
+         ==================================================================================
+         背景：全仓库原先直接 BasedOn/Style 引用 HandyControl 内部键
+               （TextBlockBaseStyle / TextBlockDefault / TextBlockTitle / LabelDefault，
+                共 64 处）。这些键在 hc 3.6.0-rc2 精确 pin 下不会漂移，但属隐性契约，
+               且继承 hc 键会把它自带的 Setter（字号、内边距等）一并带回，易在个别页面
+               打坏布局（参见 h3-theme-coupling-inventory.md §2.1 的列头固定高度案例）。
+         做法：以最小 Setter 复刻 hc 基线的实质（前景走主题主文字画刷），把上述 hc 键的
+               站点统一改指本文件的本地键。各站点本就逐条显式覆盖字号，迁移零观感差。
+         命名：Ant 前缀 + hc 同名语义，便于对照；DynamicResource 引用 AntBrushes 语义画刷，
+               随 24 套皮肤即时换色。
+         ================================================================================== -->
+
+    <!-- 本地 TextBlock 基线，替代 hc TextBlockBaseStyle / TextBlockDefault -->
+    <Style x:Key="AntTextBlockBaseStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+    </Style>
+
+    <!-- 本地标题样式，替代 hc TextBlockTitle；字号随 FontSizeManager 动态更新 -->
+    <Style x:Key="AntTextBlockTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+        <Setter Property="FontSize" Value="{Binding TitleFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- 本地 Label 基线，替代 hc LabelDefault -->
+    <Style x:Key="AntLabelBaseStyle" TargetType="Label">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+
+</ResourceDictionary>

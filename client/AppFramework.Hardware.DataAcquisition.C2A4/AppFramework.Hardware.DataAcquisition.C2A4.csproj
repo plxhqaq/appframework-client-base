@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition\AppFramework.Hardware.DataAcquisition.csproj" />
+  </ItemGroup>
+
+  <!-- 开发期把原生 MiniEcatLib.dll 拷到输出目录（P/Invoke 运行时按名解析）；
+       安装器另有部署路径（AppFramework.iss 拷 {app} 根）。文件存在时才纳入，缺失不阻断编译。 -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\installer\publish\MiniEcatLib.dll')">
+    <None Include="..\installer\publish\MiniEcatLib.dll">
+      <Link>MiniEcatLib.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

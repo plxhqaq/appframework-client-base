@@ -1,0 +1,59 @@
+<UserControl x:Class="AppFramework.Module.HipotTest.UI.Views.HipotTestProfileSectionEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Module.HipotTest.UI.ViewModels"
+             xmlns:tm="clr-namespace:AppFramework.Module.HipotTest.Models;assembly=AppFramework.Module.HipotTest"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="300" d:DesignWidth="900"
+             d:DataContext="{d:DesignInstance vm:HipotTestProfileSectionEditorViewModel}">
+    <!-- 档案段编辑器：宿主档案页 ContentControl 经隐式 DataTemplate 渲染
+         （DataContext 即 HipotTestProfileSectionEditorViewModel）。
+         字段最小集：条码校验正则（空=不校验）与单轮整体超时（秒，默认 600）。
+         两个字段同属一个分组，整段一张卡（SettingCardStyle，定义在 App.xaml）。 -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
+             卡片区域到宿主编缉区上下分界线的间距才一致 -->
+        <StackPanel Margin="10,12,10,0">
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [HIP_Fld_GroupTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <!-- 条码校验规则（正则；空 = 不校验，仅要求非空条码） -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                               Content="{Binding [HIP_Fld_SerialPattern], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <hc:TextBox Grid.Column="1" Margin="0,5" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                    Style="{StaticResource SettingTextBoxStyle}"
+                                    Text="{Binding SerialNumberPattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    hc:InfoElement.Placeholder="{Binding [HIP_Fld_SerialPatternPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </Grid>
+
+                    <!-- 单轮整体超时（秒；超时未收满两步结果按已收数据合成、缺失步骤判 NG） -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                               Content="{Binding [HIP_Fld_OverallTimeout], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:HipotTestProfileSection}, Property=OverallTimeoutSeconds, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:HipotTestProfileSection}, Property=OverallTimeoutSeconds, Field=Maximum}"
+                                          Value="{Binding OverallTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

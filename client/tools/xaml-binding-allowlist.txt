@@ -1,0 +1,20 @@
+# xaml-binding-allowlist.txt
+#
+# Companion allowlist for check-xaml-bindings.ps1 (execution plan task G8-1).
+# The validator flags {Binding} roots it cannot resolve against a View's
+# ViewModel. Most are DataTemplate / DataGrid-column / item-scope bindings that
+# bind to a per-row item rather than the root VM; a few are genuinely dynamic
+# paths. Those are legitimately valid but invisible to the static scan -- list
+# them here so the report stays at zero and only NEW typos surface.
+#
+# Format (one entry per line; anything after '#' is a comment/reason):
+#   <VMTypeName>.<bindingRoot>     scope a single ViewModel
+#   <bindingRoot>                  applies to every ViewModel
+#
+# Example:
+#   MainViewModel.SomethingDynamic   # bound via a runtime-selected DataContext
+#
+# Every entry MUST carry a reason, mirroring the dead-code allowlist in
+# check-repo-hygiene.ps1: an unjustified entry hides a real regression.
+#
+# (Currently empty: all root-scope bindings resolve as of task G8-1.)

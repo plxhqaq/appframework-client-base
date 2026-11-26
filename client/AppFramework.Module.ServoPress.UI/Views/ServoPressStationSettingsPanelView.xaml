@@ -1,0 +1,698 @@
+<UserControl x:Class="AppFramework.Module.ServoPress.UI.Views.ServoPressStationSettingsPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:sec="clr-namespace:AppFramework.Module.ServoPress.Setting;assembly=AppFramework.Module.ServoPress"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             PreviewMouseWheel="OnPreviewMouseWheel"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="640" d:DesignWidth="980">
+    <!-- 伺服压机硬件实例参数面板（宿主硬件设置页的「伺服压机」段按硬件实例创建，
+         DataContext 即 ServoPressStationSettingsPanelViewModel）。需求4 把文档中
+         各种设置全部归位到压机硬件实例，因此本面板不再渲染硬件绑定行。
+         需求6：文档「有功能说明」的枚举/开关参数用下拉/开关呈现（保留地址不建控件）；
+         需求7：按老程序语义重排为清晰分组（机械与传感器 / 安全动作 / 触发 / 物料检测 / 校正）；
+         统一范式：输入行用 ui:LabeledField（标签在输入框左上角），下拉用应用 SettingComboBoxStyle，开关用 SettingSwitchStyle。
+         屏幅 1280x720：本页字段多，采用「参数档」48 高 + 多列密排，每个页签力争一屏看完；
+         页签走应用 TabControlSliding（墨条 + 顶部分割线）并把内容区包成带描边的卡，消除页签与内容的边界模糊。
+         序列化仍走 ServoPressStationSection（属性名不变，旧配置兼容）。 -->
+    <UserControl.Resources>
+        <!-- 字段数值框（参数档触摸高 48；间隙用密排常量，不再沿用宿主 Setting 家族的 Margin=10） -->
+        <Style x:Key="FldNumberStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource SettingNumberUpDownStyle}">
+            <Setter Property="Margin" Value="{StaticResource SpFieldGapMargin}"/>
+            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <!-- 字段下拉框（参数档触摸高 48，沿用应用 SettingComboBoxStyle） -->
+        <Style x:Key="FldComboStyle" TargetType="ComboBox" BasedOn="{StaticResource SettingComboBoxStyle}">
+            <Setter Property="Margin" Value="{StaticResource SpFieldGapMargin}"/>
+            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
+        </Style>
+
+        <!-- 字段开关（沿用应用 SettingSwitchStyle） -->
+        <Style x:Key="FldSwitchStyle" TargetType="ToggleButton" BasedOn="{StaticResource SettingSwitchStyle}">
+            <Setter Property="Margin" Value="{StaticResource SpFieldGapMargin}"/>
+        </Style>
+
+        <!-- 页签头：沿用应用 TabItemSliding（hover 叠加 + 选中浅底 + 墨条），只抬到触摸高 48。
+             横向内距/间隔收到 10,0 与 4：TabControlSliding 的页签栏是不换行不滚动的横向 StackPanel，
+             8 个页签在 1280 屏的可用宽里一旦超宽就会被直接裁掉（切不到页），故按密排口径留余量。
+             【红线】这里不得设 FontSize/FontWeight/Foreground：继承型属性会沿逻辑树渗进整页内容。 -->
+        <Style x:Key="SpTabItemStyle" TargetType="TabItem" BasedOn="{StaticResource TabItemSliding}">
+            <Setter Property="MinHeight" Value="{StaticResource SpTabHeaderMinHeight}"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+        </Style>
+
+        <!-- 本页统一版式：标签在输入框左上角（Top），输入区不再被定宽左标签列挤窄；
+             行间距交给字段间隙常量，容器本身不再留 Margin -->
+        <Style TargetType="{x:Type ui:LabeledField}" BasedOn="{StaticResource {x:Type ui:LabeledField}}">
+            <Setter Property="LabelPlacement" Value="Top"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+
+        <!-- 分组小标题：走注释级字号（不抢页签文字）+ 主色浅底标签块，密排下仍能一眼分区
+             （TextBlock 没有 BorderBrush/BorderThickness，这里只能用 Background + Padding 做强调；
+             HorizontalAlignment=Left 让色块只包住文字而不是拉成整行横条） -->
+        <Style x:Key="GroupTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+            <Setter Property="Margin" Value="0,8,0,4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Background" Value="{DynamicResource LightPrimaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <!-- 页签区外框：整块页签坐在一张带描边的卡里，配合 TabControlSliding 的「顶部导航 + 2px 主色墨条 +
+         页签栏下方 1px 分割线」，消除原先「页签与内容分界模糊」；
+         ItemContainerStyle 显式传入抬高后的页签头（TabControlSliding 自带 ItemContainerStyle，隐式样式不生效）；
+         页签头不得设 FontSize/FontWeight/Foreground（继承型属性会渗进整页内容） -->
+    <Border Margin="0,8,0,0" Padding="10,4,10,10" CornerRadius="8"
+            Background="{DynamicResource RegionBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+        <TabControl Style="{StaticResource TabControlSliding}" BorderThickness="0,1,0,0"
+                ItemContainerStyle="{StaticResource SpTabItemStyle}">
+            <!-- ================= 页签 1：采样与单位 ================= -->
+            <TabItem Header="{Binding [SP_Tab_Sampling], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                    <UniformGrid Columns="3">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_PollInterval], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
+                                              LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PollIntervalMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PollIntervalMs, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PollIntervalMs, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PollIntervalMs, Field=Increment}"
+                                              Value="{Binding Section.PollIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SlowPollInterval], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
+                                              LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SlowPollIntervalMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SlowPollIntervalMs, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SlowPollIntervalMs, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SlowPollIntervalMs, Field=Increment}"
+                                              Value="{Binding Section.SlowPollIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_PressureUnit], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}"
+                                      ItemsSource="{Binding PressureUnitTexts}"
+                                      SelectedIndex="{Binding PressureUnitIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_PositionDecimals], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
+                                              LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PositionDecimals, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PositionDecimals, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PositionDecimals, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PositionDecimals, Field=Increment}"
+                                              Value="{Binding Section.PositionDecimals, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_PressureDecimals], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
+                                              LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PressureDecimals, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PressureDecimals, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PressureDecimals, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PressureDecimals, Field=Increment}"
+                                              Value="{Binding Section.PressureDecimals, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ReceiveTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
+                                              LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReceiveTimeoutMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReceiveTimeoutMs, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReceiveTimeoutMs, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReceiveTimeoutMs, Field=Increment}"
+                                              Value="{Binding Section.ReceiveTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_CurvePointLimit], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
+                                              LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=CurvePointLimit, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=CurvePointLimit, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=CurvePointLimit, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=CurvePointLimit, Field=Increment}"
+                                              Value="{Binding Section.CurvePointLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                    </UniformGrid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 页签 2：IO 参数（P5 组：输出信号时序/使能条件/点动） ================= -->
+            <TabItem Header="{Binding [SP_Tab_Io], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                    <UniformGrid Columns="3">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_EnableServoOnStart], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.EnableServoOnStart, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ClearAlarmOnStart], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.ClearAlarmOnStart, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ActionCompleteSignalEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.ActionCompleteSignalEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_OkNgSignalEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.OkNgSignalEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_OutputSelfCheckEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.OutputSelfCheckEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_AlarmClearPulse], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=AlarmClearPulseMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=AlarmClearPulseMs, Field=Maximum}"
+                                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=AlarmClearPulseMs, Field=DecimalPlaces}"
+                                              Increment="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=AlarmClearPulseMs, Field=Increment}"
+                                              Value="{Binding Section.AlarmClearPulseMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_OutputActiveLevel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding OutputActiveLevelOptions}"
+                                      SelectedIndex="{Binding Section.OutputSignalActiveLevel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_JogSpeed], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=JogSpeed, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=JogSpeed, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.JogSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_JogSpeedRegister], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=JogSpeedRegister, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=JogSpeedRegister, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.JogSpeedRegister, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_OutputPulseHold], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=OutputPulseHoldMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=OutputPulseHoldMs, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="10"
+                                              Value="{Binding Section.OutputPulseHoldMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ResultSignalHold], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ResultSignalHoldMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ResultSignalHoldMs, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="10"
+                                              Value="{Binding Section.ResultSignalHoldMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GlobalPressureProtection], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GlobalPressureProtection, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GlobalPressureProtection, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.GlobalPressureProtection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_InputFilterCount], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=InputFilterCount, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=InputFilterCount, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.InputFilterCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                    </UniformGrid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 页签 3：机械与传感器（P0/P9/G0 运动 + 传感器 + 回原 + 全闭环光栅） ================= -->
+            <TabItem Header="{Binding [SP_Tab_Mechanical], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                    <!-- 本页 25 个字段单列排到 1280x720 要滚三屏：左右两栏分置分组，每组内部再两列 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Margin="0,0,0,3" Text="P0 / P9"/>
+                        <UniformGrid Columns="2">
+                        <ui:LabeledField Label="P0-03">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding EnableModeOptions}"
+                                      SelectedIndex="{Binding Section.P0_03, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="P0-04">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P0_04, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P0_04, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.P0_04, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="P0-05" Detail="{Binding RotateDirectionNote}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding RotateDirectionOptions}"
+                                      SelectedIndex="{Binding Section.P0_05, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="P0-33">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P0_33, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P0_33, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.P0_33, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="P0-53">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P0_53, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P0_53, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.P0_53, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="P9-13">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P9_13, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=P9_13, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.P9_13, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_G0Motion], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <UniformGrid Columns="2">
+                        <ui:LabeledField Label="G0-02">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding RunInstructionSourceOptions}"
+                                      SelectedIndex="{Binding Section.G0_02, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="G0-05">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=G0_05, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=G0_05, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.G0_05, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_SensorMechanical], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <UniformGrid Columns="2">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SensorInstallDirection], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding SensorInstallDirectionOptions}"
+                                      SelectedIndex="{Binding Section.SensorInstallDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ScrewLead], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ScrewLead, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ScrewLead, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ScrewLead, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GearRatio], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GearRatioNumerator, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GearRatioNumerator, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.GearRatioNumerator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SensorNoLoadVoltage], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SensorNoLoadVoltage, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SensorNoLoadVoltage, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.SensorNoLoadVoltage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SensorRatedVoltage], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SensorRatedVoltage, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SensorRatedVoltage, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.SensorRatedVoltage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SensorPressureRating], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SensorPressureRating, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SensorPressureRating, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.SensorPressureRating, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        </UniformGrid>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Margin="0,0,0,3" Text="{Binding [SP_Group_ReturnToOrigin], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <UniformGrid Columns="2">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ReturnToOriginMode], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginMode, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginMode, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ReturnToOriginMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ReturnToOriginSpeed], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginSpeed, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginSpeed, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ReturnToOriginSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ReturnToOriginAccel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginAccelMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginAccelMs, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ReturnToOriginAccelMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ReturnToOriginDecel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginDecelMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ReturnToOriginDecelMs, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ReturnToOriginDecelMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_ClosedLoop], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <UniformGrid Columns="2">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ClosedLoopEnable], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding ClosedLoopEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GratingResolution], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GratingResolution, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GratingResolution, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.GratingResolution, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GratingDirection], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding GratingDirectionOptions}"
+                                      SelectedIndex="{Binding Section.GratingDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GratingDeviation], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GratingDeviationThreshold, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GratingDeviationThreshold, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.GratingDeviationThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GratingFilterCount], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GratingFilterCount, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=GratingFilterCount, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.GratingFilterCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_GratingDeviationAction], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding GratingDeviationActionOptions}"
+                                      SelectedIndex="{Binding Section.GratingDeviationAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_PressureFilterCount], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PressureFilterCount, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PressureFilterCount, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.PressureFilterCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_PositionFilterCount], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PositionFilterCount, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=PositionFilterCount, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.PositionFilterCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        </UniformGrid>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 页签 4：安全动作（限位/光幕/NG/急停） ================= -->
+            <TabItem Header="{Binding [SP_Tab_Safety], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                    <UniformGrid Columns="3">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_LightCurtainEnable], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding LightCurtainEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_EmergencyStopEnable], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding EmergencyStopEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_SoftLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SoftLimitUpper], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitUpper, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitUpper, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.SoftLimitUpper, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SoftLimitLower], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitLower, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitLower, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.SoftLimitLower, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_UpperLimitAction], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding LimitActionOptions}"
+                                      SelectedIndex="{Binding Section.UpperLimitAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_LowerLimitAction], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding LimitActionOptions}"
+                                      SelectedIndex="{Binding Section.LowerLimitAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_LightCurtainAction], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding LightCurtainActionOptions}"
+                                      SelectedIndex="{Binding Section.LightCurtainAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_ActionPolicy], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_TaskAfterGrating], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}"
+                                      ItemsSource="{Binding TaskAfterGratingActionTexts}"
+                                      SelectedIndex="{Binding TaskAfterGratingActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_AfterNgAction], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}"
+                                      ItemsSource="{Binding AfterNgActionTexts}"
+                                      SelectedIndex="{Binding AfterNgActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_BackAfterGrating], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}"
+                                      ItemsSource="{Binding BackAfterGratingActionTexts}"
+                                      SelectedIndex="{Binding BackAfterGratingActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_EmergencyStopAction], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                      ItemsSource="{Binding EmergencyStopActionOptions}"
+                                      SelectedIndex="{Binding Section.EmergencyStopAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                    </UniformGrid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 页签 5：触发与双 IO ================= -->
+            <TabItem Header="{Binding [SP_Tab_Trigger], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                    <UniformGrid Columns="3">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_RunTriggerSource], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox Style="{StaticResource FldComboStyle}"
+                                      ItemsSource="{Binding RunTriggerSourceTexts}"
+                                      SelectedIndex="{Binding RunTriggerSourceIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_DoubleIoTrigger], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.DoubleIoTriggerEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="G0-03">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding DoubleIOTestEnable, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_DoubleIoTriggerTime], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=DoubleIoTriggerTimeMs, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=DoubleIoTriggerTimeMs, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="10"
+                                              Value="{Binding Section.DoubleIoTriggerTimeMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_UseF4Triggers], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.UseF4Triggers, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_AutoStartAfterScan], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.AutoStartAfterScan, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                    </UniformGrid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 页签 6：位置补偿（2560 区 10 点） ================= -->
+            <TabItem Header="{Binding [SP_Tab_Compensation], Source={x:Static lang:LanguageManager.Instance}}">
+                <Grid Margin="0,6,0,0" MaxWidth="1000" HorizontalAlignment="Left">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 启用开关：与其余字段同一 Top 版式（标签在开关左上角） -->
+                    <ui:LabeledField Grid.Row="0" Width="240" Margin="0,0,0,2"
+                                     Label="{Binding [HSW_ServoPress_CompensationEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                      IsChecked="{Binding Section.CompensationEnabled, Mode=TwoWay}"/>
+                    </ui:LabeledField>
+
+                    <!-- 点序与编辑口径写清楚：补偿系数是×0.001 定点，行号即 2560 区顺序，填错/排序都会写错地址 -->
+                    <TextBlock Grid.Row="1" Style="{StaticResource SettingCardHintStyle}" Margin="0,0,0,4"
+                               Text="{Binding [SP_Table_CompHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                    <!-- 点表：走应用表格基座 AntDataGridBaseStyle（行高/字号随字号管理自适应、暗色下配色合规），
+                         行头由 OnPointRowLoading 写为点序号；限高后表内滚动，开关与说明始终留在视野内；
+                         禁用排序（点序即寄存器顺序），选中单位改 Cell：触屏上「单击选中、再击进编辑」 -->
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding Section.CompensationPoints}" LostFocus="OnFieldLostFocus"
+                              Style="{StaticResource AntDataGridBaseStyle}"
+                              LoadingRow="OnPointRowLoading"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              CanUserSortColumns="False" CanUserReorderColumns="False"
+                              HeadersVisibility="All" RowHeaderWidth="44" SelectionMode="Single" SelectionUnit="Cell"
+                              MaxHeight="{StaticResource SpPointTableMaxHeight}"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}"
+                              Background="{DynamicResource RegionBrush}"
+                              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Width="2*"
+                                                Header="{Binding [HSW_ServoPress_CompPressureThreshold], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding PressureThreshold, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="3*"
+                                                Header="{Binding [HSW_ServoPress_CompPositionCoef], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding PositionCoefficient, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= 页签 7：物料检测（2581/2582，独立成组） ================= -->
+            <TabItem Header="{Binding [SP_Tab_MaterialInspection], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                    <UniformGrid Columns="3">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_MaterialInspection], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.MaterialInspectionEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_MaterialThreshold], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=MaterialInspectionThreshold, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=MaterialInspectionThreshold, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.MaterialInspectionThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                    </UniformGrid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 页签 8：传感器校正（G1 区 20 点 + 零漂自动校正） ================= -->
+            <TabItem Header="{Binding [SP_Tab_Calibration], Source={x:Static lang:LanguageManager.Instance}}">
+                <Grid Margin="0,6,0,0" MaxWidth="1000" HorizontalAlignment="Left">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 启用校正 + 自动零漂（G0-78/79/80：从系统参数页归入校正语义）：
+                         四个字段同一行并排（Top 标签），把垂直空间留给下面的 20 行校正值 -->
+                    <UniformGrid Grid.Row="0" Columns="4">
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_CalibrationEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding Section.CalibrationEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ZeroDriftAutoCorrect], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                          IsChecked="{Binding ZeroDriftAutoCorrectEnabled, Mode=TwoWay}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ZeroDriftSampleCount], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ZeroDriftSampleCount, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ZeroDriftSampleCount, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ZeroDriftSampleCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                        <ui:LabeledField Label="{Binding [HSW_ServoPress_ZeroDriftTolerance], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ZeroDriftTolerance, Field=Minimum}"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=ZeroDriftTolerance, Field=Maximum}"
+                                              DecimalPlaces="0" Increment="1"
+                                              Value="{Binding Section.ZeroDriftTolerance, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:LabeledField>
+                    </UniformGrid>
+
+                    <TextBlock Grid.Row="1" Style="{StaticResource SettingCardHintStyle}" Margin="0,0,0,4"
+                               Text="{Binding [SP_Table_CalHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                    <!-- 校正点表：与补偿表同一口径（应用表格基座 + 限高表内滚动 + 禁排序），
+                         20 点×4 寄存器按行号与 G1 区顺序对齐 -->
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding Section.CalibrationPoints}" LostFocus="OnFieldLostFocus"
+                              Style="{StaticResource AntDataGridBaseStyle}"
+                              LoadingRow="OnPointRowLoading"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              CanUserSortColumns="False" CanUserReorderColumns="False"
+                              HeadersVisibility="All" RowHeaderWidth="44" SelectionMode="Single" SelectionUnit="Cell"
+                              MaxHeight="{StaticResource SpPointTableMaxHeight}"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}"
+                              Background="{DynamicResource RegionBrush}"
+                              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Width="*"
+                                                Header="{Binding [HSW_ServoPress_CalSetLow], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding SetPressureLow, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*"
+                                                Header="{Binding [HSW_ServoPress_CalSetHigh], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding SetPressureHigh, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*"
+                                                Header="{Binding [HSW_ServoPress_CalActualLow], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding ActualPressureLow, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*"
+                                                Header="{Binding [HSW_ServoPress_CalActualHigh], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding ActualPressureHigh, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+    </TabControl>
+    </Border>
+</UserControl>

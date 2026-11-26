@@ -1,0 +1,94 @@
+<UserControl x:Class="AppFramework.Hardware.Scan.UI.Views.ScanDeviceWindowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.Scan.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="520" d:DesignWidth="820"
+             d:DataContext="{d:DesignInstance Type=vm:ScanDeviceWindowViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+    </UserControl.Resources>
+    <Grid Margin="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 最新条码区：条码 + 复制按钮 -->
+        <Border Grid.Row="0" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Opacity="0.6" Margin="0,0,8,0"
+                           Text="{Binding [DWF_Scanner_Latest], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="72" VerticalAlignment="Center"
+                        Content="{Binding [DWF_Scanner_Copy], Source={x:Static lang:LanguageManager.Instance}}"
+                        Command="{Binding CopyLatestCommand}"
+                        Style="{StaticResource SettingPrimaryButtonStyle}"
+                        Visibility="{Binding HasBarcode, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <TextBlock Text="{Binding LatestBarcode}" VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding LatestBarcode}"/>
+            </DockPanel>
+        </Border>
+
+        <!-- 历史标题 + 清空 -->
+        <DockPanel Grid.Row="1" Margin="2,12,2,4">
+            <Button DockPanel.Dock="Right" MinWidth="72"
+                    Content="{Binding [DWF_Scanner_Clear], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding ClearCommand}" Style="{StaticResource SettingButtonStyle}"/>
+            <TextBlock Text="{Binding [DWF_Scanner_History], Source={x:Static lang:LanguageManager.Instance}}"
+                       VerticalAlignment="Center" FontWeight="Bold"/>
+        </DockPanel>
+
+        <!-- 历史列表：时间 + 条码 + 行内复制 -->
+        <Border Grid.Row="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6">
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                    <!-- 阶段 1（性能优化 A4）：扫描历史可累加至数百条，默认 StackPanel 不虚拟化；
+                         VSP 只渲染可见行。 -->
+                    <ItemsControl ItemsSource="{Binding History}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="10,6" LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" MinWidth="56" Margin="8,0,0,0"
+                                            Command="{Binding DataContext.CopyItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource SettingButtonStyle}"
+                                            Content="{Binding [DWF_Scanner_Copy], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}" Opacity="0.6"
+                                               VerticalAlignment="Center" Margin="0,0,10,0"
+                                               FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                    <TextBlock Text="{Binding Barcode}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Barcode}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Text="{Binding [DWF_Scanner_Empty], Source={x:Static lang:LanguageManager.Instance}}"
+                           Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding History.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

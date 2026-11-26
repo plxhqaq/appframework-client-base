@@ -1,0 +1,378 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+                    xmlns:ctrl="clr-namespace:AppFramework.UI.Controls">
+
+    <!-- ==================================================================================
+         SideBarStyles：侧栏（SideBarControl）统一样式
+         自 AppFramework.UI/Controls/SideBarControl.xaml 的 UserControl.Resources 抽取。
+         · GroupHeaderToggleStyle：组行 ToggleButton（高 40；悬停浅主题色渐显 0.15s；chevron 旋转 0↔90 0.2s）
+         · LeafMenuItemButtonStyle：叶子菜单项（高 40 圆角 8；项外上下各留 2 ⇒ 项与项之间 4 视觉分界；
+           悬停/选中双图层渐显渐隐 0.15s）。注：这 4px 间隙必须计入 ItemCountToHeightConverter 的
+           每项占位（子菜单容器带 ClipToBounds，高度少算会裁掉最后一项）
+         · UserMenuItemButtonStyle：用户操作菜单项（高 36 圆角 6；悬停渐显 0.15s，供旧弹层菜单项保留）
+         · UserQuickSwitchButtonStyle / UserQuickLogoutButtonStyle：头像行下方两个平铺快捷按钮（高 32、字号固定 13、
+           不带圆角平铺嵌入、内容居中；中间 1px 分隔；禁用整块淡化）
+         · UserRowButtonStyle：用户行按钮（高 80 整行悬停渐显 0.15s）
+         · SideBarPopupBorderStyle：弹层基座（圆角 8 + 主题阴影 + Y 位移预留）
+         · SideBarPopupStyle：弹层完整样式 = 基座 + IsOpen 入场动效（淡入 0.15s + Y -4→0），
+           触发器以 RelativeSource AncestorType=Popup 绑定弹层开合（替代原内联 ElementName 触发器）；
+           若极端情况下祖先查找失败仅少一次入场动画，不影响可用性
+         · SideBarIconFont：图标字体（原在控件内注册；样式/视图均以 StaticResource 引用）
+         · 缓动统一改用 AntMotion 共享资源 EaseOutCubic（与内联 CubicEase EaseOut 语义一致）
+         ================================================================================== -->
+
+    <FontFamily x:Key="SideBarIconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
+
+    <!-- ===== 一、组行（主菜单项） ===== -->
+    <Style x:Key="GroupHeaderToggleStyle" TargetType="ToggleButton">
+        <Setter Property="Height" Value="40"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <!-- 图标与文字沿用皮肤正文色（暗色皮肤为白、亮色皮肤为深色），避免暗色皮肤下继承黑字看不清 -->
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" CornerRadius="8" Margin="8,0"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <Grid Margin="20,0,16,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock FontFamily="{StaticResource SideBarIconFont}" FontSize="20"
+                                       VerticalAlignment="Center" Text="{Binding Icon}"/>
+                            <TextBlock Grid.Column="1" Margin="10,0,0,0" FontSize="14" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Header}"
+                                       ctrl:AutoTrimTooltipBehavior.Enable="True"/>
+                            <TextBlock x:Name="Chevron" Grid.Column="2" FontFamily="{StaticResource SideBarIconFont}"
+                                       FontSize="12" Opacity="0.6" VerticalAlignment="Center" Text="&#xe61d;"
+                                       RenderTransformOrigin="0.5,0.5">
+                                <TextBlock.RenderTransform>
+                                    <RotateTransform Angle="0"/>
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chevron"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         To="90" Duration="{x:Static stylemanager:MotionManager.LocalDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chevron"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 二、叶子菜单项（悬停/选中叠加层分离，选中项悬停不双叠） ===== -->
+    <Style x:Key="LeafMenuItemButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="40"/>
+        <!-- 项外留白 2 ⇒ 子菜单项之间 4px 间隙（与下拉选项同一手法），高亮块不再连成一片；
+             该间隙与 ItemCountToHeightConverter 的每项占位强耦合，改动需两侧同步 -->
+        <Setter Property="Margin" Value="0,2"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <!-- 图标与文字沿用皮肤正文色（暗色皮肤为白、亮色皮肤为深色），避免暗色皮肤下继承黑字看不清 -->
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" CornerRadius="8" Margin="8,0"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <Border x:Name="SelectedLayer" CornerRadius="8" Margin="8,0"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <!-- 子项内容左缩进（36）大于组行（20），配合组标题加粗强化主/子菜单层级区分 -->
+                        <ContentPresenter Margin="36,0,16,0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.ExitActions>
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 三、用户操作弹出菜单项 ===== -->
+    <Style x:Key="UserMenuItemButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" CornerRadius="6"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <ContentPresenter Margin="10,0" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 四、用户行快捷按钮（头像行下方两个平铺按钮：切换登录 / 注销登录） =====
+         不再 BasedOn 弹层菜单项：不带圆角（CornerRadius=0）平铺嵌入，与头像行下方区域无缝衔接；
+         两按钮共享同一悬停模板，仅注销按钮多一道左侧 1px 分隔线体现分段感。
+         · Height 32 + 横向填充（宿主列宽 *，两个按钮平分整行）；
+         · FontSize 固定 13，不绑 FontSizeManager —— 该行位于常驻区域，随全局字号放大会顶掉菜单可视区；
+         · 内容居中（HorizontalContentAlignment=Center）；
+         · 禁用态（命令 CanExecute=false，如无权限）整块淡化（Opacity 0.45）。 ===== -->
+    <Style x:Key="UserQuickSwitchButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <!-- 文案居中：切语言后超长时既不出省略号也不会弹全文，这里补上统一文字模板 -->
+        <Setter Property="ContentTemplateSelector" Value="{StaticResource AntStringContentTemplateSelector}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" CornerRadius="0"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <ContentPresenter Margin="4,0" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UserQuickLogoutButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="ContentTemplateSelector" Value="{StaticResource AntStringContentTemplateSelector}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" CornerRadius="0"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <!-- 与左侧切换按钮之间的 1px 分隔线 -->
+                        <Border Width="1" HorizontalAlignment="Left" Background="{DynamicResource SecondaryBorderBrush}"/>
+                        <ContentPresenter Margin="4,0" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 五、用户行按钮（整行悬停高亮） ===== -->
+    <Style x:Key="UserRowButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="80"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
+                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 六、弹层基座与入场动效（Margin 预留阴影空间防裁剪） =====
+         与 AntMenu / AntSelect 弹层规范对齐：浮层只靠 ElevatedBrush 底色 + 阴影抬起，不再叠加 1px 描边
+         （描边 + 阴影同时存在会在边缘形成重影，视觉上即“阴影太重”）。 -->
+    <Style x:Key="SideBarPopupBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource ElevatedBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Margin" Value="12"/>
+        <Setter Property="Effect" Value="{DynamicResource EffectShadow}"/>
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform Y="0"/>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SideBarPopupStyle" TargetType="Border" BasedOn="{StaticResource SideBarPopupBorderStyle}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsOpen, RelativeSource={RelativeSource AncestorType={x:Type Popup}}}" Value="True">
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                             From="0" To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                             From="-4" To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

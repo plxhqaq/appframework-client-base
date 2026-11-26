@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 老程序整机工位面板模板（批量导出图像用）：JSON 由 client/tools/transcribe-legacy-panel.ps1
+         从老工程 Form1.Designer.cs 机械转录，作为嵌入资源随模块发布。 -->
+    <EmbeddedResource Include="Case\Templates\*.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- G6-5: 独立测试工程可访问 internal 接缝（OnChannelFrame 帧处理、MatchesWildcardFilter 条码规则），
+         无需为测试把业务逻辑改成 public；遵 R1，仅暴露给本模块同名 .Tests 工程。 -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>AppFramework.Module.TorqueTest.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- 老结构要「与老程序像素级一致」：ZedGraph 图表 + 真实 WinForms 控件离屏 DrawToBitmap；
+         新结构用离屏 WPF 数据面板 + ScottPlot 图表。故两个 UI 栈都要引入。 -->
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 测试工程可访问 internal 接缝（DPI 上下文切换等），无需为测试把实现改成 public。 -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>AppFramework.Rendering.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 老程序 Properties.Resources 里的图，原图内嵌、不重绘：
+         image_select_success.png = 工位右上角「已选中」的绿色√（老程序 RefreshQRCode 贴的就是它）。
+         逻辑名固定，合成器按 "AppFramework.Rendering.Assets." + 模板里的 ImageResource 取。 -->
+    <EmbeddedResource Include="Assets\image_select_success.png"
+                      LogicalName="AppFramework.Rendering.Assets.image_select_success.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ScottPlot" />
+    <!-- 老结构工位面板复刻：老程序用的是 SunnyUI 控件，同款控件离屏绘制才与老程序一致 -->
+    <PackageReference Include="SunnyUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Service\AppFramework.Service.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 老程序原版 ZedGraph（6.0.0-alpha0001，netstandard2.0 资产），随仓库内置、不走 NuGet：
+         nuget.org 的 5.1.7 只有 net40 且版式不同，无法做到「一模一样」。 -->
+    <Reference Include="ZedGraph">
+      <HintPath>..\lib\ZedGraph\ZedGraph.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

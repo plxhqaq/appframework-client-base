@@ -1,0 +1,353 @@
+<UserControl x:Class="AppFramework.View.SysUser.UserManagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.View.SysUser"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.SysUser"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="800"
+             d:DataContext="{d:DesignInstance vm:UserManagementViewModel}">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter" />
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+    </UserControl.Resources>
+    <Grid>
+        <!-- 主布局：仅保留左侧列表区域 -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="10">
+            <hc:ElementGroup Orientation="Horizontal" Layout="Stack" DockPanel.Dock="Top" Margin="0 0 0 10">
+                <!-- 纯图标刷新按钮：IconRotation 带动图标旋转（动画目标在控件属性上，不再需模板内部命名元素） -->
+                <customControls:IconButtonControl x:Name="RefreshButton" ToolTip="{Binding [UMV_RefreshButtonTooltip], Source={x:Static lang:LanguageManager.Instance}}"
+                        IconGlyph="&#xe78a;"
+                        Style="{StaticResource SettingButtonStyle}">
+                    <customControls:IconButtonControl.Triggers>
+                        <EventTrigger RoutedEvent="Button.Click">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="(customControls:IconButtonControl.IconRotation)"
+                                 From="0" To="360"
+                                 Duration="{x:Static stylemanager:MotionManager.SpinDuration}">
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </customControls:IconButtonControl.Triggers>
+                </customControls:IconButtonControl>
+                <customControls:IconButtonControl x:Name="AddUserButton" Click="AddNewPrevButton_Click"
+                        IconGlyph="&#xe65a;" Content="{Binding [UMV_AddUserButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingPrimaryButtonStyle}" />
+            </hc:ElementGroup>
+
+            <!-- 字号、行高、列头高与列头/行号样式均由 AntTable 的 AntDataGridBaseStyle 统一提供（字体放大时自动伸缩），
+                 此处只写本表自己的差异 -->
+            <DataGrid x:Name="UserDataGrid"
+                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" DockPanel.Dock="Bottom"
+                      LoadingRow="DataGrid_LoadingRow">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_UserName], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.ShowUserName}"/>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_Role], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.ShowRoleName}"/>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_Description], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.Description}"/>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_Remark], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.Remark}"/>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_Telephone], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.TelephoneNumber}"/>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_Email], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.Email}"/>
+                    <DataGridTextColumn Header="{Binding [UMV_DataGridHeader_LastLogin], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.LastLoginTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss.fff}}"/>
+                    <DataGridCheckBoxColumn Header="{Binding [UMV_DataGridHeader_IsEnable], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding User.IsEnable}"/>
+                    <!-- 操作列：针对当前行用户执行操作 -->
+                    <DataGridTemplateColumn Header="{Binding [UMV_DataGridHeader_Action], Source={x:Static lang:LanguageManager.Instance}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <hc:ElementGroup Orientation="Horizontal" Layout="Stack">
+                                    <customControls:IconButtonControl Command="{Binding DataContext.EditUserRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            IconGlyph="&#xe7e5;" Content="{Binding [UMV_RowEditButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                            IsEnabled="{Binding CanEditRow}"
+                                            Style="{StaticResource SettingPrimaryButtonStyle}" />
+                                    <customControls:IconButtonControl Command="{Binding DataContext.ResetUserPasswordCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            Click="ResetButton_Click"
+                                            IconGlyph="&#xe62a;" Content="{Binding [UMV_ResetPasswordText], Source={x:Static lang:LanguageManager.Instance}}"
+                                            IsEnabled="{Binding CanResetPasswordRow}"
+                                            Style="{StaticResource SettingButtonStyle}" />
+                                    <customControls:IconButtonControl Command="{Binding DataContext.DeleteUserRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            IconGlyph="&#xe6a8;" Content="{Binding [UMV_RowDeleteButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                            IsEnabled="{Binding CanDeleteRow}"
+                                            Style="{StaticResource SettingDangerButtonStyle}" />
+                                </hc:ElementGroup>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell" BasedOn="{StaticResource AntDataGridCellStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </DataGrid.CellStyle>
+            </DataGrid>
+        </DockPanel>
+
+        <!-- 居中弹出编辑界面：遮罩 + 弹窗内容（外层容器只负责遮罩底色与开合动画：遮罩淡入淡出、卡片 8px 上浮，关闭侧动画跑完才折叠） -->
+        <customControls:OverlayTransitionHost x:Name="EditDialogHost" Panel.ZIndex="100" Background="{DynamicResource DarkOpacityBrush}">
+            <Border Width="Auto" MinWidth="520" Padding="16" Background="{DynamicResource RegionBrush}" CornerRadius="6"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 标题 -->
+                    <TextBlock x:Name="EditDialogTitle" Grid.Row="0" Style="{StaticResource SettingTitleTextBlockStyle}"/>
+
+                    <!-- 表单内容 -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="30 10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Content="{Binding [UMV_Label_UserName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                            <Grid Grid.Row="0" Grid.Column="1">
+                                <hc:TextBox Text="{Binding EditUser.UserName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged">
+                                    <hc:TextBox.Style>
+                                        <Style TargetType="{x:Type hc:TextBox}" BasedOn="{StaticResource SettingHcTextBoxStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasUserNameError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsUserNameReadOnly}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsUserNameReadOnly}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </hc:TextBox.Style>
+                                </hc:TextBox>
+                                <TextBlock Text="{Binding EditUser.ShowUserName}" Style="{StaticResource SettingTextBlockStyle}" Visibility="{Binding IsUserNameReadOnly, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            </Grid>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Height="auto" FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" Margin="8 0 0 0" Text="{Binding UserNameErrorMessage}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasUserNameError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Content="{Binding [UMV_Label_Role], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                            <ComboBox Grid.Row="2" Grid.Column="1" Style="{StaticResource SettingComboBoxStyle}" 
+                                      ItemsSource="{Binding Roles}" SelectedItem="{Binding EditUser.SysRole, Mode=TwoWay}" DisplayMemberPath="RoleName"
+                                      IsEnabled="{Binding IsUserRoleReadOnly, Converter={StaticResource Boolean2BooleanReConverter}}"/>
+
+                            <Label Grid.Row="3" Grid.Column="0" Content="{Binding [UMV_Label_Password], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}" Visibility="{Binding IsAddNew, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <hc:PasswordBox Grid.Row="3" Grid.Column="1" x:Name="Password" hc:InfoElement.ShowClearButton="True" ShowEyeButton="True" IsSafeEnabled="False">
+                                <hc:PasswordBox.Style>
+                                    <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource SettingHcPasswordBoxStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasPasswordError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsAddNew}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsAddNew}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </hc:PasswordBox.Style>
+                            </hc:PasswordBox>
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="PasswordTextBox" Text="{Binding UnsafePassword, ElementName=Password}" Visibility="Collapsed" TextChanged="PasswordTextBox_TextChanged"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding PasswordErrorMessage}" Style="{StaticResource SettingTextBlockStyle}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasPasswordError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="5" Grid.Column="0" Content="{Binding [UMV_Label_PasswordConfirm], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}" Visibility="{Binding IsAddNew, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <hc:PasswordBox Grid.Row="5" Grid.Column="1" x:Name="PasswordConfirm" hc:InfoElement.ShowClearButton="True" ShowEyeButton="True" IsSafeEnabled="False">
+                                <hc:PasswordBox.Style>
+                                    <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource SettingHcPasswordBoxStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasPasswordComfirmError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsAddNew}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsAddNew}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </hc:PasswordBox.Style>
+                            </hc:PasswordBox>
+                            <TextBox Grid.Row="5" Grid.Column="1" x:Name="PasswordConfirmTextBox" Visibility="Collapsed" Text="{Binding UnsafePassword, ElementName=PasswordConfirm}" TextChanged="PasswordConfirmTextBox_TextChanged"/>
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding PasswordComfirmErrorMessage}" Style="{StaticResource SettingTextBlockStyle}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasPasswordComfirmError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <CheckBox Grid.Row="7" Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}" 
+                                      IsChecked="{Binding EditUser.IsEnable, Mode=TwoWay}" Content="{Binding [UMV_CheckBox_IsEnable], Source={x:Static lang:LanguageManager.Instance}}"
+                                      IsEnabled="{Binding IsNotUserEnableReadOnly, Mode=OneWay}"/>
+
+                            <!-- 「更多」分区仍用分隔线承载展开开关（卡片版在编辑弹窗内会导致打开即闪退，已回退） -->
+                            <hc:Divider Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="2" Height="auto" Margin="5">
+                                <ToggleButton x:Name="ShowMore" Style="{StaticResource AntGhostToggleButtonStyle}"
+                                              hc:StatusSwitchElement.HideUncheckedElement="True">
+                                    <hc:StatusSwitchElement.CheckedElement>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding [UMV_MoreToggleText], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource DividingTextBlockStyle}"/>
+                                            <TextBlock Grid.Column="1" Text="&#xed1b;" Style="{StaticResource DividingTextBlockIconStyle}"/>
+                                        </Grid>
+                                    </hc:StatusSwitchElement.CheckedElement>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding [UMV_MoreToggleText], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource DividingTextBlockStyle}"/>
+                                        <TextBlock Grid.Column="1" Text="&#xed1c;" Style="{StaticResource DividingTextBlockIconStyle}"/>
+                                    </Grid>
+                                </ToggleButton>
+                            </hc:Divider>
+
+                            <Label Grid.Row="9" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_Label_Telephone], Source={x:Static lang:LanguageManager.Instance}}" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBox Grid.Row="9" Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding EditUser.TelephoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="10" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_Label_Email], Source={x:Static lang:LanguageManager.Instance}}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBox Grid.Row="10" Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding EditUser.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="11" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_Label_Description], Source={x:Static lang:LanguageManager.Instance}}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBox Grid.Row="11" Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding EditUser.Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="12" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_Label_Remark], Source={x:Static lang:LanguageManager.Instance}}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBox Grid.Row="12" Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding EditUser.Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChecked, ElementName=ShowMore, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- 底部操作按钮 -->
+                    <StackPanel Grid.Row="2" Margin="0 10 0 0" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <customControls:IconButtonControl x:Name="CloseEditDialogButton" Margin="5"
+                                IconGlyph="&#xeca0;" Content="{Binding [UMV_CancelButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" />
+                        <customControls:IconButtonControl x:Name="SaveButton" Margin="5"
+                                IconGlyph="&#xe63b;" Content="{Binding [UMV_SaveButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingPrimaryButtonStyle}" />
+                        <customControls:IconButtonControl x:Name="AddNewButton" Margin="5" Click="AddNewButton_Click"
+                                IconGlyph="&#xe65a;" Content="{Binding [UMV_AddButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingPrimaryButtonStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </customControls:OverlayTransitionHost>
+        <!-- 居中弹出重置密码界面：与编辑弹窗同一开合动画容器 -->
+        <customControls:OverlayTransitionHost x:Name="ResetPasswordDialogHost" Panel.ZIndex="100" Background="{DynamicResource DarkOpacityBrush}">
+            <Border Width="Auto" MinWidth="520" Padding="16" Background="{DynamicResource RegionBrush}" CornerRadius="6"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 标题 -->
+                    <TextBlock Grid.Row="0" Text="{Binding SelectedUser.ShowUserName}" Style="{StaticResource SettingTitleTextBlockStyle}"/>
+
+                    <!-- 表单内容 -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="30 10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_OldPassword], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <hc:PasswordBox Grid.Row="0" Grid.Column="1" x:Name="NowPassword" hc:InfoElement.ShowClearButton="True" ShowEyeButton="True" IsSafeEnabled="False">
+                                <hc:PasswordBox.Style>
+                                    <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource SettingHcPasswordBoxStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasResetPasswordOldError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </hc:PasswordBox.Style>
+                            </hc:PasswordBox>
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="NowPasswordTextBox" Text="{Binding UnsafePassword, ElementName=NowPassword}" Visibility="Collapsed" TextChanged="NowPasswordTextBox_TextChanged"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" Margin="8 0 0 0" Height="auto" Text="{Binding ResetPasswordErrorMessage}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasResetPasswordOldError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_NewPassword], Source={x:Static lang:LanguageManager.Instance}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <hc:PasswordBox Grid.Row="2" Grid.Column="1" x:Name="ResetPassword" hc:InfoElement.ShowClearButton="True" ShowEyeButton="True" IsSafeEnabled="False">
+                                <hc:PasswordBox.Style>
+                                    <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource SettingHcPasswordBoxStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasResetPasswordError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </hc:PasswordBox.Style>
+                            </hc:PasswordBox>
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="ResetPasswordTextBox" Text="{Binding UnsafePassword, ElementName=ResetPassword}" Visibility="Collapsed" TextChanged="ResetPasswordTextBox_TextChanged"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" Margin="8 0 0 0" Height="auto" Text="{Binding ResetPasswordErrorMessage}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasResetPasswordError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                            <Label Grid.Row="4" Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [UMV_NewPasswordConfirm], Source={x:Static lang:LanguageManager.Instance}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <hc:PasswordBox Grid.Row="4" Grid.Column="1" x:Name="ResetPasswordConfirm" hc:InfoElement.ShowClearButton="True" ShowEyeButton="True" IsSafeEnabled="False">
+                                <hc:PasswordBox.Style>
+                                    <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource SettingHcPasswordBoxStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasResetPasswordComfirmError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </hc:PasswordBox.Style>
+                            </hc:PasswordBox>
+                            <TextBox Grid.Row="4" Grid.Column="1" x:Name="ResetPasswordConfirmTextBox" Visibility="Collapsed" Text="{Binding UnsafePassword, ElementName=ResetPasswordConfirm}" TextChanged="ResetPasswordConfirmTextBox_TextChanged"/>
+                            <TextBlock Grid.Row="5" Grid.Column="1" FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" Margin="8 0 0 0" Height="auto" Text="{Binding ResetPasswordErrorMessage}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasResetPasswordComfirmError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- 底部操作按钮 -->
+                    <StackPanel Grid.Row="2" Margin="0 10 0 0" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <customControls:IconButtonControl x:Name="CloseResetPasswordDialogButton" Margin="5"
+                                IconGlyph="&#xeca0;" Content="{Binding [UMV_CancelButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" />
+                        <customControls:IconButtonControl x:Name="ResetPasswordButton" Margin="5" Click="ResetPasswordButton_Click"
+                                IconGlyph="&#xe62a;" Content="{Binding [UMV_ResetPasswordText], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingPrimaryButtonStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </customControls:OverlayTransitionHost>
+    </Grid>
+</UserControl>

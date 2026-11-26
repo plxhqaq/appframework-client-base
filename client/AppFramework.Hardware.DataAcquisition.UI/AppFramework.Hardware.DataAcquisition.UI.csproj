@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AppFramework.Hardware.DataAcquisition.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition\AppFramework.Hardware.DataAcquisition.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+  </ItemGroup>
+
+</Project>

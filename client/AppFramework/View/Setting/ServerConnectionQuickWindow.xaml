@@ -1,0 +1,133 @@
+<Window x:Class="AppFramework.View.Setting.ServerConnectionQuickWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:hc="https://handyorg.github.io/handycontrol"
+        xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+        xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+        mc:Ignorable="d"
+        d:DesignHeight="620" d:DesignWidth="640"
+        Title="{Binding [QC_Title], Source={x:Static lang:LanguageManager.Instance}}"
+        Width="640" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        KeyDown="OnWindowKeyDown">
+    <!-- 快捷服务器连接设置：授权码输入页（启动拦截窗/授权码设置窗）上的独立入口，
+         供初次部署的现场只填「地址 + 设备凭据」就能连通服务器，不必先进入主界面找完整设置页。
+         外观与授权窗同构（无边框大圆角卡片 + 外扩阴影 + 整卡拖动），配色走主题画刷。
+         保存只写本窗编辑的字段（其余 ServerConnectionSettings 字段原样保留），
+         网关经 ConfigManager.ConfigChanged 热生效；连不上服务器不影响离线使用。 -->
+    <Border x:Name="Card" Margin="24" Padding="26,22" CornerRadius="16"
+            Background="{DynamicResource ElevatedBrush}"
+            BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1"
+            Effect="{DynamicResource EffectShadowWindow}"
+            MouseLeftButtonDown="OnCardMouseLeftButtonDown">
+        <StackPanel>
+            <TextBlock Style="{StaticResource SettingCardTitleStyle}" FontSize="18"
+                       Text="{Binding [QC_Title], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+            <!-- 连接状态卡片：标题行 = 圆点 + 实时状态 + 「测试连接」，内容区 = 测试返回信息。
+                 实时状态取自 IServerGateway.ObserveState（保存后网关热重启，会依次经过连接中/离线/在线）；
+                 「测试连接」按当前输入直接换一次 M2M 令牌，不保存也能验证地址与凭据。 -->
+            <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="10"
+                    Background="{DynamicResource RegionBrush}"
+                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Ellipse x:Name="StatusDot" Grid.Column="0" Width="10" Height="10"
+                                 VerticalAlignment="Center"
+                                 Fill="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock x:Name="StatusText" Grid.Column="1" Margin="10,0,12,0"
+                                   VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Style="{StaticResource SettingTextBlockStyle}"/>
+                        <customControls:SaveButtonControl x:Name="TestButton" Grid.Column="2" MinWidth="110"
+                                                          VerticalAlignment="Center"
+                                                          Style="{StaticResource SettingButtonStyle}"
+                                                          Content="{Binding [QC_Test], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </Grid>
+                    <!-- 测试返回信息（成功/失败原因）：未测试时整行塌陷，不与实时状态混写 -->
+                    <TextBlock x:Name="TestResultText" Grid.Row="1" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                               Style="{StaticResource SettingCardHintStyle}"/>
+                </Grid>
+            </Border>
+
+            <!-- 表单：只保留首次连通必需项，标签统一落在输入框左上方（LabeledField Top）。
+                 「留空会怎样」的说明改由输入框水印承载，不再在底部摆灰色文字。 -->
+            <StackPanel Margin="0,14,0,0">
+                <customControls:LabeledField LabelPlacement="Top"
+                                             Label="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ToggleButton x:Name="EnabledSwitch" HorizontalAlignment="Left"
+                                  Style="{StaticResource SettingSwitchStyle}" Margin="0"
+                                  Checked="OnEnabledChanged" Unchecked="OnEnabledChanged"/>
+                </customControls:LabeledField>
+
+                <customControls:LabeledField LabelPlacement="Top" Margin="0,10,0,0"
+                                             Label="{Binding [QC_BaseUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                    <TextBox x:Name="BaseUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                             TextChanged="OnBaseUrlChanged"/>
+                </customControls:LabeledField>
+
+                <customControls:LabeledField LabelPlacement="Top" Margin="0,10,0,0"
+                                             Label="{Binding [QC_HubUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                    <TextBox x:Name="HubUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                             hc:InfoElement.Placeholder="{Binding [QC_HubPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </customControls:LabeledField>
+
+                <customControls:LabeledField LabelPlacement="Top" Margin="0,10,0,0"
+                                             Label="{Binding [QC_AppKey], Source={x:Static lang:LanguageManager.Instance}}">
+                    <!-- AppKey 是公开的应用标识，与完整设置页一致用明文输入框；只有 ApiKey 需要遮挡 -->
+                    <TextBox x:Name="AppKeyBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                             TextChanged="OnAppKeyTextChanged"/>
+                </customControls:LabeledField>
+
+                <customControls:LabeledField LabelPlacement="Top" Margin="0,10,0,0"
+                                             Label="{Binding [QC_ApiKey], Source={x:Static lang:LanguageManager.Instance}}">
+                    <hc:PasswordBox x:Name="ApiKeyBox" Style="{StaticResource SettingHcPasswordBoxStyle}" Margin="0"
+                                    hc:InfoElement.ShowClearButton="True" ShowEyeButton="True" IsSafeEnabled="False"/>
+                </customControls:LabeledField>
+
+                <customControls:LabeledField LabelPlacement="Top" Margin="0,10,0,0"
+                                             Label="{Binding [CSV_ServerProductKey], Source={x:Static lang:LanguageManager.Instance}}">
+                    <TextBox x:Name="ProductKeyBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                             hc:InfoElement.Placeholder="{Binding [QC_ProductKeyPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </customControls:LabeledField>
+            </StackPanel>
+
+            <!-- 启用却未填凭据：与完整设置页同口径的红字（网关会保持 Disabled，不会拿空凭据去试） -->
+            <TextBlock x:Name="CredentialsMissingText" Margin="2,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                       Foreground="{DynamicResource DangerBrush}"
+                       Text="{Binding [CSV_ServerCredentialsMissing], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+            <!-- 保存结果（保存失败等需要落字的原因；成功只靠按钮对勾不够时给出「正在连接」的说明） -->
+            <TextBlock x:Name="SaveResultText" Margin="2,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                       Style="{StaticResource SettingCardHintStyle}"/>
+
+            <Grid Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <customControls:SaveButtonControl x:Name="CloseButton" Grid.Column="0" MinWidth="100"
+                                                  Style="{StaticResource SettingButtonStyle}"
+                                                  Content="{Binding [QC_Close], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  Click="OnCloseClick"/>
+                <customControls:SaveButtonControl x:Name="SaveButton" Grid.Column="2" MinWidth="120" IsDefault="True"
+                                                  Style="{StaticResource SettingPrimaryButtonStyle}"
+                                                  Content="{Binding [QC_Save], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  Click="OnSaveClick"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

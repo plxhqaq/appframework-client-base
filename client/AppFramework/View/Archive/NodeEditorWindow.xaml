@@ -1,0 +1,199 @@
+<controls:AntWindow x:Class="AppFramework.View.Archive.NodeEditorWindow"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+               xmlns:hc="https://handyorg.github.io/handycontrol"
+               xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+               xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+               xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+               xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive"
+               mc:Ignorable="d"
+               d:DataContext="{d:DesignInstance viewmodels:GraphNodeViewModel}"
+               Width="1080" Height="760" MinWidth="900" MinHeight="640"
+               ResizeMode="CanResize"
+               WindowStartupLocation="CenterScreen"
+               ShowTitle="False"
+               Title="{Binding [ARC_NodeEditorTitle], Source={x:Static lang:LanguageManager.Instance}}">
+    <!-- 基类用 hc:Window 而不是 hc:GlowWindow：GlowWindow 只在 ResizeMode 不为 NoResize 时显示光晕，
+         而光晕是主窗外围的4个独立顶层窗口，它们会在主窗入场动画之后再弹一次，
+         观感上就是“开了两个窗口”；登录窗与头像窗因 NoResize 不触发光晕所以只有一层。
+         hc:Window 只有一个顶层窗口，开窗动画与登录窗同为系统单层动画（淡入 + 上移），同时保留本窗的拖边缩放能力。
+         位置用 CenterScreen 而非 CenterOwner——Owner 是最大化的主窗，CenterOwner 会落在主窗几何中心而非屏幕中心。 -->
+    <!-- 最小尺寸：窗口已改为非透明系统窗，MinWidth/MinHeight 即内容区外框（无透明余量）。
+         沿用 900x640：在内容最小 860x600 基础上留 40 余量，再小会挤压本页 SharedSizeGroup 的 Auto 列
+         （ScrollViewer 横向滚动已禁用），表现为内容被截断。 -->
+    <controls:AntWindow.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- 先并参数模板（含 ParameterTemplateSelector / RangeChipsStyle），再并节点编辑页模板；
+                     两者都有交叉引用，平铺到本窗资源域可确保模板内 StaticResource 一定能查到 -->
+                <ResourceDictionary Source="StepParameterTemplates.xaml"/>
+                <ResourceDictionary Source="NodeEditorTemplates.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        </ResourceDictionary>
+    </controls:AntWindow.Resources>
+
+    <!-- SharedSizeGroup="NPLabel" 的标签列必须有一个统一的作用域根，放在窗口根 Grid -->
+    <Grid Margin="0 20" Grid.IsSharedSizeScope="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ==================== 标题 ==================== -->
+        <TextBlock Grid.Row="0" Text="{Binding [ARC_NodeEditorTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                   Style="{StaticResource SettingTitleTextBlockStyle}" Margin="20,0,20,12"/>
+
+        <!-- 单节点可编辑内容有限，不再做分区定位导航 -->
+        <Grid Grid.Row="1" Margin="20 0">
+            <!-- ==================== 共用头部 + 本页编辑区 ==================== -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="10 0">
+                    <!-- ======== 卡片一：基本信息（所有节点一致；本卡是本窗主语，底色走 SettingCardAccentStyle 与下方各段卡区分） ======== -->
+                    <Border Style="{StaticResource SettingCardAccentStyle}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                       Text="{Binding [ARC_NodeBasic], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <!-- 节点名称 + 校验错误：LabeledField —— 标签与输入框互居中，错误走 Detail 贴在控件列 -->
+                            <controls:LabeledField Label="{Binding [ARC_StepName], Source={x:Static lang:LanguageManager.Instance}}">
+                                <controls:LabeledField.Content>
+                                    <TextBox Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                                             hc:InfoElement.Placeholder="{Binding [ARC_StepNamePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                             Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                </controls:LabeledField.Content>
+                                <controls:LabeledField.Detail>
+                                    <TextBlock Text="{Binding NodeNameError}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"
+                                               Visibility="{Binding HasNodeNameError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                </controls:LabeledField.Detail>
+                            </controls:LabeledField>
+                            <!-- 启用（单独一行，开关与上方输入框左对齐） -->
+                            <controls:LabeledField Margin="0,5" Label="{Binding [ARC_Enabled], Source={x:Static lang:LanguageManager.Instance}}">
+                                <!-- 开关版式（工程自有 Ant 样式，仅 x:Key、无隐式样式）：比勾选框更能表达「生效/不生效」的开关语义 -->
+                                <ToggleButton Style="{StaticResource AntSwitchStyle}"
+                                              ToolTip="{Binding [ARC_EnabledEffectHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                              IsChecked="{Binding Enabled, Mode=TwoWay}"/>
+                            </controls:LabeledField>
+                            <!-- 隐藏显示（仅输出类节点：测试项输出/曲线输出）：打开=从结果/界面隐藏但仍参与计算，与启用同处顶部开关区 -->
+                            <controls:LabeledField Margin="0,5" Label="{Binding [ARC_NodeHideDisplay], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Visibility="{Binding ShowHideDisplay, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                <ToggleButton Style="{StaticResource AntSwitchStyle}"
+                                              ToolTip="{Binding [ARC_NodeHideDisplayHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                              IsChecked="{Binding HideDisplay, Mode=TwoWay}"/>
+                            </controls:LabeledField>
+                            <!-- 类型（不可改）；复制/删除属于画布与右侧面板的操作，本窗不提供 -->
+                            <controls:LabeledField Margin="0,5" Label="{Binding [ARC_GraphKind], Source={x:Static lang:LanguageManager.Instance}}">
+                                <TextBlock Text="{Binding KindDisplayText, Mode=OneWay}" Style="{StaticResource SettingValueTextBlockStyle}"/>
+                            </controls:LabeledField>
+                            <!-- 上游输入（只读摘要：连线在画布上改，此处只说明数据从哪来）。
+                                 「有哪些上游」归本卡；曲线合并的上游顺序是合并参数，编辑入口在下方参数卡（拖拽列表） -->
+                            <controls:LabeledField Margin="0,5" Visibility="{Binding IsSource, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=Inverse}" Label="{Binding [ARC_NodeUpstream], Source={x:Static lang:LanguageManager.Instance}}">
+                                <TextBlock Text="{Binding UpstreamSummaryText, Mode=OneWay}" Style="{StaticResource SettingValueTextBlockStyle}"/>
+                            </controls:LabeledField>
+                            <!-- 工具（只读：工具类型在画布工具箱决定，节点编辑内不再提供切换）；说明走 Detail 落在控件列，与工具名左对齐 -->
+                            <controls:LabeledField Margin="0,5" Visibility="{Binding HasToolSlot, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_Tool], Source={x:Static lang:LanguageManager.Instance}}">
+                                <controls:LabeledField.Content>
+                                    <TextBlock Text="{Binding ToolDisplayName, Mode=OneWay}" Style="{StaticResource SettingValueTextBlockStyle}"/>
+                                </controls:LabeledField.Content>
+                                <controls:LabeledField.Detail>
+                                    <!-- 工具说明：多行完整显示（含参数说明，不截断） -->
+                                    <TextBlock Text="{Binding ToolDescription}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,3,0,0"/>
+                                </controls:LabeledField.Detail>
+                            </controls:LabeledField>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ======== 卡片二：校正状态（仅校正节点可见） ======== -->
+                    <!-- 校正节点：校正状态（日期/自动校正结果/过期与错误提示）——每状态一行 LabeledField，
+                         错误/过期无标签行也走 LabeledField 以对齐到控件列同一 seam -->
+                    <Border Style="{StaticResource SettingCardStyle}"
+                            Visibility="{Binding IsCorrectionNode, Converter={StaticResource Boolean2VisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                       Text="{Binding [ARC_CorrectionStateLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <controls:LabeledField Margin="0,5" Label="{Binding [ARC_CorrectionDateLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                <TextBlock Text="{Binding CorrectionDateText}" Style="{StaticResource SettingValueTextBlockStyle}"/>
+                            </controls:LabeledField>
+                            <controls:LabeledField Margin="0,5" Visibility="{Binding HasCorrectionResult, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_CorrectionResultLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                <TextBlock Text="{Binding CorrectionResultText}" Style="{StaticResource SettingValueTextBlockStyle}"/>
+                            </controls:LabeledField>
+                            <controls:LabeledField Margin="0,5" Visibility="{Binding HasCorrectionError, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                <TextBlock Text="{Binding CorrectionErrorText}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"/>
+                            </controls:LabeledField>
+                            <controls:LabeledField Margin="0,5" Visibility="{Binding IsCorrectionExpired, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                <TextBlock Text="{Binding CorrectionExpiredText}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"/>
+                            </controls:LabeledField>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ======== 本页编辑区（按 ToolId / 节点类型选择模板） ========
+                         不额外加顶部间距：上方基本卡自带 12 下间距，与卡与卡之间的间距保持一致 -->
+                    <ContentControl Content="{Binding}"
+                                    ContentTemplateSelector="{StaticResource NodeEditorTemplateSelector}"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ==================== 底部：诊断摘要 + 关闭 ==================== -->
+        <!-- 无"取消/回滚"：编辑即写入档案副本，最终由档案页「保存 / 放弃修改」统一裁决（与右侧面板一致） -->
+        <Border Grid.Row="2" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}"/>
+        <Grid Grid.Row="2" Margin="20,12,20,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{Binding [ARC_NodeDiagnosis], Source={x:Static lang:LanguageManager.Instance}}"
+                           Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
+                <TextBlock Text="{Binding NodeNameError}" Style="{StaticResource SettingErrorTextBlockStyle}"
+                           Visibility="{Binding HasNodeNameError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <TextBlock Text="{Binding JudgeRangeError}" Style="{StaticResource SettingErrorTextBlockStyle}"
+                           Visibility="{Binding HasJudgeRangeError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <TextBlock Text="{Binding JudgeRangeYError}" Style="{StaticResource SettingErrorTextBlockStyle}"
+                           Visibility="{Binding HasJudgeRangeYError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <!-- 图校验错误明细（画布「异常」徽标的同源原因）：上方三项是编辑期字段级校验，
+                     这里补齐整图校验归到本节点的错误（缺输入连接/类型不匹配等），否则开窗只见“无校验错误”。
+                     限高滚动：错误较多时也保留底部关闭按钮可达。 -->
+                <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Visibility="{Binding HasValidationErrors, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <ItemsControl ItemsSource="{Binding ValidationErrors}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource SettingErrorTextBlockStyle}" TextWrapping="Wrap"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Text="{Binding [ARC_UnregisteredToolHint], Source={x:Static lang:LanguageManager.Instance}}"
+                           Style="{StaticResource SettingWarnTextBlockStyle}"
+                           Visibility="{Binding IsUnregisteredTool, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <TextBlock Text="{Binding [ARC_NodeNoError], Source={x:Static lang:LanguageManager.Instance}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SettingHintTextBlockStyle}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasNodeNameError}" Value="False"/>
+                                        <Condition Binding="{Binding HasJudgeRangeError}" Value="False"/>
+                                        <Condition Binding="{Binding HasJudgeRangeYError}" Value="False"/>
+                                        <Condition Binding="{Binding HasValidationErrors}" Value="False"/>
+                                        <Condition Binding="{Binding IsUnregisteredTool}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+            <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xeca0;"
+                    Content="{Binding [ARC_Close], Source={x:Static lang:LanguageManager.Instance}}"
+                    Style="{StaticResource SettingPrimaryButtonStyle}" MinWidth="110" VerticalAlignment="Bottom"
+                    Click="OnCloseClick"/>
+        </Grid>
+    </Grid>
+</controls:AntWindow>

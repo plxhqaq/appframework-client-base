@@ -1,0 +1,245 @@
+<UserControl x:Class="AppFramework.View.Setting.BackupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.View.Setting"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.Setting"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:BackupViewModel}"
+             d:DesignHeight="900"
+             d:DesignWidth="800" FontSize="20">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+        <!-- 通用键值行：标签左（淡色）、值右（可换行） -->
+        <Style x:Key="InfoRowStyle" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
+        <Style x:Key="InfoLabelStyle" TargetType="TextBlock">
+            <Setter Property="DockPanel.Dock" Value="Left"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="InfoValueStyle" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="16,0,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxWidth" Value="420"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+
+        <!-- 分组卡片统一用 App.xaml 的 SettingCardStyle（原本地 CardBorderStyle 已并入，页面内不再另建同义样式）。
+             卡片栈在滚动区里的纵向留白固定为「上 12 / 下 0」：末卡自带 12 下边距，两者相加
+             正好等于上留白，卡片区域到上下分界线的间距才一致。 -->
+
+        <!-- 备份条目：整行卡片化，选中/悬停不改变底色（恢复动作由行内按钮承担） -->
+        <Style x:Key="BackupItemBorderStyle" TargetType="Border">
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SplitBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+
+        <!-- 历史列表共享容器样式：两块列表（本设备 / 同环境其他设备）同构，抽为资源避免两份内联重复。
+             必须补四边内边距：样式库的 ListBoxBaseStyle 是 "2,2,2,0"（底留 0 让末项贴住底边），
+             而条目自带 4 下边距，合起来上 6 / 下 4，肉眼就是“上间距大”；补成四边 2 后上下都是 6。 -->
+        <Style x:Key="BackupListBoxStyle" TargetType="ListBox" BasedOn="{StaticResource AppListBoxStyle}">
+            <Setter Property="Padding" Value="2"/>
+        </Style>
+
+        <!-- 历史列表共享条目容器：两块列表（本设备 / 同环境其他设备）同构，抽为资源避免两份内联重复
+             （容器自身不加内边距，行内留白由条目 Border 的 Margin 统一给） -->
+        <Style x:Key="BackupListItemContainerStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+
+        <!-- 历史列表共享条目模板：主行 = 徒章(仅同环境其他设备显示) + 备份名 + 类型 + 恢复按钮；副行 = 时间/大小/版本 -->
+        <DataTemplate x:Key="BackupItemDataTemplate">
+            <Border Style="{StaticResource BackupItemBorderStyle}">
+                <DockPanel LastChildFill="True">
+                    <!-- 恢复按钮：命令在页面 VM 上（条目 DataContext 是备份行），走 AncestorType 找回 ListBox 的 VM -->
+                    <customControls:IconButtonControl DockPanel.Dock="Right"
+                                                      Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                      CommandParameter="{Binding}"
+                                                      IconGlyph="&#xec1e;"
+                                                      Content="{Binding [BK_RestoreButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      MinWidth="120" VerticalAlignment="Center"
+                                                      Style="{StaticResource SettingButtonStyle}"/>
+                    <StackPanel Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontWeight="Bold" Style="{StaticResource ListItemTextBlockStyle}" Text="{Binding Name}"/>
+                            <Border CornerRadius="4" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource PrimaryBrush}">
+                                <TextBlock Foreground="{DynamicResource OnPrimaryTextBrush}" FontSize="13" Text="{Binding KindText}"/>
+                            </Border>
+                            <!-- 同环境其他设备备份的归属设备名徒章（本设备块不显示，避免噪声） -->
+                            <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource SplitBrush}"
+                                    Visibility="{Binding HasDeviceName, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontSize="13"
+                                           Text="{Binding DeviceNameText}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap"
+                                   Style="{StaticResource ListItemTextBlockStyle}" Opacity="0.7">
+                            <Run Text="{Binding CreatedAtText, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SizeText, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding VersionText, Mode=OneWay}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TabControl x:Name="InnerTabs" Grid.Row="0" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+
+            <!-- ============ 1. 上传备份 ============ -->
+            <TabItem Height="50" Header="{Binding [BK_TabUpload], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0">
+
+                        <!-- 卡片一：当前状态（待机状态 + 统一的上传成功/失败信息；上传中由按钮自转，不在此显字） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource InfoRowStyle}">
+                                    <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [BK_IdleState], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock x:Name="IdleStateTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                                </DockPanel>
+                                <TextBlock Margin="0,4,0,0" Style="{StaticResource SettingCardHintStyle}"
+                                           Text="{Binding [BK_IdleHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <!-- 统一的上传结果提示（成功/失败文案自带语义，空时不显字） -->
+                                <TextBlock x:Name="UploadStatusTextBlock" Margin="0,10,0,0" FontSize="15" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 卡片二：配置上传 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [BK_SectionConfig], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <customControls:SaveButtonControl x:Name="ConfigUploadButton"
+                                                                      IconGlyph="&#xec1f;"
+                                                                      Content="{Binding [BK_UploadConfigButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                      CompletedShowTime="1200"
+                                                                      MinWidth="160"
+                                                                      Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                                </StackPanel>
+                                <TextBlock Margin="0,8,0,0" Style="{StaticResource SettingCardHintStyle}"
+                                           Text="{Binding [BK_UploadConfigHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 卡片三：档案上传（DataGrid 多选，行内展示档案信息）。
+                             勾选列用模板列而非 DataGridCheckBoxColumn：模板列不走 DataGrid 编辑事务体系，
+                             从根上消除“勾选后 Refresh() 重建清单撞上 AddNew/EditItem 事务”的
+                             “在 AddNew 或 EditItem 事务过程中不允许 Sorting”崩溃（日志 15:44:08 实病）；
+                             勾选仍直写 IsSelected（TwoWay+PropertyChanged），驱动 UploadProfiles 门禁的逻辑不变。
+                             同时禁用列头排序/拖列：排序也会改 SortDescriptions，属同族风暴源，本表固定按名序 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [BK_SectionProfile], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <DataGrid x:Name="ProfileGrid" Margin="0,8,0,0"
+                                          AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                          CanUserSortColumns="False" CanUserReorderColumns="False"
+                                          IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                                          HeadersVisibility="Column" GridLinesVisibility="None" MaxHeight="320"
+                                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Width="Auto" Header="{Binding [BK_ColSelect], Source={x:Static lang:LanguageManager.Instance}}">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Width="Auto" IsReadOnly="True" Header="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Name}"/>
+                                        <DataGridTextColumn Width="Auto" IsReadOnly="True" Header="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ModuleText}"/>
+                                        <DataGridTextColumn Width="Auto" IsReadOnly="True" Header="{Binding [ARC_ModifiedAt], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ModifiedAtText}"/>
+                                        <DataGridTextColumn Width="Auto" IsReadOnly="True" Header="{Binding [ARC_Version], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding VersionText}"/>
+                                        <DataGridTextColumn Width="*" IsReadOnly="True" Header="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Description}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <customControls:SaveButtonControl x:Name="ProfilesUploadButton"
+                                                                      IconGlyph="&#xec1f;"
+                                                                      Content="{Binding [BK_UploadProfilesButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                      CompletedShowTime="1200"
+                                                                      MinWidth="160"
+                                                                      Style="{StaticResource SettingButtonStyle}"/>
+                                </StackPanel>
+                                <TextBlock Margin="0,8,0,0" Style="{StaticResource SettingCardHintStyle}"
+                                           Text="{Binding [BK_UploadProfileHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ============ 2. 历史与恢复 ============ -->
+            <TabItem Height="50" Header="{Binding [BK_TabHistory], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- 刷新列表改 SaveButtonControl（与上传按钮/版本页同口径）：获取中自转圈，完成显对勾/叉号 -->
+                            <customControls:SaveButtonControl x:Name="ReloadButton"
+                                                              IconGlyph="&#xe78c;"
+                                                              Content="{Binding [BK_ReloadButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                              CompletedShowTime="1200"
+                                                              MinWidth="140"
+                                                              Style="{StaticResource SettingButtonStyle}"/>
+                            <TextBlock x:Name="ListStatusTextBlock" Margin="16,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <TextBlock Margin="0,10,0,0" Style="{StaticResource SettingCardHintStyle}"
+                                   Text="{Binding [BK_RestoreHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                        <!-- 卡片一：本设备上传的备份（历史上 ListAsync 默认行为，仅名字变了） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [BK_SectionMyBackups], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <ListBox x:Name="MyBackupList" Margin="0,8,0,0"
+                                         Style="{StaticResource BackupListBoxStyle}"
+                                         ItemContainerStyle="{StaticResource BackupListItemContainerStyle}"
+                                         ItemTemplate="{StaticResource BackupItemDataTemplate}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         MaxHeight="360"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 卡片二：同分支同版本其他设备上传的备份（跨设备同环境共享） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [BK_SectionPeerBackups], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <ListBox x:Name="PeerBackupList" Margin="0,8,0,0"
+                                         Style="{StaticResource BackupListBoxStyle}"
+                                         ItemContainerStyle="{StaticResource BackupListItemContainerStyle}"
+                                         ItemTemplate="{StaticResource BackupItemDataTemplate}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         MaxHeight="360"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

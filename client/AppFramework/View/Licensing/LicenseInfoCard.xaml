@@ -1,0 +1,91 @@
+<UserControl x:Class="AppFramework.View.Licensing.LicenseInfoCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d"
+             d:DesignHeight="360" d:DesignWidth="760">
+    <!-- 关于页「授权信息」卡片（本目录在 LicenseGuard=false 时整目录排除，不参与编译，故此处不写 #if）。
+         本卡**只读**，不显示机器码、不提供离线码录入，录入入口统一走底部「授权码设置」
+         （打开 LicenseActivationWindow 的设置模式）。
+         版式沿用设置页约定：SettingCardStyle 外层 + SettingCardTitleStyle 标题 + 三列行（Auto/*/Auto）。 -->
+    <!-- 根容器单独命名：非授权版本（Unmanaged）时整卡不占位，见 code-behind Render。 -->
+    <Border x:Name="Root" Style="{StaticResource SettingCardStyle}">
+        <StackPanel Grid.IsSharedSizeScope="True">
+            <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                       Text="{Binding [LIC_Info_Title], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <!-- 判定结论：直接展示 LicenseState.Message（已在服务层本地化） -->
+            <TextBlock x:Name="VerdictText" Style="{StaticResource SettingCardHintStyle}" Margin="0,6,10,0"/>
+
+            <!-- 授权状态 -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="LIC_Info_Label"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [LIC_Card_Status], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="StatusText" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="10,0"/>
+            </Grid>
+            <!-- 授权来源（在线快照 / 离线授权码 / 无） -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="LIC_Info_Label"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [LIC_Card_Origin], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="OriginText" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="10,0"/>
+            </Grid>
+            <!-- 授权类型（试用/正式；无授权来源时显示 —） -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="LIC_Info_Label"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [LIC_Card_Kind], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="KindText" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="10,0"/>
+            </Grid>
+            <!-- 到期时间 -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="LIC_Info_Label"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [LIC_Card_Expire], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="ExpireText" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="10,0"/>
+            </Grid>
+            <!-- 剩余天数（宽限期内为剩余宽限天数） -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="LIC_Info_Label"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [LIC_Card_Remaining], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="RemainingText" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="10,0"/>
+            </Grid>
+            <!-- 授权编号（在线快照与新版离线码都带；旧版 AF1 离线码不带） -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="LIC_Info_Label"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [LIC_Card_LicenseNo], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock x:Name="LicenseNoText" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="10,0"/>
+            </Grid>
+
+            <!-- 动作行：录入入口（弹设置模式锁窗）+ 联网复检；结果走全局提示 -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button x:Name="RefreshButton" Style="{StaticResource SettingButtonStyle}" Margin="0,0,10,0"
+                        Content="{Binding [LIC_Card_Refresh], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <Button x:Name="SettingsButton" Style="{StaticResource SettingPrimaryButtonStyle}"
+                        Content="{Binding [LIC_Info_Settings], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

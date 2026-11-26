@@ -1,0 +1,115 @@
+<Window x:Class="AppFramework.Updater.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="应用更新"
+        Width="420"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen">
+    <!-- 更新器进度提示窗：零引用独立进程，引不了 App 级主题字典，故全程字面色（仿 SplashWindow 自包含）。
+         外观复刻应用浅色卡片：白底 ElevatedColor #FFFFFF + 淡色描边 BorderColor #D0D0D0(1px) + 软阴影 EffectShadow 参数。
+         卡片与窗口边缘留 16px 透明余量供 DropShadowEffect 外扩渲染，否则阴影被窗口矩形边界裁切、圆角外残留灰角。
+         高不再写死：改 SizeToContent=Height，失败时多出的原因行与“关闭”按钮自动把卡片顶开。 -->
+    <Border Margin="16" Background="#FFFFFFFF" CornerRadius="8" BorderThickness="1" BorderBrush="#FFD0D0D0" Padding="22,18"
+            MouseLeftButtonDown="OnCardMouseLeftButtonDown">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="20" ShadowDepth="2" Direction="270" Opacity="0.26" Color="#FF000000"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <!-- 标题 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 状态文案 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 进度条 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 百分比 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 失败详情 + 手动关闭（仅失败时可见） -->
+            </Grid.RowDefinitions>
+
+            <!-- 标题：与本体一致的浅色主题主文本色 PrimaryTextColor #1F1F1F；失败时改为红色提醒 -->
+            <TextBlock Grid.Row="0" x:Name="HeaderText" Text="正在更新应用"
+                       FontSize="15" FontWeight="SemiBold"
+                       Foreground="#FF1F1F1F"/>
+
+            <!-- 阶段文案（由引擎进度回灌）：次级文本色 SecondaryTextColor #595959，可换行 -->
+            <TextBlock Grid.Row="1" x:Name="StatusText" Margin="0,8,0,0"
+                       FontSize="12" Foreground="#FF595959" Text="正在准备更新…"
+                       TextWrapping="Wrap"/>
+
+            <!-- 进度条：给显式 Template 而非依赖隐式样式——本窗只有 6px 高且须与用户换肤解耦，
+                 用 WPF 约定的 PART_Track / PART_Indicator / PART_GlowRect（闪光由 ProgressBar 基类驱动，
+                 与闪屏、AntProgress 定量条同一机制）。轨道 SplitColor #F0F0F0，填充 AntD 主色蓝 #1677FF。 -->
+            <ProgressBar Grid.Row="2" x:Name="DeterminateBar" Minimum="0" Maximum="100" Value="0"
+                         Margin="0,14,0,0" Height="6" HorizontalAlignment="Stretch">
+                <ProgressBar.Template>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid ClipToBounds="True">
+                            <Border x:Name="PART_Track" Background="#FFF0F0F0" CornerRadius="3"/>
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                    Background="#FF1677FF" CornerRadius="3">
+                                <!-- 内层再裁一层：把闪光裁到已填充区，不溢出到未填充的轨道 -->
+                                <Grid ClipToBounds="True">
+                                    <Rectangle x:Name="PART_GlowRect" Width="100" Margin="-100,0,0,0"
+                                               HorizontalAlignment="Left">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#80FFFFFF" Offset="0.4"/>
+                                                <GradientStop Color="#80FFFFFF" Offset="0.6"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </ProgressBar.Template>
+            </ProgressBar>
+
+            <!-- 百分比：右对齐，三级文本色 ThirdlyTextColor #8C8C8C -->
+            <TextBlock Grid.Row="3" x:Name="PercentText" Margin="0,8,0,0"
+                       FontSize="11" Foreground="#FF8C8C8C"
+                       HorizontalAlignment="Right" Text="0%"/>
+
+            <!-- 失败定格区：只在更新失败时展开——失败原因 + 日志路径，并留下一个必须人工点“关闭”的出口，
+                 避免窗口自动消失后操作者误以为“已经更新过了”（成功时仍是自动拉起+自关）。 -->
+            <StackPanel Grid.Row="4" x:Name="FailurePanel" Margin="0,12,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="FailureText" FontSize="12" Foreground="#FFFF4D4F"
+                           TextWrapping="Wrap" LineHeight="18"/>
+                <TextBlock x:Name="FailureHintText" Margin="0,4,0,0" FontSize="11"
+                           Foreground="#FF8C8C8C" TextWrapping="Wrap"/>
+                <Button x:Name="CloseButton" Content="关闭" Width="88" Height="28"
+                        Margin="0,12,0,0" HorizontalAlignment="Right"
+                        Click="OnCloseButtonClick"
+                        Cursor="Hand" BorderThickness="0" FontSize="12"
+                        Foreground="#FFFFFFFF">
+                    <Button.Template>
+                        <!-- 自包含样式：本进程没有主题字典可用，隐式样式会取不到而退成系统默认按钮 -->
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Body" Background="#FF1677FF" CornerRadius="4">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Body" Property="Background" Value="#FF4096FF"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Body" Property="Background" Value="#FF0958D3"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

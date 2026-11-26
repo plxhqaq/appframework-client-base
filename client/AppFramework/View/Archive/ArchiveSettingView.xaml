@@ -1,0 +1,387 @@
+<UserControl x:Class="AppFramework.View.Archive.ArchiveSettingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.View.Archive"
+             xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:shared="clr-namespace:AppFramework.View.Shared"
+             mc:Ignorable="d"
+             FontSize="20"
+             d:DesignHeight="900" d:DesignWidth="1280"
+             d:DataContext="{d:DesignInstance viewmodels:ArchiveSettingViewModel}">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+        <!-- 空态图标随主题切换：按背景刷明暗在亮/暗两张图间选择（与 NothingControl 同口径） -->
+        <converter:BrushIsLightConverter x:Key="BrushIsLightConverter"/>
+    </UserControl.Resources>
+    <!-- 单格叠放两区：Visibility 按 IsEditing 互斥（编辑时管理区 Collapsed，杜绝透明穿透），
+         显现侧由 IsEditing 驱动的 0.2s 淡入 + 滑入动画负责过渡 -->
+    <Grid Margin="0">
+
+        <!-- ==================== 档案管理区（顶部工具栏 + 全宽表格） ==================== -->
+        <Grid x:Name="ManagementArea">
+            <Grid.RenderTransform>
+                <TranslateTransform Y="0"/>
+            </Grid.RenderTransform>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Opacity" Value="1"/>
+                    <Style.Triggers>
+                        <!-- 进入管理区：淡入 + 由下 8px 滑入（0.2s EaseOut），与主窗口页面切换一致；
+                             离开侧改由 Visibility=Collapsed 即时隐藏，不再需要动画复位 -->
+                        <DataTrigger Binding="{Binding IsManagementVisible}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="8" To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <DockPanel>
+                <!-- 顶部工具栏：高度与左侧用户信息区(80)同高，底部分割线在窗口内与侧栏下边框水平贯通 -->
+                <Border DockPanel.Dock="Top" Margin="0 23" Background="{DynamicResource RegionBrush}"
+                        BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0 0 0 1">
+                <Grid Margin="12 0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <hc:ElementGroup Orientation="Horizontal" Layout="Stack" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <customControls:IconButtonControl x:Name="NewButton"
+                            IconGlyph="&#xe65a;" Content="{Binding [ARC_BtnNew], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingPrimaryButtonStyle}" ToolTip="{Binding [ARC_NewProfile], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <customControls:IconButtonControl x:Name="EditButton"
+                            IconGlyph="&#xe7e5;" Content="{Binding [ARC_BtnEdit], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" ToolTip="{Binding [ARC_BtnEdit], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <customControls:IconButtonControl x:Name="DuplicateButton"
+                            IconGlyph="&#xe66e;" Content="{Binding [ARC_BtnDuplicate], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" ToolTip="{Binding [ARC_DuplicateProfile], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <customControls:IconButtonControl x:Name="DeleteButton"
+                            IconGlyph="&#xe6a8;" Content="{Binding [ARC_BtnDelete], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingDangerButtonStyle}" ToolTip="{Binding [ARC_DeleteProfile], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <customControls:IconButtonControl x:Name="ImportButton"
+                            IconGlyph="&#xe668;" Content="{Binding [ARC_ImportProfile], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" ToolTip="{Binding [ARC_ImportProfile], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <customControls:IconButtonControl x:Name="ExportButton"
+                            IconGlyph="&#xe66c;" Content="{Binding [ARC_ExportProfile], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" ToolTip="{Binding [ARC_ExportProfile], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <customControls:IconButtonControl x:Name="RefreshButton"
+                            IconGlyph="&#xe78a;" Content="{Binding [ARC_Refresh], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" ToolTip="{Binding [ARC_Refresh], Source={x:Static lang:LanguageManager.Instance}}" />
+                    </hc:ElementGroup>
+                        <!-- 筛选区：测试模块下拉（含「全部」）+ 档案名称模糊搜索；MinWidth 保证下拉/搜索框有可用宽度（内容驱动下会自适应加长） -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" MinWidth="180" Margin="0,0,10,0"
+                                         ItemsSource="{Binding ModuleFilterOptions}"
+                                         SelectedValuePath="TypeId" DisplayMemberPath="DisplayName"
+                                         SelectedValue="{Binding SelectedModuleFilterId, Mode=TwoWay}"/>
+                            <!-- hc:TextBox + SettingHcTextBoxClearableStyle：采用基于 TextBoxPlus 的可清空样式（模板含 ButtonClear），
+                                 才能让 ShowClearButton 真正生效（注：HandyControl 清空按钮为鼠标悬停时才显现） -->
+                            <hc:TextBox x:Name="NameFilterTextBox" Style="{StaticResource SettingHcTextBoxClearableStyle}" MinWidth="220"
+                                     hc:InfoElement.ShowClearButton="True"
+                                     hc:InfoElement.Placeholder="{Binding [ARC_NameFilterPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </StackPanel>
+                </Grid>
+                </Border>
+
+                <!-- 全宽档案表格（与空态同格叠放） -->
+                <Grid Margin="12">
+                    <!-- 字号、行高、列头高与列头/行号样式均由 AntTable 的 AntDataGridBaseStyle 统一提供（字体放大时自动伸缩），
+                         此处只写本表自己的差异 -->
+                    <DataGrid x:Name="ArchiveGrid"
+                              SelectionMode="Extended" SelectionUnit="FullRow"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="All" GridLinesVisibility="None"
+                              LoadingRow="ArchiveGrid_LoadingRow"
+                              PreviewMouseLeftButtonDown="ArchiveGrid_PreviewMouseLeftButtonDown"
+                              SelectionChanged="ArchiveGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Width="Auto" Header="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Name}"/>
+                            <DataGridTextColumn Width="Auto" Header="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ModuleText}"/>
+                            <DataGridTextColumn Width="Auto" Header="{Binding [ARC_ModifiedAt], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ModifiedAtText}"/>
+                            <DataGridTextColumn Width="Auto" Header="{Binding [ARC_Version], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding VersionText}"/>
+                            <DataGridTextColumn Width="*" Header="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Description}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- 空态提示（覆盖在表格之上）：无档案或筛选无命中时显示，文案由 EmptyStateText 区分 -->
+                    <!-- 背景置透明：空态图案/文字直接叠在表格自身背景上，避免与表格底色不一致造成割裂；
+                         图标明暗判定用 Tag 挂住 RegionBrush（受主题驱动的 DP，换肤时重新求值），与背景是否透明解耦 -->
+                    <Grid x:Name="EmptyStatePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Background="Transparent"
+                          Tag="{DynamicResource RegionBrush}">
+                        <StackPanel>
+                            <!-- 亮背景显示浅色版图标（图标尺寸固定 120：空态作为视觉中心需明显可辨，64 过小；不随字号缩放因属装饰性图案） -->
+                            <Image Source="/AppFramework.Resources;component/Image/image_nothing.png" Width="120" Height="120" Opacity="0.5">
+                                <Image.Style>
+                                    <Style TargetType="Image">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Value="True"
+                                                         Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource BrushIsLightConverter}}">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Image.Style>
+                            </Image>
+                            <!-- 暗背景显示深色版图标（尺寸与浅色版一致，固定 120） -->
+                            <Image Source="/AppFramework.Resources;component/Image/image_nothing_dark.png" Width="120" Height="120" Opacity="0.5">
+                                <Image.Style>
+                                    <Style TargetType="Image">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Value="False"
+                                                         Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource BrushIsLightConverter}}">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Image.Style>
+                            </Image>
+                            <TextBlock x:Name="EmptyStateTextBlock" Opacity="0.5" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </DockPanel>
+        </Grid>
+
+        <!-- ==================== 档案编辑区（进入编辑时淡入；淡出时不接收命中） ==================== -->
+        <Grid x:Name="EditArea">
+            <Grid.RenderTransform>
+                <TranslateTransform Y="8"/>
+            </Grid.RenderTransform>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Opacity" Value="0"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                            <!-- 进入编辑区：淡入 + 由下 8px 滑入（0.2s EaseOut） -->
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="8" To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <!-- 编辑区：档案名 + 未保存标记 + 版本移到标签头(TabStrip)同一行右侧，TabControl 顶置观感与其它设置页一致 -->
+            <Grid Grid.Row="0">
+                <TabControl x:Name="EditTabControl" TabStripPlacement="Top" BorderThickness="0 1 0 0" Margin="0 15 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+                <!-- ============ Tab1 基本信息 ============ -->
+                <TabItem Height="50" Header="{Binding [ARC_TabBasic], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
+                             卡片区域到上下分界线的间距才一致（旧版上 5 / 下 5+12，下面明显更空） -->
+                        <StackPanel Margin="10,12,10,0" Grid.IsSharedSizeScope="True">
+                            <!-- 卡片一：基本信息（名称 / 浮点精度 / 描述） -->
+                            <Border Style="{StaticResource SettingCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [ARC_TabBasic], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ProfileNameTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                                                 hc:InfoElement.Placeholder="{Binding [ARC_ProfileNamePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                    <!-- 浮点数精度：开关打开时，落库/落盘/上传的浮点按设定小数位 Math.Round（默认 5 位）。
+                                         小数位数输入铺满该行剩余宽度；文案与启用态均由代码后置绑定（不新增 XAML 字符串绑定） -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label x:Name="SavedValueRoundingTitleLabel" Grid.Column="0" Style="{StaticResource SettingLabelStyle}"/>
+                                        <ToggleButton x:Name="SavedValueRoundingSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SavedValueDecimalPlacesLabelBlock" Grid.Column="2" Margin="16,0,8,0" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                        <!-- 整数位数输入：Value 为 double?，与 VM 的 int 在代码后置带转换绑定 -->
+                                        <hc:NumericUpDown x:Name="SavedValueDecimalPlacesUpDown" Grid.Column="3" Margin="0,5"
+                                                          VerticalAlignment="Center" Minimum="0" Maximum="15"
+                                                          DecimalPlaces="0" Increment="1"
+                                                          Style="{StaticResource SettingNumberUpDownStyle}"/>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="DescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
+                                                 hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 卡片二：只读信息（创建/修改时间 + 测试模块，均不可改） -->
+                            <Border Style="{StaticResource SettingCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [ARC_ReadOnlyInfo], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <!-- 只读时间戳：无输入控件，保留「标签 + 文本」两控件写法 -->
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_CreatedAt], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBlock x:Name="CreatedAtTextBlock" Grid.Column="1" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                        <Label Grid.Column="2" Content="{Binding [ARC_ModifiedAt], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBlock x:Name="ModifiedAtTextBlock" Grid.Column="3" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                    </Grid>
+                                    <!-- 测试模块：创建期确定，编辑页只读回显不可改（无下拉、不反向绑定） -->
+                                    <Grid Margin="0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBlock x:Name="ModuleDisplayNameTextBlock" Grid.Column="1" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ============ Tab2 测试参数（模块档案段编辑器宿主：按归属模块描述符渲染，无编辑器时隐藏） ============ -->
+                <TabItem x:Name="TestRunTabItem" Height="50" Header="{Binding [ARC_TabTestRun], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ContentControl x:Name="SectionEditorContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                </TabItem>
+
+                <!-- ============ Tab3 数据链（按需启用：模块无数据源时隐藏） ============ -->
+                <TabItem x:Name="GraphTabItem" Height="50" Header="{Binding [ARC_TabPipeline], Source={x:Static lang:LanguageManager.Instance}}">
+                    <local:GraphEditorView DataContext="{Binding GraphEditor}" Margin="0"/>
+                </TabItem>
+                </TabControl>
+            </Grid>
+
+            <!-- 底部统一操作栏：分隔线贯穿整行；右侧 返回/放弃修改/保存，左侧放档案名 + 未保存标记 + 版本 -->
+            <Grid Grid.Row="1">
+                <shared:SettingActionBar x:Name="ActionBar" ShowResetToDefault="False" ShowBack="True" />
+                <!-- 档案名 + 未保存标记 + 版本：从顶部标签行移入操作栏左侧 -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
+                    <TextBlock x:Name="TitleProfileNameTextBlock" Style="{StaticResource SettingTitleTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxWidth="280"/>
+                    <Ellipse x:Name="UnsavedMarkEllipse" Width="12" Height="12" Fill="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="8,0,0,0"
+                             ToolTip="{Binding [ARC_UnsavedMark], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock x:Name="VersionTextBlock" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.55"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ==================== 新建档案区（页内内联，与编辑/管理互斥；确认后落入编辑态） ==================== -->
+        <Grid x:Name="CreateArea"
+              Background="{DynamicResource RegionBrush}">
+            <Grid.RenderTransform>
+                <TranslateTransform Y="8"/>
+            </Grid.RenderTransform>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Opacity" Value="0"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsCreating}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="8" To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Border Background="{DynamicResource SecondaryRegionBrush}" CornerRadius="4" Padding="30,24"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="520" MaxWidth="720">
+                <StackPanel>
+                    <TextBlock Text="{Binding [ARC_NewProfileTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingTitleTextBlockStyle}" Margin="0,0,0,16"/>
+                    <Grid Margin="0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox x:Name="NewProfileNameTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                                 hc:InfoElement.Placeholder="{Binding [ARC_ProfileNamePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </Grid>
+                    <Grid Margin="0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:ComboBox Grid.Column="1" Margin="0,5" Style="{StaticResource SettingComboBoxStyle}"
+                                     ItemsSource="{Binding ModuleOptions}"
+                                     SelectedValuePath="TypeId"
+                                     DisplayMemberPath="DisplayName"
+                                     SelectedValue="{Binding NewProfileModuleId, Mode=TwoWay}"/>
+                    </Grid>
+                    <Grid Margin="0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox x:Name="NewProfileDescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
+                                 hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button x:Name="CancelCreateButton" Content="{Binding [ARC_BtnCancel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingButtonStyle}" Margin="0,0,12,0" MinWidth="96"/>
+                        <Button x:Name="ConfirmCreateButton" Content="{Binding [ARC_BtnConfirmCreate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingPrimaryButtonStyle}" MinWidth="96"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

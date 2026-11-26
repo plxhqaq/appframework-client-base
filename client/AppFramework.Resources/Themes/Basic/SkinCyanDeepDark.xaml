@@ -1,0 +1,7 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 主题皮肤：Cyan · DeepDark（仅合并对应色板；全部画刷统一定义于 AppFramework.UI/Themes/AntBrushes.xaml） -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/AppFramework.Resources;component/Themes/Basic/Colors/ColorsCyanDeepDark.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

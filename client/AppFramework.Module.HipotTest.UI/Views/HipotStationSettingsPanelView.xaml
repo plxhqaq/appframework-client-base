@@ -1,0 +1,87 @@
+<UserControl x:Class="AppFramework.Module.HipotTest.UI.Views.HipotStationSettingsPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:sec="clr-namespace:AppFramework.Module.HipotTest.Setting;assembly=AppFramework.Module.HipotTest"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="400" d:DesignWidth="900">
+    <!-- 需求4：绝缘耐压工位设置面板（宿主硬件设置页按本工位模块创建，DataContext 即
+         HipotStationSettingsPanelViewModel）。上半部复用宿主共享模板渲染通用硬件行——
+         本模块能力声明已屏蔽采集器/PLC，模板这里实际只显示仪器绑定行；下半部是本模块
+         专属参数，序列化进工位配置的 ModuleSectionJson。 -->
+    <StackPanel>
+        <ContentControl Content="{Binding Hardware}"
+                        ContentTemplate="{DynamicResource StationHardwareBindingTemplate}"/>
+
+        <hc:Divider Style="{StaticResource SettingDividingStyle}"
+                    Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+        <!-- 测试模式（不勾选 = 直流；与仪表步骤模式语义一致） -->
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [HSW_Hipot_TestMode], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <CheckBox Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center"
+                      Style="{StaticResource SettingCheckBoxStyle}"
+                      Content="{Binding [HSW_Hipot_TestModeAc], Source={x:Static lang:LanguageManager.Instance}}"
+                      IsChecked="{Binding IsAcMode, Mode=TwoWay}"/>
+        </Grid>
+
+        <!-- 电压上限（kV） -->
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [HSW_Hipot_VoltageLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=Increment}"
+                              Value="{Binding VoltageLimitKv, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+
+        <!-- 电流上限（mA） -->
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [HSW_Hipot_CurrentLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=Increment}"
+                              Value="{Binding CurrentLimitMa, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+
+        <!-- 升压时间（秒） -->
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [HSW_Hipot_RampUp], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=Increment}"
+                              Value="{Binding RampUpSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+    </StackPanel>
+</UserControl>

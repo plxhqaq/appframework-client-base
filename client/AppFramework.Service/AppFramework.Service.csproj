@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <!-- F9/K2：客户端测试需直接以「现有内存算法」为参照 oracle 断言统计桶累加器的逐条一致性，
+       内部累加器不外露，仅开放给同名 .Tests 工程（与 Orchestration 既有做法一致）。 -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>AppFramework.Client.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <!-- H7-B2 收尾：档案/图与持久层载荷（ProfileJson/PersistencePayloadCodec）均已切 System.Text.Json，本工程不再直接依赖 Newtonsoft.Json（历史 V1 字节生成仅留在测试工程）。 -->
+    <PackageReference Include="MiniExcel" />
+    <PackageReference Include="NPOI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ST-14 文档同步服务（Documents/）需服务器连接层：DocumentClient 拉清单与流式下载、IServerGateway 状态流驱动自动同步。 -->
+    <ProjectReference Include="..\AppFramework.Communication.Server\AppFramework.Communication.Server.csproj" />
+    <ProjectReference Include="..\AppFramework.Data.Processing\AppFramework.Data.Processing.csproj" />
+    <ProjectReference Include="..\AppFramework.Data\AppFramework.Data.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.ControlCard\AppFramework.Hardware.ControlCard.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj" />
+    <ProjectReference Include="..\AppFramework.FiniteStateMachine\AppFramework.FiniteStateMachine.csproj" />
+  </ItemGroup>
+
+</Project>

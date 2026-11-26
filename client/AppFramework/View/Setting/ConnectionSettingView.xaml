@@ -1,0 +1,844 @@
+<UserControl x:Class="AppFramework.View.Setting.ConnectionSettingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.View.Setting"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.Setting"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             d:DesignHeight="1700"
+             d:DesignWidth="800" FontSize="20">
+    <!-- 本页版面约定（后续维护请沿用）：
+         1) 一个接口 = 一张卡片（SettingCardStyle）。卡片之间不再用 hc:Divider；
+            平台分组用「左侧主色竖条 + 平台名」的标题条（SettingPlatformHeaderStyle）。
+         2) 卡片头一行：左侧标题，右侧「启用」文案 + 开关（SettingSwitchStyle，控件自身不渲染文字）。
+         3) 开关只决定该接口是否上报：关闭即整块收起卡片体（Boolean2VisibilityConverter），
+            卡片仅剩标题行；字段不再变暗或保持可编辑。
+         4) 卡片体沿用三列 Grid（标签列 SharedSizeGroup="CSV_Label" / 输入 * / 单位 Auto），
+            标签列在整页对齐（IsSharedSizeScope 放在各 Tab 根 StackPanel）。
+         5) 数值标签自带单位（如「请求超时(秒)」），不再在输入框后重复单位文字；
+            数值控件固定宽 180 左对齐，避免被拉满整行。
+         6) 卡片栈在滚动区里的纵向留白固定为「上 12 / 下 0」：末卡自带 12 下边距，两者相加
+            正好等于上留白，卡片区域到上下分界线的间距才一致。 -->
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 设置内容区域（Tab 页）：按接口用途组织——通用设置 / 服务器连接 / 上传接口 / MQTT 上传 / 校验接口 / 数据获取。 -->
+        <TabControl Grid.Row="0" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+
+            <!-- 通用设置：上传总开关 / 设备名称 / 数据库连接 -->
+            <TabItem Height="50" Header="{Binding [CSV_TabGeneral], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+
+                        <!-- 上传总开关：关 = 全部上传通道均不上传（各通道自身使能仍由插件档案控制） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_GeneralSettings], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableResultUploadLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <ToggleButton x:Name="EnableResultUploadSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"
+                                                  ToolTip="{Binding [SSV_EnableResultUploadTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 设备名称：各接口 / 通道的身份字段集中在此设置，随各自接口配置一起落盘 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_DeviceNames], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_DeviceNameMes], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MesDeviceNameBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_DeviceNameIoT], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="IoTDeviceNameBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_DeviceNameDataSend], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="DataSendDeviceNameBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_DeviceNameMqttStandard], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MqttStandardDeviceIdBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <Label Grid.Row="4" Grid.Column="0" Content="{Binding [CSV_DeviceNameMqttDongli], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MqttDongliDeviceIdBox" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 数据库连接 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_DatabaseConnectionSettings], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_DatabaseType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AvailableDatabaseTypes}" SelectedItem="{Binding DatabaseType, Mode=TwoWay}"/>
+
+                                    <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_ConnectionString], Source={x:Static lang:LanguageManager.Instance}}" VerticalAlignment="Top" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="DatabaseConnectionStringBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingMultilineTextBoxStyle}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 服务器连接（ST-11：HTTP + SignalR 网关） -->
+            <TabItem Height="50" Header="{Binding [CSV_TabServerConnection], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_ServerConnectionSettings], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="ServerEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding ServerEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_ServerBaseUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ServerBaseUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_ServerHubUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ServerHubUrlBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_ServerHeartbeatSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <hc:NumericUpDown x:Name="ServerHeartbeatSecondsUpDown" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="3600"/>
+                                        <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_ServerReconnectSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <hc:NumericUpDown x:Name="ServerReconnectSecondsUpDown" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="600"/>
+
+                                        <Label Grid.Row="4" Grid.Column="0" Content="{Binding [CSV_ServerDeviceName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ServerDeviceNameBox" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+
+                                        <Label Grid.Row="5" Grid.Column="0" Content="{Binding [CSV_ServerProductKey], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ServerProductKeyBox" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="6" Grid.Column="0" Content="{Binding [CSV_ServerRuntimeIdentifier], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ServerRuntimeIdentifierBox" Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}" IsReadOnly="True" IsReadOnlyCaretVisible="False" IsTabStop="False" Focusable="False"/>
+
+                                        <Label Grid.Row="7" Grid.Column="0" Content="{Binding [CSV_ServerAppKey], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="ServerAppKeyBox" Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="8" Grid.Column="0" Content="{Binding [CSV_ServerApiKey], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <!-- API Key 掩码显示；眼睛按钮（明文查看）受 ViewServerPassword 权限控制，见 VM.CanRevealServerApiKey -->
+                                        <hc:PasswordBox x:Name="ServerApiKeyBox" Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingHcPasswordBoxStyle}" hc:InfoElement.ShowClearButton="True" IsSafeEnabled="False"/>
+                                        <!-- 默认不内置任何接入凭据；启用连接却未填 AppKey/ApiKey 时网关保持 Disabled，这里明确提示去管理台签发 -->
+                                        <TextBlock Grid.Row="9" Grid.Column="0" Grid.ColumnSpan="3" Margin="10,6,10,6" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource DangerBrush}"
+                                                   Visibility="{Binding ServerCredentialsMissing, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                   Text="{Binding [CSV_ServerCredentialsMissing], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <!-- M2.1 权限清单只读状态；锁定/解锁只在平台管理台执行 -->
+                                        <TextBlock Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="3" Margin="10,2,10,6" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   Text="{Binding ServerPermissionManifestText}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 上传接口：按平台分组，一个接口一张卡片；公共参数在各平台分组最前 -->
+            <TabItem Height="50" Header="{Binding [CSV_TabUploadApi], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+
+                        <!-- ========== MES ========== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [CSV_PlatformMes], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+
+                        <!-- MES：公共参数（请求超时） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_SectionMesCommon], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Content="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="MesTimeoutSecondsUpDown" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="300"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- MES：过站数据上报 SendValues -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionMesSendValues], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="MesSendValuesEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding MesSendValuesEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_SendValuesUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesSendValuesUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_TokenUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesTokenUrlBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_ClientId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesClientIdBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_ClientSecret], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesClientSecretBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="4" Grid.Column="0" Content="{Binding [CSV_AppId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesAppIdBox" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <CheckBox x:Name="MesSendValuesEnableDiskCacheCheck" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <Label Grid.Row="6" Grid.Column="0" Content="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                                               Visibility="{Binding ShowSendValuesCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                        <TextBox x:Name="MesSendValuesCacheDirectoryBox" Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"
+                                                 Visibility="{Binding ShowSendValuesCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                        <CheckBox x:Name="MesSendValuesAsyncUploadCheck" Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_AsyncUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- MES：装备测试结果 TestUpload（测试结束后上传） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionMesTestUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="MesTestUploadEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding MesTestUploadEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_TestUploadUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesTestUploadUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <CheckBox x:Name="MesTestUploadEnableDiskCacheCheck" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                                               Visibility="{Binding ShowTestUploadCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                        <TextBox x:Name="MesTestUploadCacheDirectoryBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"
+                                                 Visibility="{Binding ShowTestUploadCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                        <CheckBox x:Name="MesTestUploadAsyncUploadCheck" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_AsyncUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 四类 MES UploadData 测试共用一个服务地址，按 workStationCode 区分工站。 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [MESR_SharedTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Row="0" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_UploadUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MesRelayUrlBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="10,6,10,6" TextWrapping="Wrap"
+                                               Style="{StaticResource SettingTextBlockStyle}"
+                                               Text="{Binding [MESR_SharedUploadUrlHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Margin="10,6,10,6" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource DangerBrush}"
+                                               Visibility="{Binding HasMesRelayConfigurationError, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                               Text="{Binding MesRelayConfigurationError}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- MES UploadData：内阻使用顶层开关与产线/工位编码，公共地址在上方配置。 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [MESR_InternalResistance], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="MesRelayEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding MesRelayEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_LineCode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesRelayLineCodeBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_WorkStationCode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesRelayWorkStationCodeBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_StartworkCheck], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <ToggleButton x:Name="MesRelayStartworkCheckEnabledCheck" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
+                                        <Label Grid.Row="3" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_Finishwork], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <ToggleButton x:Name="MesRelayFinishworkEnabledCheck" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
+                                        <Label Grid.Row="4" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <hc:NumericUpDown x:Name="MesRelayTimeoutBox" Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" Minimum="1" Maximum="300" Style="{StaticResource SettingNumberUpDownStyle}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- MES UploadData：其余三种测试类型共用上方地址，独立配置开关和产线/工位编码。 -->
+                        <ItemsControl x:Name="MesRelayTypeEndpointsItemsControl"
+                                      ItemsSource="{Binding MesRelayTypeEndpoints}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource SettingCardStyle}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                                           Text="{Binding DisplayName}"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                               Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                    <ToggleButton Style="{StaticResource SettingSwitchStyle}" Margin="0"
+                                                                  IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Margin="0,6,0,0" Visibility="{Binding Enabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="auto"/>
+                                                        <RowDefinition Height="auto"/>
+                                                        <RowDefinition Height="auto"/>
+                                                        <RowDefinition Height="auto"/>
+                                                        <RowDefinition Height="auto"/>
+                                                    </Grid.RowDefinitions>
+                                                    <Label Grid.Row="0" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_LineCode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                    <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"
+                                                             Text="{Binding LineCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <Label Grid.Row="1" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_WorkStationCode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                    <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"
+                                                             Text="{Binding WorkStationCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <Label Grid.Row="2" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_StartworkCheck], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                    <ToggleButton Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
+                                                                  IsChecked="{Binding StartworkCheckEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <Label Grid.Row="3" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_Finishwork], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                    <ToggleButton Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
+                                                                  IsChecked="{Binding FinishworkEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <Label Grid.Row="4" Grid.Column="0" Content="{Binding [MESR_TypeEndpoint_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                    <hc:NumericUpDown Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" Minimum="1" Maximum="300"
+                                                                      Style="{StaticResource SettingNumberUpDownStyle}"
+                                                                      Value="{Binding TimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- ========== IoT ========== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [CSV_PlatformIot], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+
+                        <!-- IoT：公共参数（请求超时） -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_SectionIotCommon], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Content="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="IoTTimeoutSecondsUpDown" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="300"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- IoT：监控数据上报 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionIotMonitor], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="IoTMonitorEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding IoTMonitorEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_MonitorUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="IoTMonitorUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_MonitorIntervalSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="180"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <hc:NumericUpDown x:Name="IoTMonitorIntervalSecondsUpDown" Grid.Column="0" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="5" Maximum="3600"/>
+                                            <Slider x:Name="IoTMonitorIntervalSecondsSlider" Grid.Column="1" Margin="10,0,0,0" Minimum="5" Maximum="3600" TickFrequency="5" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- IoT：测试结果上报 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionIotDataCollect], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="IoTDataCollectEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding IoTDataCollectEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_DataCollectUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="IoTDataCollectUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <CheckBox x:Name="IoTDataCollectEnableDiskCacheCheck" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                                               Visibility="{Binding ShowDataCollectCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                        <TextBox x:Name="IoTDataCollectCacheDirectoryBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"
+                                                 Visibility="{Binding ShowDataCollectCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                        <CheckBox x:Name="IoTDataCollectAsyncUploadCheck" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_AsyncUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ========== 内部线体平台 ========== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [CSV_PlatformInternal], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+
+                        <!-- 内部线体平台：数据上报 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionDataSend], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="DataSendEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding DataSendEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_DataUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="DataSendUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_TokenUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="DataSendTokenUrlBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <CheckBox x:Name="DataSendEnableDiskCacheCheck" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <hc:NumericUpDown x:Name="DataSendTimeoutSecondsUpDown" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="300"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Mqtt 上传：Broker 连接（两通道共用）+ 标准 / 动力两张通道卡片 -->
+            <TabItem Height="50" Header="{Binding [CSV_TabMqttUpload], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+
+                        <!-- 共享连接：Broker 与凭据，两个通道都走这里 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_MqttConnectionSection], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                        <RowDefinition Height="auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_BrokerIp], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MqttBrokerIpBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_Port], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="MqttPortUpDown" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="65535"/>
+                                    <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_ConnectTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="MqttConnectTimeoutSecondsUpDown" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="120"/>
+                                    <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_ReconnectInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="MqttReconnectIntervalSecondsUpDown" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="600"/>
+                                    <Label Grid.Row="4" Grid.Column="0" Content="{Binding [CSV_KeepAlive], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <hc:NumericUpDown x:Name="MqttKeepAliveSecondsUpDown" Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="1" Maximum="65535"/>
+                                    <Label Grid.Row="5" Grid.Column="0" Content="{Binding [CSV_Username], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MqttUsernameBox" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <Label Grid.Row="6" Grid.Column="0" Content="{Binding [CSV_Password], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MqttPasswordBox" Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    <CheckBox x:Name="MqttEnableDiskCacheCheck" Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <Label Grid.Row="8" Grid.Column="0" Content="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                    <TextBox x:Name="MqttCacheDirectoryBox" Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 标准 MQTT 通道 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_MqttStandardChannel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="MqttStandardEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding MqttStandardEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_MqttDeviceType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MqttStandardDeviceTypeBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_MqttStationCode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MqttStandardStationCodeBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_Topic], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MqttStandardTopicBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_QosLevel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <hc:ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AvailableQosLevels}" SelectedItem="{Binding MqttStandardQosLevel, Mode=TwoWay}"/>
+                                        <CheckBox x:Name="MqttStandardRetainedCheck" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_Retained], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 动力 MQTT 通道 -->
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_MqttDongliChannel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="MqttDongliEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding MqttDongliEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                            <RowDefinition Height="auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Label Grid.Row="0" Grid.Column="0" Content="{Binding [CSV_MqttDeviceType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MqttDongliDeviceTypeBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="1" Grid.Column="0" Content="{Binding [CSV_MqttStationCode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MqttDongliStationCodeBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="2" Grid.Column="0" Content="{Binding [CSV_Topic], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MqttDongliTopicBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <Label Grid.Row="3" Grid.Column="0" Content="{Binding [CSV_QosLevel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <hc:ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AvailableQosLevels}" SelectedItem="{Binding MqttDongliQosLevel, Mode=TwoWay}"/>
+                                        <CheckBox x:Name="MqttDongliRetainedCheck" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" Style="{StaticResource SettingCheckBoxStyle}"
+                                                  Content="{Binding [CSV_Retained], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 校验接口：MES 序列号校验（测试启动前执行，不可用即拦截） -->
+            <TabItem Height="50" Header="{Binding [CSV_TabValidationApi], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_TabValidationApi], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ToggleButton x:Name="MesTestPermitEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding MesTestPermitEnabled, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="CSV_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [CSV_TestPermitUrl], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="MesTestPermitUrlBox" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingTextBoxStyle}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 数据获取：系统取数接口尚未实现，先驻留空态说明 -->
+            <TabItem Height="50" Header="{Binding [CSV_TabDataProviderApi], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,12,30,0">
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_TabDataProviderApi], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <TextBlock Margin="0,10,0,10" HorizontalAlignment="Center" Style="{StaticResource SettingCardHintStyle}"
+                                           Text="{Binding [CSV_DataProviderApiEmpty], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+        </TabControl>
+
+        <!-- 按钮区域（底部功能栏）：淡色上边框与上方内容分隔，与其他设置页 / 数据管理页底部功能栏一致；
+             三个按钮同构（IconButtonControl 家族），尺寸只由 SettingButtonStyle 决定，不再逐个写 FontSize / Padding / Height -->
+        <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
+                <customControls:IconButtonControl x:Name="ResetToDefaultButton"
+                                                  IconGlyph="&#xe78b;"
+                                                  Content="{Binding [CSV_ResetToDefaultButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  MinWidth="100"
+                                                  Style="{StaticResource SettingButtonStyle}" />
+                <customControls:IconButtonControl x:Name="ResetButton" Margin="10,0,5,0"
+                                                  IconGlyph="&#xe78c;"
+                                                  Content="{Binding [CSV_ResetButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  MinWidth="100"
+                                                  Style="{StaticResource SettingButtonStyle}" />
+                <customControls:SaveButtonControl x:Name="SaveButton"
+                                                  Content="{Binding [CSV_SaveButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  IconGlyph="&#xe63b;"
+                                                  CompletedShowTime="500" Margin="5" MinWidth="100"
+                                                  Style="{StaticResource SettingPrimaryButtonStyle}" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 镜像宿主 WinForms 设置：消除 UserControl 二义性（UI 项目必须与宿主一致） -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AppFramework.Hardware.Instrument.LcrSerial.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+  </ItemGroup>
+
+</Project>

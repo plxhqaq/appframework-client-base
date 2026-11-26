@@ -1,0 +1,317 @@
+<UserControl x:Class="AppFramework.Module.TorqueTest.UI.Views.TorqueTestProfileSectionEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Module.TorqueTest.UI.ViewModels"
+             xmlns:tm="clr-namespace:AppFramework.Module.TorqueTest.Models;assembly=AppFramework.Module.TorqueTest"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="700" d:DesignWidth="900"
+             d:DataContext="{d:DesignInstance vm:TorqueTestProfileSectionEditorViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
+             卡片区域到宿主编缉区上下分界线的间距才一致 -->
+        <StackPanel Margin="10,12,10,0">
+            <!-- 分组卡片：卡标题取语言资源（原分隔线文案），正文沿用原字段行（标签列仍 250 固定宽，不重排版式） -->
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupSpeed], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_SpeedPos], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpeedPos, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_SpeedPosPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding SpeedPos, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_SpeedNeg], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpeedNeg, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_SpeedNegPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding SpeedNeg, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_SpaceSpeedPos], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpaceSpeedPos, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_SpaceSpeedPosPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding SpaceSpeedPos, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_SpaceSpeedNeg], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpaceSpeedNeg, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_SpaceSpeedNegPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding SpaceSpeedNeg, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupAngle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_AngleLow], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=AngleLow, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=AngleLow, Field=Maximum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_AngleLowPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding AngleLow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_AngleHigh], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=AngleHigh, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=AngleHigh, Field=Maximum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_AngleHighPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding AngleHigh, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_BackPauseTime], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=BackPauseTime, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_BackPauseTimePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding BackPauseTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_WaitTime], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=WaitTime, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_WaitTimePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding WaitTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_SpaceTimes], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpaceTimes, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpaceTimes, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpaceTimes, Field=DecimalPlaces}" Increment="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=SpaceTimes, Field=Increment}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_SpaceTimesPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding SpaceTimes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupProtection], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_TorqueChecked], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding TorqueChecked, Mode=TwoWay}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_TorqueLimitLow], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=TorqueLimitLow, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_TorqueLimitLowPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding TorqueLimitLow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_TorqueLimitHigh], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=TorqueLimitHigh, Field=Minimum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_TorqueLimitHighPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding TorqueLimitHigh, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_TorqueLimitPercentLow], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=TorqueLimitPercentLow, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=TorqueLimitPercentLow, Field=Maximum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_TorqueLimitPercentLowPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding TorqueLimitPercentLow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_TorqueLimitPercentHigh], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=TorqueLimitPercentHigh, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=TorqueLimitPercentHigh, Field=Maximum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_TorqueLimitPercentHighPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding TorqueLimitPercentHigh, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupPositionChange], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_PositionChangeEnableGo], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding PositionChangeEnableGo, Mode=TwoWay}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_PositionChangeTorqueGo], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_PositionChangeTorqueGoPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding PositionChangeTorqueGo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_PositionChangePositionGo], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_PositionChangePositionGoPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding PositionChangePositionGo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_PositionChangeXTheoryPositionGo], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_PositionChangeXTheoryPositionGoPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding PositionChangeXTheoryPositionGo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_PositionChangeXReverseEnableGo], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding PositionChangeXReverseEnableGo, Mode=TwoWay}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupStartCheck], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_StartCheckEnableZero], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding StartCheckEnableZero, Mode=TwoWay}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_StartCheckTorqueZero], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_StartCheckTorqueZeroPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding StartCheckTorqueZero, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_StartCheckAngleZero], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_StartCheckAngleZeroPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding StartCheckAngleZero, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_StartCheckEnableTestStart], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding StartCheckEnableTestStart, Mode=TwoWay}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_StartCheckTorqueTestStart], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_StartCheckTorqueTestStartPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding StartCheckTorqueTestStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupReduction], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_ReductionRatioNumerator], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioNumerator, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioNumerator, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioNumerator, Field=DecimalPlaces}" Increment="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioNumerator, Field=Increment}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_ReductionRatioNumeratorPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding ReductionRatioNumerator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_ReductionRatioDenominator], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioDenominator, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioDenominator, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioDenominator, Field=DecimalPlaces}" Increment="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=ReductionRatioDenominator, Field=Increment}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_ReductionRatioDenominatorPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding ReductionRatioDenominator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GroupAcquisition], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_DegInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=DegInterval, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=DegInterval, Field=Maximum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_DegIntervalPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding DegInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <!-- 勾选项的说明就是勾选框自身的文字，合并进 Content 即完成「描述 + 输入 = 一个控件」 -->
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_IsIgnoreOrigin], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding IsIgnoreOrigin, Mode=TwoWay}"/>
+                    <CheckBox Margin="250,5,0,5" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_IsIgnoreMutationAngle], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding IsIgnoreMutationAngle, Mode=TwoWay}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" Content="{Binding [ARC_AngleMutationInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=AngleMutationInterval, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:TorqueTestProfileSection}, Property=AngleMutationInterval, Field=Maximum}"
+                                          hc:InfoElement.Placeholder="{Binding [ARC_AngleMutationIntervalPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Value="{Binding AngleMutationInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

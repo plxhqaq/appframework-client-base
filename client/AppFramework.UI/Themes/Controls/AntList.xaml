@@ -1,0 +1,187 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+                    xmlns:hc="https://handyorg.github.io/handycontrol">
+
+    <!-- ==================================================================================
+         Ant Design 列表样式库（ListBox / ListBoxItem）
+         ==================================================================================
+         覆盖键：ListBoxItemBaseStyle / ListBoxItemBaseStyle.Small / ListBoxBaseStyle / ListBox.Small
+         迁入键（原 App.xaml 直接资源，已移入统一样式库）：
+                 ListItemTextBlockStyle / AppListBoxStyle / AppListBoxSmallStyle
+         设计：项高 32 / 圆角 4；hover 叠加 FillTertiaryBrush（0.15s 渐显 / 0.1s 渐隐）、
+               选中叠加 PrimaryBgBrush + PrimaryStrongBrush 文字（0.15s 渐显），全部用
+               Opacity 动画（GPU 友好，无颜色动画）；
+         列表三原则（继续有效）：
+               1. 列表项模板内禁止使用 TextBlockBaseStyle，改用 ListItemTextBlockStyle，
+                  使文字随 ListBoxItem 选中态前景色继承变色；
+               2. 列表容器必须选用 AppListBoxStyle/AppListBoxSmallStyle 提供默认前景；
+               3. 列表外的普通文本继续使用 TextBlockBaseStyle；禁止为 TextBlock 注册隐式前景样式。
+         【滚动穿透】本样式的模板自带一个内层 ScrollViewer（Vertical=Auto）。当 ListBox 被放进外层
+               ScrollViewer 且自身高度由内容撑开（作为页面内容而非独立滚动区）时，视图侧要做两件事：
+               1. ScrollViewer.VerticalScrollBarVisibility="Disabled" —— 内层不滚、不显示滚动条；
+               2. controls:ScrollWheelRouter.RouteToParent="True" —— 把滚轮交给外层页面滚动条。
+               只写 1 不够：WPF 的 ScrollViewer 只要自身参与滚动就会把 MouseWheel 标记已处理（哪怕正处在
+               边界再也滚不动），外层再也收不到 —— 表现为“鼠标停在条目上滚不动，只有落在条目间隙/分隔线
+               处才能滚动”。该工具在 AppFramework.UI/Controls/ScrollWheelRouter.cs，是全局通用做法。
+               反之，位于有界区域（Grid Row="*" / MaxHeight）内需要自己滚动的列表两者都不要写。
+         ================================================================================== -->
+
+    <!-- ===== 一、列表项 ===== -->
+    <Style x:Key="ListBoxItemBaseStyle" BasedOn="{StaticResource BaseStyle}" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisualRadius0Margin0}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="HorizontalContentAlignment" Value="{Binding HorizontalContentAlignment, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="hc:BorderElement.CornerRadius" Value="4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid>
+                        <Border x:Name="Bd"
+                                CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                                Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+                        <Border x:Name="HoverLayer" IsHitTestVisible="False" Opacity="0"
+                                CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                                Background="{DynamicResource FillTertiaryBrush}" />
+                        <Border x:Name="SelectedLayer" IsHitTestVisible="False" Opacity="0"
+                                CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                                Background="{DynamicResource PrimaryBgBrush}" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.FastDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.FastDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                            <Setter Property="Foreground" Value="{DynamicResource PrimaryStrongBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ListBoxItemBaseStyle.Small" BasedOn="{StaticResource ListBoxItemBaseStyle}" TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="MinHeight" Value="24" />
+    </Style>
+
+    <!-- ===== 二、列表容器 ===== -->
+    <Style x:Key="ListBoxBaseStyle" TargetType="ListBox">
+        <Setter Property="Background" Value="{DynamicResource RegionBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SplitBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="hc:ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="hc:ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="hc:ScrollViewer.CanContentScroll" Value="true" />
+        <Setter Property="hc:ScrollViewer.PanningMode" Value="Both" />
+        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="2,2,2,0" />
+        <Setter Property="hc:BorderElement.CornerRadius" Value="8" />
+        <!-- 阶段 1（性能优化 A4）：将虚拟化开关显式上收到处级。WPF ListBox 默认 ItemsPanel 即
+             VirtualizingStackPanel且默认 IsVirtualizing=True，但 hc:ScrollViewer 模板内 CanContentScroll
+             靠默认值——不显式写下上游局部模板一旦含盖就失效。此处显式写三份保证任何继承链都开启；
+             Recycling 模式容器实例复用（日志列表/历史列表高频刷新时性能最佳）。 -->
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ListBoxItemBaseStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <Border x:Name="Bd"
+                            CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                            BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <hc:ToggleBlock IsChecked="{Binding HasItems,RelativeSource={RelativeSource TemplatedParent},Mode=OneWay}"
+                                        VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <hc:ToggleBlock.CheckedContent>
+                                <hc:ScrollViewer IsInertiaEnabled="{Binding Path=(hc:ScrollViewer.IsInertiaEnabled),RelativeSource={RelativeSource TemplatedParent}}"
+                                                 Focusable="False"
+                                                 HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                                 Padding="{TemplateBinding Padding}"
+                                                 SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+                                                 VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                    <ItemsPresenter />
+                                </hc:ScrollViewer>
+                            </hc:ToggleBlock.CheckedContent>
+                            <hc:ToggleBlock.UnCheckedContent>
+                                <hc:Empty />
+                            </hc:ToggleBlock.UnCheckedContent>
+                        </hc:ToggleBlock>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ListBox.Small" BasedOn="{StaticResource ListBoxBaseStyle}" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ListBoxItemBaseStyle.Small}" />
+    </Style>
+
+    <!-- ===== 三、应用层列表键（自 App.xaml 迁入，键名保持，视图零改动） ===== -->
+    <!-- 列表项文本：不设置 Foreground，使其继承 ListBoxItem 选中态前景色（修复选中后文字看不清） -->
+    <Style x:Key="ListItemTextBlockStyle" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- 应用列表容器（常规）：补默认前景色，保障非选中项在暗色主题下可读 -->
+    <Style x:Key="AppListBoxStyle" TargetType="ListBox" BasedOn="{StaticResource ListBoxBaseStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+
+    <!-- 应用列表容器（紧凑）：同上，适用于日志等紧凑列表 -->
+    <Style x:Key="AppListBoxSmallStyle" TargetType="ListBox" BasedOn="{StaticResource ListBox.Small}">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+
+    <!-- ===== 四、隐式接力（hc [1] 槽隐式样式指向其原版对象，倒序查找由本字典优先命中） ===== -->
+    <Style TargetType="{x:Type ListBox}" BasedOn="{StaticResource ListBoxBaseStyle}" />
+
+</ResourceDictionary>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    G2-12：安装器迁移路径测试工程。
+    覆盖 CommandLineCompat（Inno CLI 词表解析）与 InnoMigration（旧 Inno 装机升级路径）。
+    R4 决策后 Native 为主线，这两类是关键路径——失败模式是"现场机器装坏了"，必须有测试。
+
+    Nullable / ImplicitUsings / LangVersion 由仓库根 Directory.Build.props 提供；
+    包版本由 Directory.Packages.props 集中管理。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>AppFramework.Installer.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Installer.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：安装器引导器工程（CommandLineCompat + InnoMigration） -->
+    <ProjectReference Include="..\..\installer\bootstrapper\AppFramework.Installer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

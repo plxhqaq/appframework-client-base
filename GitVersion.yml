@@ -1,0 +1,26 @@
+﻿# ============================================================================
+#  GitVersion 配置（需求3 / C4：版本号全自动，四段 major.minor.patch.提交数）
+#
+#  口径：
+#   - 前三段：由正式 tag `vX.Y.Z` 控制；无 tag 时以 next-version 为基线（当前 1.0.0）；
+#   - 第四段：CommitsSinceVersionSource（自上个 tag / 基线以来的提交数），随提交自动递增；
+#   - 只打正式 tag（v1.1.0），不打 prerelease tag —— 否则 `1.1.0-rc.1` 与 `1.1.0`
+#     共享前三段，第四段归零后版本号相同，安装包无法区分、服务端 (branch, version)
+#     也会撞唯一键。
+#
+#  ProductVersion = Major.Minor.Patch.CommitsSinceVersionSource
+#  （由 client/tools/resolve-gitversion.ps1 计算，build-installer.ps1 使用）
+#
+#  发布流程：
+#   - 日常提交：第四段自动 +1，无需人工操作；
+#   - 语义发布：在发布提交上 `git tag v1.1.0 && git push --tags`，前三段变 1.1.0、第四段归零；
+#   - 发布构建只在 master（或 release 合并后的 master）执行：feature 分支的提交计数
+#     与 master 分叉，混用会导致同 family 版本不单调。
+#
+#  注意（GitVersion 6.8 实测）：显式配置 tag-prefix 后，next-version 必须带同一前缀
+#  （写 `v1.0.0`），否则 GitVersion 直接报 `Failed to parse 1.0.0 into a Semantic Version`
+#  并退出——解析时会先按 tag-prefix 正则剥离前缀。
+# ============================================================================
+workflow: GitHubFlow/v1
+tag-prefix: v
+next-version: v1.0.0

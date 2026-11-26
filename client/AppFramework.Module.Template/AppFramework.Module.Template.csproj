@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ============================================================================
+     妯″潡妯℃澘 路 閫昏緫椤圭洰锛圓ppFramework.Module.Template锛?
+     璇存槑锛氭柊寤烘祴璇曟ā鍧楃殑銆岄€昏緫娈点€嶈捣鐐癸紝涓庢牱鏉?AppFramework.Module.TorqueTest锛堥€昏緫锛夊绉般€?
+           鏍囧噯鍗充袱娈靛紡锛氶€昏緫椤圭洰锛堟湰鏂囦欢锛岀函 net10.0-windows锛屾棤 WPF锛? UI 椤圭洰
+           锛圓ppFramework.Module.Template.UI锛孶seWPF锛屾斁鎻忚堪绗?/ View / VM / 璧勬簮瀛楀吀锛夈€?
+           - 浠呮壙杞戒笌 UI 鏃犲叧鐨勫唴瀹癸細宸ヤ綅杩愯鏃躲€佺姸鎬佹満鐘舵€併€佹。妗堟妯″瀷銆丏I 鎵╁睍锛?
+           - 绂佹 UseWPF / 绂佹渚濊禆 AppFramework.UI / HandyControl锛圲I 鍙湪 .UI 椤圭洰閲岋級锛?
+           - 绂佹渚濊禆 AppFramework.Orchestration 涓庡涓?AppFramework锛屼篃绂佹渚濊禆鍏蜂綋纭欢鎻掍欢锛?
+           - 渚濊禆鏂瑰悜閿佸畾锛?UI 鈫?鏈€昏緫椤圭洰 鈫?Module 鎶借薄锛岄€昏緫渚т弗绂佸洖鎸?UI銆?
+           鎵€鏈夋垚鍛樺潎涓恒€屽彲缂栬瘧鐨勭┖楠ㄦ灦 + TODO 娉ㄩ噴銆嶏紝瀹炵幇鑰呮寜闇€濉厖銆?
+    ============================================================================
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Module.Template</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
+  </ItemGroup>
+
+</Project>

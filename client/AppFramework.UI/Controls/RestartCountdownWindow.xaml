@@ -1,0 +1,42 @@
+<local:AntWindow x:Class="AppFramework.UI.Controls.RestartCountdownWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+              xmlns:local="clr-namespace:AppFramework.UI.Controls"
+              xmlns:hc="https://handyorg.github.io/handycontrol"
+              mc:Ignorable="d"
+              Width="440" SizeToContent="Height"
+              WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+              ShowInTaskbar="False" Topmost="True"
+              ShowTitle="False">
+
+    <!-- 「延时重启确认」专用弹窗（ST-13 下发重启）：标题 + 正文 + 大号倒计时 + 立即重启/取消自动重启。
+         与 CenteredNoticeWindow 分开成独立 Window（沿用通知框架“一类形态一个窗、不靠 options 切形态”的边界约定）：
+         本窗带每秒自刷新倒计时与“超时即确认”动作，通用窗不具备也不该被塞进这两个语义。
+         仅在运行期主窗就绪后弹出（非崩溃/启动路径），App 级资源键可安全使用。 -->
+    <Border Background="{DynamicResource RegionBrush}" Padding="24,20,24,12">
+        <StackPanel>
+            <TextBlock x:Name="TitleText"
+                       Style="{StaticResource AntTextBlockBaseStyle}"
+                       FontSize="18" FontWeight="Bold"
+                       TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <TextBlock x:Name="MessageText"
+                       Style="{StaticResource AntTextBlockBaseStyle}"
+                       FontSize="14" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <!-- 倒计时大字（主色居中），每秒刷新；归零即触发重启确认 -->
+            <TextBlock x:Name="CountdownText"
+                       Style="{StaticResource AntTextBlockBaseStyle}"
+                       FontSize="30" FontWeight="Bold"
+                       HorizontalAlignment="Center" Margin="0,0,0,14"
+                       Foreground="{DynamicResource PrimaryBrush}"/>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelButton" Margin="5" MinWidth="130"
+                        Click="CancelButton_Click"/>
+                <Button x:Name="OkButton" Margin="5" MinWidth="90" Style="{StaticResource ButtonPrimary}"
+                        IsDefault="True" Click="OkButton_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</local:AntWindow>

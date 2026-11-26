@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    客户端测试工程（执行计划任务 G1-1）。
+
+    与 AppFramework.Server.Tests 对称：服务端测试工程已在阶段 B 前落地并入 sln、
+    CI 已跑；本工程设计阶段 G 补齐「客户端也有可跑测试护栏」这一半。
+
+    Nullable / ImplicitUsings / LangVersion 由仓库根 Directory.Build.props 提供；
+    包版本由 Directory.Packages.props 集中管理，此处只写 Include。
+    客户端不继承 server/Directory.Build.props（无 TreatWarningsAsErrors），
+    与客户端既有基线一致。
+
+    优先级：先覆盖「纯函数 / 无硬件 / 无 UI」的行为（G1-3 子集），
+    首个用例守护 F7 事件总线（DataEventBus）的扇出与丢弃策略。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>AppFramework.Client.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Client.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <!-- 仅测试侧依赖：PersistencePayloadCodecTests 需用 Newtonsoft 生成“真实 V1 磁盘字节”，以验证 STJ 能跨读历史载荷（生产工程已不再依赖 Newtonsoft）。 -->
+    <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- F9/K2：统计同库双跑测试需真实 SQLite 数据库（EF Core 将投影/聚合翻译为 SQL），仅测试侧依赖 -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <!-- G6-8/B1：ProfileConfigureOptionsTests 需具体 DI（ServiceCollection/BuildServiceProvider）验证 AddProfileSystem 选项聚合 -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：数据事件总线所在工程（传递 AppFramework.Core / AppFramework.Hardware） -->
+    <!-- 被测：Fy072 UDP 帧编解码与 CRC（BuildFrame/TryValidateFrame 为 public static，纯函数） -->
+    <ProjectReference Include="..\..\AppFramework.Hardware.DataAcquisition.FY072\AppFramework.Hardware.DataAcquisition.FY072.csproj" />
+    <!-- 被测：曲线数学 CurveMath + 图连线规则 GraphValidator（均为 public static 纯函数，不触碰 UI/资源解析） -->
+    <ProjectReference Include="..\..\AppFramework.Data.Processing\AppFramework.Data.Processing.csproj" />
+    <!-- 被测：C2A4 卡侧换算 C2A4Options（纯实例方法，不调用 P/Invoke；LanguageManager 经 Data.Processing→Core 传递可见） -->
+    <ProjectReference Include="..\..\AppFramework.Hardware.DataAcquisition.C2A4\AppFramework.Hardware.DataAcquisition.C2A4.csproj" />
+    <!-- 被测：G4-8 扫码枪串口帧解析纯函数 StripFrameTerminators -->
+    <ProjectReference Include="..\..\AppFramework.Hardware.Scan\AppFramework.Hardware.Scan.csproj" />
+    <!-- 被测：H7-B PersistencePayloadCodec（Newtonsoft↔STJ 版本分支编解码，纯函数；作为叶子测试工程引用不成环） -->
+    <ProjectReference Include="..\..\AppFramework.Service\AppFramework.Service.csproj" />
+    <!-- 被测：统计服务与桶存储所在工程的 EF/数据层（F9：AppDbContext/UnitOfWork/StatisticsStore 为 public，同库双跑测试直接构造） -->
+    <ProjectReference Include="..\..\AppFramework.Data\AppFramework.Data.csproj" />
+    <!-- 被测：StationOrchestrator.HasStationModuleChanged（测试类型变更→需重启的纯比较判定，internal 经 InternalsVisibleTo 开放） -->
+    <ProjectReference Include="..\..\AppFramework.Orchestration\AppFramework.Orchestration.csproj" />
+    <!-- 被测（阶段 1 性能优化 A1）：ViewModelBase.ExecuteOnDispatcher —— 需要 net10.0-windows + UseWPF 才能拉起 STA Dispatcher。
+         Core.Share 通过 InternalsVisibleTo("AppFramework.Client.Tests") 开放 internal 测试缝。 -->
+    <ProjectReference Include="..\..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+    <!-- 被测（G6-6 契约分层）：模块描述符契约面（IModuleIdentity/IModuleUiContribution/IModuleRuntimeFactory + marker）。
+         仅纯接口工程（传递 Service/Hardware.DataAcquisition），不拉入 WPF UI 模块项目；结构断言走反射。 -->
+    <ProjectReference Include="..\..\AppFramework.Module\AppFramework.Module.csproj" />
+    <!-- 被测：MES UploadData 开工检查校验器位于应用组合根的 Services/Integration。 -->
+    <ProjectReference Include="..\..\AppFramework\AppFramework.csproj" />
+    <!-- 被测（需求2 上传编排）：规范载荷装配器/通道投影在 Communication.Upload，
+         仅纯投影逻辑（不建连接）；TFM 同为 net10.0-windows，可直接引用。 -->
+    <ProjectReference Include="..\..\AppFramework.Communication.Upload\AppFramework.Communication.Upload.csproj" />
+    <!-- 被测（授权缓存二进制化 §12.4）：LicenseCacheBinaryCodec 纯函数编解码，需显式引用 Core
+         （不能只靠传递引用：测试要直接用 AppFramework.Core.Licensing 命名空间下的类型）。 -->
+    <ProjectReference Include="..\..\AppFramework.Core\AppFramework.Core.csproj" />
+    <!-- 被测：TH9110 传输层帧分装/回显过滤（internal 注入流接缝经 InternalsVisibleTo 开放；纯协议级，不建物理连接） -->
+    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH9110\AppFramework.Hardware.Instrument.TH9110.csproj" />
+    <!-- 被测（伺服压机阶段 0.1）：Modbus-RTU 串口 PLC 插件描述符与串口参数串拼装
+         （纯元数据/纯函数，不建串口连接）。 -->
+    <ProjectReference Include="..\..\AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj" />
+    <!-- 被测（增量更新需求 2/5）：本地文件索引差异计算 + 断点续传下载器（均 public，纯文件/HTTP 接缝，不建真实连接） -->
+    <ProjectReference Include="..\..\AppFramework.Communication.Server\AppFramework.Communication.Server.csproj" />
+    <!-- 被测（M2 权限映射）：平台权限码 → 客户端 PermissionType 的翻译（纯函数，跨仓库契约以 ClientPermissionManifestCatalog 为准） -->
+    <ProjectReference Include="..\..\AppFramework.Service.Login\AppFramework.Service.Login.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

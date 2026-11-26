@@ -1,0 +1,115 @@
+# ═══════════════════════════════════════════════════════════════════════════
+#  仓库级忽略规则（唯一一份）
+#
+#  执行计划任务 A13（§5.11）：原先根级 22 行 + client/ 级 376 行 Visual Studio
+#  模板并存，定制规则藏在模板第 371-376 行难以发现和维护。现合并为本文件，
+#  client/.gitignore 与 client/.gitattributes 已删除。
+#
+#  合并时用 `git check-ignore -v` 逐条确认了 client/.gitignore 中**实际生效**的
+#  规则只有 8 条：[Bb]in/、[Oo]bj/、.vs/、*.log 以及 4 条 installer 产物规则；
+#  前 4 条根文件已覆盖，后 4 条按 client/ 相对路径重定位后保留在下方。
+#  其余 368 行 VS 模板内容（F#、NuGet packages/、Azure、ReSharper、NCrunch…）
+#  在本仓无任何匹配对象，予以删除。
+#
+#  每段都写明「为什么需要这条」，避免后人误删。
+# ═══════════════════════════════════════════════════════════════════════════
+
+# ── 开发期参考程序与临时物料 ─────────────────────────────────────────────
+# other/ 是开发期的参考程序（多份按日期命名的旧工程副本）与安装器驱动素材，
+# 体积约 18 GB。团队仍需对照查阅，故**保留在磁盘上但不入库**。
+# 注意：这不是「待清理的技术债」，不要提议删除或移出仓库。
+# 唯一与之相关的工程化改进是给安装器素材加清单与校验（任务 H8），
+# 且不改变其存放位置。
+other/
+
+# ── AI 助手的本地工具状态 ────────────────────────────────────────────────
+# .qwen/ 存放本机 Qwen Code 的权限设置等 per-user 状态，不是项目配置。
+.qwen/
+# .superpowers/ 是 SDD 执行期的任务简报/评审包/进度账本，属一次性工作状态。
+.superpowers/
+
+# ⚠️ .qoder/ **刻意不忽略**：按决策 R2，它是本项目的架构事实源（由 IDE 调用
+#    模型自动更新的 repowiki 知识库），已于 commit 094d491 纳入版本控制。
+#    client/.gitignore 里原先那两行 `#.qoder/` 是注释掉的，现已随文件一并删除。
+#    请勿在此添加 `.qoder/`。
+
+# ── 前端 / Node（若将来管理端引入构建步骤）──────────────────────────────
+# 当前 server/web 是 Blazor Server，不用 Node；保留这组规则是为将来兜底，
+# 成本为零且能避免误提交依赖目录。
+node_modules/
+.umi/
+.umi-production/
+.umi-test/
+dist/
+coverage/
+*.tgz
+npm-debug.log*
+yarn-error.log
+.pnpm-store/
+
+# ── .NET / Visual Studio 构建产物与用户态文件 ────────────────────────────
+# 这四条是本仓最高频的忽略来源：47 个工程各有 bin/ 与 obj/，
+# 加上 client/.vs/ 与 server/src/.vs/ 两个解决方案缓存目录。
+.vs/
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esult*/
+
+# *.user / *.suo 是 VS 的每用户状态（断点、窗口布局、启动项目），
+# 实测在跟踪范围外命中的有 AppFramework.Server.Web.csproj.user、
+# AppFramework.Server.Api.csproj.user、AppFrameworkServer.slnLaunch.user。
+*.user
+*.suo
+
+# ── 运行期产物：日志与临时探针 ──────────────────────────────────────────
+# 服务端 Serilog 基线配置写到相对路径 logs/（见 appsettings.json），
+# 客户端也会产生运行日志。显式忽略目录本身，而不只忽略 *.log 文件，
+# 避免空目录或滚动中的文件出现在 git status 里。
+logs/
+*.log
+_tmp_probe/
+# 工具/助手会话的临时工作区（探针工程、中间日志、提交说明草稿等），
+# 与 _tmp_probe/ 同源：文件只在任务期间存在，不应出现在 git status 里。
+.agent-tmp/
+
+# ── ST-16 安装程序：构建产物、发布中间物与生成素材 ───────────────────────
+# 以下 4 条原先位于 client/.gitignore 第 371-376 行（相对 client/），
+# 合并到根级后按仓库根重新定位。脚本与 .iss 本身**保留入库**。
+#
+#   Output/   —— Inno Setup 编译出的 Setup-*.exe（数百 MB，且 sha256 要随
+#                build-manifest.json 归档，不适合放在 git 里）
+#   publish/  —— dotnet publish 的自包含产物（含 40+ 个 dll 与运行时）
+#   media/    —— 可选的本地素材覆盖目录
+client/installer/Output/
+client/installer/publish/
+client/installer/media/
+
+# update-publish/ —— build-update-package.ps1 的自包含发布产物（增量包的应用载荷目录）
+# updater-publish/ —— build-updater.ps1 发布更新器 exe 的中间目录
+# 二者均为构建期临时目录，与 publish/ 同类，脚本每次构建先删后建，不入库。
+client/installer/update-publish/
+client/installer/updater-publish/
+
+# bootstrapper/payload/app.zip —— build-installer.ps1 把发布产物压成内嵌载荷 zip 供引导器
+# 作 EmbeddedResource 内嵌；内嵌后即被脚本删除（见「清理临时 app.zip」），但构建中断会残留，
+# 属构建期生成物，源头（发布产物）不入库，故此处显式忽略避免误提交数百 MB 的 zip。
+client/installer/bootstrapper/payload/app.zip
+
+# Setup.ico 由 build-installer.ps1 从应用的 256x256.ico 复制而来；
+# *.bmp 由 make-wizard-bitmaps.ps1 生成（Wizard.bmp / WizSmall.bmp）。
+# 两者都是构建期生成物，源头（.ico 与生成脚本）已入库。
+client/installer/assets/Setup.ico
+client/installer/assets/*.bmp
+# 上传模拟服务端运行期数据（捕获与行为配置）
+webapiserver/AppFramework.UploadSimulator/data/
+
+# ── 软件授权签发密钥（方案 §11.5）───────────────────────────────────────────
+# server/keys/license-public-key.txt 是**打包机维护**的签发公钥（打包脚本按此注入客户端常量）。
+# 公钥本身可公开，但它属于「某次部署的事实」，固化进仓库会让换钥变成一次提交、
+# 也让多环境共用同一份记录时容易拿错钥（错钥 = 客户端永远 Unmanaged）。
+# 需要时从服务器 sudo ./deploy.sh --info 取，或跑 server/deploy/gen-license-key.ps1 生成。
+server/keys/license-public-key.txt
+# 私钥产物（gen-license-key.ps1 -OutDir 默认输出）绝不得入库。
+server/keys/license-signing-key.env
+server/keys/*.pem
+server/keys/*.der

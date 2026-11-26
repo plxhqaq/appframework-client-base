@@ -1,0 +1,134 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol">
+
+    <!-- ==================================================================================
+         AntGhost：本地 Ghost（无边框透明）Button / ToggleButton 基线（H3 A 类收敛·切分 2）
+         ==================================================================================
+         背景：toast / 状态栏 / 时间选择 / 侧栏展开等处直接 Style 引用 HandyControl 内部键
+               ButtonCustom(10) / ToggleButtonCustom(8) / ToggleButtonIconTransparent(1)，共 19 处。
+               hc 这些键的实质是"无边框透明按钮"，但从 hc 拿过来的 Setter/Template 属隐性契约。
+         做法：自带最小 ControlTemplate（Border + ContentPresenter），透明底、无描边、
+               不叠任何背景态（纯透明 ghost，与旧 hc ButtonCustom/ToggleButtonCustom 一致），避免落到 WPF 默认按钮模板
+               带出的 Aero 描边/渐变；点击反馈走前景"变色"：仅 IsPressed 时 Foreground 转更淡的 TextTertiaryBrush（图标/文字变淡、非主题色），无 hover 反馈。
+               Foreground 常态走 PrimaryTextBrush，随 24 套皮肤即时换色。
+         注意：ToggleButton 站点大量使用 hc:StatusSwitchElement（CheckedElement + HideUncheckedElement 做选中态换内容）。
+               该机制的渲染靠 ControlTemplate 里一个绑定到 (hc:StatusSwitchElement.CheckedElement) 的可视部件 + IsChecked 触发器，
+               并非纯附加属性自动生效——旧 hc ToggleButtonCustom 模板自带该部件，故替换 Style 时必须在本模板里复刻它，
+               否则勾选态内容不切换（只显示未选中态）。ghost 语义：Button 与 ToggleButton 都不叠背景、无 hover；
+               点击反馈均为前景变色（非背景填充、非主题色）：Button 与 ToggleButton 按下 Foreground 均转更淡的 TextTertiaryBrush
+               （用户确认：按下走淡色而非主题色；TextSecondary 太贴近正文色看不出变化，故下探一档到 TextTertiary）。
+               纯图标按钮另有派生变体（AntGhostIcon*ButtonStyle）走 TextTertiary→TextQuaternary，与输入框清除按钮同观感。ToggleButton 另以 CheckedElement 内容切换表达勾选态。
+         ================================================================================== -->
+
+    <!-- 本地 Ghost 按钮，替代 hc ButtonCustom / ToggleButtonIconTransparent -->
+    <Style x:Key="AntGhostButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Padding" Value="4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
+                            Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- 点击反馈：仅按下时前景（图标/文字）转更淡的 TextTertiaryBrush（非主题色），不用背景、无 hover（用户确认） -->
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 本地 Ghost ToggleButton，替代 hc ToggleButtonCustom；纯透明 ghost（无背景、无 hover），勾选态切换 CheckedElement 内容，按下时前景转更淡的 TextTertiaryBrush（非主题色） -->
+    <Style x:Key="AntGhostToggleButtonStyle" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Padding" Value="4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
+                            Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <ContentPresenter x:Name="NormalContent"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"/>
+                            <!-- hc:StatusSwitchElement.CheckedElement 宿主：默认折叠，IsChecked=True 时显示（与旧 hc ToggleButtonCustom 模板行为对齐） -->
+                            <ContentPresenter x:Name="CheckedContent"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Visibility="Collapsed"
+                                              Content="{Binding Path=(hc:StatusSwitchElement.CheckedElement), RelativeSource={RelativeSource Mode=TemplatedParent}}"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- 点击反馈：仅按下时前景（图标/文字）转更淡的 TextTertiaryBrush（非主题色，较 TextSecondary 下探一档使变化可见），不用背景、无 hover（用户确认） -->
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="CheckedContent" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <!-- HideUncheckedElement=True 且选中时隐藏默认内容（所有切换站点均如此）；否则两层叠加，与 hc 语义一致 -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True"/>
+                                <Condition Property="hc:StatusSwitchElement.HideUncheckedElement" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="NormalContent" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 图标态 ghost 变体（仅供日期/时间选择框右侧图标等纯图标按钮）：
+         常态中性灰 TextTertiaryBrush、按下转更淡的 TextQuaternaryBrush（不跳主题色、无背景），
+         与输入框内置清除按钮观感一致。Style 触发器优先级高于基模板触发器，故能覆盖基样式的 IsPressed→TextTertiaryBrush。 -->
+    <Style x:Key="AntGhostIconButtonStyle" TargetType="Button" BasedOn="{StaticResource AntGhostButtonStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TextQuaternaryBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="AntGhostIconToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource AntGhostToggleButtonStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TextQuaternaryBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

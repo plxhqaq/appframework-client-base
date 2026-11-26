@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 镜像宿主 WinForms 设置：消除 UserControl 二义性（模块 UI 项目必须与宿主一致） -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AppFramework.Module.ServoPress.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+    <!-- 描述符 ContributeServices/ContributeStationServices 用一次性 ServiceCollection 收集描述符（需具体 DI 包，非 Abstractions） -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Module.ServoPress\AppFramework.Module.ServoPress.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+    <!-- 自定义主页自持保存链路与调试卡片：扫码管理器（编排层）、上传组装/调度（通信层） -->
+    <ProjectReference Include="..\AppFramework.Orchestration\AppFramework.Orchestration.csproj" />
+    <ProjectReference Include="..\AppFramework.Communication.Upload\AppFramework.Communication.Upload.csproj" />
+  </ItemGroup>
+
+</Project>

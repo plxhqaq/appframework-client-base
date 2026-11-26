@@ -1,0 +1,4 @@
+# Python 算子依赖（拐点阈值分离 GMM）。目标机 Python 版本需与老程序一致（C:\Python313 系）。
+# 安装：python -m pip install -r requirements.txt
+numpy
+scikit-learn

@@ -1,0 +1,193 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Templates\envelope_points_template.csv" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ST-14 built-in client documents: Markdown plus the images it references. Released to
+         Config/ClientDocs on first launch, keeping the relative path below Documents
+         (see DocumentSyncService.SeedIfMissing). LogicalName pins that relative path, so a document
+         can display an image with ![note](images/x.png). -->
+    <EmbeddedResource Include="Documents\*.*">
+      <LogicalName>AppFramework.Resources.Documents/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Documents\images\*.*">
+      <LogicalName>AppFramework.Resources.Documents/images/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <!--
+    G2-4 / G2-5 资源工程清理：
+    - 国旗只需 svg 一套（LanguageManager.FlagPath 走 pack://.../Internationalization/Flags/svg/{code}.svg）。
+      原先把每个 svg 逐条 <None Remove> + 逐条 <Resource Include>（各 254 行）改为通配符：新增/删除国家代码
+      不再需要动 csproj。
+    - 历史 w2560 PNG（254 张）为死资源（运行时从不引用，目录已删除），其 <None Remove>/<Resource Include>
+      条目一并移除；此前它们指向已不存在的文件，正是 check-repo-hygiene csproj 路径检查的失败源。
+  -->
+  <ItemGroup>
+    <None Remove="Icon\iconfont.ttf" />
+    <None Remove="Image\Avatar\image_avatar_1.png" />
+    <None Remove="Image\Avatar\image_avatar_2.png" />
+    <None Remove="Image\Avatar\image_avatar_3.png" />
+    <None Remove="Image\Avatar\image_avatar_4.png" />
+    <None Remove="Image\image_error.png" />
+    <None Remove="Image\img_error_1.png" />
+    <None Remove="Image\image_nothing.png" />
+    <None Remove="Image\image_nothing_dark.png" />
+    <None Remove="Themes\Icon\BlueDark.svg" />
+    <None Remove="Themes\Icon\BlueDeepDark.svg" />
+    <None Remove="Themes\Icon\BlueLight.svg" />
+    <None Remove="Themes\Icon\VioletDark.svg" />
+    <None Remove="Themes\Icon\VioletDeepDark.svg" />
+    <None Remove="Themes\Icon\VioletLight.svg" />
+    <None Remove="Internationalization\Flags\svg\**\*.svg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Icon\iconfont.ttf">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\Avatar\image_avatar_1.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\Avatar\image_avatar_2.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\Avatar\image_avatar_3.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\Avatar\image_avatar_4.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\image_error.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <!-- 崩溃提示窗（ProgramCrashTip）左侧插图：未声明为 Resource 时不会嵌入 AppFramework.Resources.dll，
+         pack URI /AppFramework.Resources;component/Image/img_error_1.png 解析失败，图像区域一片空白 -->
+    <Resource Include="Image\img_error_1.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\image_nothing.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Image\image_nothing_dark.png">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+
+    <Resource Include="Themes\Icon\BlueDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\BlueDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\BlueLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\VioletDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\VioletDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\VioletLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+
+    <!-- New theme icons -->
+    <Resource Include="Themes\Icon\LavenderLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\LavenderDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\LavenderDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\MintGreenLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\MintGreenDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\MintGreenDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\LemonYellowLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\LemonYellowDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\LemonYellowDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\CoralRedLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\CoralRedDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\CoralRedDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\OrangeLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\OrangeDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\OrangeDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <!-- Cyan theme icons -->
+    <Resource Include="Themes\Icon\CyanLight.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\CyanDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Themes\Icon\CyanDeepDark.svg">
+      <Generator>MSBuild:Compile</Generator>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+
+    <!-- 国旗 SVG 通配符嵌入：pack URI /AppFramework.Resources;component/Internationalization/Flags/svg/{code}.svg -->
+    <Resource Include="Internationalization\Flags\svg\**\*.svg">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Resource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+  </ItemGroup>
+
+</Project>

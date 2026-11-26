@@ -1,0 +1,110 @@
+<UserControl x:Class="AppFramework.Module.HipotTest.UI.Views.HipotTestDebugPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Module.HipotTest.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="560"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <!-- 连接状态文本：已连接=绿 / 错误=红 / 其余=灰 -->
+        <Style x:Key="ConnectionStateTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <!-- 单工位调试卡片：由宿主统一调试页经隐式 DataTemplate 渲染
+         （DataContext 即 HipotTestDebugPanelViewModel）。
+         自上而下五区：仪器状态 / 常用命令（读状态+查询结果）/ 手动启动行 / 自定义命令 / 响应回显。 -->
+    <Border BorderThickness="1" CornerRadius="8" Padding="10" Margin="4"
+            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 卡片标题：工位名 + 仪器名 + 连接状态 -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="{Binding StationName}" FontWeight="Bold" VerticalAlignment="Center"
+                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <TextBlock Text="{Binding InstrumentNameText}" Margin="10,0,0,0" Opacity="0.7" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <TextBlock Text="{Binding ConnectionStateText}" Margin="10,0,0,0" MinWidth="48"
+                           Style="{StaticResource ConnectionStateTextStyle}"/>
+            </StackPanel>
+
+            <!-- 常用命令按钮区：读状态/查询结果均分占满一行（测试中/命令执行中禁用：CanSendCommands 门控） -->
+            <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,6"
+                         IsEnabled="{Binding CanSendCommands}">
+                <Button Margin="0 0 2 0" HorizontalAlignment="Stretch" Content="{Binding [HIP_Dbg_ReadIdentity], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}" Command="{Binding ReadIdentityCommand}"/>
+                <Button Margin="2 0 0 0" HorizontalAlignment="Stretch" Content="{Binding [HIP_Dbg_FetchResult], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}" Command="{Binding FetchResultCommand}"/>
+            </UniformGrid>
+
+            <!-- 手动启动行：恢复心跳时间输入框（左上角提示，星宽填充）+ 手动启动按钮（Auto） -->
+            <ui:LabeledField Grid.Row="2" Margin="0,0,0,6" LabelPlacement="Top" Label="{Binding [HIP_Dbg_RestoreHeartbeat], Source={x:Static lang:LanguageManager.Instance}}" IsEnabled="{Binding CanSendCommands}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <hc:NumericUpDown Grid.Column="0" Value="{Binding RestoreHeartbeatSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      Margin="0 5"
+                                      Minimum="5" Maximum="600" Increment="1"
+                                      Style="{StaticResource SettingNumberUpDownStyle}"/>   
+                    <Button Grid.Column="1" Margin="4,0,0,0" MinWidth="100" Padding="16,0"
+                            Content="{Binding [HIP_Dbg_Trigger], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" Command="{Binding TriggerCommand}"/>
+                </Grid>
+            </ui:LabeledField>
+
+            <!-- 自定义命令行：输入 + 发送 + 清空 -->
+            <DockPanel Grid.Row="3" Margin="0,0,0,6" LastChildFill="True"
+                       IsEnabled="{Binding CanSendCommands}">
+                <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="60" Margin="4,0,0,0"
+                        Content="{Binding [HIP_Dbg_ClearResponse], Source={x:Static lang:LanguageManager.Instance}}"
+                        Command="{Binding ClearResponseCommand}"
+                        Style="{StaticResource SettingButtonStyle}"/>
+                <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;" MinWidth="70" Margin="4,0,0,0"
+                        Content="{Binding [HIP_Dbg_Send], Source={x:Static lang:LanguageManager.Instance}}"
+                        Command="{Binding SendCustomCommandCommand}"
+                        Style="{StaticResource ButtonPrimary}"/>
+                <hc:TextBox VerticalAlignment="Stretch" KeyDown="OnCommandKeyDown"
+                            Text="{Binding CustomCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            hc:InfoElement.Placeholder="{Binding [HIP_Dbg_CommandPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </DockPanel>
+
+            <!-- 响应回显区（命令 "> "、响应 "< "、错误 "! " 前缀） -->
+            <Border Grid.Row="4" Padding="6" CornerRadius="4" BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <ScrollViewer x:Name="ResponseScroll" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding ResponseLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="Consolas" TextWrapping="Wrap"
+                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

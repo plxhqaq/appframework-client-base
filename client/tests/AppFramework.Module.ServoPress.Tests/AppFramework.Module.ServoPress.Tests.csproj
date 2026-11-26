@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    伺服压机测试模块单元测试工程（实施计划 §8）。
+
+    约束：与 HipotTest / TorqueTest 同构——模块逻辑各自独立建测试工程、独立写用例，
+    不建共享测试基类。RootNamespace / AssemblyName 与模块同名加 .Tests，
+    被测模块已 InternalsVisibleTo 开放 internal 接缝（地址计算、逐步切片）。
+
+    覆盖本轮「纯确定性、无需硬件」的行为：
+      · 地址模型：步序 H 区基址/偏移（含 32 位双寄存器）、校正/补偿点地址、F4 单步触发、
+        地址表（64 步 × 23 字段 + 读写权限 + 地址唯一性）；
+      · 档案段：StepSortNumber 1..64 强制裁剪、ActiveSteps 升序；
+      · 结果合成：正常步/未观测步/PLC NG/曲线持久化请求；
+      · 上传编排：5 通道视图 + 扩展字段（unit/min/max/remark/elapsed_ms）透传；
+      · 参数下发：变更检测与跳过（假 PLC 记录写入）；
+      · Modbus-RTU 串口参数串拼装（老程序 "COM1-115200-8-E-1" 口径）。
+    状态机「异步轮询转移」需真实串口设备，归实机冒烟清单覆盖。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Module.ServoPress.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Module.ServoPress.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：伺服压机模块逻辑工程（传递 Core / Hardware / Data.Processing 等） -->
+    <ProjectReference Include="..\..\AppFramework.Module.ServoPress\AppFramework.Module.ServoPress.csproj" />
+    <!-- Modbus 插件工程：ModbusRtuPlcOptions 串口参数串拼装 -->
+    <ProjectReference Include="..\..\AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

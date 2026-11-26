@@ -1,0 +1,78 @@
+<UserControl x:Class="AppFramework.Hardware.Instrument.TH9110.UI.Views.Th9110PanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.Instrument.TH9110.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="480" d:DesignWidth="760"
+             d:DataContext="{d:DesignInstance Type=vm:Th9110PanelViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <Grid Margin="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 状态栏：设备名 + 连接状态 + 刷新 -->
+        <Border Grid.Row="0" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding DeviceName}" VerticalAlignment="Center"
+                           FontSize="18" FontWeight="SemiBold" Margin="0,0,10,0"
+                           TextTrimming="CharacterEllipsis"/>
+                <Button DockPanel.Dock="Right" MinWidth="72" VerticalAlignment="Center"
+                        Content="{Binding [DWF_Th9110_Refresh], Source={x:Static lang:LanguageManager.Instance}}"
+                        Command="{Binding RefreshCommand}"
+                        IsEnabled="{Binding IsConnected}"
+                        Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" Opacity="0.6"/>
+            </DockPanel>
+        </Border>
+
+        <!-- 参数查询表：参数 / 指令 / 返回值 -->
+        <Border Grid.Row="1" Margin="0,8,0,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                CornerRadius="6">
+            <DockPanel>
+                <!-- 表头 -->
+                <Grid DockPanel.Dock="Top" Margin="12,8" Height="28">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="150"/>
+                        <ColumnDefinition Width="Auto" MinWidth="230"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Text="{Binding [DWF_Th9110_Param], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Grid.Column="1" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Text="{Binding [DWF_Th9110_Command], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Grid.Column="2" FontWeight="Bold" VerticalAlignment="Center"
+                               Text="{Binding [DWF_Th9110_Value], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </Grid>
+                <Separator DockPanel.Dock="Top"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="12,7" Height="30">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="150"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center"
+                                               Margin="0,0,8,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Command}" VerticalAlignment="Center"
+                                               Margin="0,0,8,0" FontFamily="Consolas" Opacity="0.7"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding ValueText}" VerticalAlignment="Center"
+                                               FontFamily="Consolas" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding ValueText}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

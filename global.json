@@ -1,0 +1,19 @@
+{
+  "$comment": [
+    "SDK 版本锁定（执行计划任务 A8 / §5.6-1）。",
+    "此前仓库无 global.json，40 个 net10.0 工程在任何装了 .NET 10 SDK 的机器上",
+    "都会用当时最新的那个 SDK 构建，不同开发机 / 不同时间点的产物不可比。",
+    "",
+    "rollForward = latestFeature 的含义：要求 major.minor 为 10.0，",
+    "并使用已安装的最高特性带（feature band >= 401，即 10.0.4xx 或更高）。",
+    "这样既保证不会意外用到 9.x 或 11.x 构建，又允许团队在 10.0.4xx 内打补丁。",
+    "",
+    "若需要严格复现某一次构建，把 rollForward 改为 disable 即可（要求精确 10.0.401）。",
+    "CI 应安装此处声明的 SDK 版本；变更本文件等同于变更构建工具链，需在提交信息中说明。"
+  ],
+  "sdk": {
+    "version": "10.0.401",
+    "rollForward": "latestFeature",
+    "allowPrerelease": false
+  }
+}

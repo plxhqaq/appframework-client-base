@@ -1,0 +1,239 @@
+using AppFramework.Core.Internationalization;
+using AppFramework.FiniteStateMachine.Abstractions;
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Instrument;
+using AppFramework.Module.InternalResistance.Instrument;
+using AppFramework.Module.InternalResistance.Models;
+using AppFramework.Module.InternalResistance.Protocol;
+using AppFramework.Module.InternalResistance.Testing;
+using AppFramework.Module.Integration;
+
+namespace AppFramework.Module.InternalResistance.States;
+
+/// <summary>测试执行：按入队顺序串行跑完本侧/两侧，每侧独立落结果并回写 PLC。</summary>
+public sealed class TestingState(InternalResistanceContext context) : InternalResistanceStateBase(context)
+{
+    /// <inheritdoc />
+    public override string Name => InternalResistanceStates.Testing;
+
+    /// <inheritdoc />
+    public override async Task ExecuteAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            IReadOnlyList<string> sides = Context.TakePendingRuns();
+
+            // 空队列（启动前未入队/条码缺失）：只报错并回待机，绝不当作一次测试跑
+            if (sides.Count == 0)
+            {
+                Context.ReportError(Text("IR_Err_NoPendingRuns", "无可执行子站（待测队列为空）"));
+                return;
+            }
+
+            Context.TestStartedAt = DateTime.Now;
+            try
+            {
+                await RunSidesAsync(sides, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                Context.TestFinishedAt = DateTime.Now;
+            }
+        }
+        finally
+        {
+            // 清理不依赖另一个 FSM 事件，停机期间也必须完成有界 PLC 对账。
+            await Context.ReconcilePlcAcknowledgementsAsync().ConfigureAwait(false);
+            if (Context.Machine is not { Status: MachineStatus.Stopping })
+            {
+                await Context.FireEventAsync(InternalResistanceEvents.Reset, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>校验通过后逐侧串行执行；停机取消时立即停止，不再进入下一侧。</summary>
+    private async Task RunSidesAsync(IReadOnlyList<string> sides, CancellationToken cancellationToken)
+    {
+        // 启动前校验：档案段 + 工位段（子站窗口/地址块/通道限值）；不合法时逐侧回 NG，
+        // 绝不带着错误配置触发仪器。
+        InternalResistanceProfileSection runSettings = Context.ResolveRunSettings();
+        List<SectionValidationError> validationErrors =
+        [
+            .. InternalResistanceSectionValidator.ValidateProfile(runSettings),
+            .. InternalResistanceSectionValidator.ValidateStation(Context.StationSettings, runSettings)
+        ];
+        if (validationErrors.Count > 0)
+        {
+            string message = string.Join("; ", validationErrors.Select(e => string.Format(Text(e.Key, e.Key), e.Member)));
+            foreach (string side in sides)
+            {
+                InternalResistanceSubStation? invalidSub = Context.StationSettings.SubStations
+                    .FirstOrDefault(s => string.Equals(s.Name, side, StringComparison.Ordinal));
+                if (invalidSub is not null)
+                {
+                    await CompleteFailureAsync(invalidSub, Context.GetBarcode(side), message, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+            return;
+        }
+
+        foreach (string side in sides)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            await RunSideAsync(side, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task RunSideAsync(string sideName, CancellationToken cancellationToken)
+    {
+        InternalResistanceSubStation? sub = Context.StationSettings.SubStations
+            .FirstOrDefault(s => s.Enabled && string.Equals(s.Name, sideName, StringComparison.Ordinal));
+        if (sub is null)
+        {
+            return;
+        }
+
+        string barcode = Context.GetBarcode(sideName);
+        Context.SerialNumber = barcode;
+        if (Context.PreTestValidation is { } pipeline)
+        {
+            PreTestValidationResult decision = await pipeline.ValidateAsync(
+                new PreTestValidationRequest(
+                    $"{Context.StationNumber}#工位",
+                    Context.StationName,
+                    barcode)
+                {
+                    ModuleId = Context.ModuleId
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (!decision.IsPermitted)
+            {
+                string message = string.IsNullOrWhiteSpace(decision.ValidatorId)
+                    ? decision.Message ?? "开工检查未通过"
+                    : $"{decision.ValidatorId}: {decision.Message}";
+                await CompleteFailureAsync(sub, barcode, message, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        IInstrumentDevice? instrument = Context.ResolveInstrument();
+        if (instrument is null || instrument.State != HardwareConnectionState.Connected)
+        {
+            string error = string.Format(
+                Text("IR_Err_InstrumentNotConnected", "仪器「{0}」未连接，无法测试"),
+                instrument?.Name ?? "-");
+            await CompleteFailureAsync(sub, barcode, error, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        InternalResistanceSubStationRunOutcome outcome;
+        InternalResistanceSubStationRunner runner = Context.Runner
+            ?? throw new InvalidOperationException("InternalResistanceSubStationRunner 未注入：检查 AddInternalResistanceSystem 注册");
+        try
+        {
+            outcome = await runner.RunAsync(
+                sub,
+                Context.ResolveRunSettings(),
+                new InstrumentCommandAdapter(instrument),
+                cancellationToken,
+                Context.StationSettings.NgRetryCount,
+                instrument).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            await CompleteFailureAsync(sub, barcode, ex.Message, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        InternalResistanceSubStationResult result = outcome.Result with { SerialNumber = barcode };
+        await CompleteAsync(sub, result, outcome.Error, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task CompleteFailureAsync(
+        InternalResistanceSubStation sub,
+        string barcode,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        List<InternalResistanceChannelReading> channels =
+        [
+            .. Context.ResolveRunSettings().Channels
+                .Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
+                .OrderBy(c => c.ChannelId)
+                .Select(c => new InternalResistanceChannelReading(c.ChannelId,
+                    string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
+                    0, c.LowerLimit, c.UpperLimit, false))
+        ];
+        InternalResistanceSubStationResult result = new(
+            sub.Name, barcode, DateTimeOffset.Now, DateTimeOffset.Now, channels, 0);
+        await CompleteAsync(sub, result, error, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 回写 PLC（结果字 + 结果就绪应答）后再发布本侧结果；回写失败只报错不打断下一侧，
+    /// 订阅者异常也不得吞掉本侧 PLC 结果（否则状态机回 Wait 后 PLC 永远等不到结果）。
+    /// </summary>
+    private async Task CompleteAsync(
+        InternalResistanceSubStation sub,
+        InternalResistanceSubStationResult result,
+        string? error,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            Context.ReportError(error);
+        }
+
+        var graph = InternalResistanceResultComposer.Compose(result);
+
+        IPlcWordAccess? words = Context.ResolveWordAccess();
+        if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
+        {
+            InternalResistancePlcHandshake handshake = new(words, sub.AddressStart);
+            try
+            {
+                await handshake.WriteResultAsync(
+                    result.IsOk ? InternalResistanceAddressTable.ResultOk : InternalResistanceAddressTable.ResultNg,
+                    cancellationToken).ConfigureAwait(false);
+                Context.MarkPlcResultWritten(sub.Name);
+                await handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
+                Context.MarkResultWritten(sub.Name);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Context.ReportError(string.Format(
+                    Text("IR_Err_PlcWriteFailed", "子站「{0}」结果回写 PLC 失败：{1}"),
+                    sub.Name,
+                    ex.Message));
+            }
+        }
+
+        Context.SetCurrentResult(graph);
+        Context.PublishSubStationCompleted(new InternalResistanceSubStationCompletedEventArgs(
+            result,
+            graph,
+            sub.Name,
+            result.SerialNumber,
+            result.StartedAt.LocalDateTime,
+            result.FinishedAt.LocalDateTime));
+    }
+
+    /// <summary>
+    /// 取资源文案；键缺失（Task 8 落表前）时回退同文案，避免索引器缺键防呆在早期运行期断言失败
+    /// （与 Task 5 空条码文案同口径；Task 8 落键后以资源文案为准）。
+    /// </summary>
+    private static string Text(string key, string fallback) => LanguageManager.Instance.TryGet(key) ?? fallback;
+}

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    增量更新器测试工程（方案 §六：更新器单测）。
+    覆盖换文件事务的核心健壮性：清单预校验、原子替换 + 落地校验失败回滚、删除项处理、
+    路径穿越（zip-slip）防护、哈希判定。均为纯文件系统逻辑，不启动真实进程/本体。
+
+    Nullable / ImplicitUsings / LangVersion 由仓库根 Directory.Build.props 提供；
+    包版本由 Directory.Packages.props 集中管理，此处只写 Include。
+    更新器内部引擎成员经 AppFramework.Updater 的 InternalsVisibleTo("AppFramework.Updater.Tests") 开放。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Updater.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Updater.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：更新器引擎（FileSwapper / PathGuard / HashUtil / ManifestLoader），零引用隔离工程 -->
+    <ProjectReference Include="..\..\AppFramework.Updater\AppFramework.Updater.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

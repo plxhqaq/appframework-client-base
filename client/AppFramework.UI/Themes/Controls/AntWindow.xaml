@@ -1,0 +1,295 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:AppFramework.UI.Controls"
+                    xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+                    xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources">
+
+    <!-- ==================================================================================
+         AntWindow：自研统一弹窗窗体样式（控件见 Controls/AntWindow.xaml.cs）
+         · 与主窗体同源的非透明系统窗（代码 static ctor 不再改 WindowStyle / AllowsTransparency）：
+           直角 + 1px 窄描边（BorderBrush），阴影/开合/最小化/最大化过渡全部由 DWM 承接；
+           不再有 20px 透明余量、大圆角与外发光 Effect——透明分层窗的整窗合成与 DropShadow 重算是缩放/最大化卡顿的来源。
+         · 1px 描边由覆盖层 WindowEdge 绘制（不参与布局/命中），标题行 29 高（与主窗体标题行同高）、内容从 29 起，
+           WindowChrome 的缩放带/caption 几何无需为描边补偿；最大化时去掉描边，并把内容根内缩 8，抵消 WindowChrome
+           最大化时客户区按窗口边框外扩的那一圈（否则标题栏与三按钮上沿会被推到屏幕外）。
+         · 标题栏：按窗口状态切换 WindowChrome 实例，caption 始终覆盖标题行（普通/最大化/不可缩放的几何见下方资源注释），
+           拖动/双击最大化/Aero Snap 走系统命中（非自研 DragMove）；
+           右侧按钮组与 TitleBarExtras 标 IsHitTestVisibleInChrome=True 以脱离 caption 命中、接收点击。
+           最小化/最大化/关闭逐项对齐主窗体 hc:Window：45/46 × 29、直角无内缩、悬停即时填充 DarkMaskBrush、
+           关闭悬停 #E81123 + 白图标、失焦按钮组 0.8 不透明度（详见下方两个按钮样式）。
+         · 图标几何就近内联（Close/Min/Max/Restore，与 hc 几何逐点一致），最大化仅切换 Max/Restore 图标；置顶图标复用主程序 CustomIconFont（xe634/xe603）。
+         依赖：AntBrushes（RegionBrush/BorderBrush/DarkMaskBrush）、TitleBarStyles（CustomIconFont、TitleBarIconToggleButtonStyle）。
+         ================================================================================== -->
+
+    <!-- ===== 局部资源：标题/置顶可见性转换器（本字典自包含，不依赖各视图内联的 Boolean2VisibilityConverter） ===== -->
+    <BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+    <!-- ===== 标题栏图标几何（就近内联，避免依赖 hc 静态键在模板中的可寻址性） =====
+         与主窗体（hc:Window / WindowWin10 样式）一致：WindowMaxGeometry 为空心方框（外框 + 反向内框经 NonZero 镂空），
+         WindowRestoreGeometry 为双框交叠，WindowMinGeometry 为细横条；旧 Max 写法为实心方块与主窗体不一致。 -->
+    <Geometry x:Key="AntWinMinGeometry">M0,4 L10,4 L10,5 L0,5 Z</Geometry>
+    <Geometry x:Key="AntWinMaxGeometry">M1,1 L1,9 L9,9 L9,1 Z M0,0 L10,0 L10,10 L0,10 Z</Geometry>
+    <Geometry x:Key="AntWinRestoreGeometry">M1,3 L1,9 L7,9 L7,3 Z M3,1 L3,2 L8,2 L8,7 L9,7 L9,1 Z M2,0 L10,0 L10,8 L8,8 L8,10 L0,10 L0,2 L2,2 Z</Geometry>
+    <Geometry x:Key="AntWinCloseGeometry">M0.7,0 L5,4.3 L9.3,0 L10,0.7 L5.7,5 L10,9.3 L9.3,10 L5,5.7 L0.7,10 L0,9.3 L4.3,5 L0,0.7 Z</Geometry>
+
+    <!-- 关闭按钮悬停红：与 hc:Window WindowWin10 的 CloseButtonHoverBackground(#e81123) 完全一致。
+         该色属于系统 caption 语义、不由主题派生，故就近定义为局部常量；用 DangerBrush 会产生明显色差。 -->
+    <SolidColorBrush x:Key="AntWinCloseHoverBrush" Color="#E81123"/>
+
+    <!-- ===== 一、标题栏普通图标按钮（最小化 / 最大化还原） =====
+         逐项对齐主窗体 hc:Window 的 WindowWin10 按钮（参考 Themes/Styles/Window.xaml 与 ButtonIcon 样式）：
+         · 46 × 29（最小化为 45 × 29），Top 对齐、贴窗口右缘，无圆角/无内缩；
+         · 悬停即时填充 DarkMaskBrush（即 hc 的 OtherButtonHoverBackground 同键），前景保持 PrimaryTextBrush；
+         · 图标 10×10 Path，几何与 hc WindowMin/Max/Restore 逐点一致；
+         · 透明度：悬停 0.9 / 按下 0.6 / 禁用 0.4，逐项对齐 hc ButtonBaseStyle 的同名触发器（ButtonIcon 继承而来）。
+         不使用淡入动画：hc 系统按钮为即时反相，加动画会与主窗体产生观感差异。 ===== -->
+    <Style x:Key="AntWinIconButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="46"/>
+        <Setter Property="Height" Value="29"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- 与 hc WindowWin10 的 OtherButtonHoverBackground 完全同源 -->
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource DarkMaskBrush}"/>
+                <Setter Property="Opacity" Value="0.9"/>
+            </Trigger>
+            <!-- 按下/禁用透明度：hc ButtonBaseStyle 的同名触发器（声明在悬停之后，按下时以 0.6 为准） -->
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Opacity" Value="0.6"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===== 二、关闭按钮 =====
+         形状/尺寸/悬停行为与最小化、最大化完全一致，仅悬停底色换成系统 caption 红：
+         #E81123 + 纯白图标，对应 hc WindowWin10 的 CloseButtonHoverBackground/Foreground。 ===== -->
+    <Style x:Key="AntWinCloseButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="46"/>
+        <Setter Property="Height" Value="29"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}">
+                        <Path Width="10" Height="10" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{StaticResource AntWinCloseGeometry}"
+                              Fill="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource AntWinCloseHoverBrush}"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="Opacity" Value="0.9"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Opacity" Value="0.6"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===== 三、WindowChrome 命中几何（按窗口状态切换的三份共享实例） =====
+         WPF 的命中判定（WindowChromeWorker._HitTestNca）：
+           · 缩放带 = 距窗口外缘 ResizeBorderThickness 以内；
+           · 标题栏（caption）= [ResizeBorderThickness.Top, ResizeBorderThickness.Top + CaptionHeight)，
+             没有最大化特判——caption 起点落在缩放带下沿，而不是窗口上沿。
+         非透明系统窗的可见边就是窗口外缘（无透明余量），普通态缩放带取 6 即“显示边界=可缩放边界”；
+         标题行与主窗体同为 29 高：caption 从 6 起算取 23，恰好覆盖到 29 底部，内容仍从 29 起，两者不重叠。
+         最大化时缩放带必须归零、caption 取 37：WindowChrome 最大化时客户区会比窗口外框外扩 8（SM_CXSIZEFRAME +
+         SM_CXPADDEDBORDER，DIP 下恒为 8），模板内容同步内缩 8 后标题行落在 [8,37)，caption 取 37 才能整条覆盖；
+         不可缩放窗同理把缩放带归零，否则贴边仍会显示缩放光标。
+         GlassFrameThickness 保留底部 1px：与主窗体 hc:Window 在 Win10 的 WindowChrome 同参，保留 DWM 外框/阴影路径。 -->
+    <shell:WindowChrome x:Key="AntWindowChromeNormal" CaptionHeight="23" ResizeBorderThickness="6"
+                        CornerRadius="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+    <shell:WindowChrome x:Key="AntWindowChromeMaximized" CaptionHeight="37" ResizeBorderThickness="0"
+                        CornerRadius="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+    <shell:WindowChrome x:Key="AntWindowChromeFixed" CaptionHeight="29" ResizeBorderThickness="0"
+                        CornerRadius="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+
+    <!-- ===== 四、AntWindow 默认（隐式）样式 ===== -->
+    <Style TargetType="{x:Type local:AntWindow}">
+        <!-- 与主窗体一致的实底：非透明系统窗不能留 Transparent，否则会被 DWM 视为分层窗，阴影与开合过渡都拿不到 -->
+        <Setter Property="Background" Value="{DynamicResource RegionBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        <Setter Property="UseLayoutRounding" Value="True"/>
+        <!-- WindowChrome 必须挂在 Window 本体（其 _OnChromeChanged 把 owner 直接强转 Window）；
+             若放进模板挂在内部 Grid 上会抛 InvalidCastException(Grid→Window)。
+             普通态用 AntWindowChromeNormal（缩放带 6 贴住可见边，caption 23 覆盖到标题行底部 29）；
+             最大化 / 不可缩放由下方触发器换成对应实例。 -->
+        <Setter Property="shell:WindowChrome.WindowChrome" Value="{StaticResource AntWindowChromeNormal}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type local:AntWindow}">
+                    <!-- 外层可命中的 Grid：保证窗体边缘（ResizeBorderThickness 区）缩放/命中仍有效 -->
+                    <Grid Background="Transparent">
+                        <!-- WindowRoot：直角实底；窗口阴影由 DWM 画在窗口外，窗内不再绘制外发光（非透明窗也画不出去） -->
+                        <Border x:Name="WindowRoot" Background="{DynamicResource RegionBrush}">
+                            <Grid x:Name="PART_ContentRoot">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- 标题栏（PART_TitleBar）：固定 29 高（与主窗体标题行同高），恒为 WindowChrome caption 的可见部分
+                                     （普通态 caption=[6,29]，最大化/不可缩放 caption=[0,29]），标题/按钮位置不随状态漂移 -->
+                                <Border x:Name="PART_TitleBar" Grid.Row="0" Height="29"
+                                        Background="Transparent">
+                                    <!-- 右侧不留内边距：按钮组贴窗口外缘，与系统 caption 按钮几何一致（避免悬停块右侧出现缝） -->
+                                    <Grid Height="29" VerticalAlignment="Bottom" Margin="12,0,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- 标题文本 -->
+                                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                                   Text="{TemplateBinding Title}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                   Visibility="{Binding ShowTitle, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                                        <!-- 业务扩展区（主题/语言等），脱离 caption 命中 -->
+                                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                                          Content="{TemplateBinding TitleBarExtras}"
+                                                          shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+
+                                        <!-- 系统按钮组（caption 风格直角块）：置顶 / 最小化 / 最大化还原 / 关闭 -->
+                                        <StackPanel x:Name="ButtonPanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top"
+                                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                            <ToggleButton x:Name="PART_Pin" Width="36" Height="29" Focusable="False" Cursor="Hand"
+                                                          Style="{StaticResource TitleBarIconToggleButtonStyle}"
+                                                          IsChecked="{Binding Topmost, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                          Visibility="{Binding ShowPin, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <Grid>
+                                    <!-- 未置顶图标 -->
+                                    <TextBlock x:Name="PinOff" FontFamily="{StaticResource CustomIconFont}" FontSize="14"
+                                               Text="&#xe634;" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               ToolTip="{Binding [DWF_Common_Pin], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <!-- 已置顶图标 -->
+                                    <TextBlock x:Name="PinOn" FontFamily="{StaticResource CustomIconFont}" FontSize="14"
+                                               Text="&#xe603;" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="Collapsed"
+                                               ToolTip="{Binding [DWF_Common_Unpin], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        </Grid>
+                                            </ToggleButton>
+                                            <!-- 最小化宽度 45（hc WindowWin10 同值），其余 46 -->
+                                            <Button x:Name="PART_Minimize" Width="45" Style="{StaticResource AntWinIconButtonStyle}"
+                                                    ToolTip="最小化">
+                                                <Path Width="10" Height="10" Stretch="Uniform"
+                                                      Data="{StaticResource AntWinMinGeometry}"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            </Button>
+                                            <Button x:Name="PART_MaxRestore" Style="{StaticResource AntWinIconButtonStyle}"
+                                                    ToolTip="最大化/还原">
+                                                <Path x:Name="MaxIcon" Width="10" Height="10" Stretch="Uniform"
+                                                      Data="{StaticResource AntWinMaxGeometry}"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            </Button>
+                                            <Button x:Name="PART_Close" Style="{StaticResource AntWinCloseButtonStyle}"
+                                                    ToolTip="关闭"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- 内容区：AdornerDecorator 提供窗内 AdornerLayer（自研 AntDrawer/浮层依赖，且浮层不参与 SizeToContent 测量） -->
+                                <AdornerDecorator Grid.Row="1">
+                                    <ContentPresenter ClipToBounds="True"/>
+                                </AdornerDecorator>
+                            </Grid>
+                        </Border>
+
+                        <!-- 1px 外沿描边：覆盖层绘制，不参与布局/命中，不挤压标题行与内容；最大化时归零 -->
+                        <Border x:Name="WindowEdge"
+                                BorderThickness="1"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                IsHitTestVisible="False"/>
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <!-- 失焦降透明度：与 hc WindowWin10 的 IsActive=False → ButtonPanel Opacity .8 一致 -->
+                        <Trigger Property="IsActive" Value="False">
+                            <Setter TargetName="ButtonPanel" Property="Opacity" Value="0.8"/>
+                        </Trigger>
+                        <!-- 置顶态图标切换 -->
+                        <Trigger SourceName="PART_Pin" Property="IsChecked" Value="True">
+                            <Setter TargetName="PinOff" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PinOn" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <!-- 不可缩放（NoResize/CanMinimize）：隐藏最小化/最大化（外观不再分模式，chrome 切换在 Style.Triggers 中） -->
+                        <Trigger Property="ResizeMode" Value="NoResize">
+                            <Setter TargetName="PART_Minimize" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_MaxRestore" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="ResizeMode" Value="CanMinimize">
+                            <Setter TargetName="PART_MaxRestore" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <!-- 最大化：内容根内缩 8，抵消 WindowChrome 最大化时客户区按窗口边框外扩的一圈（四边，DIP 恒为 8）。
+                             窗口背景（WindowRoot）仍铺满整窗，内缩后可见内容恰好等于工作区——与主窗体 hc:Window 最大化时
+                             Padding = 窗口边框厚度的补偿是同一做法；不内缩会把标题栏顶部与三按钮上沿推到屏幕外。
+                             同时去掉 1px 描边（最大化贴屏幕边缘会出现一圈线）；caption 同步换成 37 的实例，覆盖内缩后的整条标题行。
+                             过渡动画由 DWM 负责。 -->
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="PART_ContentRoot" Property="Margin" Value="8"/>
+                            <Setter TargetName="WindowEdge" Property="BorderThickness" Value="0"/>
+                            <Setter TargetName="MaxIcon" Property="Data" Value="{StaticResource AntWinRestoreGeometry}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+
+        <Style.Triggers>
+            <!-- 可缩放窗体的最小外框尺寸（兜底）：窗口外框即内容区（无透明余量），480x360 为内容最小兜底。
+                 具体窗在 XAML 上设的 MinWidth/MinHeight 是本地值，优先级高于此触发器，可自行抬高。 -->
+            <Trigger Property="ResizeMode" Value="CanResize">
+                <Setter Property="MinWidth" Value="480"/>
+                <Setter Property="MinHeight" Value="360"/>
+            </Trigger>
+            <Trigger Property="ResizeMode" Value="CanResizeWithGrip">
+                <Setter Property="MinWidth" Value="480"/>
+                <Setter Property="MinHeight" Value="360"/>
+            </Trigger>
+            <!-- 不可缩放（NoResize/CanMinimize）：换成无缩放带的 chrome，否则贴边仍会显示缩放光标
+                 （WindowChrome 的命中不受 ResizeMode 约束）；caption 取满 29 标题行，保证整条标题栏可拖。 -->
+            <Trigger Property="ResizeMode" Value="NoResize">
+                <Setter Property="shell:WindowChrome.WindowChrome" Value="{StaticResource AntWindowChromeFixed}"/>
+            </Trigger>
+            <Trigger Property="ResizeMode" Value="CanMinimize">
+                <Setter Property="shell:WindowChrome.WindowChrome" Value="{StaticResource AntWindowChromeFixed}"/>
+            </Trigger>
+            <!-- 最大化：换“无缩放带 + caption 29”的几何；声明在 ResizeMode 触发器之后，
+                 万一不可缩放窗被程序化最大化，以最大化几何为准。 -->
+            <Trigger Property="WindowState" Value="Maximized">
+                <Setter Property="shell:WindowChrome.WindowChrome" Value="{StaticResource AntWindowChromeMaximized}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

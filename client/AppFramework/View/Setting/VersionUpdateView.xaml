@@ -1,0 +1,228 @@
+<UserControl x:Class="AppFramework.View.Setting.VersionUpdateView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.View.Setting"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.Setting"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:VersionUpdateViewModel}"
+             d:DesignHeight="900"
+             d:DesignWidth="800" FontSize="20">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        <!-- 进度条右侧百分比文字（[Value,Minimum,Maximum] → "42%"）：与 AntProgress 模板内同一转换器，保证口径一致 -->
+        <converter:ProgressBarPercentTextConverter x:Key="BarPercentTextConverter"/>
+
+        <!-- 应用信息/检查结果通用键值行：标签左（淡色）、值右（可换行） -->
+        <Style x:Key="InfoRowStyle" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
+        <Style x:Key="InfoLabelStyle" TargetType="TextBlock">
+            <Setter Property="DockPanel.Dock" Value="Left"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="InfoValueStyle" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="16,0,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxWidth" Value="420"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+
+        <!-- 分组卡片统一用 App.xaml 的 SettingCardStyle（原本地 CardBorderStyle 已并入，页面内不再另建同义样式）。
+             卡片栈在滚动区里的纵向留白固定为「上 12 / 下 0」：末卡自带 12 下边距，两者相加
+             正好等于上留白，卡片区域到上下分界线的间距才一致。 -->
+
+        <!-- 更新内容卡片：服务端版本说明（release_notes）的承载体，嵌在检查结果区内。
+             比外层应用信息卡片浅一档灰（FillSecondary）+ 左侧主色竖条作“内容引导”，圆角比外层小保持层级感；
+             无内容时整卡不占位（可见性由 code-behind 按 ReleaseNotes 是否为空绑定）。 -->
+        <Style x:Key="ReleaseNotesCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标题条：底部 1px 分隔线与左上角头像区对齐（标题 = 关于 {产品名}，由 VM 按当前语言拼好） -->
+        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
+            <TextBlock x:Name="PageTitleTextBlock" Style="{StaticResource PageHeaderTitleStyle}"/>
+        </Border>
+
+        <!-- 单页结构（需求3：应用内不再提供分支切换，分支由安装器固化）：应用信息 + 授权信息 + 检查更新 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="30,12,30,0">
+
+                <!-- 应用信息卡片 -->
+                <Border Style="{StaticResource SettingCardStyle}">
+                    <StackPanel>
+                        <!-- 卡片头部：产品名 + 右侧版本徽章 -->
+                        <DockPanel>
+                            <TextBlock x:Name="ProductNameTextBlock" DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="Bold" FontSize="22"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    CornerRadius="4" Padding="8,2" Margin="10,0,0,0"
+                                    Background="{DynamicResource PrimaryBrush}">
+                                <TextBlock x:Name="VersionBadgeTextBlock" Foreground="{DynamicResource OnPrimaryTextBrush}" FontSize="14" FontWeight="SemiBold"/>
+                            </Border>
+                        </DockPanel>
+
+                        <Border Height="1" Background="{DynamicResource SplitBrush}" Margin="0,14"/>
+
+                        <DockPanel Style="{StaticResource InfoRowStyle}">
+                            <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_UpdateTime], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock x:Name="UpdateTimeTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                        </DockPanel>
+                        <!-- 版本说明可空：为空整行不占位 -->
+                        <DockPanel>
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel" BasedOn="{StaticResource InfoRowStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Description}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_Description], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock x:Name="DescriptionTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource InfoRowStyle}">
+                            <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_RunTime], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock x:Name="RunTimeTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                        </DockPanel>
+                        <!-- 当前分支只读展示（需求3：分支由安装器固化，换分支 = 重装对应 family 安装包） -->
+                        <DockPanel Style="{StaticResource InfoRowStyle}">
+                            <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_CurrentBranch], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock x:Name="CurrentBranchTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource InfoRowStyle}">
+                            <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_ServerState], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock x:Name="ServerStateTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 授权信息卡片挂载点（仅授权版显示）：控件类型位于被裁剪目录，
+                     XAML 不支持条件编译，因此这里只留空宿主、由 code-behind 在 #if LICENSE_GUARD 下挂载；
+                     非授权版整块保持 Collapsed（不占位，也不留空壳）。 -->
+                <ContentControl x:Name="LicenseInfoHost" Visibility="Collapsed"/>
+
+                <!-- 检查更新卡片：按钮 + 状态文字；有更新时在其下展开详情与下载入口 -->
+                <Border Style="{StaticResource SettingCardStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                   Text="{Binding [VU_UpdateCheckSection], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                        <!-- 离线门禁（ST-11）：命令 CanExecute 由 ServerFeatureGate 驱动，按钮自动禁用；
+                             改用 SaveButtonControl（与备份页上传按钮同口径）：检查中自转圈，完成显对勾/叉号，
+                             不再依赖文字行内提示（UpdateStatusText 仍保留给结果详情） -->
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <customControls:SaveButtonControl x:Name="CheckUpdateButton"
+                                                              IconGlyph="&#xe697;"
+                                                              Content="{Binding [VU_CheckUpdateButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                              CompletedShowTime="1200"
+                                                              MinWidth="120"
+                                                              Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                            <TextBlock x:Name="UpdateStatusTextBlock" Margin="16,0,0,0" VerticalAlignment="Center"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <!-- 有更新时才展开详情与下载入口 -->
+                        <StackPanel x:Name="UpdateDetailPanel" Margin="0,16,0,0">
+                            <DockPanel Style="{StaticResource InfoRowStyle}">
+                                <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_LatestVersion], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <TextBlock x:Name="LatestVersionTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource InfoRowStyle}">
+                                <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [VU_LocalVersion], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <TextBlock x:Name="LocalVersionTextBlock" Style="{StaticResource InfoValueStyle}"/>
+                            </DockPanel>
+                            <!-- 更新内容卡片（需求6）：正文仍用 ReleaseNotesTextBlock，OneWayBind 口径不变；
+                                 长文本靠内部 ScrollViewer 限高，不把整页撑开 -->
+                            <Border x:Name="ReleaseNotesCard" Style="{StaticResource ReleaseNotesCardStyle}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="3" Margin="0,1,11,1" CornerRadius="1.5"
+                                            Background="{DynamicResource PrimaryBrush}"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock FontWeight="SemiBold" Opacity="0.85"
+                                                   Text="{Binding [VU_ReleaseNotesTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <ScrollViewer Margin="0,6,0,0" MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                                            <TextBlock x:Name="ReleaseNotesTextBlock" TextWrapping="Wrap" Opacity="0.85"/>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- 下载进度（需求2）：条体仍固定 12 高（不改细条观感），百分比与条同行不同列。
+                                 此前用 ProgressBarEx.PercentMode=Right 把文字画进 ProgressBar 模板，而模板区高度受控件
+                                 Height=12 约束，正文级字号（BodyFontSize）上下各被裁一截；改由视图自绘后，行高取文字
+                                 所需高度、条在该行内垂直居中，两者都不再被裁。不定量（总量未知）时不显示百分比，与原模板同口径。 -->
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ProgressBar x:Name="DownloadProgressBar" Grid.Column="0" Minimum="0" Maximum="100"
+                                             Height="12" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="DownloadPercentTextBlock" Grid.Column="1" Margin="8,0,2,0" MinWidth="48"
+                                           VerticalAlignment="Center" TextAlignment="Right" FontWeight="SemiBold"
+                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           Visibility="{Binding IsIndeterminate, ElementName=DownloadProgressBar, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource BarPercentTextConverter}">
+                                            <Binding Path="Value" ElementName="DownloadProgressBar"/>
+                                            <Binding Path="Minimum" ElementName="DownloadProgressBar"/>
+                                            <Binding Path="Maximum" ElementName="DownloadProgressBar"/>
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </Grid>
+                            <TextBlock x:Name="DownloadTextBlock" Margin="0,6,0,0" Opacity="0.7"/>
+
+                            <!-- 操作行（需求2）：下载并安装按钮在左，取消按钮移到其右侧同一行；
+                                 取消仅在下载中占位（可见性由 code-behind 绑 IsDownloading）。 -->
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0" HorizontalAlignment="Left">
+                                <customControls:IconButtonControl x:Name="DownloadInstallButton"
+                                                                  IconGlyph="&#xe668;"
+                                                                  Content="{Binding [VU_DownloadInstallButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  MinWidth="160"
+                                                                  Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                                <customControls:IconButtonControl x:Name="CancelButton"
+                                                                  IconGlyph="&#xeca0;"
+                                                                  Content="{Binding [VU_CancelDownload], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  MinWidth="96"
+                                                                  Margin="12,0,0,0"
+                                                                  VerticalAlignment="Top"
+                                                                  Style="{StaticResource SettingDangerButtonStyle}"/>
+                            </StackPanel>
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource SettingCardHintStyle}"
+                                       Text="{Binding [VU_DownloadHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

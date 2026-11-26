@@ -1,0 +1,82 @@
+<UserControl x:Class="AppFramework.UI.Controls.CalendarWithClock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d"
+             d:DesignHeight="390" d:DesignWidth="530">
+    <!-- 弹层规范：ElevatedBrush 底 + 圆角 8 + 无描边（旧写法 RegionBrush + 1px 描边 + 圆角 4 与 AntMenu/AntSelect 弹层不一致，
+         描边与轻阴影叠加会形成重影）；阴影沿用 AntBrushes 共享轻阴影 EffectShadowSoft -->
+    <Border Margin="5" Background="{DynamicResource ElevatedBrush}" BorderThickness="0" CornerRadius="8" Padding="0"
+            Effect="{DynamicResource EffectShadowSoft}">
+        <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 日期选择 -->
+            <Calendar x:Name="Calendar" Grid.Row="0" Grid.Column="0" SelectedDatesChanged="Calendar_SelectedDatesChanged" PreviewMouseUp="Calendar_PreviewMouseUp" Style="{StaticResource CalendarBaseStyle}"/>
+
+            <!-- 时间选择 -->
+            <Grid Grid.Row="0" Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="60"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <!-- AM/PM 横幅：旧用 TitleBrush（AntBrushes 未覆盖，沿用 hc 原版渐变且不随主题色联动）→ 改主色实底；
+                     主色实底上的文字必须用 OnPrimaryTextBrush（浅色家族下为深色） -->
+                <Border Grid.Row="0" CornerRadius="6" Margin="8 8 8 10" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Background="{DynamicResource PrimaryBrush}">
+                    <TextBlock x:Name="AMPMShow"
+                               Text="{Binding Source={x:Static lang:LanguageManager.Instance}, Path=[CWC_AMText]}"
+                               VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource OnPrimaryTextBrush}" FontSize="20"></TextBlock>
+                </Border>
+                <!-- 时分秒为纯只读回显（code-behind 仅写 .Text），故用 TextBlock；旧写法裸 TextBox 会落到 AntInput 隐式样式，
+                     带上输入框底色与 hover 清除按钮，与只读语义不符 -->
+                <Grid Grid.Row="1" Margin="8" TextBlock.FontSize="20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TimeHoursShow" Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Text="00" Foreground="{DynamicResource PrimaryTextBrush}"></TextBlock>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}">:</TextBlock>
+                    <TextBlock x:Name="TimeMinutesShow" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" Text="00" Foreground="{DynamicResource PrimaryTextBrush}"></TextBlock>
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}">:</TextBlock>
+                    <TextBlock x:Name="TimeSecondsShow" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" Text="00" Foreground="{DynamicResource PrimaryTextBrush}"></TextBlock>
+                </Grid>
+                <hc:ListClock x:Name="ListClock" Grid.Row="2" DisplayTimeChanged="ListClock_DisplayTimeChanged" VerticalAlignment="Bottom"/>
+            </Grid>
+
+            <!-- 按钮区域 -->
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" Margin="5">
+                <!-- 今天按钮 -->
+                <Button x:Name="TodayButton"
+                        Content="{Binding Source={x:Static lang:LanguageManager.Instance}, Path=[CWC_TodayButtonText]}"
+                        Width="60" Height="28"
+                        Margin="5,0,0,0"
+                        Click="TodayButton_Click"
+                        VerticalAlignment="Center" HorizontalAlignment="Left"
+                        Style="{StaticResource AntGhostButtonStyle}"
+                        Foreground="{DynamicResource PrimaryBrush}"/>
+
+                <!-- 确认按钮：确认类按钮统一带 e689（与 DataTimePicker / TimeSelector 弹层同一个图标） -->
+                <local:IconButtonControl x:Name="ConfirmButton" IconGlyph="&#xe689;"
+                        Content="{Binding Source={x:Static lang:LanguageManager.Instance}, Path=[CWC_ConfirmButtonText]}"
+                        Width="200" Height="28"
+                        Click="ConfirmButton_Click"
+                        Style="{StaticResource ButtonPrimary}"/>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

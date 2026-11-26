@@ -1,0 +1,111 @@
+using AppFramework.Communication.Upload;
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Share.Model;
+using AppFramework.Data.Processing.Models;
+using AppFramework.Hardware.Instrument;
+using AppFramework.Module;
+using AppFramework.Module.ResistanceTest;
+using AppFramework.Module.ResistanceTest.Extensions;
+using AppFramework.Module.ResistanceTest.Models;
+using AppFramework.Module.ResistanceTest.UI.ViewModels;
+using AppFramework.Module.ResistanceTest.UI.Views;
+using AppFramework.Orchestration.Stations;
+using AppFramework.Service.Persistence;
+using AppFramework.Service.Profile.Manager;
+using AppFramework.Service.Upload;
+using AppFramework.UI.Notifications;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AppFramework.Module.Capacitance.UI;
+
+/// <summary>电容模块入口；LCR 命令由现场按实际仪表型号配置。</summary>
+[TestModule("Capacitance", Order = 5)]
+public sealed class CapacitanceModuleDescriptor : ITestModuleDescriptor
+{
+    private static readonly ResistanceTestDefinition TestDefinition = ResistanceTestDefinition.Capacitance;
+
+    public string ModuleId => TestDefinition.ModuleId;
+    public string DisplayNameKey => TestDefinition.DisplayNameKey;
+    public Type ProfileSectionType => typeof(ResistanceTestProfileSection);
+    public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
+    public ProcessingGraphDefinition CreateDefaultGraph() => new();
+    public IModulePersistenceContribution? PersistenceContribution => null;
+    public IModuleUploadContribution? UploadContribution => null;
+    public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
+    public Type? StationViewModelType => typeof(ResistanceTestStationViewModel);
+    public bool SupportsDeviceDebug => true;
+    public ProfileSectionEditorDescriptor? ProfileSectionEditor => new(
+        typeof(ResistanceTestProfileSectionEditorView),
+        typeof(CapacitanceProfileSectionEditorViewModel));
+    public StationSettingsPanelDescriptor? StationSettingsPanel => new(
+        typeof(ResistanceTestStationSettingsPanelView),
+        typeof(ResistanceTestStationSettingsPanelViewModel));
+    public Uri? ResourceDictionaryUri => new(
+        "pack://application:,,,/AppFramework.Module.ResistanceTest.UI;component/ResistanceTestModuleResourceDictionary.xaml",
+        UriKind.Absolute);
+    public ModuleCapabilities Capabilities { get; } = new()
+    {
+        AllowedCollectorTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.KeyenceMc },
+        AllowedScanTypeIds = null,
+        AllowedInstrumentTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { TestDefinition.InstrumentTypeId },
+        Channels = [],
+    };
+
+    public IEnumerable<ServiceDescriptor> ContributeServices()
+    {
+        ServiceCollection services = new();
+        services.AddResistanceTestSystem(TestDefinition);
+        return services;
+    }
+
+    public IEnumerable<ServiceDescriptor> ContributeStationServices(StationRuntimeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ServiceCollection services = new();
+        services.AddKeyedScoped<ResistanceTestContext>(ModuleId, (_, _) =>
+            request.RootServices.GetRequiredKeyedService<ResistanceTestStateMachineFactory>(ModuleId)
+                .CreateStationContext(request));
+        return services;
+    }
+
+    public IStationRuntime CreateStationRuntime(StationRuntimeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ResistanceTestContext context = request.RequireStateServices()
+            .GetRequiredKeyedService<ResistanceTestContext>(ModuleId);
+        request.RootServices.GetRequiredKeyedService<ResistanceTestStateMachineFactory>(ModuleId)
+            .CreateMachine(context);
+        return context;
+    }
+
+    public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(services);
+        if (runtime is not ResistanceTestContext context || context.ModuleId != ModuleId) return null;
+        return new ResistanceTestStationViewModel(context,
+            services.GetRequiredService<IProfileManager>(),
+            services.GetRequiredService<ITestResultPersistenceService>(),
+            services.GetRequiredService<INotificationService>(),
+            services.GetRequiredService<SysSharedResources>(),
+            services.GetService<ResultUploadPayloadAssembler>(),
+            services.GetService<ResultUploadDispatcher>(),
+            services.GetService<UploadPlanProvider>());
+    }
+
+    public IDeviceDebugStationPanel? CreateDeviceDebugPanel(IStationRuntime runtime, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(services);
+        if (runtime is not ResistanceTestContext context || context.ModuleId != ModuleId) return null;
+        return new ResistanceTestDebugPanelViewModel(context,
+            services.GetRequiredService<InstrumentCommandCoordinator>());
+    }
+
+    public object? CreateStationSettingsPanel(IStationHardwareBinding hardware, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(hardware);
+        return new ResistanceTestStationSettingsPanelViewModel();
+    }
+}

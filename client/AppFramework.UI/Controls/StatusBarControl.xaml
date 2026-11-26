@@ -1,0 +1,260 @@
+<UserControl x:Class="AppFramework.UI.Controls.StatusBarControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:appinfo="clr-namespace:AppFramework.Core.AppInfo;assembly=AppFramework.Core"
+             mc:Ignorable="d"
+             d:DesignHeight="28" d:DesignWidth="1000">
+
+    <!-- ==================================================================================
+         底部状态栏三段式控件：左 = 当前日期时间 + 软件运行时长，中 = 设备连接状态指示灯，
+         右 = 系统日志抽屉开关。数据全部由宿主通过依赖属性注入（本控件不含任何业务与定时器）。
+
+         为什么要自研而不是直接用 StatusBar 的项对齐：
+         StatusBar 的默认面板 StatusBarPanel 只会「按顺序从左往右排」，每项槽宽恰为自身期望宽度，
+         所以写在 StatusBarItem 上的 HorizontalAlignment=Center/Right 不起作用，
+         结果是中间与右侧的内容全部堆在左边。本控件保留 hc 的 StatusBarBaseStyle 皮肤
+         （底色、文字色、右下角拖拽把手等一律不变），只把 ItemsPanel 换成三段 Grid 修正分区。
+
+         中间为什么用 * | Auto | * 而不是 SharedSizeGroup：
+         左右两个 * 列恒等宽，中间列因此必定落在整条状态栏的水平中心，且不依赖
+         SharedSizeGroup 在同一种面板内的作用域行为；状态栏内容都很短，
+         只有当左/右某侧宽度超过可用空间一半时才会挤压中心，属可接受边界。
+         ================================================================================== -->
+    <UserControl.Resources>
+        <!-- 退出倒计时可见性 → 显隐（WPF 内置 BooleanToVisibilityConverter，无需自定义转换器） -->
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
+
+    <!-- 根 Grid：StatusBar 与两个信息卡片 Popup（设备连接 / 应用信息）同级——Popup 需要能跟指标项共用一个宿主，
+         又不混进状态栏自定的三段 ItemsPanel -->
+    <Grid>
+        <!-- 底色显式覆盖为壳层灰：StatusBarBaseStyle 自带白底，而底栏应属于“灰壳”而不是内容卡 -->
+        <!-- BorderBrush 显式给出：它是壳层“分区线”的统一色（侧栏分隔条 ShellSplitterStyle 用同一支），
+             两处必须一致；只改其中一处会让底栏上边框与侧栏分界线颜色对不上 -->
+        <StatusBar Style="{StaticResource StatusBarBaseStyle}"
+                   Background="{DynamicResource BackgroundBrush}"
+                   BorderBrush="{DynamicResource BorderBrush}">
+            <StatusBar.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <Grid VerticalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </ItemsPanelTemplate>
+            </StatusBar.ItemsPanel>
+
+            <!-- 左：当前日期时间（每秒刷新） + 软件运行时长（时钟图标 + 按量级自动分级格式）。
+                 整块左下角区域（服务器状态灯 + 日期时间 + 运行时长）统一包进一个透明按钮作为命中区：
+                 点其中任意位置都弹出应用信息卡片（见 OnAppInfoClick），不再局限于运行时长那一小段。
+                 按钮不带任何自绘皮肤（ButtonCustom + 透底 + 无边框零内距），只给原有内容加一层命中与手型。 -->
+            <StatusBarItem Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource AntGhostButtonStyle}"
+                            Background="Transparent" BorderThickness="0" Padding="0"
+                            Focusable="False" Cursor="Hand"
+                            VerticalAlignment="Center"
+                            ToolTip="{Binding [SBR_AppInfoToolTip], Source={x:Static lang:LanguageManager.Instance}}"
+                            Click="OnAppInfoClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- 最左侧：服务器连接指示灯（离线红/连接中黄/在线绿/禁用灰）。颜色与提示均由宿主注入，本控件不含业务 -->
+                            <Ellipse Width="9" Height="9" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     Fill="{Binding ServerStateBrush, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}}"/>
+                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center"
+                                       Style="{StaticResource AntTextBlockBaseStyle}"
+                                       Text="{Binding DateTimeText, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}}"/>
+                            <TextBlock Margin="12,0,0,0" FontSize="14" FontFamily="{StaticResource IconFont}" Text="&#xe69b;" VerticalAlignment="Center" Opacity="0.75"/>
+                            <TextBlock Margin="6,0,0,0" VerticalAlignment="Center"
+                                       Style="{StaticResource AntTextBlockBaseStyle}"
+                                       Text="{Binding RuntimeText, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}}"/>
+                        </StackPanel>
+                    </Button>
+                    <!-- 运行时长右侧：当前账户自动退出倒计时（沙漏图标 + 倒计时）。无倒计时时整块隐去，不参与“应用信息卡片”点击命中 -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
+                                Visibility="{Binding LogoutCountdownVisible, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}, Converter={StaticResource BoolToVis}}"
+                                ToolTip="{Binding [SBR_LogoutCountdownToolTip], Source={x:Static lang:LanguageManager.Instance}}">
+                        <TextBlock FontSize="14" FontFamily="{StaticResource IconFont}" Text="&#xe6d1;" VerticalAlignment="Center" Opacity="0.75"/>
+                        <TextBlock Margin="6,0,0,0" VerticalAlignment="Center"
+                                   Style="{StaticResource AntTextBlockBaseStyle}"
+                                   Text="{Binding LogoutCountdownText, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </StatusBarItem>
+
+            <!-- 中：设备连接状态（类别优先表在前、其余类别自动尾部接入），精简为状态圆点；悬停看名称与状态，点击弹只读连接信息卡片 -->
+            <StatusBarItem Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ItemsControl ItemsSource="{Binding Indicators, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- 圆点包成按钮（ButtonCustom + 透底无边框：只借它的悬停/命中反馈，不另画状态栏皮肤）；
+                                 Click 走 code-behind 统一开一个共享 Popup（见 OnIndicatorClick） -->
+                            <Border Padding="3" Background="Transparent" ToolTip="{Binding ToolTip}">
+                                <Button Style="{StaticResource AntGhostButtonStyle}"
+                                        Background="Transparent" BorderThickness="0" Padding="0"
+                                        Focusable="False" Cursor="Hand"
+                                        Click="OnIndicatorClick">
+                                    <Ellipse Width="9" Height="9" Fill="{Binding StateColor}" VerticalAlignment="Center"/>
+                                </Button>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StatusBarItem>
+
+            <!-- 右：系统日志抽屉开关（IsLogPanelOpen 与宿主抽屉双向同步） -->
+            <StatusBarItem Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ToggleButton BorderBrush="Transparent"
+                              Background="{Binding Background, RelativeSource={RelativeSource AncestorType=StatusBar}}"
+                              Style="{StaticResource AntGhostToggleButtonStyle}"
+                              HorizontalAlignment="Right" Padding="6,0"
+                              Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=StatusBar}}"
+                              IsChecked="{Binding IsLogPanelOpen, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type local:StatusBarControl}}}">
+                    <TextBlock FontSize="17" FontFamily="{StaticResource IconFont}" Text="&#xec3b;"
+                               ToolTip="{Binding [MW_SystemLog], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </ToggleButton>
+            </StatusBarItem>
+        </StatusBar>
+
+        <!-- 设备连接信息卡片：只读简易信息（状态/连接时间/连接时长/最近心跳，类型写在卡片头部右侧）。
+             控件级共用一个 Popup（而非每条指示灯各一份）：卡片内容无业务，数据由宿主经 Indicators 注入，
+             本控件按属性名约定绑定（StateBrush/Name/TypeText/StateText/ConnectedAtText/DurationText/HeartbeatText），
+             因此不引用任何硬件/业务工程。
+             开合写法：Button + code-behind 开、StaysOpen=False 点外部自动关，
+             不用 ToggleButton 双向绑 IsOpen（已知的“点按钮即关”竞态）；
+             卡片皮肤沿用侧栏弹出菜单的 SideBarPopupStyle（圆角 + 主题阴影 + 淡入下移动画） -->
+        <Popup x:Name="DeviceCardPopup" Placement="Top" StaysOpen="False" AllowsTransparency="True"
+               VerticalOffset="-4">
+            <!-- 卡片本体不设统一 Padding：头部与正文各自留内边距，两者之间的分隔线才能贯通到卡片左右边缘；
+                 若把 Padding 放在 Border 上，1px 线会在两侧各缩进 12px，看起来像没画到边。 -->
+            <Border Style="{StaticResource SideBarPopupStyle}" MinWidth="260"
+                    TextOptions.TextFormattingMode="Display">
+                <StackPanel>
+                    <!-- 头部：状态灯 + 设备名 + 类型 -->
+                    <DockPanel Margin="12,8,12,8">
+                        <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Fill="{Binding StateBrush}" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Left" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="Bold"
+                                   Style="{StaticResource AntTextBlockBaseStyle}"
+                                   Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Text="{Binding TypeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   Opacity="0.6" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeText}"/>
+                    </DockPanel>
+
+                    <!-- 头部下边框：横向不内缩，直接顶到卡片左右边缘 -->
+                    <Border Height="1" Background="{DynamicResource SplitBrush}"/>
+
+                    <!-- 键值行：标签左、值右（与设备主页卡片同一写法） -->
+                    <StackPanel Margin="12,8,12,8">
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [SBR_ConnectionState], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding StateText}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [DH_ConnectedAtLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding ConnectedAtText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [SBR_ConnectedDuration], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding DurationText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [SBR_LastHeartbeat], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding HeartbeatText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- 应用信息卡片：版本号 / 更新时间 / 版本说明 / 运行时长，为将来「检查更新」预留位置。
+             数据源：版本类字段直读 AppInfoStore.Current（全局静态事实，不走宿主注入链），
+             因此本卡片不靠 DataContext 取版本值；只有运行时长行需要回到本控件的 RuntimeText，
+             而 Popup 子树不在本控件的视觉树内（RelativeSource/ElementName 跨不过去），
+             故 OnAppInfoClick 把 DataContext 指到本控件（与设备卡片“code-behind 定上下文”同一写法）。
+             两个 Popup 互不干扰：StaysOpen=False 天然互斥（点开第二个时第一个自动关）。 -->
+        <Popup x:Name="AppInfoPopup" Placement="Top" StaysOpen="False" AllowsTransparency="True"
+               VerticalOffset="-4">
+            <!-- 与设备连接卡同构：Padding 下沉到头部/正文，头部下边框贯通整宽 -->
+            <Border Style="{StaticResource SideBarPopupStyle}" MinWidth="260"
+                    TextOptions.TextFormattingMode="Display">
+                <StackPanel>
+                    <!-- 头部：产品名 + 右侧版本徽章 -->
+                    <DockPanel Margin="12,8,12,8">
+                        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="Bold"
+                                   Style="{StaticResource AntTextBlockBaseStyle}"
+                                   Text="{Binding ProductName, Source={x:Static appinfo:AppInfoStore.Current}}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                CornerRadius="4" Padding="6,1" Margin="10,0,0,0"
+                                Background="{DynamicResource PrimaryBrush}">
+                            <TextBlock Foreground="{DynamicResource OnPrimaryTextBrush}" FontSize="12"
+                                       Text="{Binding Version, Source={x:Static appinfo:AppInfoStore.Current}}"/>
+                        </Border>
+                    </DockPanel>
+
+                    <!-- 头部下边框：横向不内缩，直接顶到卡片左右边缘 -->
+                    <Border Height="1" Background="{DynamicResource SplitBrush}"/>
+
+                    <!-- 键值行：标签左、值右（与设备卡片同一写法） -->
+                    <StackPanel Margin="12,8,12,8">
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [SBR_AppVersion], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding Version, Source={x:Static appinfo:AppInfoStore.Current}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [SBR_AppUpdateTime], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding UpdateTime, Source={x:Static appinfo:AppInfoStore.Current}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <!-- 版本说明可空：为空时整行不占位（不新建可见性转换器，直接用 DataTrigger） -->
+                        <DockPanel Margin="0,2">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Description, Source={x:Static appinfo:AppInfoStore.Current}}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [SBR_AppDescription], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding Description, Source={x:Static appinfo:AppInfoStore.Current}}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       MaxWidth="220" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [MW_AppRunDuration], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="{Binding RuntimeText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <!-- 服务器连接状态：卡片内补一个状态指示灯（与状态栏最左侧同色，宿主经 ServerStateBrush/ServerStateToolTip 注入）。
+                             Popup 子树不在本控件视觉树内，故走 code-behind 把 DataContext 指到本控件后直接绑定依赖属性。 -->
+                        <DockPanel Margin="0,2">
+                            <TextBlock DockPanel.Dock="Left" Opacity="0.6" VerticalAlignment="Center"
+                                       Text="{Binding [VU_ServerState], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Ellipse Width="9" Height="9" Fill="{Binding ServerStateBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Margin="6,0,0,0" Text="{Binding ServerStateToolTip}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

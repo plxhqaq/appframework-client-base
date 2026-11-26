@@ -1,0 +1,70 @@
+<UserControl x:Class="AppFramework.View.Home.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.View.Home"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.Home"
+             mc:Ignorable="d"
+             d:DesignHeight="800" d:DesignWidth="1200"
+             d:DataContext="{d:DesignInstance Type=vm:HomeViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <!-- 共享默认主页隐式模板：工位页集合元素为 VM 实例，按类型匹配模板；
+             模块自定义主页（复合工位）由模块 ResourceDictionary 贡献同机制隐式模板 -->
+        <DataTemplate DataType="{x:Type vm:StationViewModel}">
+            <local:StationView/>
+        </DataTemplate>
+    </UserControl.Resources>
+    <!-- 外边距 5：页内浮层已提供视觉分隔，工位卡片贴边留白收窄以扩大显示空间（卡片自带 Margin=2） -->
+    <Grid Margin="5">
+        <Grid.RowDefinitions>
+            <!-- 配置失配横幅 -->
+            <RowDefinition Height="Auto"/>
+            <!-- 工位宿主 -->
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 配置失配横幅：工位数量已变更，重启后生效 -->
+        <Border x:Name="MismatchBanner" Grid.Row="0" Margin="0,0,0,10" Padding="10,6" CornerRadius="4"
+                Background="{DynamicResource WarningBrush}"
+                Visibility="Collapsed">
+            <TextBlock Text="{Binding [HV_StationCountChanged], Source={x:Static lang:LanguageManager.Instance}}"
+                       Style="{StaticResource AntTextBlockBaseStyle}"/>
+        </Border>
+
+        <!-- 工位宿主：滚动容器 + 自适应网格（每行最多 3 个工位，按站号从左到右、从上到下排列，1# 工位在左上角） -->
+        <Grid Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="StationsItemsControl">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="{Binding StationColumns}"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- 混合主页：内容控件按元素 VM 类型解析隐式模板（共享默认页/模块自定义页） -->
+                            <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 空态提示：初始化中或未配置工位 -->
+            <Border x:Name="EmptyStateBanner" Background="{DynamicResource RegionBrush}" CornerRadius="8" Padding="40"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="&#xe71e;" FontFamily="{StaticResource IconFont}" FontSize="48"
+                               HorizontalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <TextBlock Text="{Binding [HV_NoStation], Source={x:Static lang:LanguageManager.Instance}}"
+                               Margin="0,12,0,0" HorizontalAlignment="Center"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

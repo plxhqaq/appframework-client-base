@@ -1,0 +1,186 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol">
+
+    <!-- ==================================================================================
+         Ant Design 数值选择框样式库（hc:NumericUpDown）
+         ==================================================================================
+         覆盖键（视图零改动换肤）：NumericUpDownBaseStyle / NumericUpDownExtendBaseStyle /
+                 NumericUpDownPlusBaseStyle / NumericUpDownExtend / NumericUpDownPlus /
+                 NumericUpDown.Small / NumericUpDownExtend.Small / NumericUpDownPlus.Small + 隐式接力
+         为什么需要本字典：hc 原版模板的 hover 触发器读 SecondaryBorderBrush（Tier2 值比 BorderBrush
+                 更浅：Light #E8E8E8 < #D0D0D0），因此数字框悬停时边框"变浅"，与 TextBox/ComboBox
+                 （已由 AntInput/AntSelect 重写为 PrimaryBorderHoverBrush）行为不一致。
+                 模板触发器优先级高于样式 Setter，视图侧无法覆盖，必须重写模板。
+         重写方式（重要）：模板结构、步进按钮、PART_TextBox 类型全部照抄 hc 原版，
+                 只把 hover/focus 的取色换掉、禁用透明度改 0.45；基样式 BasedOn hc 的
+                 InputElementBaseStyle，并补齐原版自带的行为型 Setter
+                 （CaretBrush / IsTabStop=False / KeyboardNavigation.TabNavigation=Once /
+                   AllowDrop / ScrollViewer.PanningMode / Stylus.IsFlicksEnabled）。
+                 上一版自写模板把手风琴按钮换成自绘 RepeatButton、把 PART_TextBox 换成
+                 Style="{x:Null}" 的裸 TextBox 并丢了上述 Setter，键盘聚焦与校验/回显链路受损，
+                 档案里的数值加载不进控件 —— 已按用户反馈回退为原样式。
+         规范：圆角 6；高 32（内距 11,0）；hover 边框 → PrimaryBorderHoverBrush；
+               focus → PrimaryBrush + AntFocusGlowEffect；禁用 Opacity 0.45；
+               步进按钮沿用 hc 原版形状（右侧上下箭头 Style=AntIconButtonStyle，本仓 B 类已本地化，
+                 颜色跟随边框）。
+         控件契约（HandyControl NumericUpDown.cs 实证）：
+               · 唯一必需 TemplatePart 是 PART_TextBox（TextBox），控件在 OnApplyTemplate 里订阅其
+                 TextChanged/LostFocus/PreviewKeyDown 并自行写入 Text，故模板内不做 Text 绑定；
+               · 步进走 RoutedCommands，且语义反直觉：ControlCommands.Prev = Value + Increment（增大），
+                 ControlCommands.Next = Value - Increment（减小）；
+               · Minimum 默认 double.MinValue、Maximum 默认 double.MaxValue、Increment 默认 1、
+                 DecimalPlaces 为 int?（null 时按 Value.ToString()）→ 使用处一律显式给范围与位数。
+         依赖：AntBrushes.xaml（画刷 / AntFocusGlowEffect）、AntButton.xaml（AntIconButtonStyle）
+               、hc Theme.xaml（UpGeometry / DownGeometry / InputElementBaseStyle / 三个转换器）。
+               【H3 B 类】原 Step 按钮直接依赖 hc ButtonIcon，现已本地化为 AntIconButtonStyle
+               （样式模板自己渲染 hc:IconElement.Geometry；不依赖 hc 内部 ButtonIcon 模板）。
+         ================================================================================== -->
+
+    <!-- ===== 一、主模板（除 hover/focus 取色与禁用透明度外，逐句照抄 hc 原版 NumericUpDownBaseStyle 模板） ===== -->
+
+    <!-- 上下箭头专用模板（局部）：与 AntIconButtonStyle 同构，多一行 Path 的 Stroke/StrokeThickness。
+         【为什么不直接改通用样式】AntIconButtonStyle 同时服务 6 处站点，AntTag 关闭 ×／AntInput 清除圆⊗／
+         AntSelect 清除都给 Path 上了 Fill＝前景，几何体本身已经靠 fill 定形；一旦统一加 Stroke 会把
+         那几个图标胖一圈。NumericUpDown 箭头需要的却是“跟 focus 边框同粗”（BorderThickness=1），
+         仅本模板需要。局部模板实例优先级高于样式 Template Setter，不会回波到 AntButton.xaml。 -->
+    <ControlTemplate x:Key="AntStepButtonTemplate" TargetType="Button">
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Path x:Name="PART_Icon"
+                      Width="{TemplateBinding hc:IconElement.Width}"
+                      Height="{TemplateBinding hc:IconElement.Height}"
+                      Stretch="Uniform"
+                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                      Data="{TemplateBinding hc:IconElement.Geometry}"
+                      Fill="{TemplateBinding Foreground}"
+                      Stroke="{TemplateBinding Foreground}"
+                      StrokeThickness="1"
+                      StrokeLineJoin="Round"
+                      SnapsToDevicePixels="True"/>
+                <ContentPresenter x:Name="ContentHost"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  RecognizesAccessKey="True"/>
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="hc:IconElement.Geometry" Value="{x:Null}">
+                <Setter TargetName="PART_Icon" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="AntNumericUpDownTemplate" TargetType="hc:NumericUpDown">
+        <hc:SimplePanel x:Name="root">
+            <Border x:Name="border" SnapsToDevicePixels="True"
+                    CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+                <!-- PART_TextBox 沿用 hc 的 hc:WatermarkTextBox：控件在 OnApplyTemplate 里订阅其
+                     TextChanged/LostFocus/PreviewKeyDown 并自行写入 Text，模板内不做 Text 绑定；
+                     占位符走 hc:InfoElement.Placeholder（原版本身就支持） -->
+                <hc:WatermarkTextBox Grid.RowSpan="2" Focusable="True" x:Name="PART_TextBox"
+                                     Watermark="{Binding Path=(hc:InfoElement.Placeholder),RelativeSource={RelativeSource TemplatedParent}}"
+                                     CaretBrush="{TemplateBinding CaretBrush}" Foreground="{TemplateBinding Foreground}"
+                                     HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                     VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                     Padding="{TemplateBinding Padding}" IsReadOnly="{TemplateBinding IsReadOnly}" />
+                <!-- 上下箭头：hc 原样（Prev=增大 / Next=减小，颜色跟随边框，ShowUpDownButton 控制显隐）
+                     Padding 取字面量 0,2,4,2：上/下 2px 补 AntIconButtonStyle 丢掉的旧版内缩（否则两箭头零间隙）；
+                     右 4px 给箭头与 NumericUpDown 右边框拉开可见距离（旧 ThicknessSplitConverter('0,0,1,0')
+                     的 1px 在 15px 宽的按钮里跟 1px 边框打转，肉眼看上去“没内距”）。
+                     Template 局部覆盖为 AntStepButtonTemplate，Path 多 Stroke=Foreground StrokeThickness=1，
+                     与控件 focus 时的边框厚度对齐（hc IconElement.Geometry 本身在 14×6 的拉伸框里渲染得偏细）。 -->
+                <Button x:Name="UpButton" Grid.Row="0" Grid.Column="1" VerticalContentAlignment="Bottom"
+                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Height="Auto" Width="Auto"
+                        IsEnabled="{TemplateBinding IsReadOnly, Converter={StaticResource Boolean2BooleanReConverter}}"
+                        Visibility="{TemplateBinding ShowUpDownButton,Converter={StaticResource Boolean2VisibilityConverter}}"
+                        Command="{x:Static hc:ControlCommands.Prev}"
+                        hc:IconElement.Height="6" hc:IconElement.Width="14"
+                        Padding="0,2,10,2"
+                        Foreground="{TemplateBinding BorderBrush}" Style="{StaticResource AntIconButtonStyle}"
+                        Template="{StaticResource AntStepButtonTemplate}"
+                        hc:IconElement.Geometry="{StaticResource UpGeometry}" />
+                <Button x:Name="DownButton" Grid.Row="1" Grid.Column="1" VerticalContentAlignment="Top"
+                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Height="Auto" Width="Auto"
+                        IsEnabled="{TemplateBinding IsReadOnly, Converter={StaticResource Boolean2BooleanReConverter}}"
+                        Visibility="{TemplateBinding ShowUpDownButton,Converter={StaticResource Boolean2VisibilityConverter}}"
+                        Command="{x:Static hc:ControlCommands.Next}"
+                        hc:IconElement.Height="6" hc:IconElement.Width="14"
+                        Padding="0,2,10,2"
+                        Foreground="{TemplateBinding BorderBrush}" Style="{StaticResource AntIconButtonStyle}"
+                        Template="{StaticResource AntStepButtonTemplate}"
+                        hc:IconElement.Geometry="{StaticResource DownGeometry}" />
+            </Grid>
+        </hc:SimplePanel>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="false">
+                <!-- hc 原版为 0.4（作用在 root），本库统一禁用态 0.45 -->
+                <Setter Property="Opacity" TargetName="root" Value="0.45" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="true">
+                <!-- 唯一必要改动：原版读 SecondaryBorderBrush（比 BorderBrush 更浅 → 悬停“变浅”） -->
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsFocused" Value="true" SourceName="PART_TextBox">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="Effect" TargetName="border" Value="{DynamicResource AntFocusGlowEffect}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- ===== 二、基础样式与扩展键 ===== -->
+    <!-- 基座取 hc 的 InputElementBaseStyle：它带来描边/背景/前景/FocusVisualStyle/
+         Validation.ErrorTemplate / TitleElement 边距等一整套输入控件行为，再逐项覆盖为 AntD 规范值 -->
+    <Style x:Key="NumericUpDownBaseStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource InputElementBaseStyle}">
+        <!-- 以下六项是 hc 原版 NumericUpDownBaseStyle 自带的行为型 Setter，
+             缺一项就会改变键盘聚焦（Tab 落点）、光标、拖放与滚动行为 -->
+        <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="AllowDrop" Value="true" />
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalFirst" />
+        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+        <!-- AntD 规范：高 32、内距 11,0、圆角 6（圆角经 BorderElement 附着属性传给模板里的 Border） -->
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="hc:BorderElement.CornerRadius" Value="6" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryBgBrush}" />
+        <Setter Property="Template" Value="{StaticResource AntNumericUpDownTemplate}" />
+    </Style>
+
+    <!-- 带 InfoElement 扩展语义的基座：本应用未在 NumericUpDown 上使用标题/占位符，
+         故与基础样式同构（保留键名以兼容 hc 键链与 App.xaml SettingNumberUpDownStyle 的 BasedOn） -->
+    <Style x:Key="NumericUpDownExtendBaseStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDownBaseStyle}" />
+    <Style x:Key="NumericUpDownPlusBaseStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDownBaseStyle}" />
+
+    <Style x:Key="NumericUpDownExtend" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDownExtendBaseStyle}" />
+    <Style x:Key="NumericUpDownPlus" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDownPlusBaseStyle}" />
+
+    <!-- 小尺寸（紧凑行内使用）：高 20、内距 6,0 -->
+    <Style x:Key="NumericUpDown.Small" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDownBaseStyle}">
+        <Setter Property="MinHeight" Value="20" />
+        <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <Style x:Key="NumericUpDownExtend.Small" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDown.Small}" />
+    <Style x:Key="NumericUpDownPlus.Small" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDown.Small}" />
+
+    <!-- ===== 三、隐式接力（hc [1] 槽的隐式样式指向 hc 原版，本字典更靠后 → 优先命中） ===== -->
+    <Style TargetType="{x:Type hc:NumericUpDown}" BasedOn="{StaticResource NumericUpDownExtend}" />
+
+</ResourceDictionary>

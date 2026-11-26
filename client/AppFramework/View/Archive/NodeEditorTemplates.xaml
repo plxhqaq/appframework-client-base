@@ -1,0 +1,610 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol"
+                    xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+                    xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+                    xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+                    xmlns:local="clr-namespace:AppFramework.View.Archive"
+                    xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources">
+
+    <!-- 参数模板与 ParameterTemplateSelector 由 StepParameterTemplates.xaml 提供（合并即自带） -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="StepParameterTemplates.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+    <!-- 拖拽排序列表行容器：只放内容，不自绘 hover/选中底（底色交给行卡片自己，
+         与画布输出管理面板的排序列表同一口径）。BasedOn 必须保留：基样式承载字体与默认前景。 -->
+    <Style x:Key="UpstreamOrderRowContainerStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <!-- 不抢焦点：行整体就是拖拽把手，容器再吃焦点会多一层焦点框 -->
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <ContentPresenter
+                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                        SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 拖拽排序列表行卡片：无描边、无阴影，靠底色一档差分界。
+         不用 EffectShadowSoft：拖动每跨过一行都要重建行容器，带 Effect 的项每帧进一次中间纹理会发卡。 -->
+    <Style x:Key="UpstreamOrderRowCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource DarkDefaultBrush}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="Margin" Value="2,3"/>
+    </Style>
+
+    <!-- ============================================================
+         节点编辑页模板（NodeEditorWindow 主体）
+         页 = 共用「参数体」+ 工具专有块；工具类型切换已从节点编辑移除。
+         表格版式：分级行是「row0 控件行 + row1 说明行」，禁止把控件与说明塞进同一个纵向堆叠容器。
+         总等级来源与总结果判定属图级设置，只能在画布的「输出管理」里改，节点编辑页不再提供。
+         ============================================================ -->
+
+    <!-- ============ 共用参数区（结构化目录驱动 + 未登记工具键值兜底） ============ -->
+    <DataTemplate x:Key="ParameterItemsBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <!-- 参数区整段是一张卡：标题走 SettingCardTitleStyle，正文（参数项 / 空态提示 / 未登记工具键值兜底）全在卡体内 -->
+        <Border Style="{StaticResource SettingCardStyle}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                           Text="{Binding [ARC_Parameters], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <!-- 上游输入顺序（仅曲线合并）：合并顺序 = InputIds 顺序 = 引擎 context.Inputs 顺序，
+                     就是本工具的“输入参数”，故与合并方式/容差同处一张参数卡（基本信息卡只保留“有哪些上游”）。
+                     排序用画布输出管理那套拖拽列表：拖动中实时让位、整段拖动折算一步历史、Esc 取消。 -->
+                <StackPanel Margin="0,4,0,0" Visibility="{Binding ShowInputReorder, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <controls:LabeledField Margin="0,5" Label="{Binding [ARC_UpstreamOrder], Source={x:Static lang:LanguageManager.Instance}}">
+                        <TextBlock Text="{Binding [ARC_UpstreamOrderHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Style="{StaticResource SettingHintTextBlockStyle}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </controls:LabeledField>
+                    <ListBox Margin="30,4,0,2" BorderThickness="0" Background="Transparent" Style="{StaticResource AppListBoxStyle}"
+                             ItemsSource="{Binding UpstreamOrderRows}"
+                             ItemContainerStyle="{StaticResource UpstreamOrderRowContainerStyle}"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             controls:ScrollWheelRouter.RouteToParent="True"
+                             controls:SortableListBehavior.IsEnabled="True"
+                             controls:SortableListBehavior.ReorderCommand="{Binding ReorderUpstreamCommand}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type viewmodels:UpstreamOrderRowViewModel}">
+                                <Border Style="{StaticResource UpstreamOrderRowCardStyle}" Cursor="SizeAll">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="{DynamicResource NodeBadgeBrush}" CornerRadius="8" Padding="6,1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Order}" FontWeight="Bold" Foreground="{DynamicResource NodeBadgeTextBrush}"
+                                                       FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Margin="8,0"
+                                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <!-- 拖拽把手图标（与画布输出管理排序行同一枚）：暗示整行可拖，本身不参与命中测试 -->
+                                        <TextBlock Grid.Column="2" FontFamily="{StaticResource IconFont}" Text="&#xe69e;" IsHitTestVisible="False"
+                                                   Foreground="{DynamicResource ThirdlyTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding ParameterItems}"
+                              ItemTemplateSelector="{StaticResource ParameterTemplateSelector}"
+                              Margin="0,5"
+                              Visibility="{Binding HasParameterItems, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                </ItemsControl>
+                <TextBlock Text="{Binding [ARC_NoParameters], Source={x:Static lang:LanguageManager.Instance}}"
+                           Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,6"
+                           Visibility="{Binding HasNoParameterItems, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <!-- 未登记工具：现有 Parameters 全部以键值行编辑（与旧面板同一套绑定） -->
+                <StackPanel Visibility="{Binding IsUnregisteredTool, Converter={StaticResource Boolean2VisibilityConverter}}" Margin="0,4">
+                    <TextBlock Text="{Binding [ARC_UnregisteredToolHint], Source={x:Static lang:LanguageManager.Instance}}"
+                               Style="{StaticResource SettingWarnTextBlockStyle}" Margin="0,4"/>
+                    <ItemsControl ItemsSource="{Binding GenericParameterItems}" Margin="0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type viewmodels:GenericParameterItemViewModel}">
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Margin="0,0,8,0" Style="{StaticResource SettingTextBoxStyle}"
+                                             Text="{Binding Key, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBox Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource SettingTextBoxStyle}"
+                                             Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Column="2" Content="&#xe6a8;" FontFamily="{StaticResource IconFont}" Width="36" Height="32" FontSize="14"
+                                            Style="{StaticResource SettingButtonStyle}"
+                                            Command="{Binding DataContext.RemoveGenericParameterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <controls:IconButtonControl IconGlyph="&#xe65a;"
+                            Command="{Binding AddGenericParameterCommand}"
+                            Content="{Binding [ARC_AddParam], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"
+                            HorizontalAlignment="Left" MinWidth="110" Margin="0,6,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- ============ 判定范围行（标签 + 清洗输入框 + 双击/按钮入口 + 段摘要 chips + 错误提示） ============
+         走参数页同一套 P1 骨架：标签与输入框同处 row0（两者互相居中），chips / 错误 / 提示另起一行落在控件列，
+         与它们所说明的输入框同一 seam 左对齐（旧的定宽 110 缩进已废） -->
+    <DataTemplate x:Key="NodeJudgeRangeBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <!-- 判定范围整段是一张卡（X / Y 两行同卡）：标题走 SettingCardTitleStyle，不再用分隔线分段 -->
+        <Border Style="{StaticResource SettingCardStyle}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                           Text="{Binding [ARC_JudgeRange], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <controls:LabeledField Margin="0,5" Label="{Binding [ARC_GraphJudgeRangeX], Source={x:Static lang:LanguageManager.Instance}}">
+                    <controls:LabeledField.Content>
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                                     controls:AsciiInput.Filter="True"
+                                     controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                     hc:InfoElement.Placeholder="{Binding [ARC_JudgeRangePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                     ToolTip="{Binding [ARC_VisualEditHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                     Text="{Binding JudgeRangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding OpenJudgeRangeEditorCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                    Content="{Binding [ARC_VisualEdit], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}" MinWidth="0" Height="32" FontSize="14" Padding="8,0"
+                                    Margin="6,0,0,0" Command="{Binding OpenJudgeRangeEditorCommand}"/>
+                        </Grid>
+                    </controls:LabeledField.Content>
+                    <controls:LabeledField.Detail>
+                        <StackPanel>
+                            <ItemsControl Style="{StaticResource RangeChipsStyle}" Margin="0,2,0,0" ItemsSource="{Binding JudgeRangeSegments}"
+                                          Visibility="{Binding HasJudgeRangeSummary, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBlock Text="{Binding JudgeRangeError}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"
+                                       Visibility="{Binding HasJudgeRangeError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBlock Text="{Binding [ARC_JudgeRangeHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                       Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </controls:LabeledField.Detail>
+                </controls:LabeledField>
+                <!-- Y 判定范围（X/Y 组合判定时显示；X 范围用上行 JudgeRange） -->
+                <controls:LabeledField Margin="0,5" Visibility="{Binding IsXyCombined, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphJudgeRangeY], Source={x:Static lang:LanguageManager.Instance}}">
+                    <controls:LabeledField.Content>
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                                     controls:AsciiInput.Filter="True"
+                                     controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                     hc:InfoElement.Placeholder="{Binding [ARC_GraphJudgeRangeYPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                     ToolTip="{Binding [ARC_VisualEditHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                     Text="{Binding JudgeRangeYText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding OpenJudgeRangeYEditorCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                    Content="{Binding [ARC_VisualEdit], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}" MinWidth="0" Height="32" FontSize="14" Padding="8,0"
+                                    Margin="6,0,0,0" Command="{Binding OpenJudgeRangeYEditorCommand}"/>
+                        </Grid>
+                    </controls:LabeledField.Content>
+                    <controls:LabeledField.Detail>
+                        <StackPanel>
+                            <ItemsControl Style="{StaticResource RangeChipsStyle}" Margin="0,2,0,0" ItemsSource="{Binding JudgeRangeYSegments}"
+                                          Visibility="{Binding HasJudgeRangeYSummary, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                            <TextBlock Text="{Binding JudgeRangeYError}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"
+                                       Visibility="{Binding HasJudgeRangeYError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        </StackPanel>
+                    </controls:LabeledField.Detail>
+                </controls:LabeledField>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- ============ 分级规则区（表格 + 每行范围的清洗与可视化编辑入口） ============ -->
+    <DataTemplate x:Key="NodeLevelsBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <!-- 分级规则整段是一张卡：标题走 SettingCardTitleStyle，说明 / 基准轴 / 等级表 / 添加按钮全在卡体内 -->
+        <Border Style="{StaticResource SettingCardStyle}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                           Text="{Binding [ARC_Levels], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock Text="{Binding [ARC_LevelHint], Source={x:Static lang:LanguageManager.Instance}}"
+                           Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,4"/>
+                <!-- 分级基准轴（X/Y 组合判定时以哪个轴的值分级） -->
+                <controls:LabeledField Margin="0,4" Visibility="{Binding IsLevelAxisVisible, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphLevelAxis], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                              ItemsSource="{Binding LevelAxisOptions}"
+                              DisplayMemberPath="Display"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding LevelAxis, Mode=TwoWay}"/>
+                </controls:LabeledField>
+                <!-- 表头与数据行的列定义必须逐列同构（含末列「操作」占位），否则 * 列在两个 Grid 里吸到的余量不同，
+                     后面所有列整体平移；Auto 列一律挂共享组，宽度由「色块 + 下拉」这类最宽的行内容统一决定。
+                     本区是表格块，不预留标签列：整表从 x=0 起，与下方「添加等级」按钮、区末提示文字同一条竖线 -->
+                <Grid Margin="0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="NVLevelColor"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="NVLevelBg"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="NVLevelOp"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding [ARC_LevelName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding [ARC_JudgeRange], Source={x:Static lang:LanguageManager.Instance}}" Margin="8,0,0,0" Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding [ARC_LevelColor], Source={x:Static lang:LanguageManager.Instance}}" Margin="8,0,0,0" Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding [ARC_LevelBgColor], Source={x:Static lang:LanguageManager.Instance}}" Margin="8,0,0,0" Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Levels}" Margin="0,2">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type viewmodels:LevelRuleViewModel}">
+                            <!-- 分级行：名称/范围/文字色/背景色各占固定列（整表起点与「添加等级」按钮对齐）。
+                                 两行 Grid：row0 只放本行控件（各列 VerticalAlignment=Center 互相对齐），
+                                 row1 放范围列的摘要与错误 —— 控件与说明若塞进同一个纵向容器，说明一出现就把本行撑高、
+                                 范围输入框停在行顶，同行其他控件却仍居中，视觉上错开 -->
+                            <Grid Margin="0,3">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="NVLevelColor"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="NVLevelBg"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="NVLevelOp"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Row="0" Grid.Column="0" Margin="0" VerticalAlignment="Center"
+                                         Style="{StaticResource SettingTextBoxStyle}"
+                                         Text="{Binding LevelName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <!-- 列间隙只加在左侧一次（8,0,0,0），与表头同侧同值，保证表头文字落在控件正上方 -->
+                                <Grid Grid.Row="0" Grid.Column="1" Margin="8,0,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                                             controls:AsciiInput.Filter="True"
+                                             controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                                             ToolTip="{Binding [ARC_VisualEditHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                             Text="{Binding JudgeRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.InputBindings>
+                                            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding OpenRangeEditorCommand}"/>
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                                            Content="{Binding [ARC_VisualEdit], Source={x:Static lang:LanguageManager.Instance}}"
+                                            Style="{StaticResource SettingButtonStyle}" MinWidth="0" Height="32" FontSize="14" Padding="8,0"
+                                            Margin="6,0,0,0" Command="{Binding OpenRangeEditorCommand}"/>
+                                </Grid>
+                                <!-- row1：范围摘要与错误落在本行控件下方，左侧间隙与范围输入框同值（同一 seam） -->
+                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,2,0,0">
+                                    <ItemsControl Style="{StaticResource RangeChipsStyle}" Margin="0" ItemsSource="{Binding JudgeRangeSegments}"
+                                                  Visibility="{Binding HasJudgeRangeSummary, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    <TextBlock Text="{Binding JudgeRangeError}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0"
+                                               Visibility="{Binding HasJudgeRangeError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <Rectangle Width="18" Height="18" RadiusX="3" RadiusY="3" Fill="{Binding ColorBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <ComboBox Width="150" Margin="0"
+                                              Style="{StaticResource SettingComboBoxStyle}"
+                                              ItemsSource="{Binding ColorOptions}"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding Color, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Margin="0,0,8,0"
+                                                               Fill="{Binding ColorBrush}" VerticalAlignment="Center"
+                                                               Visibility="{Binding IsColor, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                                <!-- 背景色：未设置=透明预览；选中色块内嵌于下拉项 -->
+                                <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <Rectangle Width="18" Height="18" RadiusX="3" RadiusY="3" Fill="{Binding BackgroundColorBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <ComboBox Width="150" Margin="0"
+                                              Style="{StaticResource SettingComboBoxStyle}"
+                                              ItemsSource="{Binding BackgroundColorOptions}"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding BackgroundColor, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Margin="0,0,8,0" Fill="{Binding ColorBrush}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                                <Button Grid.Row="0" Grid.Column="4" Content="&#xe6a8;" FontFamily="{StaticResource IconFont}" Width="36" Height="32" Margin="8,0,0,0" FontSize="14"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SettingButtonStyle}"
+                                        Command="{Binding DataContext.RemoveLevelCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <controls:IconButtonControl IconGlyph="&#xe65a;"
+                        Command="{Binding AddLevelCommand}"
+                        Content="{Binding [ARC_AddLevel], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}"
+                        HorizontalAlignment="Left" MinWidth="110" Margin="0,6,0,10"/>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- ============ 输出项字段区（输出定义 / 判定设置；分级与判定范围另有共用模板） ============ -->
+    <DataTemplate x:Key="NodeOutputDefineBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <!-- 输出类型（编辑时推断；连线/改名后刷新）：只读 -->
+            <controls:LabeledField Margin="0,5" Label="{Binding [ARC_GraphOutputKind], Source={x:Static lang:LanguageManager.Instance}}">
+                <TextBlock Text="{Binding OutputKindDisplayText, Mode=OneWay}" Style="{StaticResource SettingValueTextBlockStyle}"/>
+            </controls:LabeledField>
+            <!-- 排序号（测试项界面显示与保存顺序；小号在前，同号保持定义顺序） -->
+            <controls:LabeledField Margin="0,4" Label="{Binding [ARC_GraphSortNumber], Source={x:Static lang:LanguageManager.Instance}}">
+                <hc:NumericUpDown Margin="0" Style="{StaticResource SettingNumberUpDownStyle}"
+                                  Minimum="1" Maximum="999" DecimalPlaces="0"
+                                  hc:InfoElement.Placeholder="{Binding [ARC_GraphSortNumberPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                  Value="{Binding SortNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField>
+            <!-- 输出轴（点类型输出：单独 X/单独 Y/X 和 Y；X 与 Y 补偿独立设置） -->
+            <controls:LabeledField Margin="0,4" Visibility="{Binding ShowOutputAxisRow, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphOutputAxis], Source={x:Static lang:LanguageManager.Instance}}">
+                <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                          ItemsSource="{Binding OutputAxisOptions}"
+                          DisplayMemberPath="Display"
+                          SelectedValuePath="Value"
+                          SelectedValue="{Binding OutputAxis, Mode=TwoWay}"/>
+            </controls:LabeledField>
+            <!-- 输出命名（点输出 X/Y 名称 / 值输出名称；X/Y 行随输出轴自适应） -->
+            <controls:LabeledField Margin="0,4" Visibility="{Binding ShowXLabelRow, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphXLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                <TextBox Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                         hc:InfoElement.Placeholder="{Binding [ARC_GraphXLabelPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                         Text="{Binding XLabelText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField>
+            <controls:LabeledField Margin="0,4" Visibility="{Binding ShowYLabelRow, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphYLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                <TextBox Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                         hc:InfoElement.Placeholder="{Binding [ARC_GraphYLabelPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                         Text="{Binding YLabelText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField>
+            <controls:LabeledField Margin="0,4" Visibility="{Binding ShowValueLabelRow, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphValueLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                <TextBox Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                         hc:InfoElement.Placeholder="{Binding [ARC_GraphValueLabelPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                         Text="{Binding ValueLabelText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField>
+            <!-- 等级优先级与「忽略判定」已删除：总等级来源与总结果判定现在统一在画布「输出管理」设置，
+                 两个入口同时能定总等级正是误配的源头 -->
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============ 图表标注区（仅点类型输出；工位图表标注由档案预先决定，运行时不可更改） ============ -->
+    <DataTemplate x:Key="NodeMarkerBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <!-- 图表标注整段是一张卡；非点类型上游时整卡隐藏（Visibility 从内层 StackPanel 提到外层 Border） -->
+        <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding UpstreamIsPoints, Converter={StaticResource Boolean2VisibilityConverter}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                           Text="{Binding [ARC_GraphMarkerGroup], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <controls:LabeledField Margin="0,4" Visibility="{Binding UpstreamIsPoints, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_GraphJudgeAxis], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                              ItemsSource="{Binding JudgeAxisOptions}"
+                              DisplayMemberPath="Display"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding JudgeAxis, Mode=TwoWay}"/>
+                </controls:LabeledField>
+                <Grid Margin="0,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="NPLabel"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- 勾选项说明合并进 CheckBox 自身的 Content -->
+                    <CheckBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_GraphMarkerVisible], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding MarkerVisible, Mode=TwoWay}" VerticalAlignment="Center"/>
+                    <CheckBox Grid.Column="2" Style="{StaticResource SettingCheckBoxStyle}"
+                              Content="{Binding [ARC_GraphMarkerShowLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                              IsChecked="{Binding MarkerShowLabel, Mode=TwoWay}" VerticalAlignment="Center"/>
+                </Grid>
+                <controls:LabeledField Margin="0,4" Label="{Binding [ARC_GraphMarkerColor], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                              ItemsSource="{Binding MarkerColorOptions}"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding MarkerColor, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Margin="0,0,8,0"
+                                               Fill="{Binding ColorBrush}" VerticalAlignment="Center"
+                                               Visibility="{Binding IsColor, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </controls:LabeledField>
+                <controls:LabeledField Margin="0,4" Label="{Binding [ARC_GraphMarkerLabelColor], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                              ItemsSource="{Binding MarkerLabelColorOptions}"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding MarkerLabelColor, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Margin="0,0,8,0"
+                                               Fill="{Binding ColorBrush}" VerticalAlignment="Center"
+                                               Visibility="{Binding IsColor, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </controls:LabeledField>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- ============ 校正公式说明（方式语义一次讲清，参数区随方式显隐联动） ============ -->
+    <DataTemplate x:Key="CorrectionFormulaBlockTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <!-- 校正公式说明是一张独立小卡（公式 + 自动校正提示） -->
+        <Border Style="{StaticResource SettingCardStyle}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                           Text="{Binding [ARC_CorrectionFormulaGroup], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock Text="{Binding [ARC_CorrectionFormula], Source={x:Static lang:LanguageManager.Instance}}"
+                           Style="{StaticResource SettingValueTextBlockStyle}" Margin="0,4"/>
+                <TextBlock Text="{Binding [ARC_CorrectionAutoHint], Source={x:Static lang:LanguageManager.Instance}}"
+                           Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,4"/>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- ==================== 各节点的编辑页 ==================== -->
+
+    <!-- 数据源节点：输入曲线键 -->
+    <DataTemplate x:Key="NEV_SourceTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <Border Style="{StaticResource SettingCardStyle}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                           Text="{Binding [ARC_GraphZoneSource], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <controls:LabeledField Margin="0,4" Label="{Binding [ARC_GraphInputKey], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                              ItemsSource="{Binding InputKeyCandidates}"
+                              DisplayMemberPath="Display"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding InputKey, Mode=TwoWay}"/>
+                </controls:LabeledField>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- 输出项（测试项）节点：输出定义 / 图表标注 / 判定 / 分级 -->
+    <DataTemplate x:Key="NEV_OutputTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <!-- 输出定义字段自成一张卡（标题仍是 ARC_GraphOutputItem），标注/判定/分级各自已是卡，平铺不嵌套 -->
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [ARC_GraphOutputItem], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeOutputDefineBodyTemplate}"/>
+                </StackPanel>
+            </Border>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeMarkerBodyTemplate}"/>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeJudgeRangeBodyTemplate}"/>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeLevelsBodyTemplate}"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 滑动平均滤波：参数体 + 窗口换算说明 -->
+    <DataTemplate x:Key="NEV_MovingAverageTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+            <TextBlock Text="{Binding [ARC_FilterMovingAverageHint], Source={x:Static lang:LanguageManager.Instance}}"
+                       Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,4"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 一阶低通滤波：参数体 + alpha 语义条 -->
+    <DataTemplate x:Key="NEV_LowPassTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+            <TextBlock Text="{Binding [ARC_FilterLowPassHint], Source={x:Static lang:LanguageManager.Instance}}"
+                       Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,4"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 巴特沃斯滤波：参数体（截止频率项内含奈奎斯特越界红字）+ 奈奎斯特说明 -->
+    <DataTemplate x:Key="NEV_ButterworthTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+            <TextBlock Text="{Binding [ARC_FilterButterworthHint], Source={x:Static lang:LanguageManager.Instance}}"
+                       Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,4"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 校正工具（值/点/曲线）：公式说明 + 参数体（校正状态区在窗口头部展示） -->
+    <DataTemplate x:Key="NEV_CorrectionTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CorrectionFormulaBlockTemplate}"/>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 目录驱动参数页（曲线统计 / 表达式 / 持久化：差异全在参数目录与 Hint，无需另开版式） -->
+    <DataTemplate x:Key="NEV_ToolParamsTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+    </DataTemplate>
+
+    <!-- 曲线输出工具（Output.CurveDisplay）：参数体 + StandardCurve 标样生成块（图表预览统一放在测试预览页） -->
+    <DataTemplate x:Key="NEV_CurveDisplayTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+            <StackPanel Visibility="{Binding ShowStandardCurveBlock, Converter={StaticResource Boolean2VisibilityConverter}}">
+                <!-- 标样生成与包络预览自成一张小卡（参数体之上，不嵌套） -->
+                <Border Style="{StaticResource SettingCardStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                   Text="{Binding [ENV_GenerateEnvelope], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <controls:IconButtonControl IconGlyph="&#xe65a;"
+                                Content="{Binding [ENV_GenerateEnvelope], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingPrimaryButtonStyle}"
+                                HorizontalAlignment="Left" MinWidth="140" Margin="0,8,0,8"
+                                Command="{Binding GenerateEnvelopeFromStandardCommand}"/>
+                        <TextBlock Text="{Binding [PRV_EnvelopeInPreviewHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,0,0,4"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 未登记工具兜底页 -->
+    <DataTemplate x:Key="NEV_FallbackTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
+    </DataTemplate>
+
+    <!-- ============ 节点编辑页选择器（同 ParameterTemplateSelector 的显式属性写法：编译期可查、无字典解析风险） ============ -->
+    <local:NodeEditorTemplateSelector x:Key="NodeEditorTemplateSelector"
+                                      SourceTemplate="{StaticResource NEV_SourceTemplate}"
+                                      OutputTemplate="{StaticResource NEV_OutputTemplate}"
+                                      MovingAverageTemplate="{StaticResource NEV_MovingAverageTemplate}"
+                                      LowPassTemplate="{StaticResource NEV_LowPassTemplate}"
+                                      ButterworthTemplate="{StaticResource NEV_ButterworthTemplate}"
+                                      CorrectionTemplate="{StaticResource NEV_CorrectionTemplate}"
+                                      CurveDisplayTemplate="{StaticResource NEV_CurveDisplayTemplate}"
+                                      ToolParamsTemplate="{StaticResource NEV_ToolParamsTemplate}"
+                                      FallbackTemplate="{StaticResource NEV_FallbackTemplate}"/>
+</ResourceDictionary>

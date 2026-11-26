@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+    <PackageReference Include="ScottPlot.WPF" />
+    <PackageReference Include="SharpVectors" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Core\AppFramework.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- VS/WPF 类库设计期资源约定：VS XAML 设计器硬编码只读取 Properties\DesignTimeResources.xaml，
+         ContainsDesignTimeResources=true 时设计器自动合并（运行期不加载、不遮蔽宿主 App.xaml 主题）。
+         用于消除本类库控件（PermissionUnlockWindow/QrLoginPanel 等）引用宿主 HandyControl 主题键的设计器报错。 -->
+    <Page Update="Properties\DesignTimeResources.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+      <ContainsDesignTimeResources>true</ContainsDesignTimeResources>
+    </Page>
+  </ItemGroup>
+
+</Project>

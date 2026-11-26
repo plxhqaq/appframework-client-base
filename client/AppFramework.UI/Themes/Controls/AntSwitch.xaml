@@ -1,0 +1,82 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources">
+
+    <!-- ==================================================================================
+         Ant Design 开关样式（ToggleButton 版）
+         ==================================================================================
+         键：AntSwitchStyle（x:Key，TargetType=ToggleButton）——33×18 轨道 + 14 圆滑块，
+             选中轨道 PrimaryBrush、hover 选中 PrimaryHoverBrush、未选中轨道 TextQuaternaryBrush、
+             滑块 ElevatedBrush；切换动画 0.15s 水平位移（EaseOutCubic），禁用态 Opacity 0.45。
+         用法：`<ToggleButton Style="{StaticResource AntSwitchStyle}" IsChecked="{Binding X}"/>`
+         注意：本键为视图迁移储备（当前工程无开关控件实例）。严禁对 ToggleButton 设置隐式样式，
+               hc 内部模板（密码眼睛、折叠把手、下拉箭头等）大量实例化 ToggleButton，会被误伤。
+         ================================================================================== -->
+
+    <ControlTemplate x:Key="AntSwitchTemplate" TargetType="ToggleButton">
+        <Grid>
+            <Border x:Name="Track" CornerRadius="9" Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+            <Border x:Name="Thumb" Width="14" Height="14" CornerRadius="7"
+                    Background="{DynamicResource ElevatedBrush}" HorizontalAlignment="Left" Margin="2,0,0,0"
+                    SnapsToDevicePixels="True">
+                <Border.RenderTransform>
+                    <TranslateTransform X="0" />
+                </Border.RenderTransform>
+            </Border>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                <Trigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Thumb"
+                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                             To="16" Duration="{x:Static stylemanager:MotionManager.MidDuration}"
+                                             EasingFunction="{StaticResource EaseOutCubic}" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Thumb"
+                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                             To="0" Duration="{x:Static stylemanager:MotionManager.MidDuration}"
+                                             EasingFunction="{StaticResource EaseOutCubic}" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.ExitActions>
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True" />
+                    <Condition Property="IsMouseOver" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource PrimaryHoverBrush}" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="False" />
+                    <Condition Property="IsMouseOver" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource TextTertiaryBrush}" />
+            </MultiTrigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="AntSwitchStyle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="33" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="Background" Value="{DynamicResource TextQuaternaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template" Value="{StaticResource AntSwitchTemplate}" />
+    </Style>
+
+</ResourceDictionary>

@@ -1,0 +1,955 @@
+<UserControl x:Class="AppFramework.View.Setting.HardwareSettingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.View.Setting"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.Setting"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:cfg="clr-namespace:AppFramework.Core.Config.Model.Configuration;assembly=AppFramework.Core"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             d:DesignHeight="1700"
+             d:DesignWidth="800" FontSize="20">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+        <!-- 连接参数编辑器：按 Kind 选择编辑器（Choice → 下拉；Integer → 数字框；Text → 文本），避免把 UIElement 置入 Setter -->
+        <DataTemplate x:Key="ConnectionEditorTextTemplate">
+            <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="ConnectionEditorChoiceTemplate">
+            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}"
+                         ItemsSource="{Binding Options}"
+                         DisplayMemberPath="LocalizedDisplay"
+                         SelectedItem="{Binding SelectedOption, Mode=TwoWay}"/>
+        </DataTemplate>
+        <!-- 整数参数：上下限沿用描述符 Min/Max，越界由控件自行约束（不允许手输越界值） -->
+        <DataTemplate x:Key="ConnectionEditorIntegerTemplate">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
+                              Height="32"
+                              HorizontalAlignment="Stretch"
+                              Minimum="{Binding Min}"
+                              Maximum="{Binding Max}"
+                              Value="{Binding NumericValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </DataTemplate>
+
+        <!-- 需求4：工位硬件绑定行（采集器/通道/PLC/扫码枪/仪器/图表外观）。
+             宿主默认工位面板以本工位行（StationSettingItemViewModel）直接渲染本模板；
+             模块工位设置面板把 IStationHardwareBinding 实例交给本模板渲染，即可获得
+             与改造前完全一致的硬件设置行（行显隐 StationShowsXxx 仍由宿主按模块能力驱动）。 -->
+        <DataTemplate x:Key="StationHardwareBindingTemplate" DataType="{x:Type vm:StationSettingItemViewModel}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_StationCollector], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                           Visibility="{Binding ShowsCollector, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                    <hc:ComboBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingComboBoxStyle}"
+                                 ItemsSource="{Binding AvailableCollectors}"
+                                 SelectedItem="{Binding CollectorName, Mode=TwoWay}"
+                                 Visibility="{Binding ShowsCollector, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsChannels, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_StationChannels], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                           ToolTip="{Binding [HSW_StationChannelsTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <ItemsControl Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center"
+                                  ItemsSource="{Binding ChannelSelections}"
+                                  ToolTip="{Binding [HSW_StationChannelsTip], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Margin="0,0,16,0" VerticalAlignment="Center"
+                                          Content="{Binding DisplayName}"
+                                          IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+                <Grid Visibility="{Binding ShowsPlc, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_StationPlc], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:ComboBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingComboBoxStyle}"
+                                 ItemsSource="{Binding AvailablePlcs}"
+                                 SelectedItem="{Binding PlcName, Mode=TwoWay}"/>
+                    <Label Grid.Column="2" Content="{Binding [HSW_PlcStationNumber], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:NumericUpDown Grid.Column="3" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=PlcStationNumber, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=PlcStationNumber, Field=Maximum}"
+                                      ToolTip="{Binding [HSW_PlcStationNumberTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                      Value="{Binding PlcStationNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsScanner, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_StationScanner], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:ComboBox Grid.Column="1" Margin="0 0 10 0" Style="{StaticResource SettingComboBoxStyle}"
+                                 ItemsSource="{Binding AvailableScanners}"
+                                 SelectedItem="{Binding ScannerName, Mode=TwoWay}"/>
+                </Grid>
+                <!-- 仪器绑定行（模块能力白名单非空时显示；空/无效 = 回退第一个允许的仪器） -->
+                <Grid Visibility="{Binding ShowsInstrument, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_StationInstrument], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:ComboBox Grid.Column="1" Margin="0 0 10 0" Style="{StaticResource SettingComboBoxStyle}"
+                                 ItemsSource="{Binding AvailableInstruments}"
+                                 SelectedItem="{Binding InstrumentName, Mode=TwoWay}"/>
+                </Grid>
+                <!-- 伺服压机绑定行（需求4：压机为独立硬件，与 PLC 分列；模块能力白名单非空时显示；
+                     空 = 未绑定 → 运行时回退 PlcName 指向的 RTU 客户端，保证旧配置可继续运行） -->
+                <Grid Visibility="{Binding ShowsServoPress, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_StationServoPress], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                           ToolTip="{Binding [HSW_StationServoPressTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <hc:ComboBox Grid.Column="1" Margin="0 0 10 0" Style="{StaticResource SettingComboBoxStyle}"
+                                 ItemsSource="{Binding AvailableServoPresses}"
+                                 SelectedItem="{Binding ServoPressName, Mode=TwoWay}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsChart, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_ChartTitleLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingTextBoxStyle}"
+                             hc:InfoElement.Placeholder="{Binding [STV_ChartTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                             Text="{Binding ChartTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Label Grid.Column="2" Content="{Binding [HSW_ChartXAxisLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBox Grid.Column="3" Style="{StaticResource SettingTextBoxStyle}"
+                             hc:InfoElement.Placeholder="{Binding [STV_ChartXAxis], Source={x:Static lang:LanguageManager.Instance}}"
+                             Text="{Binding ChartXAxisTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsChart, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_ChartYAxisLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <TextBox Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,10,0" Style="{StaticResource SettingTextBoxStyle}"
+                             hc:InfoElement.Placeholder="{Binding [STV_ChartYAxis], Source={x:Static lang:LanguageManager.Instance}}"
+                             Text="{Binding ChartYAxisTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsChart, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_DefaultXMinLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultXMin, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultXMin, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultXMin, Field=DecimalPlaces}"
+                                      Value="{Binding DefaultXMin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Label Grid.Column="2" Content="{Binding [HSW_DefaultXMaxLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:NumericUpDown Grid.Column="3" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultXMax, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultXMax, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultXMax, Field=DecimalPlaces}"
+                                      Value="{Binding DefaultXMax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsChart, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_DefaultYMinLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultYMin, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultYMin, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultYMin, Field=DecimalPlaces}"
+                                      Value="{Binding DefaultYMin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Label Grid.Column="2" Content="{Binding [HSW_DefaultYMaxLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:NumericUpDown Grid.Column="3" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultYMax, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultYMax, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=DefaultYMax, Field=DecimalPlaces}"
+                                      Value="{Binding DefaultYMax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+                <Grid Visibility="{Binding ShowsChart, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Grid.Column="0" Content="{Binding [HSW_ChartFontSizeLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <hc:NumericUpDown Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=ChartFontSize, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=ChartFontSize, Field=Maximum}" DecimalPlaces="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=ChartFontSize, Field=DecimalPlaces}" Increment="{utils:ConfigRange ConfigType={x:Type cfg:StationHardwareConfig}, Property=ChartFontSize, Field=Increment}"
+                                      Value="{Binding ChartFontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 设置内容区域（Tab 页）：顶部与软件设置页一致，滑动菜单顶边框线与左侧用户信息下边框对齐 -->
+        <TabControl Grid.Row="0" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+
+            <!-- 工位设置 -->
+            <TabItem Height="50" Header="{Binding [HSW_StationSettings], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+
+                        <!-- 工位数量 -->
+                        <Grid Margin="0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Grid.Column="0" Content="{Binding [HSW_StationCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                            <hc:NumericUpDown x:Name="StationCountUpDown" Grid.Column="1" HorizontalAlignment="Left" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Maximum}"/>
+                            <TextBlock Grid.Column="2" Visibility="Collapsed" Text="{Binding [HSW_StationCountTip], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingTextBlockStyle}" Opacity="0.6" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <!-- 工位列表（每工位独立选择采集器通道与 PLC 连接） -->
+                        <ItemsControl x:Name="StationsItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:StationSettingItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
+                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_StationModule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                                                       ToolTip="{Binding [HSW_StationModuleTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                <hc:ComboBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableModules}"
+                                                             SelectedValuePath="TypeId"
+                                                             DisplayMemberPath="DisplayName"
+                                                             SelectedValue="{Binding ModuleId, Mode=TwoWay}"/>
+                                            </Grid>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_StationName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding StationName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+                                            <!-- 硬件绑定行（采集器/通道/PLC/扫码枪/仪器/图表）由共享模板渲染。
+                                                 模块归属只决定能力过滤与工位运行模块；模块参数统一在档案设置中维护，
+                                                 工位页不再内嵌模块专属参数面板（避免与档案重复）。 -->
+                                            <ContentControl Content="{Binding}"
+                                                            ContentTemplate="{StaticResource StationHardwareBindingTemplate}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 数据采集器（实例 CRUD + 插件声明的连接参数与通道）；本分支未装配采集器插件（安装器裁剪）时整页隐藏 -->
+            <TabItem Height="50"
+                     Visibility="{Binding ShowsCollectorSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
+                     Header="{Binding [HSW_CollectorSettings], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                        <ItemsControl x:Name="CollectorsItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:CollectorSettingItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
+                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_CollectorName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <Label Grid.Column="2" Content="{Binding [HSW_CollectorType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:ComboBox Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableTypes}"
+                                                             DisplayMemberPath="DisplayName" SelectedValuePath="TypeId"
+                                                             SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                                                          Content="{Binding [HSW_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoStart, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}" ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Content="{Binding [HSW_AutoReconnect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoReconnect, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5" Visibility="{Binding AutoReconnect, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_AutoReconnectInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:NumericUpDown Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:CollectorConfig}, Property=ReconnectIntervalSeconds, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:CollectorConfig}, Property=ReconnectIntervalSeconds, Field=Maximum}"
+                                                                  ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  Value="{Binding ReconnectIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+
+                                            <!-- 连接参数动态表单（由插件描述符声明） -->
+                                            <ItemsControl ItemsSource="{Binding SettingsEditors}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ConnectionPropertyEditorViewModel}">
+                                                        <Grid Visibility="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Label Grid.Column="0" Content="{Binding DisplayName}" Style="{StaticResource SettingLabelStyle}"/>
+                                                            <ContentControl Grid.Column="1" Content="{Binding}">
+                                                                <ContentControl.Style>
+                                                                    <Style TargetType="ContentControl">
+                                                                        <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorTextTemplate}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Integer">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorIntegerTemplate}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Choice">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorChoiceTemplate}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </ContentControl.Style>
+                                                            </ContentControl>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <!-- 每通道显示名/单位编辑（自定义名留空 = 使用默认名；单位留空 = 回退插件默认；仅设备调试页优先显示名称，卡片摘要始终显示原始名称） -->
+                                            <ItemsControl ItemsSource="{Binding ChannelNames}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ChannelNameItemViewModel}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Label Grid.Column="0" Content="{Binding DefaultName}" Style="{StaticResource SettingLabelStyle}"/>
+                                                            <TextBox Grid.Column="1" Margin="10,0" Style="{StaticResource SettingTextBoxStyle}"
+                                                                     hc:InfoElement.Placeholder="{Binding [HSW_ChannelDisplayName], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                     Text="{Binding CustomName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                            <Label Grid.Column="2" Margin="10,0" Content="{Binding [HSW_ChannelUnit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                                                                     ToolTip="{Binding [HSW_ChannelUnitTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                            <TextBox Grid.Column="3" MaxLength="16" Style="{StaticResource SettingTextBoxStyle}"
+                                                                     hc:InfoElement.Placeholder="{Binding DefaultUnit}"
+                                                                     ToolTip="{Binding [HSW_ChannelUnitTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                     Text="{Binding UnitText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_CollectorChannels], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBlock Grid.Column="1" Margin="0,0,10,0" Text="{Binding ChannelsSummary}" Style="{StaticResource SettingTextBlockStyle}" Opacity="0.8" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="2" Content="{Binding [HSW_RemoveCollector], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Style="{StaticResource SettingDangerButtonStyle}"
+                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Command="{Binding DataContext.RemoveCollectorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <customControls:IconButtonControl x:Name="AddCollectorButton" IconGlyph="&#xe65a;"
+                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                                Content="{Binding [HSW_AddCollector], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- PLC 连接（实例 CRUD + 插件声明的连接参数）；本分支未装配 PLC 插件（安装器裁剪）时整页隐藏 -->
+            <TabItem Height="50"
+                     Visibility="{Binding ShowsPlcSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
+                     Header="{Binding [HSW_PlcSettings], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                        <ItemsControl x:Name="PlcsItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:PlcSettingItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
+                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_PlcName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <Label Grid.Column="2" Content="{Binding [HSW_PlcType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:ComboBox Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableTypes}"
+                                                             DisplayMemberPath="DisplayName" SelectedValuePath="TypeId"
+                                                             SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                                                          Content="{Binding [HSW_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoStart, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}" ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Content="{Binding [HSW_AutoReconnect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoReconnect, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5" Visibility="{Binding AutoReconnect, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_AutoReconnectInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:NumericUpDown Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:PlcConnectionConfig}, Property=ReconnectIntervalSeconds, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:PlcConnectionConfig}, Property=ReconnectIntervalSeconds, Field=Maximum}"
+                                                                  ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  Value="{Binding ReconnectIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+
+                                            <!-- 连接参数动态表单（由插件描述符声明） -->
+                                            <ItemsControl ItemsSource="{Binding SettingsEditors}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ConnectionPropertyEditorViewModel}">
+                                                        <Grid Visibility="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Label Grid.Column="0" Content="{Binding DisplayName}" Style="{StaticResource SettingLabelStyle}"/>
+                                                            <ContentControl Grid.Column="1" Content="{Binding}">
+                                                                <ContentControl.Style>
+                                                                    <Style TargetType="ContentControl">
+                                                                        <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorTextTemplate}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Integer">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorIntegerTemplate}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Choice">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorChoiceTemplate}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </ContentControl.Style>
+                                                            </ContentControl>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="1" Content="{Binding [HSW_RemovePlc], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Style="{StaticResource SettingDangerButtonStyle}"
+                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Command="{Binding DataContext.RemovePlcCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <customControls:IconButtonControl x:Name="AddPlcButton" IconGlyph="&#xe65a;"
+                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                                Content="{Binding [HSW_AddPlc], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 扫码枪（实例 CRUD + 自启动/取码方式 + 插件声明的连接参数）；本分支未装配扫码枪插件时整页隐藏 -->
+            <TabItem Height="50"
+                     Visibility="{Binding ShowsScanSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
+                     Header="{Binding [CSV_ScannerConnectionSettings], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                        <ItemsControl x:Name="ScannersItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ScanSettingItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
+                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_ScanName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <Label Grid.Column="2" Content="{Binding [CSV_ScannerType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:ComboBox Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableTypes}"
+                                                             DisplayMemberPath="DisplayName" SelectedValuePath="TypeId"
+                                                             SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="auto"/>
+                                                    <RowDefinition Height="auto"/>
+                                                    <RowDefinition Height="auto"/>
+                                                    <RowDefinition Height="auto"/>
+                                                </Grid.RowDefinitions>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Row="0" Grid.Column="2" Style="{StaticResource SettingCheckBoxStyle}"
+                                                          Content="{Binding [HSW_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoStart, Mode=TwoWay}"/>
+                                                <Label Grid.Row="1" Grid.Column="1" Content="{Binding [HSW_CodeRoutingMode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:ComboBox Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" MinWidth="240" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableCodeRoutingModes}"
+                                                             DisplayMemberPath="DisplayName" SelectedValuePath="Mode"
+                                                             SelectedValue="{Binding CodeRoutingMode, Mode=TwoWay}"/>
+                                                <CheckBox Grid.Row="2" Grid.Column="2" Style="{StaticResource SettingCheckBoxStyle}" ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Content="{Binding [HSW_AutoReconnect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoReconnect, Mode=TwoWay}"/>
+                                                <Label Grid.Row="3" Grid.Column="1" Content="{Binding [HSW_AutoReconnectInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"
+                                                       Visibility="{Binding AutoReconnect, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                <hc:NumericUpDown Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ReconnectIntervalSeconds, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ReconnectIntervalSeconds, Field=Maximum}"
+                                                                  ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  Visibility="{Binding AutoReconnect, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                                  Value="{Binding ReconnectIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+
+                                            <!-- 自动扫码（仅串口/网口枪支持，能力由插件描述符声明） -->
+                                            <Border Margin="0,5" Padding="0,5" CornerRadius="6"
+                                                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                                                    Visibility="{Binding SupportsAutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                                                                  Content="{Binding [HSW_AutoScan], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  IsChecked="{Binding AutoScan, Mode=TwoWay}"/>
+                                                    </Grid>
+                                                    <Grid Margin="0,5,0,0" Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Label Grid.Column="0" Content="{Binding [HSW_AutoScanCommand], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                        <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}"
+                                                                 hc:InfoElement.Placeholder="{Binding [HSW_AutoScanCommandPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                 Text="{Binding AutoScanCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </Grid>
+                                                    <Grid Margin="0,5,0,0" Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Label Grid.Column="0" Content="{Binding [HSW_ScanTriggerInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                        <hc:NumericUpDown Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerIntervalMs, Field=Maximum}"
+                                                                          Value="{Binding ScanTriggerIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </Grid>
+                                                    <Grid Margin="0,5,0,0" Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Label Grid.Column="0" Content="{Binding [HSW_ScanTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                        <hc:NumericUpDown Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerTimeoutMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerTimeoutMs, Field=Maximum}"
+                                                                          ToolTip="{Binding [HSW_ScanTriggerTimeoutTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                          Value="{Binding ScanTriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- 出码判定间隔（仅 USB 键盘仿真枪：底层是全局键盘钩子，靠相邻按键间隔判定是否一次出码；
+                                                 调小可减少人工快速录入被误判成扫码，调大可容忍出码慢的枪型号） -->
+                                            <Border Margin="0,5" Padding="0,5" CornerRadius="6"
+                                                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                                                    Visibility="{Binding IsKeyboardWedge, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Label Grid.Column="0" Content="{Binding [HSW_WedgeBurstInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                    <hc:NumericUpDown Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Maximum}"
+                                                                      ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                      Value="{Binding WedgeBurstIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+                                            </Border>
+
+                                            <!-- 连接参数动态表单（由插件描述符声明） -->
+                                            <ItemsControl ItemsSource="{Binding SettingsEditors}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ConnectionPropertyEditorViewModel}">
+                                                        <Grid Visibility="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Label Grid.Column="0" Content="{Binding DisplayName}" Style="{StaticResource SettingLabelStyle}"/>
+                                                            <ContentControl Grid.Column="1" Content="{Binding}">
+                                                                <ContentControl.Style>
+                                                                    <Style TargetType="ContentControl">
+                                                                        <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorTextTemplate}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Integer">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorIntegerTemplate}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Choice">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorChoiceTemplate}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </ContentControl.Style>
+                                                            </ContentControl>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveScanner], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Style="{StaticResource SettingDangerButtonStyle}"
+                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Command="{Binding DataContext.RemoveScannerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <customControls:IconButtonControl x:Name="AddScannerButton" IconGlyph="&#xe65a;"
+                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                                Content="{Binding [HSW_AddScanner], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 仪器（实例 CRUD + 插件声明的连接参数；工位行按模块能力绑定仪器实例，测试时按绑定解析）；本分支未装配仪器插件时整页隐藏 -->
+            <TabItem Height="50"
+                     Visibility="{Binding ShowsInstrumentSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
+                     Header="{Binding [HSW_InstrumentSettings], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                        <ItemsControl x:Name="InstrumentsItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:InstrumentSettingItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
+                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_InstrumentName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <Label Grid.Column="2" Content="{Binding [HSW_InstrumentType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:ComboBox Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableTypes}"
+                                                             DisplayMemberPath="DisplayName" SelectedValuePath="TypeId"
+                                                             SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                                                          Content="{Binding [HSW_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoStart, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}" ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Content="{Binding [HSW_AutoReconnect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoReconnect, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5" Visibility="{Binding AutoReconnect, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_AutoReconnectInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:NumericUpDown Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:InstrumentInstanceConfig}, Property=ReconnectIntervalSeconds, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:InstrumentInstanceConfig}, Property=ReconnectIntervalSeconds, Field=Maximum}"
+                                                                  ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  Value="{Binding ReconnectIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+
+                                            <!-- 连接参数动态表单（由插件描述符声明） -->
+                                            <ItemsControl ItemsSource="{Binding SettingsEditors}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ConnectionPropertyEditorViewModel}">
+                                                        <Grid Visibility="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Label Grid.Column="0" Content="{Binding DisplayName}" Style="{StaticResource SettingLabelStyle}"/>
+                                                            <ContentControl Grid.Column="1" Content="{Binding}">
+                                                                <ContentControl.Style>
+                                                                    <Style TargetType="ContentControl">
+                                                                        <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorTextTemplate}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Integer">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorIntegerTemplate}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Choice">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorChoiceTemplate}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </ContentControl.Style>
+                                                            </ContentControl>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveInstrument], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Style="{StaticResource SettingDangerButtonStyle}"
+                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Command="{Binding DataContext.RemoveInstrumentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <customControls:IconButtonControl x:Name="AddInstrumentButton" IconGlyph="&#xe65a;"
+                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                                Content="{Binding [HSW_AddInstrument], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 伺服压机（需求4：作为独立硬件接入，不复用 PLC 设置页）：
+                 实例 CRUD + 连接参数（插件描述符声明）+ 设备参数区。
+                 设备参数由模块经 IHardwareParametersPanel 贡献、由模块 UI 资源字典的隐式 DataTemplate
+                 渲染——本页（宿主）不引用任何模块类型；本分支未装配压机插件时整页隐藏 -->
+            <TabItem Height="50"
+                     Visibility="{Binding ShowsServoPressSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
+                     Header="{Binding [HSW_ServoPressSettings], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                        <ItemsControl x:Name="ServoPressesItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ServoPressSettingItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
+                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Label Grid.Column="0" Content="{Binding [HSW_ServoPressName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <Label Grid.Column="2" Content="{Binding [HSW_ServoPressType], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                                <hc:ComboBox Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}"
+                                                             ItemsSource="{Binding AvailableTypes}"
+                                                             DisplayMemberPath="DisplayName" SelectedValuePath="TypeId"
+                                                             SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                                                          Content="{Binding [HSW_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoStart, Mode=TwoWay}"/>
+                                                <CheckBox Grid.Column="2" Margin="24,0,8,0" Style="{StaticResource SettingCheckBoxStyle}"
+                                                          ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Content="{Binding [HSW_AutoReconnect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          IsChecked="{Binding AutoReconnect, Mode=TwoWay}"/>
+                                                <hc:NumericUpDown Grid.Column="3" HorizontalAlignment="Left" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}"
+                                                                  Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ServoPressInstanceConfig}, Property=ReconnectIntervalSeconds, Field=Minimum}"
+                                                                  Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ServoPressInstanceConfig}, Property=ReconnectIntervalSeconds, Field=Maximum}"
+                                                                  ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  Visibility="{Binding AutoReconnect, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                                  Value="{Binding ReconnectIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+
+                                            <!-- 连接参数动态表单（由插件描述符声明；与 RTU PLC 同构） -->
+                                            <ItemsControl ItemsSource="{Binding SettingsEditors}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ConnectionPropertyEditorViewModel}">
+                                                        <Grid Visibility="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Label Grid.Column="0" Content="{Binding DisplayName}" Style="{StaticResource SettingLabelStyle}"/>
+                                                            <ContentControl Grid.Column="1" Content="{Binding}">
+                                                                <ContentControl.Style>
+                                                                    <Style TargetType="ContentControl">
+                                                                        <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorTextTemplate}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Integer">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorIntegerTemplate}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Choice">
+                                                                                <Setter Property="ContentTemplate" Value="{StaticResource ConnectionEditorChoiceTemplate}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </ContentControl.Style>
+                                                            </ContentControl>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <!-- 设备参数区（模块面板，如采样/IO/系统/校正补偿/触发）：
+                                                 隐式 DataTemplate 由模块 UI 资源字典提供，宿主不引用模块类型 -->
+                                            <ContentControl Margin="0,10,0,0" Content="{Binding ParametersPanel}"
+                                                            Visibility="{Binding ShowsParametersPanel, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveServoPress], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Style="{StaticResource SettingDangerButtonStyle}"
+                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Command="{Binding DataContext.RemoveServoPressCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <customControls:IconButtonControl x:Name="AddServoPressButton" IconGlyph="&#xe65a;"
+                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                                Content="{Binding [HSW_AddServoPress], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- 按钮区域（底部功能栏）：淡色上边框与上方内容分隔，与其他设置页 / 数据管理页底部功能栏一致；
+             三个按钮同构（IconButtonControl 家族），尺寸只由 SettingButtonStyle 决定，不再逐个写 FontSize / Padding / Height -->
+        <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
+                <customControls:IconButtonControl x:Name="ResetToDefaultButton"
+                                                  IconGlyph="&#xe78b;"
+                                                  Content="{Binding [CSV_ResetToDefaultButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  MinWidth="100"
+                                                  Style="{StaticResource SettingButtonStyle}" />
+                <customControls:IconButtonControl x:Name="ResetButton" Margin="10,0,5,0"
+                                                  IconGlyph="&#xe78c;"
+                                                  Content="{Binding [CSV_ResetButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  MinWidth="100"
+                                                  Style="{StaticResource SettingButtonStyle}" />
+                <customControls:SaveButtonControl x:Name="SaveButton"
+                                                  Content="{Binding [CSV_SaveButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  IconGlyph="&#xe63b;"
+                                                  CompletedShowTime="500" Margin="5" MinWidth="100"
+                                                  Style="{StaticResource SettingPrimaryButtonStyle}" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

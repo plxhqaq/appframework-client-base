@@ -1,0 +1,135 @@
+<UserControl x:Class="AppFramework.UI.Controls.NonClientAreaContent"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:svgc="http://sharpvectors.codeplex.com/svgc/"
+             xmlns:res="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d" 
+             Height="29"
+             d:Height="29"
+             d:DesignHeight="450" d:DesignWidth="800">
+    <UserControl.Resources>
+        <!-- 布尔值到可见性转换器（图标字体与标题栏样式已抽取至 Themes/Controls/TitleBarStyles.xaml，键名不变，视图引用无需修改） -->
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </UserControl.Resources>
+    <!-- 这里不能设 Background：hc:Window 的非客户区拖动面是同层的兄弟元素（在本内容之下），
+         本 Grid 一旦有底色就会吃掉整条标题栏空白区的命中，导致标题栏拖不动窗口
+         （按钮自己处理事件，所以现象只表现为“标题栏无法拖动”）。
+         标题栏底色统一由 hc:Window.NonClientAreaBackground 提供（见 MainWindow.xaml）。 -->
+    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="auto"/>
+            <ColumnDefinition Width="auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 主题切换按钮与主题选择菜单（缩略图网格卡片，弹窗由代码右对齐按钮弹出并定位） -->
+        <ToggleButton x:Name="ThemeSwitchBtn" Grid.Column="0" Height="29" Margin="0,0,5,0"
+                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                      Style="{StaticResource TitleBarIconToggleButtonStyle}"
+                      IsChecked="{Binding IsOpen, ElementName=ThemePopup, Mode=TwoWay}"
+                      ToolTip="{Binding Source={x:Static res:LanguageManager.Instance}, Path=[MW_ThemeSwitch]}">
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="16"
+                       FontFamily="{StaticResource CustomIconFont}" Text="&#xe604;"/>
+        </ToggleButton>
+        <Popup x:Name="ThemePopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+               PlacementTarget="{Binding ElementName=ThemeSwitchBtn}"
+               VerticalOffset="-6" Opened="ThemePopup_Opened" Closed="ThemePopup_Closed">
+            <Border Padding="8" Style="{StaticResource TitleBarPopupStyle}">
+                <!-- 主题选项：与语言菜单同构的 Button 列表（点击事件驱动），避免弹窗内 ListBox 选中机制不可靠的问题 -->
+                <ScrollViewer MaxHeight="560"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="ThemeList" Width="404">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel IsItemsHost="True"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ThemeCardButtonStyle}" Click="ThemeItem_Click">
+                                    <StackPanel>
+                                        <svgc:SvgViewbox Source="{Binding ThemeInfo.IconPath}" Width="40" Height="40" Stretch="Uniform"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ThemeName" Text="{Binding ThemeInfo.Name}" FontSize="12" Margin="0,6,0,0"
+                                                   HorizontalAlignment="Stretch" TextAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    </StackPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <!-- 选中项名称加粗强调（与侧栏选中项样式一致） -->
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="ThemeName" Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </Popup>
+
+        <!-- 语言切换按钮与语言菜单（国旗 + 名称 + 选中勾列表，弹窗由代码右对齐按钮弹出并定位） -->
+        <ToggleButton x:Name="LanguageSwitchBtn" Grid.Column="1" Height="29"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Style="{StaticResource TitleBarIconToggleButtonStyle}"
+                      IsChecked="{Binding IsOpen, ElementName=LanguagePopup, Mode=TwoWay}">
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14"
+                       FontFamily="{StaticResource CustomIconFont}" Text="&#xe665;"/>
+        </ToggleButton>
+        <Popup x:Name="LanguagePopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+               PlacementTarget="{Binding ElementName=LanguageSwitchBtn}"
+               VerticalOffset="-6" Opened="LanguagePopup_Opened" Closed="LanguagePopup_Closed">
+            <Border MinWidth="150" Padding="6" Style="{StaticResource TitleBarPopupStyle}">
+                <ItemsControl x:Name="LanguageList" MaxWidth="220">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource TitleBarMenuButtonStyle}" Click="LanguageMenuItem_Click">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <svgc:SvgViewbox Grid.Column="0" Source="{Binding FlagPath}" Width="25" Height="15"
+                                                     Stretch="Fill" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LanguageName" Grid.Column="1" Text="{Binding DisplayName}" FontSize="14"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    <!-- 选中勾（正文色，靠勾 + 名称加粗共同标明当前语言） -->
+                                    <TextBlock Grid.Column="2" FontFamily="{StaticResource CustomIconFont}" FontSize="13"
+                                               Text="&#xebe6;" Margin="12,0,2,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               Visibility="{Binding IsSelected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                </Grid>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter TargetName="LanguageName" Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </Popup>
+
+        <!-- 窗口置顶开关：左外边距由 10 收到 5，与主题按钮右外边距(5)对齐，使「主题 / 语言 / 置顶」三个按钮左右间距一致（语言居中于自适应列、两侧不留额外间距，故相邻按钮间隙恰等于两邻 facing 边距） -->
+        <ToggleButton x:Name="TopmostSwitchButton" Grid.Column="2" Height="29" Margin="5,0,10,0" HorizontalAlignment="Right"
+                      Style="{StaticResource TitleBarIconToggleButtonStyle}"
+                      hc:StatusSwitchElement.HideUncheckedElement="True"
+                      IsChecked="{Binding IsTopmostChecked, RelativeSource={RelativeSource AncestorType={x:Type local:NonClientAreaContent}}}">
+            <hc:StatusSwitchElement.CheckedElement>
+                <Border>
+                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14" FontFamily="{StaticResource CustomIconFont}" Text="&#xe603;" ToolTip="取消置顶"/>
+                </Border>
+            </hc:StatusSwitchElement.CheckedElement>
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14" FontFamily="{StaticResource CustomIconFont}" Text="&#xe634;" ToolTip="置顶"/>
+        </ToggleButton>
+    </Grid>
+</UserControl>

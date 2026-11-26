@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ST-16 自研 WPF 安装器（引导器）。完全替换 Inno Setup 方案的 Native 引擎。
+    隔离约束：本工程零 ProjectReference 到应用工程（AppFramework.UI/Core/... 会拖入 30+ 工程与重型依赖）；
+    品牌色/文案以本地少量复制换取解耦。不入 AppFramework.sln，由 build-installer.ps1 -Engine Native 独立发布。
+    对外产物名 AppFramework-Setup.exe（安装/卸载/修复三模式由命令行区分）。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>AppFramework-Setup</AssemblyName>
+    <RootNamespace>AppFramework.Installer</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 默认版本占位；build-installer.ps1 以 -p:InstallerVersion=... 注入 appsettings 版本 -->
+    <InstallerVersion Condition="'$(InstallerVersion)' == ''">1.0.0</InstallerVersion>
+    <AssemblyVersion>$(InstallerVersion)</AssemblyVersion>
+    <FileVersion>$(InstallerVersion)</FileVersion>
+    <InformationalVersion>$(InstallerVersion)</InformationalVersion>
+    <Product>AppFramework</Product>
+    <!-- 构建清单内嵌（服务端自动识别上传用）：build-installer.ps1 以 -p:BuildManifestDoc=... 传入，
+         映射为程序集 Description → VERSIONINFO Comments（单文件 apphost 创建时由 SDK 复制到产物），
+         服务端读取安装包 Comments 即可拿到版本/分支/发布时间，避免人工登记与包内容不一致。
+         默认留空：dev 构建及普通发布不受影响。 -->
+    <Description Condition="'$(BuildManifestDoc)' != ''">$(BuildManifestDoc)</Description>
+    <!-- 应用图标由构建脚本从应用 256x256.ico 复制到 ..\assets\Setup.ico；缺失则回退默认（不阻断 dev 构建） -->
+    <ApplicationIcon Condition="Exists('..\assets\Setup.ico')">..\assets\Setup.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 唯一外部依赖：复用主应用同版本 HandyControl 主题。Registry/ZipFile 为 net*-windows 框架内置，无需引包。 -->
+    <PackageReference Include="HandyControl" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- G2-12：测试工程可访问 internal 成员（InnoMigration.ParseCommand 等） -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>AppFramework.Installer.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 组件/步骤/检测清单：编译期内嵌为资源，使在线更新的单 exe 自带行为事实源。
+         分支裁剪时构建脚本用 -p:InstallerManifestPath=<裁剪后的清单> 覆盖，
+         保证引导器内嵌清单与 Output/components.manifest.json 一致（向导不显示其它 family）。 -->
+    <EmbeddedResource Include="$(InstallerManifestPath)" Condition="'$(InstallerManifestPath)' != ''">
+      <LogicalName>components.manifest.json</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\scripts\components.manifest.json" Condition="'$(InstallerManifestPath)' == ''">
+      <LogicalName>components.manifest.json</LogicalName>
+    </EmbeddedResource>
+    <!-- 应用主体载荷（构建脚本压缩 dotnet 自包含发布产物到此文件）；dev 构建缺失时条件包含，引擎按缺载荷处理。 -->
+    <EmbeddedResource Include="payload\app.zip" Condition="Exists('payload\app.zip')">
+      <LogicalName>payload.app.zip</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>

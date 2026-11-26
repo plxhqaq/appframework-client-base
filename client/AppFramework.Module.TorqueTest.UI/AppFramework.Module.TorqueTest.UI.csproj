@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 镜像宿主 WinForms 设置：消除 UserControl 二义性（模块 UI 项目必须与宿主一致） -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AppFramework.Module.TorqueTest.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+    <!-- G6-7（A2）：描述符 ContributeServices/ContributeStationServices 用一次性 ServiceCollection 收集描述符（需具体 DI 包，非 Abstractions） -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Module.TorqueTest\AppFramework.Module.TorqueTest.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+  </ItemGroup>
+
+</Project>

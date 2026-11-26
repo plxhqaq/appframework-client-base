@@ -1,0 +1,289 @@
+<UserControl x:Class="AppFramework.Module.ServoPress.UI.Views.ServoPressProfileSectionEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:vm="clr-namespace:AppFramework.Module.ServoPress.UI.ViewModels"
+             xmlns:tm="clr-namespace:AppFramework.Module.ServoPress.Models;assembly=AppFramework.Module.ServoPress"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="600" d:DesignWidth="1000"
+             Loaded="OnLoaded" Unloaded="OnUnloaded"
+             d:DataContext="{d:DesignInstance vm:ServoPressProfileSectionEditorViewModel}">
+    <!-- ============================================================================
+         档案段编辑器（步序管理页）= 档案卡片流：引导条 → 工具条 → 步序卡片列表 → 档案级小卡。
+         本页不再就地编辑参数明细：双击卡片、或选中后点「修改」，弹出
+         ServoPressStepEditorWindow 编辑该步（生效参数显隐见 ServoPressStepFieldRules）。
+         列表遵守仓库「列表三原则」：容器 AppListBoxStyle、项内文字 ListItemTextBlockStyle、
+         不自建隐式 TextBlock 前景；卡片宽度自适应并排（WrapPanel）。
+         屏幅 1280x720（本页可用高只有 ~520）：引导条压成一行、工具条走「参数档」48 高、
+         卡片内键值 3 列密排 —— 目标是首屏能看完更多步序，滚动只作兑底。
+         步序上限 64（PLC H0 区按序号定位），超限时新增/复制禁用并由 Hint 提示。
+         ========================================================================== -->
+    <UserControl.Resources>
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+        <!-- 本页版式：标签一律在输入框左上方（Top 版式不使用标签列，故不再设 LabelWidth） -->
+        <Style TargetType="{x:Type ui:LabeledField}" BasedOn="{StaticResource {x:Type ui:LabeledField}}">
+            <Setter Property="LabelPlacement" Value="Top"/>
+        </Style>
+
+        <!-- 工具条按钮：「参数档」触摸高 48（仍是达标最小命中面），行间距交给卡区间隙 -->
+        <Style x:Key="ToolBarButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingButtonStyle}">
+            <Setter Property="MinWidth" Value="76"/>
+            <Setter Property="MinHeight" Value="{StaticResource SpTouchToolButtonMinHeight}"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+
+        <!-- 底部「档案设置」卡内输入：参数档 48 高 + 零外边距（宿主 Setting 家族自带 Margin=10） -->
+        <Style x:Key="ProfileNumberStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource SettingNumberUpDownStyle}">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="ProfileTextBoxStyle" TargetType="hc:TextBox" BasedOn="{StaticResource SettingTextBoxStyle}">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <!-- 卡片外框：定宽自适应并排（320 在 1280 屏下一行可排 3 张），选中态换成主色描边 -->
+        <Style x:Key="StepCardStyle" TargetType="Border" BasedOn="{StaticResource SettingCardStyle}">
+            <Setter Property="Width" Value="320"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Padding" Value="{StaticResource SpCardPaddingCompact}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                    <Setter Property="BorderThickness" Value="2"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 卡片序号徽章（与 StateBadgeStyle 同款外观，只承载序号） -->
+        <Style x:Key="StepNoBadgeStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource RegionBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+
+        <!-- 卡片键值：上标签下值，标签用列表基色加透明，保证选中态文字仍随项变色 -->
+        <Style x:Key="CardKeyStyle" TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
+            <Setter Property="FontSize" Value="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+            <Setter Property="Opacity" Value="0.7"/>
+        </Style>
+        <Style x:Key="CardValueStyle" TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <!-- 卡内键值格：320 宽卡的内宽 296，3 列×(92+4)=288 —— 一行排三且不挨在一起 -->
+        <Style x:Key="CardCellStyle" TargetType="StackPanel">
+            <Setter Property="Width" Value="92"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="10,6,10,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ============ 引导条（单行）：标题在左、一句话引导在右，垂直空间全部留给步序卡片流 ============ -->
+        <Border Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,6" Padding="{StaticResource SpCardPaddingCompact}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
+                           Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock Grid.Column="1" Style="{StaticResource SettingCardHintStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
+                           Text="{Binding [SP_Guide_StepListFlow], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </Grid>
+        </Border>
+
+        <!-- ============ 工具条：新增 / 修改 / 复制 / 删除 / 上移 / 下移 / 清空 ============ -->
+        <WrapPanel Grid.Row="1" Margin="0,0,0,4">
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_AddStep], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding AddStepCommand}"
+                    IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
+            <!-- 修改：本列表唯一进弹窗的显式入口（另一入口是双击卡片），未选中即禁用 -->
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_EditStep], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding EditStepCommand}"
+                    IsEnabled="{Binding CanEditSelected}"/>
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_CloneStep], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding CloneStepCommand}"
+                    IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_RemoveStep], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding RemoveStepCommand}"/>
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_MoveUp], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding MoveUpCommand}"/>
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_MoveDown], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding MoveDownCommand}"/>
+            <Button Style="{StaticResource ToolBarButtonStyle}"
+                    Content="{Binding [SP_Btn_ClearSteps], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding ClearStepsCommand}"/>
+        </WrapPanel>
+
+        <!-- ============ 步序卡片流：卡片只摘要，明细与显隐在弹窗 ============ -->
+        <Grid Grid.Row="2" MinHeight="180">
+            <ListBox x:Name="StepListBox" Style="{StaticResource AppListBoxStyle}"
+                     ItemsSource="{Binding Steps}"
+                     SelectedItem="{Binding SelectedStep, Mode=TwoWay}"
+                     ItemContainerStyle="{StaticResource ListBoxItemBaseStyle}"
+                     PreviewMouseLeftButtonDown="OnEditSelected"
+                     Background="Transparent" BorderThickness="0"
+                     HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel IsItemsHost="True"/>
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:ServoPressStepRowViewModel}">
+                        <Border Style="{StaticResource StepCardStyle}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Border Style="{StaticResource StepNoBadgeStyle}">
+                                        <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontWeight="Bold"
+                                                   Text="{Binding StepSortNumber, Mode=OneWay}"/>
+                                    </Border>
+                                    <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontWeight="Bold"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding DisplayName, Mode=OneWay}"/>
+                                    <ContentControl Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Content="{Binding ModeText, Mode=OneWay}"
+                                                    Style="{StaticResource StateBadgeStyle}"/>
+                                </StackPanel>
+
+                                <!-- 生效项摘要：与弹窗折叠口径一致（Show* 来自 ServoPressStepFieldRules），
+                                     非生效项就地折叠，整行无生效项时靠下方「—」兜底项仍可读 -->
+                                <WrapPanel>
+                                    <StackPanel Style="{StaticResource CardCellStyle}">
+                                        <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                   Text="{Binding [SP_Col_Trigger], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TriggerText, Mode=OneWay}"/>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource CardCellStyle}"
+                                                Visibility="{Binding ShowTargetPosition, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                   Text="{Binding [SP_Col_TargetPos], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TargetPositionText, Mode=OneWay}"/>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource CardCellStyle}"
+                                                Visibility="{Binding ShowTargetPressure, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                   Text="{Binding [SP_Col_TargetPressure], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TargetPressureText, Mode=OneWay}"/>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource CardCellStyle}"
+                                                Visibility="{Binding ShowTime, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                   Text="{Binding [SP_Col_Time], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TimeText, Mode=OneWay}"/>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource CardCellStyle}">
+                                        <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                   Text="{Binding [SP_Card_PosJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding PositionRangeText, Mode=OneWay}"/>
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource CardCellStyle}">
+                                        <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                   Text="{Binding [SP_Card_PressJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding PressureRangeText, Mode=OneWay}"/>
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- 空态：无步序时提示并就地给「新增」入口（新增即打开编辑弹窗） -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Steps.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Style="{StaticResource SettingCardHintStyle}" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="{Binding [SP_Err_NoStep], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0,8,0,0" HorizontalAlignment="Center"
+                        Content="{Binding [SP_Btn_AddStep], Source={x:Static lang:LanguageManager.Instance}}"
+                        Command="{Binding AddStepCommand}"
+                        IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ============ 档案级设置（与选中步无关）：整轮超时 + 条码校验正则（单行并排，卡内高 ~64） ============ -->
+        <Border Grid.Row="3" Style="{StaticResource SettingCardStyle}" Margin="0,4,0,0" Padding="{StaticResource SpCardPaddingCompact}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,0,0,0"
+                           Text="{Binding [SP_Group_Profile], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <WrapPanel>
+                    <ui:LabeledField Width="260" Margin="0,0,14,0"
+                                     Label="{Binding [SP_Fld_OverallTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Style="{StaticResource ProfileNumberStyle}"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Maximum}"
+                                          DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=DecimalPlaces}"
+                                          Increment="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Increment}"
+                                          Value="{Binding OverallTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
+                    <ui:LabeledField Width="330"
+                                     Label="{Binding [SP_Fld_SerialPattern], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox Style="{StaticResource ProfileTextBoxStyle}"
+                                    Text="{Binding SerialNumberPattern, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                    hc:InfoElement.Placeholder="{Binding [SP_Fld_SerialPatternTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </ui:LabeledField>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 提示：无步序 / 已达 64 步上限（空串即隐藏） -->
+        <TextBlock Grid.Row="4" Margin="0,6,0,0" TextWrapping="Wrap"
+                   Text="{Binding Hint}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Hint}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

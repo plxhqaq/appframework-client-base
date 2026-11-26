@@ -1,0 +1,45 @@
+<UserControl x:Class="AppFramework.UI.Controls.LoggedAvatarControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:hc="clr-namespace:HandyControl.Controls;assembly=HandyControl"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d" 
+             d:DesignHeight="80" d:DesignWidth="200">
+    <UserControl.Resources>
+        <!-- 注册字体资源 -->
+        <FontFamily x:Key="CustomIconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <!-- 提取后的可复用头像控件 -->
+        <local:AvatarControl Grid.Column="0" Margin="10 9 6 10" HorizontalAlignment="Left" VerticalAlignment="Center"
+                             Width="60" Height="60"
+                             Command="{Binding Command, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"
+                             CommandParameter="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"
+                             IsAllowClick="{Binding IsAllowClick, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"
+                             IsLoggedIn="{Binding IsLoggedIn, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"
+                             Avatar="{Binding Avatar, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"/>
+
+        <!-- 已登录状态下显示用户名和角色 -->
+        <Grid x:Name="LoggedInInfoPanel" Grid.Column="1" Margin="0 10 0 10" VerticalAlignment="Center">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="UserNameTextBlock" Grid.Row="0" Margin="5 0 5 2.5" Text="{Binding CurrentUserName, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}" Style="{StaticResource AntTextBlockBaseStyle}"
+                       TextTrimming="CharacterEllipsis" FontWeight="Bold" FontSize="15" Width="65" HorizontalAlignment="Center" VerticalAlignment="Top" TextAlignment="Center"
+                       ToolTip="{Binding CurrentUserName, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"/>
+            <Border Grid.Row="1" x:Name="UserRoleBorder" Margin="5 2.5 5 0" CornerRadius="10" Background="Transparent" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                <TextBlock Margin="2" x:Name="UserRoleTextBlock" Text="{Binding CurrentUserRole, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}" TextAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"
+                           TextTrimming="CharacterEllipsis" Padding="8 0" MaxWidth="{Binding ActualWidth, ElementName=UserRoleBorder}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"
+                           ToolTip="{Binding CurrentUserRole, RelativeSource={RelativeSource AncestorType={x:Type local:LoggedAvatarControl}}}"/>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

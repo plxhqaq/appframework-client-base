@@ -1,0 +1,121 @@
+<controls:AntWindow x:Class="AppFramework.View.Setting.DocumentReaderWindow"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+               xmlns:hc="https://handyorg.github.io/handycontrol"
+               xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+               xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+               xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+               xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Setting"
+               xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+               mc:Ignorable="d"
+               d:DesignHeight="760" d:DesignWidth="1000"
+               d:DataContext="{d:DesignInstance viewmodels:DocumentReaderViewModel}"
+               Height="760" Width="1000" MinHeight="420" MinWidth="560"
+               WindowStartupLocation="CenterScreen"
+               ShowTitle="False"
+               ResizeMode="CanResize"
+               Title="{Binding [MW_Documents], Source={x:Static lang:LanguageManager.Instance}}">
+    <!-- ===== ST-14 文档阅读窗（从文档页右侧内嵌阅读区独立出来） =====
+         文档页改成单列卡片流后不再有两栏空间，阅读区独立成非模态窗：一窗读一篇，
+         由 DocumentReaderLauncher 打开并单实例复用（已开则激活置前，再点别的文档只换内容）。
+         绑定一律走代码侧（同 HistoryLogWindow / RangeEditorWindow 范式）：本文件的普通 {Binding}
+         只出现在 x:Static 本地化资源与全局字体/置顶口径上，视图根节点不依赖 DataContext，
+         便于静态检查（check-xaml-bindings）；正文/标题/遮罩的可见性都由 code-behind OneWayBind。
+         置顶策略（同 HistoryLogWindow）：独立顶层窗口、调用方不设 Owner，默认不置顶，主窗可正常盖住它；
+         只在 AntWindow 标题栏的置顶按钮勾选后总在最前。 -->
+    <controls:AntWindow.Resources>
+        <!-- 阅读窗外框：窗口底色已是卡片底（RegionBrush），这里用“只描边不着色”的二级分区口径
+             （同 App.xaml 的 SettingCardInnerStyle：CornerRadius 6 / BorderBrush 1px），
+             与设置页卡内分区一致，不引入新色板键 -->
+        <Style x:Key="ReaderBorderStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+    </controls:AntWindow.Resources>
+
+    <Grid Margin="20,16,20,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 卡头（一张独立的描边卡，与阅读主体同一分区口径）：标题 + 元信息副提示（左），
+             用系统程序打开（右）；即设置页“标题左 + 动作右”的同一读法 -->
+        <Border Grid.Row="0" Style="{StaticResource ReaderBorderStyle}" Padding="14,10" Margin="0,0,0,10">
+            <DockPanel>
+                <customControls:IconButtonControl x:Name="OpenWithSystemButton" DockPanel.Dock="Right"
+                                                  IconGlyph="&#xeb91;"
+                                                  Content="{Binding [DO_OpenWithSystem], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  MinWidth="120" VerticalAlignment="Center"
+                                                  Style="{StaticResource SettingButtonStyle}"/>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock x:Name="CurrentTitleTextBlock" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               FontSize="{Binding TitleFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock x:Name="CurrentHintTextBlock" Margin="0,4,0,0" TextWrapping="Wrap"
+                               FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 阅读主体：FlowDocumentScrollViewer 没有 FlowDocumentReader 的 ZoomMode，PageWidth 保持默认 NaN
+             即随视口宽度自适应（效果等同“按宽度缩放”）；IsToolBarVisible 提供 50%–100% 手动缩放与查找栏 -->
+        <Border Grid.Row="1" Style="{StaticResource ReaderBorderStyle}">
+            <Grid>
+                <FlowDocumentScrollViewer x:Name="Reader" Background="Transparent" BorderThickness="0"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          IsToolBarVisible="True"
+                                          PreviewKeyDown="Reader_PreviewKeyDown">
+                    <!-- 屏蔽自带查找：CanExecute=false 使 ApplicationCommands.Find 失效（工具栏查找按钮自动禁用、
+                         Ctrl+F 不再执行）；已有全局搜索，自带搜索框与应用风格不统一 -->
+                    <FlowDocumentScrollViewer.CommandBindings>
+                        <CommandBinding Command="ApplicationCommands.Find" CanExecute="Find_CanExecute"/>
+                    </FlowDocumentScrollViewer.CommandBindings>
+                    <!-- 右键菜单：WPF 内置菜单文字按系统 UI 语言、不随应用 LanguageManager 切换，故用本地化菜单覆盖之
+                         （已不含“查找”项——自带查找已屏蔽）。命令仍交回宿主 viewer，故用 CommandTarget 指向 PlacementTarget -->
+                    <FlowDocumentScrollViewer.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Command="ApplicationCommands.Copy"
+                                      CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"
+                                      Header="{Binding [DO_MenuCopy], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <MenuItem Command="ApplicationCommands.SelectAll"
+                                      CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"
+                                      Header="{Binding [DO_MenuSelectAll], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <!-- WPF 会给菜单内的 Separator 套自带样式（左侧缩进到文字列），必须显式挂 Ant 分区线样式才能左右贯通 -->
+                            <Separator Style="{StaticResource AntMenuSeparatorStyle}"/>
+                            <MenuItem Command="ApplicationCommands.Print"
+                                      CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"
+                                      Header="{Binding [DO_MenuPrint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </ContextMenu>
+                    </FlowDocumentScrollViewer.ContextMenu>
+                </FlowDocumentScrollViewer>
+
+                <!-- 空态/富格式说明：没有可渲染的 FlowDocument 时占位（PDF/HTML 交系统程序打开，
+                     具体理由由卡头副提示承担，这里只给一句“请选择文档”的兜底文案） -->
+                <TextBlock x:Name="ReaderPlaceholderTextBlock" Margin="20"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                           TextAlignment="Center" Visibility="Collapsed"
+                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Text="{Binding [DO_ReaderEmpty], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                <!-- 忙碌遮罩：取文档（下载/读盘/渲染）期间盖住主体，只留转圈与文案 -->
+                <Border x:Name="BusyOverlay" Background="{DynamicResource RegionBrush}" Opacity="0.85"
+                        Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <hc:LoadingCircle Width="28" Height="28" Margin="0,0,10,0"
+                                          Background="Transparent" Foreground="{DynamicResource PrimaryBrush}"/>
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                   Text="{Binding [DO_Busy], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</controls:AntWindow>

@@ -1,0 +1,108 @@
+<UserControl x:Class="AppFramework.UI.Controls.DataTimePicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="800"
+             UseLayoutRounding="True"
+             >
+    <UserControl.Resources>
+        <!-- 注册字体资源 -->
+        <FontFamily x:Key="CustomIconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
+    </UserControl.Resources>
+    <Grid>
+        <!-- 主输入区域 -->
+        <!-- 外框与内容同级：描边不再包住内容。旧写法 Border 包 TextBox，本控件固有高度会比其余 Ant 输入框多出
+             上下各 1px（32 → 32.7），并且要靠内部 TextBox 的 Margin=-1 抵消描边才能对齐光标；
+             现在描边走在 32 之内，高度与光标起点天然与其它输入框一致（9 的口径见 AntInput.xaml 文件头）。
+             鼠标/焦点事件由 MainBorder 移到外壳 MainArea：GotFocus 会冒泡到外壳，MouseEnter 对祖先链同样生效 -->
+        <Grid x:Name="MainArea"
+              MouseEnter="MainBorder_MouseEnter" MouseLeave="MainBorder_MouseLeave"
+              GotFocus="MainBorder_GotFocus" LostFocus="MainBorder_LostFocus">
+            <!-- 圆角 6 / 底色由外框统一持有（旧写法无 Background + 右侧子区各自铺 RegionBrush，暗色下与输入区底色不一致；
+                 右侧遮罩 Border 的独立 CornerRadius 与外框不同 → 右端出现缺口） -->
+            <Border x:Name="MainBorder" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                    Background="{DynamicResource RegionBrush}"
+                    SnapsToDevicePixels="True"
+                    RenderOptions.BitmapScalingMode="HighQuality" />
+            <Grid>
+                <!-- 输入框与右侧按钮条分两列（旧写法把按钮条直接叠在输入框上，注释写着“右侧留出空间给下拉按钮”其实没留）：
+                     字号一大、文本宽度超过输入框时，文字会画到按钮底下，看起来就是“右侧按钮被文字遮挡”。
+                     右列固定 48（清除 24 + 下拉 24）常驻占位：文本止于按钮左侧，且列宽不随清除按钮悬停显隐变化，
+                     hover 时不会出现文字左右跳动。宽度不够时文本在输入区内部截断/横向滚动，不再侵入按钮区。 -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="48"/>
+                </Grid.ColumnDefinitions>
+                <!-- 输入框 - 右列已为按钮常驻 48px，文字区不再与按钮重叠 -->
+                <TextBox x:Name="InputTextBox" Grid.Column="0"
+                         Text="{Binding Path=SelectedDateTime, RelativeSource={RelativeSource AncestorType=local:DataTimePicker}, Mode=OneWay}"
+                         LostFocus="InputTextBox_LostFocus"
+                         VerticalContentAlignment="Center"
+                         Style="{StaticResource TextBoxBaseStyle}"
+                         BorderThickness="0" Background="Transparent"/>
+                <Grid Grid.Column="1" VerticalAlignment="Stretch" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition Width="24"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" BorderThickness="0"
+                            Background="Transparent"
+                            Visibility="{Binding IsClearButtonVisible, RelativeSource={RelativeSource AncestorType=local:DataTimePicker}, Converter={StaticResource Boolean2VisibilityConverter}}">
+                        <!-- Focusable=False（与 SearchBoxControl 的清空叉同口径）：点叉不得把键盘焦点从原处带走，
+                             否则 MainArea 会因此走一遍 GotFocus/LostFocus，且旧代码还补了一句 MoveFocus 把焦点推给上一个 TabStop -->
+                        <Button VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                                Style="{StaticResource AntGhostIconButtonStyle}" Background="Transparent"
+                                Focusable="False" IsTabStop="False"
+                                Click="ClearButton_Click"
+                                VerticalContentAlignment="Center"
+                                HorizontalContentAlignment="Right">
+                            <!-- 继承按钮前景色：AntGhostIconButtonStyle 常态中性灰 TextTertiaryBrush、按下转更淡的 TextQuaternaryBrush（与输入框内置清除按钮同观感，不跳主题色） -->
+                            <TextBlock FontFamily="{StaticResource CustomIconFont}" Text="&#xe6af;" 
+                                       VerticalAlignment="Stretch" HorizontalAlignment="Stretch" FontSize="14"/>
+                        </Button>
+                    </Border>
+
+                    <!-- 下拉按钮：底色/圆角均交给 MainBorder 统一，不再做遮罩 -->
+                    <Border Grid.Column="1" BorderThickness="0" BorderBrush="Transparent">
+                        <!-- Padding=0：本按钮落在固定 24 宽的列里（再减 6 右外边距），默认 ghost 内距会把 14 号加粗下拉箭头挤裁左右两侧，旧 hc ToggleButtonCustom 近乎零内距故不受影响 -->
+                        <ToggleButton Margin="0,0,6,0" Padding="0" x:Name="DropDownButton"
+                                      IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource AncestorType=local:DataTimePicker}}"
+                                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                      VerticalContentAlignment="Center"
+                                      HorizontalContentAlignment="Right"
+                                      Style="{StaticResource AntGhostIconToggleButtonStyle}"
+                                      Click="DropDownButton_Click">
+                            <!-- 继承按钮前景色：AntGhostIconToggleButtonStyle 常态中性灰、按下转更淡的 quaternary（与清除按钮同观感，不跳主题色） -->
+                            <TextBlock FontFamily="{StaticResource CustomIconFont}" Text="&#xe631;" FontWeight="Bold" 
+                                       VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14"></TextBlock>
+                        </ToggleButton>
+                    </Border>
+
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- 下拉控件 -->
+        <Popup x:Name="DropDownPopup"
+                Placement="Bottom"
+                PlacementTarget="{Binding ElementName=MainBorder}"
+                IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource AncestorType=local:DataTimePicker}}"
+                AllowsTransparency="True"
+                StaysOpen="False">
+
+            <hc:TransitioningContentControl TransitionMode="Top2Bottom">
+                <local:CalendarWithClock x:Name="CalendarWithClockControl"
+                                         SelectedDateTime="{Binding TempSelectedDateTime, RelativeSource={RelativeSource AncestorType=local:DataTimePicker}, Mode=TwoWay}"
+                                         IsShowTodayButton="{Binding IsShowTodayButton, RelativeSource={RelativeSource AncestorType=local:DataTimePicker}}"
+                                         SelectedDateTimeChanged="CalendarWithClock_SelectedDateTimeChanged"
+                                         ConfirmButtonClick="CalendarWithClock_ConfirmButtonClick"
+                                         FontSize="15"/>
+            </hc:TransitioningContentControl>
+        </Popup>
+
+    </Grid>
+</UserControl>

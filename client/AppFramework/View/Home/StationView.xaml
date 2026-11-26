@@ -1,0 +1,368 @@
+<UserControl x:Class="AppFramework.View.Home.StationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.ViewModels.Home"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             d:DesignHeight="620" d:DesignWidth="640"
+             d:DataContext="{d:DesignInstance Type=vm:StationViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        <!-- 信息卡片：字段标签（显式挂主题色，不依赖继承） -->
+        <Style x:Key="InfoFieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <!-- 信息卡片：字段值（显式挂主题色，窄卡片裁剪并 ToolTip 展示全文） -->
+        <Style x:Key="InfoFieldValueStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+    </UserControl.Resources>
+    <!-- 卡片背景 RegionBrush 随明暗主题切换；工位面板截图按本 Border 渲染，保证截图含主题背景；
+         Margin 减小以收窄工位间隙显示更多内容（到左侧菜单栏的间隙由 HomeView 外边距控制，不受影响） -->
+    <Border x:Name="RootBorder" BorderThickness="1" CornerRadius="8" Padding="10" Margin="2"
+            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+        <Grid x:Name="RootGrid">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <!-- 中部：信息卡片 + 实时读数条 + 图表；图表吃剩余高度，测试项多时允许被压缩（保留下限见 Chart.MinHeight） -->
+                <RowDefinition Height="*"/>
+                <!-- 底部测试项：按内容自适应（放得下就整段显示、不留空白），
+                     上下限由 ScrollViewer 的 MinHeight/MaxHeight 兜住，上限在代码里按卡片高度收口 -->
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 顶栏：两列两行网格。行1（工位名 ↔ 档案选择）、行2（状态徽标 ↔ 条码输入）用同一网格行对齐；
+                 右侧识别码跨两行垂直居中（总等级色块已移到中部信息卡片、总结果左侧） -->
+            <Grid Grid.Row="0" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="90"/>
+                    <ColumnDefinition Width="*" MinWidth="90"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 工位名（行1，与档案选择对齐） -->
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding StationName}" FontWeight="Bold"
+                           VerticalAlignment="Center" Margin="0,0,12,4" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <!-- 状态徽标（行2，与条码输入对齐）：中性描边胶囊（StateBadgeStyle），只用中性描边+次级文字色，
+                     不填彩色——状态文字本身即内容，不靠固定色块表达（原 InfoBrush 填充在 24 套色板里恒为蓝，不随主题变） -->
+                <ContentControl Grid.Row="1" Grid.Column="0" Margin="0,0,12,0"
+                        Content="{Binding StateText}" Style="{StaticResource StateBadgeStyle}"/>
+
+                <!-- 档案选择（行1）：与工位名同行；ToolTip 用纯字符串（继承深色 tooltip 前景，避免 TextBlockBaseStyle 深色文字压暗不可见） -->
+                <hc:ComboBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4" VerticalAlignment="Center"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                             IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
+                             ToolTip="{Binding [STV_Profile], Source={x:Static lang:LanguageManager.Instance}}">
+                    <hc:ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <!-- 空项显示为"无档案"（无默认档案概念，未选择即无档案） -->
+                            <TextBlock VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
+                                        <Setter Property="Text" Value="{Binding}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding}" Value="">
+                                                <Setter Property="Text" Value="{Binding [STV_NoProfile], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DataTemplate>
+                    </hc:ComboBox.ItemTemplate>
+                </hc:ComboBox>
+
+                <!-- 条码输入行（行2）：与状态徽标同行；清空按钮位于最右，与档案下拉右边缘对齐（同行列右边界一致） -->
+                <DockPanel Grid.Row="1" Grid.Column="1" LastChildFill="True" VerticalAlignment="Center">
+                    <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="60" VerticalAlignment="Stretch"
+                            Content="{Binding [STV_ClearBarcode], Source={x:Static lang:LanguageManager.Instance}}"
+                            Command="{Binding ClearBarcodeCommand}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                    <!-- 确认类按钮统一带 e689（全程序确认/确定同一图标） -->
+                    <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;"
+                            MinWidth="70" Margin="6,0" VerticalAlignment="Stretch"
+                            Content="{Binding [STV_Confirm], Source={x:Static lang:LanguageManager.Instance}}"
+                            Command="{Binding ConfirmBarcodeCommand}"
+                            Style="{StaticResource ButtonPrimary}"/>
+                    <hc:TextBox VerticalAlignment="Stretch"
+                                Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                hc:InfoElement.Placeholder="{Binding [STV_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </DockPanel>
+
+                <!-- 工位识别码（外高 64+2*2+1*2=70；同一扫码枪被多工位共用且为识别码方式时展示：
+                     点击二维码等同扫工位码选择本工位；已选中时图案替代二维码，防重复扫描并标示选中工位） -->
+                <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" Margin="8,0,0,0" Padding="2" CornerRadius="4"
+                        VerticalAlignment="Center"
+                        Visibility="{Binding IsIdentifyCodeAreaVisible, Converter={StaticResource Boolean2VisibilityConverter}}"
+                        Background="{DynamicResource RegionBrush}" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                        Cursor="Hand">
+                    <Border.InputBindings>
+                        <MouseBinding MouseAction="LeftClick" Command="{Binding SelectStationCommand}"/>
+                    </Border.InputBindings>
+                    <Border.ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                            <MenuItem Header="{Binding [STV_QRCodeRefresh], Source={x:Static lang:LanguageManager.Instance}}"
+                                      Command="{Binding RefreshIdentifyCodeCommand}"/>
+                            <MenuItem Header="{Binding [STV_QRCodeExport], Source={x:Static lang:LanguageManager.Instance}}"
+                                      Command="{Binding ExportIdentifyCodeImageCommand}"/>
+                        </ContextMenu>
+                    </Border.ContextMenu>
+                    <Grid>
+                        <!-- 二维码（未选中时展示，点击等同扫工位码） -->
+                        <Image Width="64" Height="64" Source="{Binding QRCodeImage}" Stretch="Uniform"
+                               Visibility="{Binding ShowIdentifyCode, Converter={StaticResource Boolean2VisibilityConverter}}"
+                               RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        <!-- 选中图案（绿色对勾：替代二维码，防止再次被扫同时标示被选中工位） -->
+                        <Grid Width="64" Height="64"
+                              Visibility="{Binding IsStationSelected, Converter={StaticResource Boolean2VisibilityConverter}}">
+                            <Path Data="M 14,36 L 27,49 L 51,15" Stroke="{DynamicResource SuccessBrush}"
+                                  StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+            </Grid>
+
+            <!-- 中部：测试信息卡片（上）+ 实时通道读数条 + 图表（下） -->
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <!-- 实时通道读数：整行铺满、固定 30 高；不参与顶栏排版，读数刷新不会挤动工位码与档案选择 -->
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- 测试信息卡片：左=序列号(2/3)+序号(1/3)，右=总等级色块 + 总结果色块；
+                     整卡高 70 与工位码外高一致、同贴内容区右边界故与工位码右缘对齐；
+                     序号即本轮实际分配的落盘目录序号（与目录后缀一致，不再另加重号文字提示）；
+                     总等级色块置于总结果左侧（未设置总等级时按 HasOverallLevel 隐藏，不占位） -->
+                <StackPanel Grid.Row="0" Margin="0,0,0,6">
+                    <Grid Height="70">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 信息文本区 -->
+                        <Border Grid.Column="0" Margin="0,0,8,0" Padding="10,0" CornerRadius="6"
+                                Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="6*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Style="{StaticResource InfoFieldLabelStyle}"/>
+                                    <TextBlock Text="{Binding CurrentSerialText}" Style="{StaticResource InfoFieldValueStyle}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding [STV_InfoSequence], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Style="{StaticResource InfoFieldLabelStyle}"/>
+                                    <TextBlock Text="{Binding InfoSequenceText}" Style="{StaticResource InfoFieldValueStyle}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- 总等级色块（卡片内、总结果左侧：140×70 与总结果同尺寸；背景=等级背景色、文字=等级颜色；
+                             档案等级排序全为 0 = 不设置总等级，整块隐藏；预留时未测试显示灰字 "-"） -->
+                        <Border Grid.Column="1" Width="140" Height="70" Margin="0,0,8,0"
+                                VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
+                                CornerRadius="6"
+                                Background="{Binding OverallLevelBackgroundBrush}"
+                                Visibility="{Binding HasOverallLevel, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                ToolTip="{Binding [STV_TotalLevel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBlock Text="{Binding OverallLevelDisplayText}" FontSize="20" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <!-- 等级文字色必须放在 Style 内（本地值会压住触发器）：未测试/未命中等级走灰字保证可读 -->
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{Binding OverallLevelTextBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OverallLevel}" Value="{x:Null}">
+                                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding OverallLevel}" Value="">
+                                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+
+                        <!-- 总结果色块（卡片最右：70×70 与工位码外框同尺寸正方形；OK 绿底/NG 红底反色字；未测试透明底灰字 "-"） -->
+                        <Border Grid.Column="2" Width="140" CornerRadius="6"
+                                BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
+                                Background="{Binding OverallResultBackgroundBrush}"
+                                ToolTip="{Binding [STV_TotalResult], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBlock Text="{Binding OverallResultText}" FontSize="20" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OverallIsOk}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource ReverseTextBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding OverallIsOk}" Value="False">
+                                                <Setter Property="Foreground" Value="{DynamicResource ReverseTextBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+
+                <!-- 实时通道读数条（扭力/虚位模块贡献，与设备调试页同源）：图表正上方整行铺满、高度低；
+                     通道左右并排（每通道通道名靠左、读数靠右），UniformGrid 等分列宽，
+                     读数文本变化不改布局尺寸，卡片出现/消失只影响本行高度 -->
+                <Border Grid.Row="1" Height="30" Margin="0,0,0,6" Padding="12,0" CornerRadius="6"
+                        Visibility="{Binding IsChannelReadoutVisible, Converter={StaticResource Boolean2VisibilityConverter}}"
+                        Background="{DynamicResource RegionBrush}" BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
+                        ToolTip="{Binding [DD_RealtimeDataTitle], Source={x:Static lang:LanguageManager.Instance}}">
+                    <ItemsControl ItemsSource="{Binding ChannelReadings}" AlternationCount="2">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- 除首项外左侧一条竖分隔线；通道名限宽避免长名挤压读数（超出裁剪并 ToolTip 展示全文） -->
+                                <Border>
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SplitBrush}"/>
+                                            <Setter Property="BorderThickness" Value="1,0,0,0"/>
+                                            <Setter Property="Padding" Value="12,0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Value="0"
+                                                             Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}">
+                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                    <Setter Property="Padding" Value="0,0,12,0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <DockPanel VerticalAlignment="Center">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" FontSize="12" MaxWidth="120"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Label}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <TextBlock Text="{Binding ValueText}" FontSize="13" FontWeight="Bold" Margin="12,0,0,0"
+                                                   VerticalAlignment="Center" TextAlignment="Right" ToolTip="{Binding ValueText}"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <!-- 图表区：测试项多时让出高度，140 为可读下限（低于此值坐标轴/图例挤在一起没有意义） -->
+                <controls:ScottPlotChartControl x:Name="Chart" Grid.Row="2" MinHeight="140"
+                                                EnableContextMenu="True" EnableCrosshair="True" RenderIntervalMs="33"
+                                                AutoFollowZoom="True"
+                                                ChartTitle="{Binding ChartTitle}"
+                                                XAxisTitle="{Binding ChartXAxisTitle}"
+                                                YAxisTitle="{Binding ChartYAxisTitle}"
+                                                DefaultXMin="{Binding DefaultXMin}"
+                                                DefaultXMax="{Binding DefaultXMax}"
+                                                DefaultYMin="{Binding DefaultYMin}"
+                                                DefaultYMax="{Binding DefaultYMax}"
+                                                ChartFontSize="{Binding ChartFontSize}"/>
+            </Grid>
+
+            <!-- 测试项结果列表（高度随内容自适应，行多时滚动）：卡片容器与上方信息卡片风格对齐 -->
+            <Border Grid.Row="2" Margin="0,8,0,0" Padding="10,8" CornerRadius="8"
+                    Background="{DynamicResource SecondaryRegionBrush}"
+                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                <Grid Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <!-- 表头：列宽与数据行共用 SharedSizeGroup（保证同列宽度对齐 -->
+                    <Grid Grid.Row="0" Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="TestItemValue"/>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="TestItemResult"/>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="TestItemLevel"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{Binding [STV_TestItems], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="Bold" Margin="0,0,16,0" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="Bold" Margin="0,0,16,0" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding [STV_Result], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="Bold" Margin="0,0,16,0" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        <TextBlock Grid.Column="3" Text="{Binding [STV_Level], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="Bold" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    </Grid>
+                    <!-- 数据行（每行细分隔线；结果/等级纯文字+前景色，列间 Margin 16px 提升视觉分离）；
+                         MinHeight 取改造前的固定高度 200（测试项少时不会比原来矮），
+                         MaxHeight 仅是初值，运行时按卡片高度收口（见代码），测试项多时最多约 12 行再多就滚动；
+                         x:Name 供面板截图临时放开高度用：截图要把滚动条之外的测试项一并渲染进图片 -->
+                    <ScrollViewer x:Name="TestItemsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  MinHeight="200" MaxHeight="340">
+                        <ItemsControl ItemsSource="{Binding TestItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SplitBrush}">
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="TestItemValue"/>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="TestItemResult"/>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="TestItemLevel"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding StepName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       Margin="0,0,16,0" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                            <!-- 数值列：点输出按输出轴自适应 X/Y 行（带命名前缀），值输出单行 -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock Text="{Binding XText}" Style="{StaticResource AntTextBlockBaseStyle}"
+                                                           Visibility="{Binding ShowXRow, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                <TextBlock Text="{Binding YText}" Style="{StaticResource AntTextBlockBaseStyle}"
+                                                           Visibility="{Binding ShowYRow, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                <TextBlock Text="{Binding ValueText}" Style="{StaticResource AntTextBlockBaseStyle}"
+                                                           Visibility="{Binding IsValueOutput, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                            </StackPanel>
+                                            <!-- 结果列：纯文字+前景色（OK绿/NG红/N-A灰） -->
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,16,0"
+                                                       Text="{Binding ResultText}" FontWeight="Bold"
+                                                       Foreground="{Binding ResultForegroundBrush}"/>
+                                            <!-- 等级列：纯文字+前景色 -->
+                                            <TextBlock Grid.Column="3" VerticalAlignment="Center"
+                                                       Text="{Binding LevelDisplayText}"
+                                                       Foreground="{Binding LevelTextBrush}" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Module</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Service\AppFramework.Service.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition\AppFramework.Hardware.DataAcquisition.csproj" />
+  </ItemGroup>
+
+</Project>

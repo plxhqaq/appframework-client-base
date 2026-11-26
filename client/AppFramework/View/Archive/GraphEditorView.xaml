@@ -1,0 +1,1051 @@
+<UserControl x:Class="AppFramework.View.Archive.GraphEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:local="clr-namespace:AppFramework.View.Archive"
+             xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive"
+             xmlns:models="clr-namespace:AppFramework.Data.Processing.Models;assembly=AppFramework.Data.Processing"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:canvas="clr-namespace:AppFramework.View.Archive.Controls"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d"
+             FontSize="20"
+             PreviewKeyDown="OnViewPreviewKeyDown"
+             d:DesignHeight="900" d:DesignWidth="1400">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="StepParameterTemplates.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+            <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+            <!-- 输出管理列表项容器：只放内容，不自绘 hover / 选中底，且去掉样式库的 10px 内边距与 32px 最小高，
+                 让卡片满宽贴齐（行内留白由卡片 Margin 统一给）。
+                 基样式的 HoverLayer / SelectedLayer 是铺满整行的圆角底色，而卡片本身是实色且四周带外边距，
+                 容器再刷一层就会在卡片外露出一圈异色、拖动时还要多绘两层渐变动画 —— 选中反馈统一交给卡片。
+                 BasedOn 必须保留：基样式承载字体与默认前景，去掉后行内文字色会退回系统默认。 -->
+            <Style x:Key="OutputManageListItemContainerStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="MinHeight" Value="0"/>
+                <Setter Property="Margin" Value="0"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <!-- 不抢焦点：行内已有单选/勾选/开关，容器再吃焦点会让点击反馈多一层焦点框 -->
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <ContentPresenter
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- 输出管理列表项卡片：无描边、无阴影，靠底色一档差分界。
+                 为什么不用 EffectShadowSoft：拖动排序每跨过一行都要重建行容器，带 Effect 的项每帧都要进一次
+                 中间纹理（RenderTargetBitmap 抓快照也可能取到空图），是拖动发卡的主要来源；外面已经是
+                 SettingCardInnerStyle 的描边卡，项内再叠阴影只是视觉噪音。
+                 为什么底色用 DarkDefaultBrush：亮色下 #F5F5F5 对面板 #FFF、暗色 #2A2A2A 对 #1F1F1F、
+                 深暗 #1F1F1F 对 #141414，三种模式都实打实差一档；而 ElevatedBrush 在亮色等于 #FFF（与面板同色）。
+                 行高按「拖动落位手感」定：卡片上下各 11px 内边距 + 上下各 4px 外边距，整行约 56px，
+                 相邻卡片之间留 8px 空隙，指针落在两行之间时才有足够可分辨的区间。
+                 未新增 Color 键，24 套主题自动生效。 -->
+            <Style x:Key="OutputManageItemCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource DarkDefaultBrush}"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Padding" Value="10,11"/>
+                <Setter Property="Margin" Value="2,4,2,4"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource PrimaryBgBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <!-- 节点状态灯（卡片标题条与悬浮卡共用同一份，避免两处判定口径各自漂移）：
+                 四态唯一来源 GraphNodeViewModel.Status，优先级 已禁用(灰) > 有异常(红) > 已隐藏(黄) > 正常(绿)。
+                 不加描边：描边会在灯与标题条之间留出一圈间隙，观感差。
+                 分区标题条色相已重设为 蓝/靓蓝/紫/棕/洋红/青，全部避开灯的 绿/灰/红/黄，
+                 靠色相即可分辨，不需要再用描边制造分离。 -->
+            <Style x:Key="GraphNodeStatusLightStyle" TargetType="Ellipse">
+                <Setter Property="Width" Value="10"/>
+                <Setter Property="Height" Value="10"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <!-- 灯不参与命中测试：标题条整块是拖动 Thumb，灯抢命中会让“按在灯上拖不动节点” -->
+                <Setter Property="IsHitTestVisible" Value="False"/>
+                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Status}" Value="{x:Static viewmodels:GraphNodeStatus.Disabled}">
+                        <Setter Property="Fill" Value="{DynamicResource TextTertiaryBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Status}" Value="{x:Static viewmodels:GraphNodeStatus.Invalid}">
+                        <Setter Property="Fill" Value="{DynamicResource DangerBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Status}" Value="{x:Static viewmodels:GraphNodeStatus.Hidden}">
+                        <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <!-- 数据链向导悬浮按钮：无边框正方形小按钮，浮在画布左下角。
+                 分界靠两层而不是描边：
+                 ① 底色取 DarkDefaultBrush（亮色 #F5F5F5 / 暗色 #2A2A2A），两套主题都比画布底 RegionBrush 实打实差一档；
+                    旧版用 SecondaryRegionBrush，暗色下画布 #1F1F1F 与按钮 #262626 只差 7/255，几乎同色。
+                 ② 阴影改引用主题资源 EffectShadow：它的 Color 走 ShadowColor，暗色/深暗主题反转为白色发光，
+                    旧版硬编码 Color=Black 在深色画布上完全不可见，正是「暗色下没有分界」的直接原因。
+                 阴影单独挂在一个空的下层 Border 上，避免按钮字形被先光栅化再绘制而发虚（与 ShellContentShadowStyle 同口径）。
+                 前景取 PrimaryTextBrush（亮暗两套均为高对比正文色）。 -->
+            <Style x:Key="GraphWizardFloatButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="40"/>
+                <Setter Property="Height" Value="40"/>
+                <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+                <Setter Property="FontSize" Value="18"/>
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="SnapsToDevicePixels" Value="True"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid>
+                                <Border CornerRadius="8" Background="{DynamicResource DarkDefaultBrush}"
+                                        Effect="{DynamicResource EffectShadow}"/>
+                                <Border x:Name="Bd" CornerRadius="8" Background="{DynamicResource DarkDefaultBrush}">
+                                    <Grid>
+                                        <!-- 状态层用半透明叠加，悬停/按下在亮暗主题下都是同方向的轻微变化 -->
+                                        <Border x:Name="StateLayer" CornerRadius="8" Background="Transparent"/>
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="StateLayer" Property="Background" Value="{DynamicResource FillSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="StateLayer" Property="Background" Value="{DynamicResource FillTertiaryBrush}"/>
+                                    <Setter Property="Opacity" Value="0.9"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.4"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- ParameterTemplateSelector 已下沉到 StepParameterTemplates.xaml（合并即自带） -->
+            <!-- 工具箱面板标题（整体标题，比分区标题重一档：主文本色 + 正文字号） -->
+            <Style x:Key="ToolboxTitleStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Margin" Value="8,2,8,2"/>
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            </Style>
+            <!-- 工具箱分区标题：不用分隔线，只给一个次要色小标题 + 上间距，把各分区拆开。
+                 10px 上间距靠左右 8px 内缩与条目行错开，标题紧贴自己的条目列表，视线自然成组；
+                 字号取 CommentFontSize（与设置卡片提示同一档），比正文小一档但不抢条目文字。 -->
+            <Style x:Key="ToolboxGroupTitleStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                <Setter Property="FontSize" Value="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Margin" Value="8,10,8,4"/>
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            </Style>
+            <!-- 工具箱条目容器：只放内容，不自绘 hover / 选中底。基样式的 HoverLayer / SelectedLayer 是铺满整行的圆角底色，
+                 而卡片本身是实色且四周带外边距，容器再刷一层就会在卡片外露出一圈异色 —— 悬停反馈统一交给卡片自己。
+                 BasedOn 必须保留：基样式承载字体与默认前景，去掉后行内文字色会退回系统默认。 -->
+            <Style x:Key="ToolboxItemContainerStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="MinHeight" Value="0"/>
+                <Setter Property="Margin" Value="0"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <!-- 不抢焦点：条目点击即添加/拖拽，不需要残留一个焦点框 -->
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <ContentPresenter
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- 工具箱条目卡片：靠底色一档差 + 轻阴影双重分界（与输出管理卡片同一口径：DarkDefault
+                 在亮色 #F5F5F5 / 暗色 #2A2A2A / 深暗 #1F1F1F 下都比面板底色实打实差一档）。
+                 阴影取 EffectShadowSoft（面内轻阴影，暗色下是白色柔和发光，不会形成黑边）；
+                 工具箱列表不做拖拽重排，带 Effect 不影响交互性能。
+                 外边距给阴影留出脚下空间（左右 3 / 下 8）：列表内层 ScrollViewer 会裁剪视口外的绘制，
+                 卡片贴边时阴影只剩一半，靠这点内缩让阴影完整露出（左右内缩保持最小，不让卡片文字比分区标题错位过多）。 -->
+            <Style x:Key="ToolboxItemCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource DarkDefaultBrush}"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Margin" Value="3,2,3,8"/>
+                <Setter Property="Effect" Value="{DynamicResource EffectShadowSoft}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+            </Style>
+            <!-- 工具箱工具条目（输入适配器/算法/数据校正/后处理输出/持久化五段共用一份）：
+                 名称沿用行内正文档（不加 FontSize），描述固定小一档 FontSize60（默认 12px），保证「描述比名称小」。
+                 悬停层压在卡片上：FillSecondary 是半透明叠加色，在任意主题底色上都是提亮一档；
+                 触发条件取行（ListBoxItem）的 IsMouseOver，指针落在行内任何位置（含文字与留白）都有反馈。 -->
+            <DataTemplate x:Key="ToolboxToolItemTemplate" DataType="{x:Type viewmodels:ToolOptionViewModel}">
+                <Border Style="{StaticResource ToolboxItemCardStyle}">
+                    <Grid>
+                        <Border CornerRadius="8" IsHitTestVisible="False">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <StackPanel Margin="10,7">
+                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Description}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                       Margin="0,2,0,0"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+            <!-- 数据源条目（行尾带 + 快速添加按钮，故单独一份模板；卡片外壳与工具条目共用 ToolboxItemCardStyle） -->
+            <DataTemplate x:Key="ToolboxSourceItemTemplate" DataType="{x:Type viewmodels:CurveOptionViewModel}">
+                <Border Style="{StaticResource ToolboxItemCardStyle}">
+                    <Grid>
+                        <Border CornerRadius="8" IsHitTestVisible="False">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource FillSecondaryBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <Grid Margin="10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding Display}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" Cursor="Hand"
+                                       Style="{StaticResource ListItemTextBlockStyle}"/>
+                            <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe65a;" FontSize="13"
+                                    Style="{StaticResource SettingButtonStyle}" Margin="6,0,0,0"
+                                    Command="{Binding DataContext.AddSourceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Value}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+            <!-- 工具箱分隔条样式：与菜单栏同款外观（ShellSplitterBaseStyle，写 TargetElement.Width + 单击开合 + 拖动改宽），
+                 但悬停提示改为工具箱专用文案（菜单栏同款 ShellSplitterStyle 的 ToolTip 走 DataTrigger，本地值会被它盖掉，故必须基于 Base 另建带触发器的样式）。 -->
+            <Style x:Key="ToolboxSplitterStyle" TargetType="controls:SideBarSplitterControl"
+                   BasedOn="{StaticResource ShellSplitterBaseStyle}">
+                <Setter Property="ToolTip" Value="{Binding [ARC_GraphToolboxCollapse], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <Style.Triggers>
+                    <!-- 展开态说“折叠工具箱”，收起态说“展开工具箱” -->
+                    <DataTrigger Binding="{Binding IsCollapsed, RelativeSource={RelativeSource Self}}" Value="True">
+                        <Setter Property="ToolTip" Value="{Binding [ARC_GraphToolboxExpand], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <!-- 工具栏「聚焦链路」按钮：聚焦中改主色文字 + 浅底，与普通动作按钮分层；提示文案随之反转 -->
+            <Style x:Key="GraphFocusButtonStyle" TargetType="controls:IconButtonControl"
+                   BasedOn="{StaticResource SettingButtonStyle}">
+                <Setter Property="ToolTip" Value="{Binding [ARC_GraphFocus], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasFocusNode}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+                        <Setter Property="Background" Value="{DynamicResource PrimaryBgBrush}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                        <Setter Property="ToolTip" Value="{Binding [ARC_GraphFocusExit], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <!-- ==================== 画布菜单（编辑页专属） ====================
+                 菜单实例由页面注入到公共画布控件；DataContext 取 PlacementTarget.DataContext：
+                 画布菜单的 PlacementTarget 是控件内的 ScrollViewer（DataContext = 页面 VM），
+                 节点/连线菜单的 PlacementTarget 是节点卡与连线命中层（DataContext = 节点/连线 VM）。 -->
+            <ContextMenu x:Key="EditorCanvasContextMenu"
+                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <MenuItem Header="{Binding [ARC_GraphAddSource], Source={x:Static lang:LanguageManager.Instance}}"
+                          ItemsSource="{Binding SourceInputKeys}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource MenuItemBaseStyle}">
+                            <Setter Property="Header" Value="{Binding Display}"/>
+                            <Setter Property="Command"
+                                    Value="{Binding DataContext.AddSourceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                            <Setter Property="CommandParameter" Value="{Binding Value}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="{Binding [ARC_GraphAddAdapter], Source={x:Static lang:LanguageManager.Instance}}"
+                          ItemsSource="{Binding InputAdapterTools}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource MenuItemBaseStyle}">
+                            <Setter Property="Header" Value="{Binding DisplayName}"/>
+                            <Setter Property="Command"
+                                    Value="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                            <Setter Property="CommandParameter" Value="{Binding}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="{Binding [ARC_GraphAddAlgorithm], Source={x:Static lang:LanguageManager.Instance}}"
+                          ItemsSource="{Binding AlgorithmTools}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource MenuItemBaseStyle}">
+                            <Setter Property="Header" Value="{Binding DisplayName}"/>
+                            <Setter Property="Command"
+                                    Value="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                            <Setter Property="CommandParameter" Value="{Binding}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="{Binding [ARC_GraphAddCorrection], Source={x:Static lang:LanguageManager.Instance}}"
+                          ItemsSource="{Binding CorrectionTools}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource MenuItemBaseStyle}">
+                            <Setter Property="Header" Value="{Binding DisplayName}"/>
+                            <Setter Property="Command"
+                                    Value="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                            <Setter Property="CommandParameter" Value="{Binding}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="{Binding [ARC_GraphAddPostOutput], Source={x:Static lang:LanguageManager.Instance}}"
+                          ItemsSource="{Binding PostOutputTools}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource MenuItemBaseStyle}">
+                            <Setter Property="Header" Value="{Binding DisplayName}"/>
+                            <Setter Property="Command"
+                                    Value="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                            <Setter Property="CommandParameter" Value="{Binding}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="{Binding [ARC_GraphAddPersistence], Source={x:Static lang:LanguageManager.Instance}}"
+                          ItemsSource="{Binding PersistenceTools}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource MenuItemBaseStyle}">
+                            <Setter Property="Header" Value="{Binding DisplayName}"/>
+                            <Setter Property="Command"
+                                    Value="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                            <Setter Property="CommandParameter" Value="{Binding}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <!-- WPF 会给菜单内的 Separator 套自带样式（左侧缩进到文字列），必须显式挂 Ant 分区线样式才能左右贯通 -->
+                <Separator Style="{StaticResource AntMenuSeparatorStyle}"/>
+                <MenuItem Header="{Binding [ARC_GraphAutoArrange], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding AutoArrangeCommand}"/>
+                <MenuItem Header="{Binding [ARC_GraphAutoArrangeBySort], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding AutoArrangeBySortCommand}"/>
+                <!-- WPF 会给菜单内的 Separator 套自带样式（左侧缩进到文字列），必须显式挂 Ant 分区线样式才能左右贯通 -->
+                <Separator Style="{StaticResource AntMenuSeparatorStyle}"/>
+                <!-- 缩放操作直接放主菜单（不再收进子菜单） -->
+                <MenuItem Header="{Binding [ARC_GraphZoomIn], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding ZoomInCommand}"/>
+                <MenuItem Header="{Binding [ARC_GraphZoomOut], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding ZoomOutCommand}"/>
+                <MenuItem Header="{Binding [ARC_GraphZoomReset], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding ResetZoomCommand}"/>
+                <MenuItem Header="{Binding [ARC_GraphFitToView], Source={x:Static lang:LanguageManager.Instance}}"
+                          Click="OnFitToViewClick"/>
+            </ContextMenu>
+
+            <!-- 节点右键菜单（复制/删除） -->
+            <ContextMenu x:Key="EditorNodeContextMenu"
+                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <MenuItem Header="{Binding [ARC_GraphDuplicateNode], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding Owner.DuplicateNodeCommand}" CommandParameter="{Binding}"/>
+                <MenuItem Header="{Binding [ARC_GraphDeleteNode], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding Owner.RemoveNodeCommand}" CommandParameter="{Binding}"/>
+            </ContextMenu>
+
+            <!-- 连线右键菜单（删除连线） -->
+            <ContextMenu x:Key="EditorConnectionContextMenu"
+                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <MenuItem Header="{Binding [ARC_GraphDeleteConnection], Source={x:Static lang:LanguageManager.Instance}}"
+                          Command="{Binding DisconnectCommand}" CommandParameter="{Binding}"/>
+            </ContextMenu>
+
+            <!-- 节点悬浮卡正文（公共画布只提供卡片皮肤与开合逻辑，正文由本页注入）：
+                 hover 仅预览，选中时固定并开放就地改名/启停开关/隐藏显示/参数摘要/打开编辑页。 -->
+            <DataTemplate x:Key="EditorNodePopupTemplate">
+                <StackPanel>
+                    <!-- 头部一行：指示灯 + 名称（选中态就地编辑）+ 右侧类型 -->
+                    <Grid Margin="16,12,16,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Grid.Column="0" Margin="0,0,6,0" Style="{StaticResource GraphNodeStatusLightStyle}"/>
+                        <Grid Grid.Column="1">
+                            <TextBlock Text="{Binding Name, Mode=OneWay}" FontWeight="Bold" FontSize="16"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Name, Mode=OneWay}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox x:Name="NodeNameEditBox" FontSize="16" FontWeight="Bold"
+                                     Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     Visibility="{Binding IsSelected, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                     ToolTip="{Binding [ARC_NodeNameEditHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Grid>
+                        <!-- 右侧类型：分类 · 工具名 -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,0,0"
+                                    VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <TextBlock Text="{Binding KindDisplayText, Mode=OneWay}" FontSize="13"
+                                       Opacity="0.6" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding KindDisplayText, Mode=OneWay}"/>
+                            <TextBlock Margin="6,0,0,0" FontSize="13"
+                                       Opacity="0.6" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasToolSlot, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                       ToolTip="{Binding ToolDisplayName, Mode=OneWay}">
+                                <Run Text="·"/><Run Text=" "/><Run Text="{Binding ToolDisplayName, Mode=OneWay}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                    <!-- 分割线：横向不内缩，直接顶到卡片左右边缘 -->
+                    <Border Height="1" Background="{DynamicResource SplitBrush}"/>
+                    <!-- 正文：单独一段内边距（上 8 / 下 12） -->
+                    <StackPanel Margin="16,8,16,12">
+                        <!-- 异常信息行（仅异常节点显示） -->
+                        <TextBlock Margin="0,0,0,2" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource DarkDangerBrush}"
+                                   Visibility="{Binding IsInvalid, Converter={StaticResource Boolean2VisibilityConverter}}">
+                            <!-- WPF Run.TextProperty 元数据 BindsTwoWayByDefault=true，绑到 LanguageManager 只读索引器 Item 会抛 InvalidOperationException；必须显式 Mode=OneWay。 -->
+                            <Run Text="{Binding [ARC_GraphInvalidBadge], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/><Run Text="："/><Run Text="{Binding ValidationErrorSummaryText, Mode=OneWay}"/>
+                        </TextBlock>
+                        <!-- 启用开关行 -->
+                        <controls:LabeledField LabelWidth="Auto" Margin="0,0,0,0"
+                              Visibility="{Binding IsSelected, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_NodeEnabledLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource AntSwitchStyle}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        IsChecked="{Binding Enabled, Mode=TwoWay}"/>
+                        </controls:LabeledField>
+                        <!-- 隐藏显示开关行（仅输出类节点）：打开=从结果/界面隐藏 -->
+                        <controls:LabeledField LabelWidth="Auto" Margin="0,0,0,0"
+                              Visibility="{Binding ShowHideDisplayInCard, Converter={StaticResource Boolean2VisibilityConverter}}" Label="{Binding [ARC_NodeHideDisplay], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton Style="{StaticResource AntSwitchStyle}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        ToolTip="{Binding [ARC_NodeHideDisplayHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                        IsChecked="{Binding HideDisplay, Mode=TwoWay}"/>
+                        </controls:LabeledField>
+                        <!-- 参数摘要 -->
+                        <ItemsControl ItemsSource="{Binding ParameterItems}" Margin="0,6,0,0">
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+                                    <TextBlock Text="{Binding SummaryText, Mode=OneWay}" FontSize="13" Margin="0,1" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding [ARC_NoParameters], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Opacity="0.5" FontSize="12" Margin="0,6,0,0"
+                                   Visibility="{Binding HasNoParameterItems, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        <TextBlock FontSize="12" Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Visibility="{Binding HasJudgeRangeSummary, Converter={StaticResource Boolean2VisibilityConverter}}">
+                            <!-- WPF Run.TextProperty 元数据 BindsTwoWayByDefault=true，绑到 LanguageManager 只读索引器 Item 会抛 InvalidOperationException；必须显式 Mode=OneWay。 -->
+                            <Run Text="{Binding [ARC_JudgeRange], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/><Run Text="："/><Run Text="{Binding JudgeRangeText, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding LevelSummaryText, Mode=OneWay}" FontSize="12" Margin="0,2,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Visibility="{Binding HasLevels, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                        <TextBlock Text="{Binding [ARC_NodeDoubleClickHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                   FontSize="11" Margin="0,8,0,0" Opacity="0.55" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <!-- 底部主按钮：选中时单独一行、横向填满卡片 -->
+                        <Button Style="{StaticResource SettingPrimaryButtonStyle}"
+                                Margin="0,12,0,0" Padding="10,6"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Visibility="{Binding IsSelected, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                Content="{Binding [ARC_NodeOpenEditorButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding OpenEditorCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <!-- 工具箱列改 Auto：宽度交给面板元素（ToolboxPanel.Width）与分隔条维护，收起后分隔条列仍占位可拖出 -->
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ==================== 左：工具箱 ====================
+             分区不再用 hc:Divider 横线：每个分区只由一个次要色小标题（ToolboxGroupTitleStyle）+ 紧贴的条目列表组成，
+             靠「标题 → 条目」的成组关系分区，避免 6 条横线把 230px 窄栏切得零碎；条目统一为圆角卡片（ToolboxItemCardStyle）。
+             列表条目由外层 ScrollViewer 统一滚动：每个 ListBox 自身不可滚（Vertical=Disabled），
+             并挂 ScrollWheelRouter.RouteToParent —— 停在条目上的滚轮一律交给外层页面滚动条。
+             （光写 Disabled 仍不够：内层容器/条目子树会把滚轮标记已处理，表现为只有落在选项之外才能滚） -->
+        <ScrollViewer x:Name="ToolboxPanel" Grid.Row="0" Grid.Column="0" Width="230" ClipToBounds="True" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="8,4,8,10">
+                <TextBlock Style="{StaticResource ToolboxTitleStyle}"
+                           Text="{Binding [ARC_GraphToolbox], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                <!-- 数据源（原始数据输入分区）：条目可拖拽/双击添加，行尾 + 快速添加 -->
+                <TextBlock Style="{StaticResource ToolboxGroupTitleStyle}"
+                           Text="{Binding [ARC_GraphZoneSource], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ListBox Style="{StaticResource AppListBoxStyle}" ItemContainerStyle="{StaticResource ToolboxItemContainerStyle}"
+                         ItemTemplate="{StaticResource ToolboxSourceItemTemplate}"
+                         ItemsSource="{Binding SourceInputKeys}" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         controls:ScrollWheelRouter.RouteToParent="True"
+                         PreviewMouseLeftButtonDown="OnToolboxListPreviewMouseLeftButtonDown"
+                         PreviewMouseMove="OnToolboxListPreviewMouseMove"/>
+
+                <!-- 输入适配器分区工具 -->
+                <TextBlock Style="{StaticResource ToolboxGroupTitleStyle}"
+                           Text="{Binding [ARC_GraphZoneInputAdapter], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ListBox Style="{StaticResource AppListBoxStyle}" ItemContainerStyle="{StaticResource ToolboxItemContainerStyle}"
+                         ItemTemplate="{StaticResource ToolboxToolItemTemplate}"
+                         ItemsSource="{Binding InputAdapterTools}" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         controls:ScrollWheelRouter.RouteToParent="True"
+                         PreviewMouseLeftButtonDown="OnToolboxListPreviewMouseLeftButtonDown"
+                         PreviewMouseMove="OnToolboxListPreviewMouseMove"/>
+
+                <!-- 算法处理分区工具 -->
+                <TextBlock Style="{StaticResource ToolboxGroupTitleStyle}"
+                           Text="{Binding [ARC_GraphZoneAlgorithm], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ListBox Style="{StaticResource AppListBoxStyle}" ItemContainerStyle="{StaticResource ToolboxItemContainerStyle}"
+                         ItemTemplate="{StaticResource ToolboxToolItemTemplate}"
+                         ItemsSource="{Binding AlgorithmTools}" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         controls:ScrollWheelRouter.RouteToParent="True"
+                         PreviewMouseLeftButtonDown="OnToolboxListPreviewMouseLeftButtonDown"
+                         PreviewMouseMove="OnToolboxListPreviewMouseMove"/>
+
+                <!-- 数据校正分区工具 -->
+                <TextBlock Style="{StaticResource ToolboxGroupTitleStyle}"
+                           Text="{Binding [ARC_GraphZoneCorrection], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ListBox Style="{StaticResource AppListBoxStyle}" ItemContainerStyle="{StaticResource ToolboxItemContainerStyle}"
+                         ItemTemplate="{StaticResource ToolboxToolItemTemplate}"
+                         ItemsSource="{Binding CorrectionTools}" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         controls:ScrollWheelRouter.RouteToParent="True"
+                         PreviewMouseLeftButtonDown="OnToolboxListPreviewMouseLeftButtonDown"
+                         PreviewMouseMove="OnToolboxListPreviewMouseMove"/>
+
+                <!-- 后处理输出分区工具（测试项输出=内置条目、曲线输出=工具，同一列表同样交互：拖入画布或双击添加） -->
+                <TextBlock Style="{StaticResource ToolboxGroupTitleStyle}"
+                           Text="{Binding [ARC_GraphZoneOutput], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ListBox Style="{StaticResource AppListBoxStyle}" ItemContainerStyle="{StaticResource ToolboxItemContainerStyle}"
+                         ItemTemplate="{StaticResource ToolboxToolItemTemplate}"
+                         ItemsSource="{Binding PostOutputTools}" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         controls:ScrollWheelRouter.RouteToParent="True"
+                         PreviewMouseLeftButtonDown="OnToolboxListPreviewMouseLeftButtonDown"
+                         PreviewMouseMove="OnToolboxListPreviewMouseMove"/>
+
+                <!-- 数据持久化分区工具 -->
+                <TextBlock Style="{StaticResource ToolboxGroupTitleStyle}"
+                           Text="{Binding [ARC_GraphZonePersistence], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ListBox Style="{StaticResource AppListBoxStyle}" ItemContainerStyle="{StaticResource ToolboxItemContainerStyle}"
+                         ItemTemplate="{StaticResource ToolboxToolItemTemplate}"
+                         ItemsSource="{Binding PersistenceTools}" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         controls:ScrollWheelRouter.RouteToParent="True"
+                         PreviewMouseLeftButtonDown="OnToolboxListPreviewMouseLeftButtonDown"
+                         PreviewMouseMove="OnToolboxListPreviewMouseMove"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 工具箱分隔条：与菜单栏同款外观（ToolboxSplitterStyle 基于 ShellSplitterBaseStyle），单击收起/展开 + 拖动改宽；
+             写 ToolboxPanel.Width，收起态向右拖动仍可拉出；悬停提示为展开/折叠工具箱。列 1 恒 Auto 保留占位 -->
+        <controls:SideBarSplitterControl x:Name="ToolboxSplitter" Grid.Row="0" Grid.Column="1"
+                                         Panel.ZIndex="1"
+                                         Style="{StaticResource ToolboxSplitterStyle}"
+                                         TargetElement="{Binding ElementName=ToolboxPanel}"
+                                         InitialWidth="230" MinExpandedWidth="150" MaxExpandedWidth="360"/>
+
+        <!-- ==================== 中：画布（顶部工具栏 + 步骤提示条 + 缩放画布 + 连线层 + 节点层） ==================== -->
+        <Grid Grid.Row="0" Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 画布顶部工具栏：结构类操作（撤销/重做/复制/删除）合一组，输出排序入口单独靠右。
+                 左 Margin=-6 与分隔条槽宽（ShellSplitterBaseStyle Width=6）相抵：把工具栏底边框左推到工具箱右缘，
+                 与分隔条竖线在同 x 相接，消除工具栏下边框与工具箱边框之间的 6px 小间隙 -->
+            <Border Grid.Row="0" Margin="-6 5 0 0" Background="{DynamicResource RegionBrush}"
+                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0,0,0,1" MinHeight="46">
+                <DockPanel Margin="8,0" LastChildFill="True">
+                    <!-- 输出管理：单独靠右（先量宽再给余量给左侧按钮组，窄窗口下也不会重叠）；图标 e6f0 -->
+                    <controls:IconButtonControl DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="110" IconGlyph="&#xe6f0;"
+                            Style="{StaticResource SettingPrimaryButtonStyle}"
+                            Command="{Binding ToggleOutputManageCommand}"
+                            Content="{Binding [ARC_GraphOutputManage], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <!-- 测试预览：全局预览入口（节点编辑页的分散图表预览已收拢到这里）；
+                         与输出管理同样 Dock=Right，插在「输出管理」左侧。图标 ec8f（预览/看板） -->
+                    <controls:IconButtonControl DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="110" IconGlyph="&#xec8f;"
+                            Style="{StaticResource SettingButtonStyle}" Margin="0,0,8,0"
+                            Command="{Binding OpenPreviewCommand}"
+                            ToolTip="{Binding [PRV_OpenPreview], Source={x:Static lang:LanguageManager.Instance}}"
+                            Content="{Binding [PRV_OpenPreview], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <!-- 色板管理：从“输出管理面板内部右侧”提升到顶部工具栏，与“输出管理”开并排（本按钮位于其左侧）；
+                         DockPanel.Dock=Right 后于“输出管理”→ 自动插到“输出管理”左侧。图标 e6ca
+                         不钉 FontSize/Height/Padding/MinWidth override：与同侧的“输出管理”及 ElementGroup 里 4 个按钮一致走 Setting*ButtonStyle 默认（FontSize=BodyFontSize），
+                         避免上一版钉 FontSize=13 导致与旁边 Primary 按钮字高不一致 -->
+                    <controls:IconButtonControl x:Name="ManagePaletteButton" DockPanel.Dock="Right" VerticalAlignment="Center"
+                            IconGlyph="&#xe6ca;" Margin="0,0,8,0"
+                            Content="{Binding [CPM_ManagePalette], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"
+                            Click="OnManagePaletteClick"/>
+                    <!-- 聚焦链路：无锚点时聚焦到选中节点、已在聚焦则退出（与 F 键同命令）；
+                         放在「输出管理」左侧的视图控制组，与结构编辑（撤销/重做/复制/删除）分开 -->
+                    <controls:IconButtonControl DockPanel.Dock="Right" VerticalAlignment="Center"
+                            IconGlyph="&#xe6e4;" Margin="0,0,8,0"
+                            Style="{StaticResource GraphFocusButtonStyle}"
+                            Command="{Binding ToggleFocusCommand}"
+                            Content="{Binding [ARC_GraphFocus], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <!-- 工具箱显隐：动作式纯图标按钮（仅图标无文字），单击翻转 ToolboxSplitter.IsPanelVisible，与分隔条单击共用同一状态。图标 e6d8 -->
+                    <controls:IconButtonControl Margin="0 10 10 10" DockPanel.Dock="Left" VerticalAlignment="Center" MinWidth="0"
+                            IconGlyph="&#xe6d6;" Style="{StaticResource SettingButtonStyle}"
+                            Click="OnToggleToolboxClick"
+                            ToolTip="{Binding [ARC_GraphToolbox], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <!-- ElementGroup 靠负 margin 拼接、外侧圆角由组覆盖：组内按钮不得另做样式、子元素也不得设 Foreground -->
+                    <hc:ElementGroup Orientation="Horizontal" Layout="Stack" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <controls:IconButtonControl IconGlyph="&#xe66d;" Style="{StaticResource SettingButtonStyle}"
+                                Command="{Binding UndoCommand}"
+                                Content="{Binding [ARC_GraphUndo], Source={x:Static lang:LanguageManager.Instance}}"
+                                ToolTip="{Binding [ARC_GraphUndo], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <controls:IconButtonControl IconGlyph="&#xe66d;" IconMirrorHorizontal="True" Style="{StaticResource SettingButtonStyle}"
+                                Command="{Binding RedoCommand}"
+                                Content="{Binding [ARC_GraphRedo], Source={x:Static lang:LanguageManager.Instance}}"
+                                ToolTip="{Binding [ARC_GraphRedo], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <controls:IconButtonControl IconGlyph="&#xe66e;" Style="{StaticResource SettingButtonStyle}"
+                                Command="{Binding DuplicateNodeCommand}" CommandParameter="{Binding SelectedNode}"
+                                IsEnabled="{Binding HasSelection}"
+                                Content="{Binding [ARC_GraphDuplicateNode], Source={x:Static lang:LanguageManager.Instance}}"
+                                ToolTip="{Binding [ARC_GraphDuplicateNode], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <controls:IconButtonControl IconGlyph="&#xe6a8;" Style="{StaticResource SettingDangerButtonStyle}"
+                                Command="{Binding RemoveNodeCommand}" CommandParameter="{Binding SelectedNode}"
+                                IsEnabled="{Binding HasSelection}"
+                                Content="{Binding [ARC_GraphDeleteNode], Source={x:Static lang:LanguageManager.Instance}}"
+                                ToolTip="{Binding [ARC_GraphDeleteNode], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </hc:ElementGroup>
+                </DockPanel>
+            </Border>
+
+            <!-- 步骤提示条（数据源 → 输入适配器 → 算法处理 → 后处理输出） -->
+            <Grid Grid.Row="1" Margin="8,6" Background="{DynamicResource SecondaryRegionBrush}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding [ARC_GraphZoneSource], Source={x:Static lang:LanguageManager.Instance}}"
+                               FontWeight="Bold" FontSize="15" Foreground="{DynamicResource NodeSourceBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="→" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding [ARC_GraphZoneInputAdapter], Source={x:Static lang:LanguageManager.Instance}}"
+                               FontWeight="Bold" FontSize="15" Foreground="{DynamicResource NodeInputAdapterBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="→" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding [ARC_GraphZoneAlgorithm], Source={x:Static lang:LanguageManager.Instance}}"
+                               FontWeight="Bold" FontSize="15" Foreground="{DynamicResource NodeAlgorithmBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="→" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding [ARC_GraphZoneOutput], Source={x:Static lang:LanguageManager.Instance}}"
+                               FontWeight="Bold" FontSize="15" Foreground="{DynamicResource NodeOutputBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="→" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding [ARC_GraphZonePersistence], Source={x:Static lang:LanguageManager.Instance}}"
+                               FontWeight="Bold" FontSize="15" Foreground="{DynamicResource NodePersistenceBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- ==================== 画布（公共控件） ====================
+                 容器、缩放/平移/节点拖动/端口拉线/点选全部收进 AppFramework.View.Archive.Controls.GraphCanvasView；
+                 本页只注入差异化的悬浮卡正文模板与三个右键菜单（扩展槽本页不用）。
+                 页面侧保留：工具箱拖放建节点、输出排序拖拽、Delete/撤销等快捷键、双击开节点编辑大窗。 -->
+            <canvas:GraphCanvasView x:Name="GraphCanvasControl" Grid.Row="2"
+                                    Nodes="{Binding Nodes}"
+                                    Connections="{Binding Connections}"
+                                    CanvasWidth="{Binding CanvasWidth}"
+                                    CanvasHeight="{Binding CanvasHeight}"
+                                    Zoom="{Binding Zoom, Mode=TwoWay}"
+                                    SelectedNode="{Binding SelectedNode, Mode=TwoWay}"
+                                    SelectedConnection="{Binding SelectedConnection, Mode=TwoWay}"
+                                    IsLayoutEditable="True"
+                                    PopupContentTemplate="{StaticResource EditorNodePopupTemplate}"
+                                    CanvasContextMenu="{StaticResource EditorCanvasContextMenu}"
+                                    NodeContextMenu="{StaticResource EditorNodeContextMenu}"
+                                    ConnectionContextMenu="{StaticResource EditorConnectionContextMenu}"
+                                    NodeMoved="OnCanvasNodeMoved"
+                                    NodeActivated="OnCanvasNodeActivated"
+                                    NodeDragStarted="OnCanvasNodeDragStarted"
+                                    NodeDragCompleted="OnCanvasNodeDragCompleted"
+                                    ConnectionRequested="OnCanvasConnectionRequested"
+                                    StatusMessage="OnCanvasStatusMessage"
+                                    CanvasDragOver="OnCanvasCanvasDragOver"
+                                    CanvasDrop="OnCanvasCanvasDrop"/>
+
+            <!-- 聚焦提示条：浮在画布左上角（不占行高，避免开关聚焦时画布高度抖动）；
+                 底色取 SecondaryRegionBrush、左缘 3px 主色竖条，与工具栏/步骤条同族但不抢眼；
+                 只改淡化不改视口（用户往往只想就地看局部链路） -->
+            <Border Grid.Row="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                    Padding="0" Panel.ZIndex="15" CornerRadius="6"
+                    Background="{DynamicResource SecondaryRegionBrush}"
+                    Effect="{DynamicResource EffectShadowSoft}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasFocusNode}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <Rectangle DockPanel.Dock="Left" Width="3" Fill="{DynamicResource PrimaryBrush}"/>
+                    <StackPanel Orientation="Horizontal" Margin="10,6">
+                        <TextBlock Text="&#xe6e4;" FontFamily="{StaticResource IconFont}"
+                                   Foreground="{DynamicResource PrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding FocusSummary}" FontWeight="Bold" VerticalAlignment="Center"
+                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <Button Style="{StaticResource SettingPrimaryButtonStyle}" Margin="12,0,0,0" Padding="8,2"
+                                Command="{Binding FocusSelectionCommand}"
+                                IsEnabled="{Binding CanFocusSelection}"
+                                Content="{Binding [ARC_GraphFocusToSelection], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <Button Style="{StaticResource SettingButtonStyle}" Margin="6,0,0,0" Padding="8,2"
+                                Command="{Binding ExitFocusCommand}"
+                                ToolTip="{Binding [ARC_GraphFocusHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                Content="{Binding [ARC_GraphFocusExit], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- 数据链创建向导悬浮按钮：画布左下角、浮于画布之上，纯图标；点击弹出分步/模板建链向导 -->
+            <Button Grid.Row="2" Style="{StaticResource GraphWizardFloatButtonStyle}"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16" Panel.ZIndex="10"
+                    Command="{Binding OpenWizardCommand}"
+                    ToolTip="{Binding [GCW_FloatButtonToolTip], Source={x:Static lang:LanguageManager.Instance}}"
+                    Content="&#xe6b6;"/>
+
+            <!-- 输出管理面板（右侧浮层四段：① 输出排序拖动 ② 总等级来源单选 ③ 总结果判定与/或 ④ 曲线输出行内编辑）
+                 开合交给 OverlayTransitionHost（与 RecordQueryView 预览面板、UserManagementView 弹窗同一套容器）：
+                 显隐由 Visibility 承担，命中测试与 Tab 进入由控件按布尔同步设置，子元素额外做 8px 上浮/下沉。
+                 旧写法（Opacity=0 靠触发器改 IsHitTestVisible + 带 From/To 的动画）会出现“明明显示了却点不动、
+                 再点按钮变成重开”：视觉状态由 HoldEnd 锁住终值的动画时钟驱动，命中测试却由另一条触发器通路
+                 各自维护，两者一旦错位就不是“看不见”而是“看不见却能/不能点”。 -->
+            <controls:OverlayTransitionHost Grid.Row="2" Width="460"
+                    HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                    Margin="0,8,16,16" Panel.ZIndex="20"
+                    Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8"
+                    Effect="{DynamicResource EffectShadowSoft}"
+                    IsOpen="{Binding IsOutputManageOpen}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <!-- 标题条（关闭按钮）：主题色底，标题与关闭按钮均走 on-primary 文字令牌；
+                         字号取 FontSizeManager 的受管令牌（默认正文 20 的 75% = 15，与本面板原尺寸等观），
+                         行高是 Auto + Padding，字体放大时标题条自行长高，不会裁字 -->
+                    <Border Grid.Row="0" Background="{DynamicResource PrimaryBrush}" CornerRadius="8,8,0,0" Padding="10,6">
+                        <Grid>
+                            <TextBlock Text="{Binding [ARC_GraphOutputManage], Source={x:Static lang:LanguageManager.Instance}}"
+                                       Foreground="{DynamicResource OnPrimaryTextBrush}" FontWeight="Bold" VerticalAlignment="Center"
+                                       FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            <!-- 关闭按钮：无底无框，与主题色标题条融为一体（不走 SettingButtonStyle，那是浅底描边按钮、在主题色上会顶出一块）。
+                                 尺寸不写宽高：只给 MinWidth/MinHeight 保最小点击区，其余靠 Padding 随字号伸缩（高分屏/调大字体时按钮跟着变大）。
+                                 悬停/按下只在内层 Border 叠一层半透明白蒙版做反馈（标题条恒为主题色，白色蒙版明暗两版都能看见）；
+                                 反馈不改 Foreground：外层已写本地 Foreground，本地值优先级高于模板触发器，改了也不会生效。 -->
+                            <Button Content="&#xeca0;" FontFamily="{StaticResource IconFont}"
+                                    MinWidth="28" MinHeight="26" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                    Foreground="{DynamicResource OnPrimaryTextBrush}"
+                                    Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                    Command="{Binding ToggleOutputManageCommand}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="CloseBg" CornerRadius="4" Background="{TemplateBinding Background}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CloseBg" Property="Background" Value="#26FFFFFF"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="CloseBg" Property="Background" Value="#4DFFFFFF"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <!-- Grid.IsSharedSizeScope：段内各行共用标签列宽（与节点编辑窗同一写法） -->
+                        <StackPanel Margin="10 5" Grid.IsSharedSizeScope="True">
+                            <!-- ======== ① 输出排序（卡内子面板：只描边不着色） ======== -->
+                            <Border Style="{StaticResource SettingCardInnerStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [ARC_GraphOutputSort], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Margin="4,0,4,2" FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}" Opacity="0.55" TextWrapping="Wrap"
+                                               Text="{Binding [ARC_GraphOutputManageHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Margin="4,2" FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}" Opacity="0.55" TextWrapping="Wrap"
+                                               Text="{Binding [ARC_GraphNoOutputsHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Visibility="{Binding HasOutputItems, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>
+                                    <!-- 输出项列表（拖动排序）：排序交给通用行为——行为只发 MoveOutputSortItemCommand（参数是「谁移到第几位 + 阶段」），
+                                         排序语义（重编号 + 整段拖动一步入栈 + 刷新）仍在 VM；拖影/原位留空/邻居让位补间由行为负责。
+                                         滚轮两行按工具箱列表同一口径补：内层不滚 + 滚轮交给外层页面滚动条 -->
+                                    <ListBox Margin="0,4,0,2" BorderThickness="0" Background="Transparent" Style="{StaticResource AppListBoxStyle}"
+                                             ItemsSource="{Binding OutputSortView}"
+                                             ItemContainerStyle="{StaticResource OutputManageListItemContainerStyle}"
+                                             HorizontalContentAlignment="Stretch"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                             controls:ScrollWheelRouter.RouteToParent="True"
+                                             controls:SortableListBehavior.IsEnabled="True"
+                                             controls:SortableListBehavior.ReorderCommand="{Binding MoveOutputSortItemCommand}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type viewmodels:GraphNodeViewModel}">
+                                                <Border Style="{StaticResource OutputManageItemCardStyle}" Cursor="SizeAll">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Background="{DynamicResource NodeBadgeBrush}" CornerRadius="8" Padding="6,1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding SortNumberText, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource NodeBadgeTextBrush}"
+                                                                       FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name, Mode=OneWay}" Margin="8,0"
+                                                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        <!-- 总等级来源单选（置灰与来源有效性共用 IsDisabled 口径；不设 Foreground，颜色继承主题） -->
+                                                        <RadioButton Grid.Column="2" GroupName="OutputManageLevelSource"
+                                                                     VerticalAlignment="Center" Cursor="Arrow" Padding="0" MinWidth="0"
+                                                                     IsChecked="{Binding IsOverallLevelSource, Mode=TwoWay}"
+                                                                     IsEnabled="{Binding IsDisabled, Converter={StaticResource InverseBooleanConverter}}"
+                                                                     ToolTip="{Binding [ARC_GraphOverallLevelSourceHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                        <!-- 参与总结果判定 -->
+                                                        <CheckBox Grid.Column="3" Margin="6,0,0,0" VerticalAlignment="Center" Cursor="Arrow"
+                                                                  Style="{StaticResource SettingCheckBoxStyle}" FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                  Content="{Binding [ARC_GraphParticipateJudge], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  IsChecked="{Binding ParticipateInOverallJudge, Mode=TwoWay}"/>
+                                                        <TextBlock Grid.Column="4" FontFamily="{StaticResource IconFont}" Text="&#xe69e;" Foreground="{DynamicResource ThirdlyTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ======== ② 总等级来源（卡内子面板：只描边不着色） ======== -->
+                            <Border Style="{StaticResource SettingCardInnerStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [ARC_GraphOverallLevelSource], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="4,2,4,0" VerticalAlignment="Center">
+                                        <RadioButton GroupName="OutputManageLevelSource" Cursor="Arrow" FontWeight="Bold"
+                                                     Content="{Binding [ARC_GraphOverallLevelSourceNone], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding OverallLevelSourceNone, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                    <TextBlock Margin="4,2" FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}" Opacity="0.55" TextWrapping="Wrap"
+                                               Text="{Binding [ARC_GraphOverallLevelSourceHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Margin="4,2" TextWrapping="Wrap"
+                                               Style="{StaticResource SettingWarnTextBlockStyle}"
+                                               Text="{Binding [ARC_GraphOverallLevelSourceInvalid], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Visibility="{Binding IsLevelSourceInvalid, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ======== ③ 总结果判定（卡内子面板：只描边不着色） ======== -->
+                            <Border Style="{StaticResource SettingCardInnerStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [ARC_GraphOverallJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="4,2,4,0">
+                                        <RadioButton GroupName="OutputManageJudgeLogic" Cursor="Arrow" Margin="0,0,16,0"
+                                                     Content="{Binding [ARC_GraphJudgeLogicAnd], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding OverallJudgeIsAnd, Mode=TwoWay}"/>
+                                        <RadioButton GroupName="OutputManageJudgeLogic" Cursor="Arrow"
+                                                     Content="{Binding [ARC_GraphJudgeLogicOr], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding OverallJudgeIsOr, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                    <TextBlock Margin="4,2" FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}" Opacity="0.55" TextWrapping="Wrap"
+                                               Text="{Binding [ARC_GraphOverallJudgeHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ======== ④ 曲线输出（后处理输出节点清单 + 行内改色/勾选；卡内子面板） ======== -->
+                            <Border Style="{StaticResource SettingCardInnerStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [ARC_GraphCurveOutput], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <!-- 统一管理预设颜色入口已提升至画布顶部工具栏“输出管理”左侧的 ManagePaletteButton，此处不再内嵌 -->
+                                    <TextBlock Margin="4,0,4,2" FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}" Opacity="0.55" TextWrapping="Wrap"
+                                               Text="{Binding [ARC_GraphCurveOutputHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Margin="4,2" FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}" Opacity="0.55" TextWrapping="Wrap"
+                                               Text="{Binding [ARC_GraphNoCurveOutputHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Visibility="{Binding HasCurveOutputItems, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>
+                                    <!-- 曲线输出列表（本段不参与拖动排序，行内只放色板下拉与勾选；双击行定位画布节点）；
+                                         滚轮两行与上方排序列表同口径：内层不滚、交给外层面板滚动条 -->
+                                    <ListBox Margin="0,4,0,2" BorderThickness="0" Background="Transparent" Style="{StaticResource AppListBoxStyle}"
+                                             ItemsSource="{Binding CurveOutputView}"
+                                             ItemContainerStyle="{StaticResource OutputManageListItemContainerStyle}"
+                                             HorizontalContentAlignment="Stretch"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                             controls:ScrollWheelRouter.RouteToParent="True"
+                                             PreviewMouseLeftButtonDown="OnCurveOutputListPreviewMouseLeftButtonDown">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type viewmodels:GraphNodeViewModel}">
+                                                <Border Style="{StaticResource OutputManageItemCardStyle}" Cursor="Arrow">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Name, Mode=OneWay}" Margin="0,0,8,0"
+                                                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        <!-- 曲线颜色：命名色板下拉（项内渲染色块+名称，当前自定义色自动合成一项），末尾带「自定义...」 -->
+                                                        <ComboBox Grid.Column="2" Width="140" Margin="0" VerticalAlignment="Center"
+                                                                  Style="{StaticResource SettingComboBoxStyle}"
+                                                                  FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                  ItemsSource="{Binding CurveOutputColorOptions}"
+                                                                  SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding CurveOutputColor, Mode=TwoWay}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Margin="0,0,8,0"
+                                                                                   Fill="{Binding ColorBrush}" VerticalAlignment="Center"
+                                                                                   Visibility="{Binding IsColor, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                                        <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                                                    </StackPanel>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                            <TextBlock Text="{Binding [ARC_NodeHideDisplay], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                       FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                       VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                            <ToggleButton Style="{StaticResource AntSwitchStyle}" Cursor="Arrow"
+                                                                       ToolTip="{Binding [ARC_NodeHideDisplayHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                       IsChecked="{Binding HideDisplay, Mode=TwoWay}"/>
+                                                        </StackPanel>
+                                                        <!-- 曲线输出参与总结果判定（仅启用包络判定的节点生效；勾选写入节点 ParticipateInOverallJudge，引擎据此合成曲线测试项） -->
+                                                        <CheckBox Grid.Column="4" Margin="6,0,0,0" VerticalAlignment="Center" Cursor="Arrow"
+                                                                  Style="{StaticResource SettingCheckBoxStyle}" FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                  Content="{Binding [ARC_GraphParticipateJudge], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  IsChecked="{Binding ParticipateInOverallJudge, Mode=TwoWay}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </controls:OverlayTransitionHost>
+        </Grid>
+
+        <!-- ==================== 底：状态栏（操作提示 + 连线反馈 + 图级校验错误） ==================== -->
+        <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Margin="8,2">
+            <TextBlock Text="{Binding [ARC_GraphCanvasHint], Source={x:Static lang:LanguageManager.Instance}}"
+                       FontSize="13" Opacity="0.45" TextWrapping="Wrap"/>
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource DarkWarningBrush}" FontSize="14" TextWrapping="Wrap"/>
+            <!-- 图级校验错误（节点级错误已改走节点“异常”徽标 + 悬浮卡异常行，不再逐条挤到状态栏） -->
+            <StackPanel Visibility="{Binding HasValidationErrors, Converter={StaticResource Boolean2VisibilityConverter}}">
+                <TextBlock Text="{Binding [ARC_GraphValidationTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                           Foreground="{DynamicResource DarkDangerBrush}" FontWeight="Bold" FontSize="14"/>
+                <ItemsControl ItemsSource="{Binding ValidationErrors}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Foreground="{DynamicResource DarkDangerBrush}" FontSize="13" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <!-- 禁用节点影响（黄字非阻塞）：不进错误列表、不影响整图可执行，只告知“这一轮下游拿不到该路数据” -->
+            <StackPanel Visibility="{Binding HasDisabledNotices, Converter={StaticResource Boolean2VisibilityConverter}}">
+                <TextBlock Text="{Binding [ARC_GraphDisabledNoticeTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                           Foreground="{DynamicResource DarkWarningBrush}" FontWeight="Bold" FontSize="14"/>
+                <ItemsControl ItemsSource="{Binding DisabledNotices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Foreground="{DynamicResource DarkWarningBrush}" FontSize="13" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

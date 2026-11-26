@@ -1,0 +1,203 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:AppFramework.UI.Controls"
+                    xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core">
+
+    <!-- ==================================================================================
+         ShellStyles：主壳层（MainWindow）统一样式
+         自 AppFramework/AppFramework/MainWindow.xaml 内联样式抽取。
+         · ShellContentShadowStyle：内容卡阴影投射层（空 Border，CornerRadius=10 + EffectShadowShell）
+         · ShellContentCardStyle：内容卡本体（CornerRadius=10 + RegionBrush 底，无线框，与壳层的分界靠壳层压暗 + 轻阴影）
+           两处圆角 10 与内容裁切半径 10 是同一张卡的约定，改一处必须同步改另一处：
+           Border.CornerRadius 不裁子元素，所以卡片内承载子树的 Grid 还要挂
+           controls:RoundedClipBehavior.Radius="10"（见 MainWindow.xaml），否则页面顶部标题条的白底会把圆角盖成直角。
+         · ShellSplitterStyle：侧栏分隔条（自绘、无模板：单击收起/展开侧栏，左右拖动改宽，两端各带滞回；
+           静止 1px BorderBrush 分割线贴侧栏右缘，悬浮/拖动只以鼠标上下 60px 为主色渐变竖条）
+         · ShellLogSplitterStyle：日志面板分隔条（同外观、同开合手感：线贴右缘，单击开合、可拖宽、可拖到收起）
+         · ShellLogListBoxItemStyle：日志列表项（BasedOn ListBoxItemBaseStyle + 内容拉伸）
+         · ShellLogListBoxStyle：日志列表容器（BasedOn AppListBoxSmallStyle，无边框透明底、水平滚动禁用）
+         · ShellLogItemTemplate：日志行模板（时间 + 级别徽标 + 消息；行分割线用 SplitBrush）
+           级别徽标配色改由 DataTrigger 按 Level 设置（替代已删除的 LogLevelToBrushConverter 硬编码颜色）：
+           Verbose/Debug→Info、Information→Success、Warning→Warning、Error/Fatal→Danger、
+           默认→FillTertiary；徽标文字使用 Dark* 深色系画刷，保证状态文字 vs 浅 tint 底 ≥4.5:1
+         · 缓动统一使用 AntMotion 共享资源 EaseOutCubic
+         ================================================================================== -->
+
+    <!-- ===== 一、内容浮动卡 =====
+         阴影与卡体拆成两层：阴影挂在一个空的同尺寸下层 Border 上，卡体本身不加 Effect
+         （Effect 会把它下面的整棵子树渲染进中间层，含 ScottPlot 图表的页面反复重绘会掉帧）。
+         宿主与外壳都不能设 ClipToBounds，否则阴影被裁掉。 ===== -->
+    <Style x:Key="ShellContentShadowStyle" TargetType="Border">
+        <!-- 必须与卡体同色同圆角：阴影色偏白（暗色主题），透出来的底色会被看成卡片的第二层描边 -->
+        <Setter Property="Background" Value="{DynamicResource RegionBrush}"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <!-- 必须 DynamicResource：StaticResource 会在装载时把旧 Effect 实例固化下来，换肤后阴影色不更新 -->
+        <Setter Property="Effect" Value="{DynamicResource EffectShadowShell}"/>
+    </Style>
+
+    <Style x:Key="ShellContentCardStyle" TargetType="Border">
+        <!-- 必须用 RegionBrush（不能用 ElevatedBrush）：页面内部（页头 PageHeaderBorderStyle、各类面板）
+             一律以 RegionBrush 作面底色，卡体跟着走才能保证“页头与页内容同色”。
+             浮层与壳层的区分靠壳层压暗（暗色主题 BackgroundColor 取 #0A0A0A / #000000）+ 阴影，
+             不再靠抬高卡体颜色——抬高卡体反而会把所有页面内部面板变成沉下去的色块。 -->
+        <Setter Property="Background" Value="{DynamicResource RegionBrush}"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- ===== 二、分隔条 =====
+         完全自绘（不设 ControlTemplate，绘制在 SideBarSplitterControl.OnRender）：
+           · 槽宽 6，分割线画在贴近面板的那一侧（LineSide），因此天然充当面板边框；
+           · 静止 1px 用 BorderBrush——与底部状态栏上边框同色，比 SplitBrush 更明确；
+           · 收起态不画基础线（此时槽贴应用边缘，留线会被误读成窗口边框），悬浮高亮仍保留；
+           · 悬浮/拖动在面板侧画 2px 主色竖条，以鼠标高度为峰值、向上下渐变回 BorderBrush。
+         Background=Transparent 是硬要求：OnRender 靠它撑满整条槽的命中区域。
+         公共外观放在 ShellSplitterBaseStyle，两个使用方只在此基础上加各自的行为与提示。 ===== -->
+    <Style x:Key="ShellSplitterBaseStyle" TargetType="controls:SideBarSplitterControl">
+        <Setter Property="Width" Value="6"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="SizeWE"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="LineBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="AccentBrush" Value="{DynamicResource PrimaryBrush}"/>
+    </Style>
+
+    <!-- 左侧菜单栏：线贴左缘（侧栏右边框），可单击开合、可拖到收起 -->
+    <Style x:Key="ShellSplitterStyle" TargetType="controls:SideBarSplitterControl"
+           BasedOn="{StaticResource ShellSplitterBaseStyle}">
+        <Setter Property="ToolTip" Value="{Binding [MW_FoldingText], Source={x:Static lang:LanguageManager.Instance}}"/>
+        <Style.Triggers>
+            <!-- 提示文案随状态反转：展开时说“折叠”，收起时说“展开”（沿用既有语言键，不新增资源） -->
+            <DataTrigger Binding="{Binding IsCollapsed, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="ToolTip" Value="{Binding [MW_ExpendText], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 右侧日志面板：线贴右缘（直接当面板左边框），与菜单栏同一套开合手感——
+         单击开合、拖宽、拖到最小宽以下收起（收起态向外拖出重新拉出），提示文案随状态反转。
+         不参与开合的使用方（记录查询预览条）自行写 IsCollapsible="False"，不改共享样式语义。 -->
+    <Style x:Key="ShellLogSplitterStyle" TargetType="controls:SideBarSplitterControl"
+           BasedOn="{StaticResource ShellSplitterBaseStyle}">
+        <Setter Property="LineSide" Value="Right"/>
+        <Setter Property="ToolTip" Value="{Binding [MW_LogFoldingText], Source={x:Static lang:LanguageManager.Instance}}"/>
+        <Style.Triggers>
+            <!-- 收起态：提示改成“展开日志”（与菜单栏靠 IsCollapsed 反转同一写法） -->
+            <DataTrigger Binding="{Binding IsCollapsed, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="ToolTip" Value="{Binding [MW_LogExpendText], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===== 三、日志列表 ===== -->
+    <Style x:Key="ShellLogListBoxItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+
+    <Style x:Key="ShellLogListBoxStyle" TargetType="ListBox" BasedOn="{StaticResource AppListBoxSmallStyle}">
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ShellLogListBoxItemStyle}"/>
+    </Style>
+
+    <DataTemplate x:Key="ShellLogItemTemplate">
+        <Border BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0,0,0,1" Padding="0 5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}"
+                           FontSize="11"
+                           Margin="0,0,10,0"
+                           VerticalAlignment="Top"
+                           Style="{StaticResource ListItemTextBlockStyle}" Opacity="0.65"/>
+
+                <!-- 级别徽标：底色与文字色由 DataTemplate.Triggers 按 Level 切换（深色文字 + 浅 tint 底） -->
+                <Border x:Name="LevelBadge" Grid.Column="1"
+                        Background="{DynamicResource FillTertiaryBrush}"
+                        CornerRadius="3"
+                        Padding="5,2"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Top">
+                    <TextBlock x:Name="LevelText" Text="{Binding Level}"
+                               FontSize="10"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontWeight="Bold"/>
+                </Border>
+
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Message}"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource ListItemTextBlockStyle}"
+                           VerticalAlignment="Top">
+                </TextBlock>
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Level}" Value="Verbose">
+                <Setter TargetName="LevelBadge" Property="Background" Value="{DynamicResource InfoBgBrush}"/>
+                <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource DarkInfoBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="Debug">
+                <Setter TargetName="LevelBadge" Property="Background" Value="{DynamicResource InfoBgBrush}"/>
+                <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource DarkInfoBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="Information">
+                <Setter TargetName="LevelBadge" Property="Background" Value="{DynamicResource SuccessBgBrush}"/>
+                <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource DarkSuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="Warning">
+                <Setter TargetName="LevelBadge" Property="Background" Value="{DynamicResource WarningBgBrush}"/>
+                <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource DarkWarningBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="Error">
+                <Setter TargetName="LevelBadge" Property="Background" Value="{DynamicResource ErrorBgBrush}"/>
+                <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="Fatal">
+                <Setter TargetName="LevelBadge" Property="Background" Value="{DynamicResource ErrorBgBrush}"/>
+                <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ===== 五、状态徽标（可复用）=====
+         StateBadgeStyle：主页工位名下方的状态文字胶囊。只做中性描边 + 次级文字色，
+         <b>不填任何彩色</b>：原实现用 InfoBrush 填充，而 InfoColor 在 24 套色板里恒为 #1677FF
+         （不随主题家族变），换 CoralRed/Violet 等皮肤时这块蓝底与整页主题色明显不搭 ——
+         状态文字本身就是内容，不该用一块固定色块去表达。
+         描边取 BorderBrush、文字取 SecondaryTextBrush：两套明暗主题下都是中性灰，恒协调。
+         字号 12 / CornerRadius 9 / Padding 10,2 沿用原徽标字号与外廓尺寸（不新增写死尺寸）。 ===== -->
+    <Style x:Key="StateBadgeStyle" TargetType="ContentControl">
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border CornerRadius="9" Padding="10,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            Background="Transparent" BorderThickness="1"
+                            BorderBrush="{DynamicResource BorderBrush}">
+                        <ContentPresenter TextElement.FontSize="12"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

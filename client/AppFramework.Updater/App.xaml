@@ -1,0 +1,6 @@
+<Application x:Class="AppFramework.Updater.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 更新器应用入口：无 StartupUri，改由 OnStartup 解析命令行后手工建窗并驱动后台编排（见 App.xaml.cs）。 -->
+    <Application.Resources/>
+</Application>

@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 客户端服务器连接层：HTTP + SignalR 客户端 + 连接状态源 + 设备身份（ST-11 落地实现）。
+       迁移 M8：旧契约收敛到 Compatibility/，不再引用 server/src/AppFramework.Server.Shared，客户端可独立构建。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Communication.Server</RootNamespace>
+    <!-- 软件授权开关（与 AppFramework.csproj 同源）：关闭时 LicenseClient 整个不编译、
+         本项目的 AddServerGateway 接线点也不会引用它。局部定义默认值是为了单独构建/IDE 打开本项目时行为一致；
+         安装包构建时 -p:LicenseGuard 作为全局属性同时传给所有项目。 -->
+    <LicenseGuard Condition="'$(LicenseGuard)' == ''">true</LicenseGuard>
+    <DefineConstants Condition="'$(LicenseGuard)' == 'true'">$(DefineConstants);LICENSE_GUARD</DefineConstants>
+    <!-- 授权签发公钥：与安装包脚本同源。优先级 = $(LicensePublicKeySpkiBase64)（直接传串）> $(LicensePublicKeyFile)。
+         两者都为空 = 生成空常量 → LicenseToken.IsConfigured=false → 授权校验按 Unmanaged 处理。 -->
+    <LicensePublicKeyFile Condition="'$(LicensePublicKeyFile)' == ''">$(MSBuildThisFileDirectory)license-public-key.txt</LicensePublicKeyFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(LicenseGuard)' == 'false'">
+    <Compile Remove="LicenseClient.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ST-11 客户端连接层：SignalR 客户端（对接 DeviceHub）。状态流用 BCL IObservable 自实现，
+         不直接引 System.Reactive（避免向宿主 App 图注入 System.ObservableExtensions 与 ReactiveUI 扩展产生歧义）。 -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <!-- 新平台 SDK（迁移批次 M1）：设备侧改用应用 API Key 换 M2M 服务令牌（RequestServiceTokenAsync）。 -->
+    <PackageReference Include="AppFramework.Platform.Client" />
+    <!-- 设备身份 WMI 查询：SMBIOS UUID / 硬盘序列号 -->
+    <PackageReference Include="System.Management" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 配置（ServerConnectionSettings/ConfigManager）与应用信息（AppInfoStore 取版本号）。 -->
+    <ProjectReference Include="..\AppFramework.Core\AppFramework.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 平台 SDK 工厂接缝为 internal（仅测试需要指向本地桩服务）；遵内部接缝不外露原则仅开放给同名 .Tests 工程。 -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>AppFramework.Client.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!-- 授权公钥编译期常量（迁移 M8：原由 Server.Shared.csproj 生成，现随兼容层搬入本工程）。
+       多行/分号分隔统一折成逗号（GetTrustedPublicKeys 支持多把公钥换钥过渡），并剪掉首尾空白与逗号，
+       保证注入常量与安装包脚本算出的 licensePublicKeySha256 逐字节一致。 -->
+  <Target Name="WriteLicensePublicKeySource" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_LicensePublicKeyRaw>$(LicensePublicKeySpkiBase64)</_LicensePublicKeyRaw>
+      <_LicensePublicKeyRaw Condition="'$(_LicensePublicKeyRaw)' == '' and Exists('$(LicensePublicKeyFile)')">$([System.IO.File]::ReadAllText('$(LicensePublicKeyFile)'))</_LicensePublicKeyRaw>
+      <_LicensePublicKeyRaw>$([System.Text.RegularExpressions.Regex]::Replace($(_LicensePublicKeyRaw), '[\r\n;]+', ','))</_LicensePublicKeyRaw>
+      <_LicensePublicKeyRaw>$([System.Text.RegularExpressions.Regex]::Replace($(_LicensePublicKeyRaw), '^[\s,]+|[\s,]+$', ''))</_LicensePublicKeyRaw>
+      <_LicensePublicKeyRaw>$(_LicensePublicKeyRaw.Replace('"', '""'))</_LicensePublicKeyRaw>
+      <_LicensePublicKeySourceFile>$(IntermediateOutputPath)LicensePublicKey.g.cs</_LicensePublicKeySourceFile>
+      <!-- %3B = 转义的 ';'：WriteLinesToFile 按未转义分号切行，这里整段只写一行，分号用转义形式保留。 -->
+      <_LicensePublicKeySourceLine>/* &lt;auto-generated/&gt; by AppFramework.Communication.Server.csproj, do not edit */ namespace AppFramework.Server.Shared.Licensing { public static partial class LicenseToken { public const string PublicKeySpkiBase64 = @&quot;$(_LicensePublicKeyRaw)&quot;%3B } }</_LicensePublicKeySourceLine>
+    </PropertyGroup>
+
+    <WriteLinesToFile File="$(_LicensePublicKeySourceFile)"
+                      Lines="$(_LicensePublicKeySourceLine)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_LicensePublicKeySourceFile)" />
+      <FileWrites Include="$(_LicensePublicKeySourceFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

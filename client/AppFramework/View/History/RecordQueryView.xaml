@@ -1,0 +1,635 @@
+<UserControl x:Class="AppFramework.View.History.RecordQueryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:entityHistory="clr-namespace:AppFramework.Entity.History.Base;assembly=AppFramework.Entity"
+             xmlns:reactiveui="http://reactiveui.net"
+             xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.History"
+             xmlns:nh="clr-namespace:AppFramework.View.History"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:appconv="clr-namespace:AppFramework.Converters"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d"
+             d:DesignHeight="450" d:DesignWidth="800">
+    <Grid>
+        <Grid.Resources>
+            <!-- 整数转布尔值转换器 -->
+            <converter:IntToBoolConverter x:Key="IntToBoolConverter"/>
+            <!--整数转可见值转换器-->
+            <converter:IntToVisibilityConverter x:Key="IntToVisibilityConverter"/>
+            <converter:IntToVisibilityReverseConverter x:Key="IntToVisibilityReverseConverter"/>
+            <converter:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+            <!-- 自定义转换器 -->
+            <appconv:ResultTypeConverter x:Key="ResultTypeConverter"/>
+            <appconv:ResultTypeToBrushConverter x:Key="ResultTypeToBrushConverter"/>
+            <appconv:ResultTypeWithBackgroundToBrushConverter x:Key="ResultTypeWithBackgroundToBrushConverter"/>
+            <converter:BackgroundToForegroundConverter x:Key="BackgroundToForegroundConverter"/>
+            <!-- 记录预览转换器 -->
+            <converter:ByteArrayToImageSourceConverter x:Key="ByteArrayToImageSourceConverter"/>
+            <converter:RecordHasDataMultiConverter x:Key="RecordHasDataMultiConverter"/>
+            <!-- 测试类型列：ModuleId → 模块本地化显示名（字典由 VM 筛选加载时整体替换触发重算） -->
+            <appconv:ModuleIdToDisplayNameConverter x:Key="ModuleIdToDisplayNameConverter"/>
+
+            <Style x:Key="LabelText" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+                <Setter Property="Margin" Value="15 10 0 10" />
+                <Setter Property="Padding" Value="5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+            </Style>
+            <Style x:Key="LabelTextHidden" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+                <Setter Property="Margin" Value="15 10 0 10" />
+                <Setter Property="Padding" Value="5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            </Style>
+            <!-- 输入类样式不得覆写 Padding 的左值：光标起点 = Padding.Left - 2，写 5 会让本行文本从 3 开始，
+                 而同列不自绘内距的 DataTimePicker / ComboBox 仍按默认 11 从 9 开始，看上去就是日期框文字靠后 6px -->
+            <Style x:Key="InputTextBox" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxPlusBaseStyle}">
+                <Setter Property="Margin" Value="5 10" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="hc:InfoElement.ShowClearButton" Value="True"/>
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+            </Style>
+            <Style x:Key="InputTextBoxHidden" TargetType="hc:TextBox" BasedOn="{StaticResource InputTextBox}">
+                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            </Style>
+            <!--<Style x:Key="InputAutoCompleteTextBox" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxBaseStyle}">
+                <Setter Property="Margin" Value="5 10" />
+                <Setter Property="Padding" Value="5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="hc:InfoElement.ShowClearButton" Value="True"/>
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+            </Style>
+            <Style x:Key="InputAutoCompleteTextBoxHidden" TargetType="hc:TextBox" BasedOn="{StaticResource InputAutoCompleteTextBox}">
+                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            </Style>-->
+            <Style x:Key="InputComboBox" TargetType="hc:ComboBox" BasedOn="{StaticResource ComboBoxPlusBaseStyle}">
+                <Setter Property="Margin" Value="5 10"/>
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="hc:InfoElement.ShowClearButton" Value="True"/>
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+                <Setter Property="IsTextSearchEnabled" Value="True"/>
+            </Style>
+            <Style x:Key="InputComboBoxHidden" TargetType="hc:ComboBox" BasedOn="{StaticResource InputComboBox}">
+                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            </Style>
+            <!-- 输入类控件竖向一律 Center：标签样式自带 Padding 与上下 Margin，会把 Auto 行顶到比 32 更高（默认正文 20 号字下行高 54.7），
+                 这里写 Stretch 会让日期框跟着长到行高（34.67）而同排输入框仍停在 32 -->
+            <Style x:Key="InputCustomDataTimePickerHidden" TargetType="customControls:DataTimePicker">
+                <Setter Property="Margin" Value="5 10" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="IsShowClearButton" Value="True"/>
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            </Style>
+
+            <!-- ===== 记录预览资源 ===== -->
+            <!-- 数据页签（曲线/点/数值/测试项）统一为只读文本框：曲线数据可达十万行级，
+                 列表控件即使启用虚拟化仍有容器/绑定开销；文本在后台线程一次性构建（超限截断），UI 仅做一次赋值 -->
+            <DataTemplate x:Key="PreviewDataTextTemplate">
+                <TextBox Text="{Binding Text, Mode=OneWay}"
+                         IsReadOnly="True" IsUndoEnabled="False" VerticalContentAlignment="Top"
+                         AcceptsReturn="True" TextWrapping="NoWrap"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         BorderThickness="0" Padding="4" Background="Transparent"
+                         FontFamily="Consolas"
+                         Foreground="{DynamicResource PrimaryTextBrush}"
+                         FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+            </DataTemplate>
+
+            <!-- 总览页签：图表 + 曲线显隐开关 + 测试项列表（列表超高时滚动查看） -->
+            <DataTemplate x:Key="PreviewOverviewTemplate">
+                <!-- Foreground 显式挂主题文本色：不依赖继承，避免明暗主题下曲线开关名称/测试项文字继承到白色不可见 -->
+                <Grid Loaded="PreviewOverview_Loaded" Unloaded="PreviewOverview_Unloaded"
+                      TextElement.Foreground="{DynamicResource PrimaryTextBrush}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <customControls:ScottPlotChartControl MinHeight="240" EnableCrosshair="True" RenderIntervalMs="33"/>
+                    <!-- 曲线显隐开关：每条曲线一个滑动开关（默认全部显示），切换即时作用于上方图表 -->
+                    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SplitBrush}" Padding="4,2">
+                        <ScrollViewer MaxHeight="80" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Entries}"
+                                          FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="6,2">
+                                            <ToggleButton Style="{StaticResource ToggleButtonSwitch}"
+                                                          IsChecked="True" VerticalAlignment="Center"
+                                                          Tag="{Binding SourceName}" Click="PreviewCurveToggle_Click"/>
+                                            <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding SourceName}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                    <ItemsControl Grid.Row="2" MaxHeight="200" Margin="4" ItemsSource="{Binding Items}"
+                                  FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <!-- 阶段 1（性能优化 A4）：测试项列表默认 StackPanel 不虚拟化，历史查询中
+                             测试项可达数十到上百行；接 VSP 后仅渲染可见行。 -->
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="2,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding ItemName}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{Binding Value, StringFormat={}{0:0.####}}"/>
+                                    <TextBlock Grid.Column="2" Margin="8,0,0,0" Text="{Binding Level}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </DataTemplate>
+
+            <!-- 图像存档页签 -->
+            <DataTemplate x:Key="PreviewImagesTemplate">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="6">
+                        <Image MaxHeight="360" Margin="0,0,0,8" Stretch="Uniform" Source="{Binding ChartImage, Converter={StaticResource ByteArrayToImageSourceConverter}}"/>
+                        <Image MaxHeight="360" Stretch="Uniform" Source="{Binding PanelImage, Converter={StaticResource ByteArrayToImageSourceConverter}}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DataTemplate>
+
+            <!-- 页签模板选择器（数据类页签共用同一文本模板） -->
+            <nh:PreviewTabTemplateSelector x:Key="PreviewTabTemplateSelector"
+                                           OverviewTemplate="{StaticResource PreviewOverviewTemplate}"
+                                           CurveTemplate="{StaticResource PreviewDataTextTemplate}"
+                                           PointsTemplate="{StaticResource PreviewDataTextTemplate}"
+                                           ValuesTemplate="{StaticResource PreviewDataTextTemplate}"
+                                           ItemsTemplate="{StaticResource PreviewDataTextTemplate}"
+                                           ImagesTemplate="{StaticResource PreviewImagesTemplate}"/>
+        </Grid.Resources>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <!-- 查询条件区域：折叠态下靠 MinHeight 兜底，使底部表格上边框与侧栏「用户/菜单」分界水平贯通。
+             推导：Margin 上 10 + MinHeight 64 + 下 7 = 81，等于侧栏 SideBarRoot 上边距 1 + 用户信息区 80 = 81；
+             与 ArchiveSettingView 等「顶部工具栏 Height=81 + 底部分割线」的页面同一收口高度。展开态内容远超 64，MinHeight 不生效。 -->
+        <Grid Grid.Row="0" Margin="10 5" MinHeight="64">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="auto"/>
+                <ColumnDefinition Width="auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0">
+                <!-- 按钮区域 -->
+                <Grid Margin="5 0 5 0" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="auto"/>
+                        <RowDefinition Height="auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="auto"/>
+                        <ColumnDefinition Width="auto"/>
+                    </Grid.ColumnDefinitions>
+                    <customControls:SaveButtonControl x:Name="SearchButton" IconGlyph="&#xe67a;" Grid.Row="0" Grid.Column="0" Margin="5 0 5 0"
+                                                      Content="{Binding [RQW_SearchButtonText], Source={x:Static lang:LanguageManager.Instance}}" 
+                                                      Command="{Binding QueryCommand}" 
+                                                      Style="{StaticResource ButtonPrimary}" 
+                                                      CompletedShowTime="500" 
+                                                      VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                                                      
+                                                      ToolTip="{Binding [RQW_SearchButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      IsEnabled="{Binding CanQuery}"
+                                                      FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                    <customControls:SaveButtonControl IconGlyph="&#xe78c;" Grid.Row="0" Grid.Column="1" Margin="5 0 5 0"
+                                                      Command="{Binding ResetCommand}"
+                                                      Style="{StaticResource ButtonBaseStyle}"
+                                                      CompletedShowTime="0"
+                                                      VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                                                      FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                      IsEnabled="{Binding CanReset}"
+                                                      Content="{Binding [RQW_ResetButtonText], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      ToolTip="{Binding [RQW_ResetButtonText], Source={x:Static lang:LanguageManager.Instance}}">
+                    </customControls:SaveButtonControl>
+                    <customControls:SaveButtonControl IconGlyph="&#xe66c;" Grid.Row="1" Grid.Column="0" Margin="5 10 5 0" x:Name="ExportButton" Content="{Binding [RQW_ExportButtonText_Duplicate], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      Style="{StaticResource ButtonBaseStyle}"  
+                                                      CompletedShowTime="0"
+                                                      VerticalAlignment="Stretch"
+                                                      HorizontalAlignment="Stretch"
+                                                      FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                      Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}" 
+                                                      Command="{Binding ExportCommand}" 
+                                                      ToolTip="{Binding [RQW_ExportButtonText_Duplicate], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      IsEnabled="{Binding CanExport}"/>
+                    <hc:ComboBox x:Name="ExportFormatComboBox" Grid.Row="1" Grid.Column="1" Margin="5 10 5 0"
+                                 FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" 
+                                 VerticalAlignment="Center"
+                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}" 
+                                 SelectedItem="{Binding SelectedExportFormat}"
+                                 IsEnabled="{Binding CanExport}"/>
+                </Grid>
+            </Grid>
+            <Grid Grid.Column="1">
+                <!-- 展开/收起按钮 -->
+                <ToggleButton x:Name="FilterToggleButton" MinHeight="30" MinWidth="70" Height="auto" Width="auto" VerticalAlignment="Center"
+                              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                              hc:StatusSwitchElement.HideUncheckedElement="True" 
+                              Style="{StaticResource AntGhostToggleButtonStyle}" BorderThickness="0" Margin="8" 
+                              ToolTip="{Binding [RQW_ExpandCollapseFilterTooltip], Source={x:Static lang:LanguageManager.Instance}}">
+                    <hc:StatusSwitchElement.CheckedElement>
+                        <hc:DashedBorder MinHeight="30" MinWidth="70" BorderThickness="2" BorderBrush="{DynamicResource BorderBrush}" BorderDashArray="4, 2" CornerRadius="5,5,5,5">
+                            <StackPanel Margin="5" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding [RQW_CollapseFilterText], Source={x:Static lang:LanguageManager.Instance}}" TextTrimming="CharacterEllipsis" MaxWidth="70" ToolTip="{Binding [RQW_CollapseFilterText], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <TextBlock Text="&#xeB7B;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </hc:DashedBorder>
+                    </hc:StatusSwitchElement.CheckedElement>
+                    <hc:DashedBorder MinHeight="30" MinWidth="70" BorderThickness="2" BorderBrush="{DynamicResource BorderBrush}" BorderDashArray="4, 2" CornerRadius="5,5,5,5">
+                        <StackPanel Margin="5" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding [RQW_ExpandFilterText], Source={x:Static lang:LanguageManager.Instance}}" TextTrimming="CharacterEllipsis" MaxWidth="70" ToolTip="{Binding [RQW_ExpandFilterText], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Text="&#xeB7A;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </hc:DashedBorder>
+                </ToggleButton>
+            </Grid>
+            <hc:Card Grid.Column="2" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- 序列号-->
+                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource LabelText}" Text="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <hc:TextBox x:Name="SerialNumberTextBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource InputTextBox}"/>
+                    <!-- 测试结果 -->
+                    <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource LabelText}" Text="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <hc:ComboBox Grid.Row="0" Grid.Column="3" Style="{StaticResource InputComboBox}" 
+                                 ItemsSource="{x:Static entityHistory:ResultTypeValues.All}" SelectedItem="{Binding Result}"
+                                 Text="{Binding [RQW_AllTestResultsText], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}">
+                        <hc:ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Path=., Converter={StaticResource ResultTypeConverter}}"/>
+                            </DataTemplate>
+                        </hc:ComboBox.ItemTemplate>
+                    </hc:ComboBox>
+                    <!-- 测试类型（收起筛选时隐藏）-->
+                    <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource LabelTextHidden}" Text="{Binding [TFW_TestType], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [TFW_TestType], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <hc:ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource InputComboBoxHidden}"
+                                 ItemsSource="{Binding ModuleFilterItems}"
+                                 SelectedValue="{Binding SelectedModuleId}"
+                                 SelectedValuePath="ModuleId"
+                                 DisplayMemberPath="DisplayName"/>
+                    <!-- 测试用户（收起筛选时隐藏） -->
+                    <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource LabelTextHidden}" Text="{Binding [TFW_TestUser], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [TFW_TestUser], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <hc:ComboBox Grid.Row="1" Grid.Column="3" Style="{StaticResource InputComboBoxHidden}"
+                                 ItemsSource="{Binding OperatorNameFilterItems}"
+                                 SelectedItem="{Binding SelectedOperatorName}"/>
+                    <!--工位号-->
+                    <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_WorkStationNumberLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_WorkStationNumberLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <hc:TextBox x:Name="WorkStationNumberTextBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource InputTextBoxHidden}"/>
+                    <!-- 档案名称 -->
+                    <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_ArchiveNameLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_ArchiveNameLabel], Source={x:Static lang:LanguageManager.Instance}}" />
+                    <hc:TextBox x:Name="ArchiveNameTextBox" Grid.Row="2" Grid.Column="3" Style="{StaticResource InputTextBoxHidden}"/>
+                    <!-- 等级-->
+                    <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_ResultLevelLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_ResultLevelLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <hc:TextBox x:Name="ResultLevelTextBox" Grid.Row="3" Grid.Column="1" Style="{StaticResource InputTextBoxHidden}"/>
+                    <!-- 时间筛选 -->
+                    <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_TimeFilterLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_TimeFilterLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid Grid.Row="3" Grid.Column="3" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <customControls:DataTimePicker x:Name="StartTimePicker" Grid.Column="0" Style="{StaticResource InputCustomDataTimePickerHidden}"/>
+                        <TextBlock Grid.Column="1" Text="~" Margin="5 0" VerticalAlignment="Center" Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <customControls:DataTimePicker x:Name="EndTimePicker" Grid.Column="2" Style="{StaticResource InputCustomDataTimePickerHidden}"/>
+                    </Grid>
+                </Grid>
+            </hc:Card>
+        </Grid>
+
+        <!-- 结果列表区域 -->
+        <Grid Grid.Row="1" Margin="0,0,0,0">
+            <hc:SimplePanel>
+                <!-- 字号、行高、列头高与列头/行号样式均由 AntTable 的 AntDataGridBaseStyle 统一提供（字体放大时自动伸缩）；
+                     本表按列加 ToolTip 的列头样式必须 BasedOn AntDataGridColumnHeaderStyle，不能 BasedOn hc 原版
+                     （按列样式优先级高于表级样式，hc 原版的固定列头高会盖掉自适应） -->
+                <DataGrid x:Name="SearchDataGrid"
+                          hc:BorderElement.CornerRadius="0" BorderThickness="0 1 0 1" BorderBrush="{DynamicResource SplitBrush}" 
+                          Visibility="{Binding HistoryRecords.Count, Converter={StaticResource IntToVisibilityReverseConverter}, ConverterParameter=True}"
+                          AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Extended"  SelectionUnit="FullRow"
+                          LoadingRow="DataGrid_LoadingRow"
+                          MouseDoubleClick="SearchDataGrid_MouseDoubleClick"
+                          Loaded="DataGrid_Loaded">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="{Binding [RQW_DatabasePrimaryKeyHeader], Source={x:Static lang:LanguageManager.Instance}}" Visibility="Collapsed" Binding="{Binding HistoryRecordId}"/>
+                        <DataGridTemplateColumn Header="{Binding [RQW_PreviewCol_HasData], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" IsReadOnly="True">
+                            <DataGridTemplateColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_PreviewCol_HasData], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SuccessBrush}">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource RecordHasDataMultiConverter}">
+                                                <Binding Path="HistoryRecordId"/>
+                                                <Binding Path="DataContext.RecordIdsWithData" RelativeSource="{RelativeSource AncestorType=DataGrid}"/>
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_SerialNumberHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding SerialNumber}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_SerialNumberHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_TestResultHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Result, Converter={StaticResource ResultTypeConverter}}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_TestResultHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground">
+                                        <Setter.Value>
+                                            <MultiBinding Converter="{StaticResource ResultTypeWithBackgroundToBrushConverter}">
+                                                <Binding Path="Result"/>
+                                                <Binding Path="Background" RelativeSource="{RelativeSource AncestorType=DataGridCell}"/>
+                                                <Binding Path="IsSelected" RelativeSource="{RelativeSource AncestorType=DataGridCell}"/>
+                                            </MultiBinding>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_ResultLevelHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ResultLevel}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_ResultLevelHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_WorkStationNumberHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding WorkStationNumber}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_WorkStationNumberHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_ArchiveNameHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ArchiveName}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_ArchiveNameHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <!-- 测试类型：实体存 ModuleId，经字典解析为本地化显示名（未命中回显原 ID） -->
+                        <DataGridTextColumn Header="{Binding [RQW_TestTypeHeader], Source={x:Static lang:LanguageManager.Instance}}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_TestTypeHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                            <DataGridTextColumn.Binding>
+                                <MultiBinding Converter="{StaticResource ModuleIdToDisplayNameConverter}">
+                                    <Binding Path="ModuleId"/>
+                                    <Binding Path="DataContext.ModuleDisplayNames" RelativeSource="{RelativeSource AncestorType=DataGrid}"/>
+                                </MultiBinding>
+                            </DataGridTextColumn.Binding>
+                        </DataGridTextColumn>
+                        <!-- 测试用户 -->
+                        <DataGridTextColumn Header="{Binding [RQW_TestUserHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding OperatorName}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_TestUserHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_TestTimeHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RecordTime, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_TestTimeHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{Binding [RQW_RunTimeSecondsHeader], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RunTimeSeconds}">
+                            <DataGridTextColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_RunTimeSecondsHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridHyperlinkColumn Header="{Binding [RQW_TestFilePathHeader], Source={x:Static lang:LanguageManager.Instance}}">
+                            <DataGridHyperlinkColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding [RQW_TestFilePathHeader], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Style>
+                            </DataGridHyperlinkColumn.HeaderStyle>
+                            <DataGridHyperlinkColumn.ElementStyle>
+                                <!-- ElementStyle 会被赋给列内部生成的 TextBlock 容器，写 TargetType="Hyperlink" 会抛
+                                     InvalidOperationException；配色由 AntTable 的隐式 Hyperlink 样式提供，此处只加点击处理 -->
+                                <Style>
+                                    <EventSetter Event="Hyperlink.Click" Handler="Hyperlink_Click" />
+                                </Style>
+                            </DataGridHyperlinkColumn.ElementStyle>
+                            <DataGridHyperlinkColumn.Binding>
+                                <Binding Path="TestFileSavePath">
+                                    <Binding.Converter>
+                                        <converter:StringToUriConverter />
+                                    </Binding.Converter>
+                                </Binding>
+                            </DataGridHyperlinkColumn.Binding>
+                        </DataGridHyperlinkColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <Border x:Name="NoContentShowBorder" Visibility="{Binding HistoryRecords.Count, Converter={StaticResource IntToVisibilityReverseConverter}, ConverterParameter=False}" 
+                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                        BorderThickness="0,1,0,1" BorderBrush="{DynamicResource SplitBrush}" Background="{DynamicResource RegionBrush}">
+                    <customControls:NothingControl Text="{Binding [RQW_NoDataText], Source={x:Static lang:LanguageManager.Instance}}" Width="100" Background="{DynamicResource BackgroundBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </Border>
+            </hc:SimplePanel>
+        </Grid>
+
+        <!-- 分页控件区域 -->
+        <Border Grid.Row="2" Margin="5" Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,0" Padding="16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- 分页控件 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <hc:Pagination x:Name="PaginationControl" Margin="10 0 10 0" VerticalAlignment="Center" PageIndex="{Binding PageIndex}" IsJumpEnabled="True" MaxPageInterval="3" PageUpdated="Pagination_PageUpdated" IsEnabled="{Binding CanQuery}"/>
+                    <TextBlock Text="{Binding [RQW_ShowPerPageText], Source={x:Static lang:LanguageManager.Instance}}" VerticalAlignment="Center" Margin="8,0,8,0" Visibility="{Binding HistoryRecords.Count, Converter={StaticResource IntToVisibilityConverter}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding [RQW_ShowPerPageText], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <hc:ComboBox x:Name="ShowNumberPerPageSelect" ItemsSource="{Binding PageSizeSelected}" SelectedItem="{Binding PageSize, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ComboBoxBaseStyle}" hc:InfoElement.ShowClearButton="False" Margin="0,0,16,0" Padding="10 0 10 0" Visibility="{Binding HistoryRecords.Count, Converter={StaticResource IntToVisibilityConverter}}" IsEnabled="{Binding CanQuery}"/>
+                </StackPanel>
+
+                <!-- 分页信息 -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                    <TextBlock Margin="0 0 10 0" Text="{Binding [RQW_PaginationText_1], Source={x:Static lang:LanguageManager.Instance}}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TotalCountsTextBlock" VerticalAlignment="Center"/>
+                    <TextBlock Margin="10 0 0 0" Text="{Binding [RQW_PaginationText_2], Source={x:Static lang:LanguageManager.Instance}}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 右侧预览面板（双击记录行打开；拖拽左缘分隔条可调宽，关闭时面板折叠不占位）
+             外层 Grid 不再绑 Visibility：面板本体（OverlayTransitionHost）要先把退场动画跑完才自行折叠，
+             外层提前折叠会让动画无从显示；分隔条跟着开合布尔显隐（不参与动画）。 -->
+        <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="1">
+            <Grid.ColumnDefinitions>
+                <!-- 0：调宽分隔条；1：面板（宽度由 Border.Width 决定，默认放宽至 680） -->
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 调宽分隔条：与底部系统日志面板同款（6px 槽 + 悬停主色渐变）。
+                 卡片自带 1px SplitBrush 描边，故 LineBrush 置 Transparent 避免 2px 叠边；
+                 开合仍由 OverlayTransitionHost.IsOpen 负责，这里不绑 IsPanelVisible（不参与开合）。
+                 共享样式已改为单击开合，这里必须显式 IsCollapsible="False"：否则单击会把宽度收成 0
+                 而面板仍 IsOpen，露出一块空白。 -->
+            <customControls:SideBarSplitterControl x:Name="PreviewResizeSplitter" Grid.Column="0"
+                   Margin="0,10,0,10" Style="{StaticResource ShellLogSplitterStyle}"
+                   LineBrush="Transparent" IsCollapsible="False"
+                   InitialWidth="680" MinExpandedWidth="440" MaxExpandedWidth="1200"
+                   TargetElement="{Binding ElementName=PreviewPanelBorder}"
+                   ToolTip="{Binding [RQW_PreviewResizeTooltip], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+            <!-- 面板卡片：Elevated 底 + Split 描边 + 圆角 8（原直角观感重设计为 Ant 卡片）。
+                 控件本身即开合动画容器（继承 Border，原有宽高/描边/圆角属性照用）：
+                 整块淡入淡出，内容再走 8px 上浮，关闭时动画跑完才 Collapsed（外层 Auto 列随之归零）。 -->
+            <customControls:OverlayTransitionHost x:Name="PreviewPanelBorder" Grid.Column="1" Width="680" MinWidth="440" MaxWidth="1200"
+                    Margin="0,10,10,10" ClipToBounds="True"
+                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1"
+                    CornerRadius="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <!-- 标题栏：强调色条 + 标题 + 记录标识 + 关闭按钮 -->
+                    <Grid Grid.Row="0" Margin="14,12,10,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0"
+                                VerticalAlignment="Center" Background="{DynamicResource PrimaryBrush}"/>
+                        <TextBlock Grid.Column="1" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Text="{Binding [RQW_PreviewTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <TextBlock x:Name="PreviewTitleTextBlock" Grid.Column="2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <!-- 关闭按钮：无底无框幽灵按钮，悬停整块转危险色。
+                             尺寸不写死宽高：MinWidth/MinHeight 只保最小点击区，其余靠 Padding 随字号伸缩；字号取受管令牌（默认正文 20 的 75% = 15，与原尺寸等观）。
+                             颜色全部挂在 ContentPresenter 的 TextElement.Foreground 上而不是 Button 本地值：
+                             Button 本体上的本地 Foreground 优先级高于模板触发器，触发器改本体前景会静默失效（旧写法就是这样“悬停不变白”）。-->
+                        <!-- 叉号用全程序统一的关闭图标码位 eca0（与系统日志窗口关闭按钮同一枚），
+                             该码位只存在于 iconfont 字库里，故必须显式指定 IconFont（它是应用级资源）。 -->
+                        <Button Grid.Column="3" Content="&#xeca0;" FontFamily="{StaticResource IconFont}"
+                                x:Name="ClosePreviewButton"
+                                MinWidth="28" MinHeight="28" Margin="8,0,0,0" Padding="6,2"
+                                Cursor="Hand" VerticalAlignment="Center"
+                                FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="CloseBg" CornerRadius="6" Background="{TemplateBinding Background}">
+                                                    <ContentPresenter x:Name="CloseContent" TextElement.Foreground="{DynamicResource SecondaryTextBrush}"
+                                                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="CloseBg" Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                                        <Setter TargetName="CloseContent" Property="TextElement.Foreground" Value="{DynamicResource ReverseTextBrush}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+                    <!-- 标题下分隔线 -->
+                    <Border Grid.Row="1" Height="1" Margin="10,0" Background="{DynamicResource SplitBrush}"/>
+                    <!-- 页签内容 -->
+                    <TabControl x:Name="PreviewTabControl" Grid.Row="2" Margin="8,2,8,8" Background="Transparent" BorderThickness="0"
+                                TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
+                                ContentTemplateSelector="{StaticResource PreviewTabTemplateSelector}"
+                                FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+                        <TabControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Header}"/>
+                            </DataTemplate>
+                        </TabControl.ItemTemplate>
+                    </TabControl>
+                </Grid>
+            </customControls:OverlayTransitionHost>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,54 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol">
+
+    <!-- ==================================================================================
+         Ant Design 卡片样式库（hc:Card）
+         ==================================================================================
+         覆盖键：CardBaseStyle（视图可继续以 Background 等局部属性覆盖）
+         设计：ElevatedBrush 底、SplitBrush 1px 边框、圆角 8；Header/Footer 分隔条用 SplitBrush；
+               视图若需要主色卡片（如 ErrorView 的 DangerBrush 底），局部 Background 仍然生效。
+         ================================================================================== -->
+
+    <Style x:Key="CardBaseStyle" BasedOn="{StaticResource BaseStyle}" TargetType="hc:Card">
+        <Setter Property="Background" Value="{DynamicResource ElevatedBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SplitBrush}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="hc:BorderElement.CornerRadius" Value="8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="hc:Card">
+                    <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{Binding Path=(hc:BorderElement.CornerRadius),RelativeSource={RelativeSource TemplatedParent}}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border BorderThickness="0,0,0,1" Visibility="{TemplateBinding Header, Converter={StaticResource Object2VisibilityConverter}}"
+                                    BorderBrush="{TemplateBinding BorderBrush}">
+                                <ContentPresenter ContentSource="Header" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                                  ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}"
+                                                  ContentStringFormat="{TemplateBinding HeaderStringFormat}" />
+                            </Border>
+                            <ContentPresenter Grid.Row="1" />
+                            <Border Grid.Row="2" BorderThickness="0,1,0,0" Visibility="{TemplateBinding Footer, Converter={StaticResource Object2VisibilityConverter}}"
+                                    BorderBrush="{TemplateBinding BorderBrush}">
+                                <ContentPresenter ContentSource="Footer" ContentTemplate="{TemplateBinding FooterTemplate}"
+                                                  ContentTemplateSelector="{TemplateBinding FooterTemplateSelector}"
+                                                  ContentStringFormat="{TemplateBinding FooterStringFormat}" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 隐式接力：hc [1] 槽的 hc:Card 隐式样式指向其原版对象，倒序查找由本字典优先命中 -->
+    <Style TargetType="{x:Type hc:Card}" BasedOn="{StaticResource CardBaseStyle}" />
+
+</ResourceDictionary>

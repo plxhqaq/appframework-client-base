@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- G4-2: ScanUtils 迁入后 Hardware 需要 SerialPort / Socket -->
+    <PackageReference Include="System.IO.Ports" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 仪器（Instrument）插件契约引用 InstrumentInstanceConfig 配置模型 -->
+    <ProjectReference Include="..\AppFramework.Core\AppFramework.Core.csproj" />
+  </ItemGroup>
+
+</Project>

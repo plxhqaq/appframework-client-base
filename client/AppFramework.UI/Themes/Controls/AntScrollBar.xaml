@@ -1,0 +1,87 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol">
+
+    <!-- ==================================================================================
+         AntScrollBar：细滚动条（8px 轨道 / 2px 圆角滑块，hover 加粗加深，全部 Opacity/尺寸动画）
+         ==================================================================================
+         · ScrollBarBaseStyle 为完整自持副本（无法 BasedOn 自身，XAML 自引用非法）。
+           相对 hc 基线仅改一处语义：Foreground 由 PrimaryTextBrush 改为 TextQuaternaryBrush。
+           滑块 Fill 取自 Thumb 的 Background（模板内 Binding 至 ScrollBar.Foreground），
+           配合 hc 原版 Thumb 触发器（hover 与拖拽色）四态变为：
+             常态    → TextQuaternaryBrush（弱化拇指，即 AntD 低对比轨道把手）
+             悬停    → SecondaryTextBrush（加深）
+             拖拽    → PrimaryTextBrush（最深）
+           滑块 hover 由 2px 加粗至 8px 的 0.1s/0.2s 动画与 hc 原生一致，予以保留。
+         · 依赖键 ScrollBarBaseRepeatButton / ScrollBarBaseThumbVertical /
+           ScrollBarBaseThumbHorizontal 沿用 hc 原版（更早字典），不重复定义。
+         · 可达性说明：hc 内部 ScrollViewer 模板以 StaticResource 固化引用 ScrollBarBaseStyle，
+           hc 滚动容器视觉保持基线；本覆盖对下列两类元素生效：
+             a) 裸 ScrollBar（原先无隐式样式，命中本文件的隐式接力）；
+             b) 以 DynamicResource 引用 ScrollBarBaseStyle 的自研模板（AntTable/AntList 滚动区）。
+           如需全量接管 hc 滚动容器，须逐模板替换（超出本阶段范围，记录为已知边界）。
+         ================================================================================== -->
+
+    <Style x:Key="ScrollBarBaseStyle" TargetType="ScrollBar">
+        <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false" />
+        <Setter Property="Stylus.IsFlicksEnabled" Value="false" />
+        <Setter Property="Foreground" Value="{DynamicResource TextQuaternaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Width" Value="8" />
+        <Setter Property="MinWidth" Value="8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <hc:SimplePanel x:Name="Bg" SnapsToDevicePixels="true">
+                        <Border Background="{TemplateBinding Background}" />
+                        <Track x:Name="PART_Track" IsDirectionReversed="true" IsEnabled="{TemplateBinding IsMouseOver}">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource ScrollBarBaseRepeatButton}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource ScrollBarBaseRepeatButton}" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Background="{TemplateBinding Foreground}" Style="{StaticResource ScrollBarBaseThumbVertical}" />
+                            </Track.Thumb>
+                        </Track>
+                    </hc:SimplePanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="MinWidth" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="MinHeight" Value="8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <hc:SimplePanel x:Name="Bg" SnapsToDevicePixels="true">
+                                <Border Background="{TemplateBinding Background}" />
+                                <Track x:Name="PART_Track" IsEnabled="{TemplateBinding IsMouseOver}">
+                                    <Track.DecreaseRepeatButton>
+                                        <RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Style="{StaticResource ScrollBarBaseRepeatButton}" />
+                                    </Track.DecreaseRepeatButton>
+                                    <Track.IncreaseRepeatButton>
+                                        <RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Style="{StaticResource ScrollBarBaseRepeatButton}" />
+                                    </Track.IncreaseRepeatButton>
+                                    <Track.Thumb>
+                                        <Thumb Background="{TemplateBinding Foreground}" Style="{StaticResource ScrollBarBaseThumbHorizontal}" />
+                                    </Track.Thumb>
+                                </Track>
+                            </hc:SimplePanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===== 隐式接力：hc [1] 槽不存在 ScrollBar 隐式样式，本键同时修复裸 ScrollBar 的默认外观 ===== -->
+    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource ScrollBarBaseStyle}" />
+
+</ResourceDictionary>

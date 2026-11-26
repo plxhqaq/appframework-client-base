@@ -1,0 +1,198 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>$(MSBuildProjectName)</AssemblyName>
+    <ApplicationIcon>256x256.ico</ApplicationIcon>
+    <!-- 阶段 2（性能优化 B1）：启用 Server GC + Concurrent GC。
+         依据：docs/performance-optimization/direction-b-memory-efficiency.md §B1 与
+         .qoder/architecture/performance-optimization-decisions.md §二 既定策略。
+         WPF 桌面应用默认 Workstation GC，多设备采集 + 高频 PropertyChanged 场景下 Gen2 回收是主停顿源；
+         阶段 1（A1-A4）已消除 UI 线程同步阻塞，GC 停顿成为可感知的最后卡顿源。
+         预期：GC 暂停 ~100ms → ~20ms；基线内存可能上升 20-50MB（8GB 设备实测预算内）。
+         回退：若实测 PrivateBytes 峰值超预算，ServerGarbageCollection=false、保留 Concurrent=true。 -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <!-- 分支物理裁剪（需求3）：安装器 family 决定编译期引用哪些模块/硬件工程，
+         full=全功能（TorqueTest+VirtualPosition+HipotTest+ServoPress+四种电阻/电容测试）；
+         torque=TorqueTest+VirtualPosition（+C2A4/FY072/Modbus）；hipot=HipotTest（+TH9110）；
+         servopress=ServoPress（+Modbus，仅 RTU）；resistance=内阻/绝缘电阻/电容/ECG 电阻
+         （+Keyence MC/TH2518A-30/Keithley 2602/LCR 串口）。
+         不传参数即 full（本地/CI 默认行为与裁剪前一致）；构建脚本传 -p:BranchFamily=<family>。 -->
+    <BranchFamily Condition="'$(BranchFamily)' == ''">full</BranchFamily>
+    <DefineConstants Condition="'$(BranchFamily)' == 'full'">$(DefineConstants);BRANCH_FULL</DefineConstants>
+    <DefineConstants Condition="'$(BranchFamily)' == 'torque'">$(DefineConstants);BRANCH_TORQUE</DefineConstants>
+    <DefineConstants Condition="'$(BranchFamily)' == 'hipot'">$(DefineConstants);BRANCH_HIPOT</DefineConstants>
+    <DefineConstants Condition="'$(BranchFamily)' == 'servopress'">$(DefineConstants);BRANCH_SERVOPRESS</DefineConstants>
+    <DefineConstants Condition="'$(BranchFamily)' == 'resistance'">$(DefineConstants);BRANCH_RESISTANCE</DefineConstants>
+    <!-- 软件授权开关（可选能力）：默认开启，与 BranchFamily 同构。
+         `-p:LicenseGuard=false` 时：不定义 LICENSE_GUARD（接线点整段不编译）、
+         并用下面的 Compile/Page Remove 把授权实现与视图目录物理排除 —— 出厂包彻底不含该功能。
+         默认 true 保证本地/CI 行为不变；安装包脚本传 `-LicenseGuard $false` 即裁剪。 -->
+    <LicenseGuard Condition="'$(LicenseGuard)' == ''">true</LicenseGuard>
+    <DefineConstants Condition="'$(LicenseGuard)' == 'true'">$(DefineConstants);LICENSE_GUARD</DefineConstants>
+    <!-- 产品身份键（方案 §15）：完整身份 full / full-lic / torque-lic / hipot-lic，由打包脚本注入。
+         它是「授权版 / 非授权版」的**编译期事实来源**：AppFramework.Core 的 AppBranchIdentity 优先读它，
+         所以删改安装器侧载 VersionBranch.json 既改不了授权身份，也搬不动配置目录与授权证据。
+         默认留空：本地 dotnet run 与不含该元数据的旧包继续走「侧载 → 落盘清单 → BranchFamily」链路。 -->
+    <ProductIdentity Condition="'$(ProductIdentity)' == ''"></ProductIdentity>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 分支标识写入程序集元数据：AppFramework.Core 的 AppBranchIdentity 在配置初始化前
+         读取它作为「无安装器侧载（开发机 dotnet run）」时的兜底分支名。 -->
+    <AssemblyMetadata Include="BranchFamily" Value="$(BranchFamily)" />
+    <!-- 授权开关同样入元数据：现场可通过反射/工具确认这个包到底带不带授权，不必靠猜。 -->
+    <AssemblyMetadata Include="LicenseGuard" Value="$(LicenseGuard)" />
+    <!-- 产品身份只在打包脚本显式注入时写入：开发机构建的产物保持「无身份」以沿用侧载解析。 -->
+    <AssemblyMetadata Include="ProductIdentity" Value="$(ProductIdentity)" Condition="'$(ProductIdentity)' != ''" />
+  </ItemGroup>
+
+  <!-- 裁掉授权：整目录排除（目录内文件不写 #if，只在开关打开时参与编译）。
+       任何漏改的接线点会直接编译失败（找不到类型），这是刻意的护栏。 -->
+  <ItemGroup Condition="'$(LicenseGuard)' == 'false'">
+    <Compile Remove="Services\Licensing\**" />
+    <Compile Remove="View\Licensing\**" />
+    <Page Remove="View\Licensing\**" />
+    <None Remove="View\Licensing\**" />
+  </ItemGroup>
+
+  <!-- 打包脚本传 -p:RequireProductIdentity=true 时，身份必须已注入，否则直接编译失败。
+       防的是“忘了加 -p:ProductIdentity”导致出厂包重新退回被侧载操控的运行期身份。 -->
+  <Target Name="AssertProductIdentity" BeforeTargets="Build"
+          Condition="'$(RequireProductIdentity)' == 'true' and '$(ProductIdentity)' == ''">
+    <Error Text="打包必须注入 -p:ProductIdentity（如 torque-lic）：否则产物会退回可被侧载改写的运行期身份。" />
+  </Target>
+
+  <!-- 裁剪标记：安装包脚本据此断言“开关真的生效了”，而不是只看命令行日志。 -->
+  <Target Name="WriteLicenseGuardStamp" AfterTargets="Build" Condition="'$(LicenseGuard)' == 'false'">
+    <WriteLinesToFile File="$(OutDir)license-guard.disabled"
+                      Lines="license guard disabled at build ($(Configuration))"
+                      Overwrite="true" />
+  </Target>
+  <Target Name="WriteLicenseGuardStampOnPublish" AfterTargets="Publish" Condition="'$(LicenseGuard)' == 'false'">
+    <WriteLinesToFile File="$(PublishDir)license-guard.disabled"
+                      Lines="license guard disabled at publish ($(Configuration))"
+                      Overwrite="true" />
+  </Target>
+  <Target Name="RemoveLicenseGuardStamp" AfterTargets="Build" Condition="'$(LicenseGuard)' != 'false'">
+    <Delete Files="$(OutDir)license-guard.disabled" />
+  </Target>
+  <!-- 发布目录同口径清理：-p:LicenseGuard 在 true/false 之间切换时，PublishDir 可能残留上一轮的标记，
+       会让 build-installer.ps1 / build-update-package.ps1 的裁剪断言误判（要么误报错，要么放过真错包）。 -->
+  <Target Name="RemoveLicenseGuardStampOnPublish" AfterTargets="Publish" Condition="'$(LicenseGuard)' != 'false'">
+    <Delete Files="$(PublishDir)license-guard.disabled" />
+  </Target>
+
+  <ItemGroup>
+    <None Remove="appsettings.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="256x256.ico" />
+    <Content Include="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="PythonScripts\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="HandyControl.Lang.en" />
+    <PackageReference Include="HslCommunication" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" />
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+    <PackageReference Include="Konscious.Security.Cryptography.Blake2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="MiniExcel" />
+    <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="NPOI" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+    <PackageReference Include="ScottPlot.WPF" />
+    <PackageReference Include="SharpVectors" />
+    <!-- DPAPI：授权缓存 license.key / license.state 的当前用户加密（方案 §12） -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 无论哪个 family 都引用：编排、上传、登录与扫描器（torque/hipot 都要扫码），
+         以及硬件抽象层（Hardware/DataAcquisition/PLC 的契约与插件描述符——设置页与组合根共用）。 -->
+    <ProjectReference Include="..\AppFramework.Orchestration\AppFramework.Orchestration.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware\AppFramework.Hardware.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition\AppFramework.Hardware.DataAcquisition.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Scan.Serial\AppFramework.Hardware.Scan.Serial.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Scan.Ethernet\AppFramework.Hardware.Scan.Ethernet.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Scan.Usb\AppFramework.Hardware.Scan.Usb.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Scan.UI\AppFramework.Hardware.Scan.UI.csproj" />
+    <!-- 阶段 E：测试结果上传特性（规范模型 + 通道抽象 + 调度器，依赖方向 Upload → WebApi/Mqtt）-->
+    <ProjectReference Include="..\AppFramework.Communication.Upload\AppFramework.Communication.Upload.csproj" />
+    <!-- ST-10 登录架构（LoginService / 单次密钥登录），传递引入 Communication.Server 契约 -->
+    <ProjectReference Include="..\AppFramework.Service.Login\AppFramework.Service.Login.csproj" />
+    <!-- 批量导出图像（离屏渲染：老结构 ZedGraph 图表 + WinForms 整机面板复刻，新结构 ScottPlot +
+         数值面板）。放在无条件组：只多一条引用，不改模块 full 分支条件（规避漏接坑）。 -->
+    <ProjectReference Include="..\AppFramework.Rendering\AppFramework.Rendering.csproj" />
+  </ItemGroup>
+
+  <!-- 扭力/虚位家族（full + torque）：采集卡 C2A4/FY072 与两个测试模块 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'torque'">
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition.C2A4\AppFramework.Hardware.DataAcquisition.C2A4.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition.C2A4.UI\AppFramework.Hardware.DataAcquisition.C2A4.UI.csproj" />
+    <!-- 硬件采集的 .UI 工程：DeviceFunctionWindows 需要这些 UI 面板，组合根直接引用以触发类型初始化 -->
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition.UI\AppFramework.Hardware.DataAcquisition.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.DataAcquisition.FY072.UI\AppFramework.Hardware.DataAcquisition.FY072.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.TorqueTest.UI\AppFramework.Module.TorqueTest.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.VirtualPosition.UI\AppFramework.Module.VirtualPosition.UI.csproj" />
+  </ItemGroup>
+
+  <!-- Modbus PLC 家族（full + torque + servopress）：TCP/RTU 同一工程，功能页共用 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'torque' or '$(BranchFamily)' == 'servopress'">
+    <ProjectReference Include="..\AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj" />
+  </ItemGroup>
+
+  <!-- 伺服压机模块（full + servopress）：full 是「综合测试平台/全功能」，
+       工位设置的测试类型下拉按输出目录里的模块 DLL 发现，此处漏引会让默认构建与
+       综合平台包永远选不到伺服压机。full 所需的 Modbus（TCP+RTU）见上方 Modbus 家族。 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'servopress'">
+    <ProjectReference Include="..\AppFramework.Module.ServoPress.UI\AppFramework.Module.ServoPress.UI.csproj" />
+  </ItemGroup>
+
+  <!-- 耐压家族（full + hipot）：TH9110 仪器插件与其功能页、HipotTest 模块 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'hipot'">
+    <!-- 仪器硬件（TH9110 绝缘耐压测试仪）：插件描述符供 HardwarePlugins/BranchComposition 挂接 -->
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH9110\AppFramework.Hardware.Instrument.TH9110.csproj" />
+    <!-- 仪器硬件（TH9110）功能窗口 UI：DeviceFunctionWindows 需要该面板，组合根直接引用以触发类型初始化 -->
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH9110.UI\AppFramework.Hardware.Instrument.TH9110.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.HipotTest.UI\AppFramework.Module.HipotTest.UI.csproj" />
+  </ItemGroup>
+
+  <!-- 电容电阻家族（full + resistance）：基恩士 MC PLC、三种仪器、四个独立测试模块 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'resistance'">
+    <ProjectReference Include="..\AppFramework.Hardware.PLC.Keyence\AppFramework.Hardware.PLC.Keyence.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2518A30\AppFramework.Hardware.Instrument.TH2518A30.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602\AppFramework.Hardware.Instrument.Keithley2602.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602.UI\AppFramework.Hardware.Instrument.Keithley2602.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial.UI\AppFramework.Hardware.Instrument.LcrSerial.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.InternalResistance.UI\AppFramework.Module.InternalResistance.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.InsulationResistance.UI\AppFramework.Module.InsulationResistance.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.Capacitance.UI\AppFramework.Module.Capacitance.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Module.EcgResistance.UI\AppFramework.Module.EcgResistance.UI.csproj" />
+  </ItemGroup>
+
+</Project>

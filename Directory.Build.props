@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  仓库级公共 MSBuild 属性（执行计划任务 A4）。
+
+  设计原则：
+  1. 只中央化「47 个工程取值完全一致」的属性，避免引入行为变化。
+     勘察确认 Nullable=enable 与 ImplicitUsings=enable 均为 47/47。
+  2. TargetFramework 刻意 **不** 在此中央化。当前取值分布为
+     net10.0(7) / net10.0-windows(30) / net10.0-windows10.0.19041.0(10)，
+     且规则本身不自洽（AppFramework.Resources 含 48 个 .xaml 却用裸
+     net10.0-windows）。统一 TFM 规则属于 §5.12-3，需要先定规则再改，
+     不在「零行为变化」的阶段 A 范围内。
+  3. TreatWarningsAsErrors 只在服务端开启：服务端基线为 0 警告，
+     客户端基线有 22 警告，全仓开启会立刻阻断构建。
+     见 server/Directory.Build.props。
+  4. 版本号注入（Version / AssemblyVersion / FileVersion / InformationalVersion）
+     属于任务 D9（§5.7-1/2），届时在本文件追加，不在此处提前引入，
+     以免阶段 A 改变产物程序集版本。
+-->
+<Project>
+
+  <PropertyGroup>
+    <!-- 47/47 一致，中央化后由各 csproj 删除重复声明 -->
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- 原先仅 installer/bootstrapper 单独声明 latest；统一后所有工程一致 -->
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- D9-②: 版本号注入——由构建脚本传入 ProductVersion，本地开发时默认 1.0.0 -->
+  <PropertyGroup Condition="'$(ProductVersion)' != ''">
+    <Version>$(ProductVersion)</Version>
+    <AssemblyVersion>$(ProductVersion)</AssemblyVersion>
+    <FileVersion>$(ProductVersion)</FileVersion>
+    <InformationalVersion Condition="'$(GitCommit)' != ''">$(ProductVersion)+$(GitCommit)</InformationalVersion>
+    <InformationalVersion Condition="'$(GitCommit)' == ''">$(ProductVersion)</InformationalVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ProductVersion)' == ''">
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0</AssemblyVersion>
+    <FileVersion>1.0.0</FileVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
+  </PropertyGroup>
+
+</Project>

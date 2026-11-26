@@ -1,0 +1,92 @@
+<UserControl x:Class="AppFramework.Hardware.DataAcquisition.C2A4.UI.Views.C2A4DeviceWindowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.DataAcquisition.C2A4.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="1040"
+             d:DataContext="{d:DesignInstance Type=vm:C2A4DeviceWindowViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <!-- 通道卡片 -->
+        <DataTemplate x:Key="ChannelCardTemplate">
+            <Border Margin="6" Padding="12,10" CornerRadius="6"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Rectangle Width="12" Height="12" RadiusX="2" RadiusY="2" VerticalAlignment="Center"
+                                   Fill="{Binding ColorHex}"/>
+                        <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Title}" Opacity="0.7"
+                                   FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                    </StackPanel>
+                    <TextBlock Margin="0,6,0,0" Text="{Binding ValueText}" FontSize="24" FontWeight="SemiBold" FontFamily="Consolas"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- 显隐开关行 -->
+        <DataTemplate x:Key="ChannelToggleTemplate">
+            <StackPanel Orientation="Horizontal" Margin="0,6">
+                <Rectangle Width="12" Height="12" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Fill="{Binding ColorHex}"/>
+                <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Title}" Width="72" TextTrimming="CharacterEllipsis"/>
+                <ToggleButton Style="{StaticResource AntSwitchStyle}" VerticalAlignment="Center" IsChecked="{Binding IsVisible, Mode=TwoWay}"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 主区：顶部 6 通道卡片 + 采样率，中央单图曲线 -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 页头：设备名 + 采样率 -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="2,0,0,6">
+                <TextBlock Text="{Binding DeviceName}" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Opacity="0.7"
+                           Text="{Binding [DH_C2A4_SampleRate], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding SampleRateText}"/>
+            </StackPanel>
+
+            <!-- 6 通道卡片（2 行 3 列） -->
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelCardTemplate}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="2" Columns="3"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <!-- 单图 6 色曲线 -->
+            <Border Grid.Row="2" Margin="0,8" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6">
+                <controls:ScottPlotChartControl x:Name="Chart" EnableCrosshair="True" RenderIntervalMs="50" AutoFollowZoom="True"
+                                                ChartTitle="{Binding [DH_C2A4_CurveTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                                                XAxisTitle="{Binding [DH_C2A4_AxisX], Source={x:Static lang:LanguageManager.Instance}}"
+                                                YAxisTitle="{Binding [DH_C2A4_AxisY], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </Border>
+        </Grid>
+
+        <!-- 右侧：6 通道显隐开关 -->
+        <Border Grid.Column="1" Margin="8,0,0,0" Padding="12" CornerRadius="6" MinWidth="180"
+                VerticalAlignment="Top" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+            <StackPanel>
+                <TextBlock Margin="0,0,0,6" FontWeight="Bold"
+                           Text="{Binding [DH_C2A4_ChannelVisibility], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <ItemsControl ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelToggleTemplate}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

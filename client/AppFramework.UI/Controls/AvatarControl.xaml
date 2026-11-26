@@ -1,0 +1,60 @@
+<UserControl x:Class="AppFramework.UI.Controls.AvatarControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:hc="clr-namespace:HandyControl.Controls;assembly=HandyControl"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d"
+             d:DesignHeight="60" d:DesignWidth="60">
+    <UserControl.Resources>
+        <!-- 注册字体资源（图标字体） -->
+        <FontFamily x:Key="CustomIconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
+    </UserControl.Resources>
+    <Border x:Name="AvatarBorder" Margin="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Background="{DynamicResource RegionBrush}" ClipToBounds="True"
+            Width="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Width}"
+            Height="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Height}" Cursor="Hand">
+        <hc:SimplePanel>
+            <!-- 未登录状态下显示的图标 -->
+            <Viewbox x:Name="LoggedOutIconBox"
+                     Width="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Width}"
+                     Height="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Height}"
+                     Stretch="Fill" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock x:Name="LoggedOutIcon" FontFamily="{StaticResource CustomIconFont}" Text="&#xe7b2;"
+                       Padding="10" FontSize="30" Background="Transparent" Foreground="{DynamicResource PrimaryTextBrush}"
+                       Style="{StaticResource AntTextBlockBaseStyle}" TextAlignment="Center"/>
+            </Viewbox>
+            <!-- 点击按钮（设置/登录等） -->
+            <Button x:Name="UserLoginSettingButton" ToolTip="{Binding [LAC_SettingToolTipText], Source={x:Static lang:LanguageManager.Instance}}"
+                    Width="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Width}"
+                    Height="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Height}" Panel.ZIndex="1" Background="Transparent"
+                    VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource AntGhostButtonStyle}"
+                    Command="{Binding Command, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                    CommandParameter="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" />
+            <!-- 已登录状态下显示自定义头像 -->
+            <Image x:Name="CustomAvatarImage" Width="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Width}"
+                   Height="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Height}"
+                   VerticalAlignment="Center" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
+                   Stretch="Uniform" />
+            <!-- GIF头像显示控件 -->
+            <MediaElement x:Name="GifAvatarMediaElement" 
+                         Width="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Width}"
+                         Height="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Height}"
+                         VerticalAlignment="Center" HorizontalAlignment="Center"
+                         LoadedBehavior="Manual" UnloadedBehavior="Manual" 
+                         MediaEnded="GifAvatarMediaElement_MediaEnded" 
+                         Stretch="Uniform" />
+            <!-- 已登录状态下显示 Gravatar 头像 -->
+            <Viewbox Width="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Width}"
+                     Height="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=Height}"
+                     Stretch="Fill" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <hc:Gravatar x:Name="GravatarAvatar" Id="{Binding AvatarId, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                             Padding="20"
+                             VerticalAlignment="Center" HorizontalAlignment="Center"
+                             Background="Transparent" />
+            </Viewbox>
+            
+        </hc:SimplePanel>
+    </Border>
+</UserControl>

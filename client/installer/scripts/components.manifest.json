@@ -1,0 +1,203 @@
+{
+  "_comment": "ST-16 安装器行为事实源。由 Inno AppFramework.iss 的 [Components]/[Files]/[Run]/[Code] 表化迁移而来；组件 ID 逐字相同以保 /COMPONENTS= 兼容。新增组件/家族/调驱动顺序只改本文件，不碰 C#。驱动与额外安装包默认为人工安装（manual:true，拉起厂商向导等人点完）：很多 exe 不支持静默，强推参数只会造成「退出码 0 但没装上」的假成功；只有已验证支持参数化的安装器才允许带 args（当前例外只有官方 Python 的 /quiet）。",
+  "components": [
+    { "id": "app", "label": "框架应用（必选）", "fixed": true, "inFull": true },
+    { "id": "drv_c2a4", "label": "C2A4 采集卡驱动（Mini Bus + npcap）", "inFull": true },
+    { "id": "drv_usb485", "label": "USB 转 485 驱动（CH341）", "inFull": true },
+    { "id": "drv_scanner", "label": "扫码枪驱动（IDMVS）", "inFull": true },
+    { "id": "py", "label": "Python 运行环境 + 离线包", "inFull": true },
+    { "id": "tool_wps", "label": "WPS 文档工具（可选，体积较大）", "inFull": false, "customOnly": true }
+  ],
+  "families": [
+    {
+      "id": "torque",
+      "label": "扭矩·虚位",
+      "productName": "扭矩虚位测试",
+      "moduleIds": [ "TorqueTest", "VirtualPosition" ],
+      "hardwareIds": [ "C2A4", "FY072", "ModbusTcp", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner" ]
+    },
+    {
+      "id": "hipot",
+      "label": "绝缘耐压",
+      "productName": "绝缘耐压测试",
+      "moduleIds": [ "HipotTest" ],
+      "hardwareIds": [ "TH9110", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "recommendedComponents": []
+    },
+    {
+      "id": "servopress",
+      "label": "伺服压机",
+      "productName": "伺服压机测试",
+      "moduleIds": [ "ServoPress" ],
+      "hardwareIds": [ "ModbusRtu", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "recommendedComponents": [ "drv_usb485", "drv_scanner" ]
+    },
+    {
+      "id": "resistance",
+      "label": "电容电阻",
+      "productName": "电容电阻测试",
+      "moduleIds": [ "InternalResistance", "InsulationResistance", "Capacitance", "EcgResistance" ],
+      "hardwareIds": [ "KeyenceMc", "TH2518A30", "Keithley2602", "LcrSerial", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "recommendedComponents": []
+    },
+    {
+      "id": "full",
+      "label": "全功能",
+      "productName": "综合测试平台",
+      "default": true,
+      "moduleIds": [],
+      "hardwareIds": [],
+      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner", "py" ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "copy_app",
+      "type": "CopyFiles",
+      "component": "app",
+      "displayName": "正在复制应用文件…",
+      "source": "payload/app",
+      "target": "{app}",
+      "recursive": true
+    },
+    {
+      "id": "grant_data_acl",
+      "type": "GrantDirectoryWrite",
+      "component": "app",
+      "displayName": "正在配置文件目录权限…",
+      "targets": [ "{app}\\Data", "{app}\\Temp" ]
+    },
+    {
+      "id": "server_connection",
+      "type": "WriteServerConnection",
+      "component": "app",
+      "displayName": "正在写入站点服务器连接配置…"
+    },
+    {
+      "id": "mini_bus",
+      "type": "RunExe",
+      "component": "drv_c2a4",
+      "displayName": "请手动完成 C2A4 Mini Bus 驱动安装（在弹出的向导中逐步点下一步）…",
+      "exe": "media/C2A4采集卡/1_Mini Bus Setup V1.2.5.exe",
+      "args": "",
+      "manual": true,
+      "successExitCodes": [0, 3010],
+      "detection": { "type": "UninstallEntry", "pattern": "Mini Bus" }
+    },
+    {
+      "id": "npcap",
+      "type": "RunExe",
+      "component": "drv_c2a4",
+      "displayName": "请手动完成 npcap 安装（必须在 Mini Bus 之后）…",
+      "exe": "media/C2A4采集卡/2_npcap-1.87.exe",
+      "args": "",
+      "manual": true,
+      "_comment": "原先带 /S 静默，现场验证会失败（装完没网卡驱动/直接报错），c2a4 采集卡依赖 npcap 必须在 Mini Bus 完成后人工拉起安装。两者顺序以媒体顺序清单 installOrder（af-media/media-order.json）为准，无清单（旧外置 media）时按 steps 数组串行",
+      "successExitCodes": [0, 3010],
+      "detection": { "type": "NpcapInstalled" }
+    },
+    {
+      "id": "ch341",
+      "type": "RunExe",
+      "component": "drv_usb485",
+      "displayName": "请手动完成 USB 转 485（CH341）驱动安装…",
+      "exe": "media/USB转485/CH341SER.EXE",
+      "args": "",
+      "manual": true,
+      "_comment": "WCH 安装器为自制对话框（点“安装/确定”），/S 未在现场验证过 → 按人工策略不走静默",
+      "successExitCodes": [0, 3010],
+      "detection": { "type": "UninstallEntry", "pattern": "CH341" }
+    },
+    {
+      "id": "idmvs",
+      "type": "RunExe",
+      "component": "drv_scanner",
+      "displayName": "请手动完成扫码枪（IDMVS）驱动安装…",
+      "exe": "media/扫码枪/IDMVS_STD_4.1.0_240124.exe",
+      "args": "",
+      "manual": true,
+      "successExitCodes": [0, 3010],
+      "detection": { "type": "UninstallEntry", "pattern": "IDMVS" }
+    },
+    {
+      "id": "python_runtime",
+      "type": "RunExe",
+      "component": "py",
+      "displayName": "正在安装 Python 3.13.7…",
+      "exe": "media/Python运行环境/1_python-3.13.7-amd64.exe",
+      "args": "/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1 Include_test=0",
+      "manual": false,
+      "_comment": "人工策略的有意例外：官方安装器确定支持 /quiet；且 InstallAllUsers=1 不可省——改成人工向导后现场默认装成 per-user，写不到 HKLM 的 PythonCore\\3.13\\InstallPath，后续 python_packages 与应用侧探测都会失效",
+      "successExitCodes": [0, 3010],
+      "detection": { "type": "PythonInstalled" }
+    },
+    {
+      "id": "python_packages",
+      "type": "PythonPackages",
+      "component": "py",
+      "displayName": "正在安装 Python 离线包…",
+      "script": "media/scripts/install_python_packages.ps1",
+      "packagesDir": "media/Python运行环境/2_包",
+      "statusFile": "{work}\\install_python.status"
+    },
+    {
+      "id": "wps",
+      "type": "RunExe",
+      "component": "tool_wps",
+      "displayName": "请手动完成 WPS 文档工具安装…",
+      "exe": "media/WPS文档工具/WPS_Setup_12358.exe",
+      "args": "",
+      "manual": true,
+      "successExitCodes": [0, 3010],
+      "detection": { "type": "UninstallEntry", "pattern": "WPS" }
+    },
+    {
+      "id": "startmenu_icon",
+      "type": "CreateShortcut",
+      "component": "app",
+      "displayName": "正在创建开始菜单快捷方式…",
+      "target": "{app}\\AppFramework.exe",
+      "shortcutName": "",
+      "shortcutLocation": "programs"
+    },
+    {
+      "id": "desktop_icon",
+      "type": "CreateShortcut",
+      "component": "app",
+      "displayName": "正在创建桌面快捷方式…",
+      "target": "{app}\\AppFramework.exe",
+      "shortcutName": "",
+      "shortcutLocation": "desktop"
+    },
+    {
+      "id": "write_data_locations",
+      "type": "WriteDataLocationsJson",
+      "component": "app",
+      "displayName": "正在写入数据位置配置…",
+      "target": "{app}\\DataLocations.json"
+    },
+    {
+      "id": "data_dir_icon",
+      "type": "CreateDirectoryShortcut",
+      "component": "app",
+      "displayName": "正在创建数据目录快捷方式…"
+    },
+    {
+      "id": "write_version_branch",
+      "type": "WriteVersionBranchJson",
+      "component": "app",
+      "displayName": "正在写入版本分支配置…",
+      "target": "{app}\\VersionBranch.json"
+    },
+    {
+      "id": "register_arp",
+      "type": "WriteRegistry",
+      "component": "app",
+      "displayName": "正在写入卸载登记…"
+    }
+  ],
+  "uninstall": {
+    "deleteFiles": [ "{app}/installer.log" ]
+  }
+}

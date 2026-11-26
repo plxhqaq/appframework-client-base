@@ -1,0 +1,62 @@
+<UserControl x:Class="AppFramework.UI.Controls.QrLoginPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter"
+             mc:Ignorable="d"
+             d:DesignHeight="360" d:DesignWidth="320">
+    <!-- 扫码登录展示面板（纯表现层，无业务/网络逻辑）：二维码图 + 顶部提示 + 底部剩余时间，
+         叠加一层「过期遮罩」（半透明 + 刷新按钮），由宿主经依赖属性驱动。
+         宿主（登录页 / 权限解锁弹窗）把 VM 的二维码位图、剩余文本、是否过期、刷新命令绑定到本控件同名依赖属性即可，
+         文案（提示/过期/刷新）也经依赖属性注入，便于两处复用不同措辞。
+         二维码区用 Viewbox(DownOnly) + MaxWidth/MaxHeight 约束：宽松宿主（登录页）按 260 原尺寸显示，
+         狭小宿主（权限解锁弹窗）自动等比缩小以完整可见，避免二维码被裁切。根 Grid 需拉伸填满宿主才能给 Viewbox 可用高度。 -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!-- 设计期报错（ButtonPrimary/SecondaryTextBrush/BorderBrush 等宿主 hc 键无法解析）的修法：
+                 采用 VS/WPF 类库官方约定 Properties\DesignTimeResources.xaml（csproj 标 ContainsDesignTimeResources=true），
+                 设计器自动合并、运行期不加载。不要在这里用 mc:AlternateContent 合并字典：
+                 AlternateContent 不能作为 MergedDictionaries 集合项被设计器展开，实测无效。
+                 运行期必需键（如下转换器）直接放在字典本体，不走合并。 -->
+            <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="{Binding HintText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   FontSize="16" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,12"
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+        <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="260" MaxHeight="260"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Width="260" Height="260">
+                <Border Background="White" CornerRadius="6"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
+                <Image Source="{Binding QrImage, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                       Width="240" Height="240" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       RenderOptions.EdgeMode="Aliased"/>
+                <!-- 过期遮罩：IsExpired 为真时覆盖二维码，展示「已过期 + 刷新按钮」 -->
+                <Border CornerRadius="6" Background="#CC000000"
+                        Visibility="{Binding IsExpired, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16">
+                        <TextBlock Text="{Binding ExpiredText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                   Foreground="White" FontSize="18" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,14"/>
+                        <Button Content="{Binding RefreshText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Command="{Binding RefreshCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Click="RefreshButton_Click"
+                                Style="{StaticResource ButtonPrimary}" FontSize="18" Height="44" Padding="24,0"
+                                HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Viewbox>
+        <TextBlock Grid.Row="2" Text="{Binding RemainingText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   FontSize="18" Margin="0,14,0,0" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+    </Grid>
+</UserControl>

@@ -1,0 +1,131 @@
+<UserControl x:Class="AppFramework.UI.Controls.SearchBoxControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             mc:Ignorable="d"
+             d:DesignHeight="32" d:DesignWidth="176"
+             FontSize="14"
+             UseLayoutRounding="True">
+    <!-- ==================================================================================
+         自制搜索框（当前唯一用途：侧栏菜单搜索）。样式随控件自包含，不进 Themes/Controls：
+         全站只此一处使用，没有跨页复用键；将来要复用再按 SideBarStyles.xaml 记载的做法抽出（键名不变）。
+
+         度量：外框高 32 与 TextBoxBaseStyle 的 MinHeight 同一基线（圆角 6 与全站输入框一致），
+         宽度交给宿主布局（HorizontalAlignment 默认 Stretch），控件内不写死宽度。
+
+         空提示不再自绘水印层：内部 TextBox 沿用应用级 AntInput 的 TextBoxBaseStyle，
+         其模板已内置「Text 为空才显示」的占位符（TextQuaternaryBrush、Margin 跟随 Padding），
+         这里只把 Placeholder 交给 hc:InfoElement.Placeholder，观感与全站输入框统一。
+         
+         条件显隐一律走 Style.Triggers，不写元素级 <X.Triggers>：UIElement.Triggers 只接受
+         EventTrigger，DataTrigger 能编过（属性名写限定名即可骗过 MC3029）但 Button 的 EndInit
+         会抛 InvalidOperationException「Triggers 集合成员必须是类型 EventTrigger」，
+         外面套一层 XamlParseException「初始化 Button 时引发了异常」。
+
+         图标码位沿用已验证集合（不臆造）：输入框的水印清除叉 e6af（属输入框功能，与业务"清空"码位 e685 区分）、搜索 e67a，
+         字体为应用级 IconFont；
+         字号继承本控件 FontSize，与菜单项文字（14）同一重量。
+
+         IsLoading（宿主建索引等长耗时操作）时右端的搜索指示图标换成加载圈：两者互斥显隐同样走
+         Style.Triggers，且加载圈不参与命中（纯状态指示）。
+         ================================================================================== -->
+    <UserControl.Resources>
+        <!-- 描边三态：默认 BorderBrush → 悬停 PrimaryBorderHoverBrush → 聚焦 PrimaryBrush。
+             底色与描边只能写在 Style 里（本地值优先级高于 Style Setter，写在元素上会静默压掉触发器）；
+             聚焦触发器声明在悬停之后，两者同时命中时聚焦色胜出 -->
+        <Style x:Key="SearchBoxBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource RegionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderHoverBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 清空按钮：ButtonCustom 只给"裸模板"，条件显隐挂在本 Style 的触发器里
+             （一个元素只能有一个 Style，故不能把 ButtonCustom 留在元素上再另建 Style） -->
+        <Style x:Key="SearchBoxClearButtonStyle" TargetType="Button" BasedOn="{StaticResource AntGhostButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 搜索指示与加载圈二选一：加载态收起指示图标 -->
+        <Style x:Key="SearchBoxGlyphStyle" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLoading, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 加载圈默认隐藏；环用 PrimaryBrush 驱动，随主题换肤，无需再覆写颜色。
+             显隐挂在包裹用的 Grid 上而不是 CircleProgressBar 上：直接给 hc 控件设 Style 会顶掉它的主题默认样式
+             （模板一并丢失，变成看不见又不报错的空控件），Grid 无模板因此安全 -->
+        <Style x:Key="SearchBoxLoadingHostStyle" TargetType="Grid">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLoading, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border x:Name="MainBorder" Height="32" Style="{StaticResource SearchBoxBorderStyle}"
+            SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="InputTextBox" Grid.Column="0"
+                     Text="{Binding Text, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     hc:InfoElement.Placeholder="{Binding Placeholder, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}}"
+                     Style="{StaticResource TextBoxBaseStyle}"
+                     BorderThickness="0" Background="Transparent"
+                     Padding="8,0,0,0" VerticalContentAlignment="Center"
+                     Foreground="{DynamicResource PrimaryTextBrush}" />
+
+            <!-- 清空：输入即搜、清空即恢复全量，故有内容时常驻（不等 hover 才出现，侧栏是导航场景，可发现性优先）。
+                 Focusable=False：点它不把键盘焦点从输入框带走，描边因此不会闪一下 -->
+            <Button x:Name="ClearButton" Grid.Column="1" Width="24" Margin="0,0,2,0"
+                    Style="{StaticResource SearchBoxClearButtonStyle}" Background="Transparent" Cursor="Hand"
+                    Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    Click="ClearButton_Click">
+                <!-- 图标不跟随边框色：聚焦/悬停时描边会变主色，图标跟着变色会抢焦点 -->
+                <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xe6af;"
+                           Foreground="{DynamicResource TextTertiaryBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Button>
+
+            <!-- 搜索指示：纯装饰，输入即触发过滤、无需点击提交，故不参与命中 -->
+            <TextBlock Grid.Column="2" Margin="0,0,8,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Style="{StaticResource SearchBoxGlyphStyle}"
+                       IsHitTestVisible="False" FontFamily="{StaticResource IconFont}" Text="&#xe67a;"
+                       Foreground="{DynamicResource TextTertiaryBrush}" />
+
+            <!-- 加载态（宿主建索引等）：与上面的指示图标互斥。
+                 环与保存按钮的加载圈（AntButton.xaml 的 LoadingRing）同一口径：
+                 hc:CircleProgressBar + IsIndeterminate + ArcThickness=2 + 底圈 Transparent + 主色弧，
+                 尺寸取字号而不写死 14（字体放大档位下与文字同步伸缩，保存按钮就是这么做的） -->
+            <Grid Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource SearchBoxLoadingHostStyle}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <hc:CircleProgressBar IsIndeterminate="True" ArcThickness="2" Background="Transparent"
+                                      Foreground="{DynamicResource PrimaryBrush}"
+                                      Height="{Binding FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}}"
+                                      Width="{Binding FontSize, RelativeSource={RelativeSource AncestorType={x:Type local:SearchBoxControl}}}" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

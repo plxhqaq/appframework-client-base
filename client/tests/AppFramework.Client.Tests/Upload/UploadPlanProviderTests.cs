@@ -1,0 +1,128 @@
+// ============================================================================
+//  文件：UploadPlanProviderTests.cs
+//  说明：需求2（模块上传编排）解析器的护栏（纯内存，不触碰硬件/网络）。
+//
+//  锁四件事：
+//    ① 模块未声明贡献（旧模块默认 null）→ 返回 null = 调用方走全量；
+//    ② 模块声明贡献 → 原样返回其编排；
+//    ③ 空编排（Channels 为空）→ 视同无编排，返回 null；
+//    ④ 模块 BuildPlan 抛异常 → 只记 Warn 并返回 null（模块缺陷不得扩散到上传旁路）。
+// ============================================================================
+
+using AppFramework.Data.Processing.Models;
+using AppFramework.Module;
+using AppFramework.Service.Persistence;
+using AppFramework.Service.Upload;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AppFramework.Client.Tests.Upload;
+
+/// <summary><see cref="UploadPlanProvider"/> 的模块贡献解析与异常隔离。</summary>
+public sealed class UploadPlanProviderTests
+{
+    [Fact]
+    public void Build_ModuleWithoutContribution_ReturnsNull()
+    {
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor("ModA", upload: null));
+
+        Assert.Null(provider.Build(Context("ModA"), new GraphExecutionResult()));
+    }
+
+    [Fact]
+    public void Build_ModuleWithContribution_ReturnsItsPlan()
+    {
+        UploadPlan expected = new(
+        [
+            new UploadChannelPlan(UploadChannelIds.Mes, []),
+        ]);
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
+            "ModA", new FakeUploadContribution(_ => expected)));
+
+        UploadPlan? actual = provider.Build(Context("ModA"), new GraphExecutionResult());
+
+        Assert.Same(expected, actual);
+    }
+
+    [Fact]
+    public void Build_EmptyPlan_IsTreatedAsNoPlan()
+    {
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
+            "ModA", new FakeUploadContribution(_ => UploadPlan.Empty)));
+
+        Assert.Null(provider.Build(Context("ModA"), new GraphExecutionResult()));
+    }
+
+    [Fact]
+    public void Build_ContributionThrows_IsIsolatedAndReturnsNull()
+    {
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
+            "ModA", new FakeUploadContribution(_ => throw new InvalidOperationException("模块编排缺陷"))));
+
+        // 不得把异常抛给调用方：上传旁路必须继续按全量执行
+        Assert.Null(provider.Build(Context("ModA"), new GraphExecutionResult()));
+    }
+
+    [Fact]
+    public void Build_UnknownModuleId_ReturnsNull()
+    {
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
+            "ModA", new FakeUploadContribution(_ => new UploadPlan([]))));
+
+        Assert.Null(provider.Build(Context("Other"), new GraphExecutionResult()));
+    }
+
+    // ===== 辅助 =====
+
+    private static UploadPlanProvider CreateProvider(params ITestModuleDescriptor[] modules) =>
+        new(new TestModuleRegistry(modules));
+
+    private static TestResultPersistenceContext Context(string moduleId) => new()
+    {
+        StationNumber = 1,
+        StationName = "工位1",
+        ModuleId = moduleId,
+        FinishedAt = DateTime.Now,
+        ExecutionResult = new GraphExecutionResult { IsEmptyCurve = false },
+    };
+
+    private sealed class FakeUploadContribution : IModuleUploadContribution
+    {
+        private readonly Func<UploadPlanInput, UploadPlan?> _build;
+
+        public FakeUploadContribution(Func<UploadPlanInput, UploadPlan?> build) => _build = build;
+
+        public UploadPlan? BuildPlan(UploadPlanInput input) => _build(input);
+    }
+
+    /// <summary>最小 descriptor（仅补齐各必需面成员；其余 DIM 走默认实现）。</summary>
+    private sealed class FakeModuleDescriptor : ITestModuleDescriptor
+    {
+        public FakeModuleDescriptor(string moduleId, IModuleUploadContribution? upload)
+        {
+            ModuleId = moduleId;
+            UploadContribution = upload;
+        }
+
+        public string ModuleId { get; }
+        public string DisplayNameKey => "MOD_Fake";
+        public ModuleCapabilities Capabilities { get; } = new();
+        public Type ProfileSectionType => typeof(object);
+
+        public IModuleUploadContribution? UploadContribution { get; }
+
+        public Type? StationViewModelType => null;
+        public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services) => null;
+        public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
+        public ProfileSectionEditorDescriptor? ProfileSectionEditor => null;
+        public Uri? ResourceDictionaryUri => null;
+
+        public IEnumerable<ServiceDescriptor> ContributeServices() => [];
+
+        public IStationRuntime CreateStationRuntime(StationRuntimeRequest request) =>
+            throw new NotImplementedException();
+
+        public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
+
+        public ProcessingGraphDefinition CreateDefaultGraph() => new();
+    }
+}

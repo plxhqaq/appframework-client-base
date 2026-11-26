@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    增量更新器（需求 8/9/10）：本体关闭后由独立进程完成"换文件 + 校验 + 回滚 + 重启"。
+    隔离约束（复刻 bootstrapper）：零 ProjectReference 到应用/服务端工程——只依赖框架内置
+    （System.IO.Compression、Mutex、Process、FileVersionInfo）。manifest/清单为本地少量复制，
+    与服务端 UpdateManifestDto 的 JSON 形状对齐即可（刻意解耦，不跨树引包）。
+    由 client/installer/scripts/build-updater.ps1 独立发布为单文件自包含 exe；
+    版本号经仓库根 Directory.Build.props 的 ProductVersion 注入 FileVersion（供本体读取比对）。
+    UI：WinExe + WPF 无边框提示窗（进度条 + 文案，仅作进度指示，不含交互），样式自包含
+    （仿 SplashWindow 字面色，复刻应用浅色卡片：白底 + 淡色描边 + 软阴影），零引用引不了 App 级主题字典。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>AppFramework.Updater</AssemblyName>
+    <RootNamespace>AppFramework.Updater</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF（WindowsDesktop SDK）的隐式 global using 集合不含 System.IO（与裸 Microsoft.NET.Sdk 不同），
+         而引擎各文件（Path/File/Directory/IOException/StreamWriter）此前依控制台工程的 global System.IO 编写；
+         补回该命名空间，避免逐个文件加 using。 -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- G2 口径：测试工程可访问 internal 引擎成员（文件交换/路径防护/哈希判定）。 -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>AppFramework.Updater.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

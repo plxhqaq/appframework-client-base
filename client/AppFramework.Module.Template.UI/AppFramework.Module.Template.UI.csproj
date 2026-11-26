@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ============================================================================
+     妯″潡妯℃澘 路 UI 椤圭洰锛圓ppFramework.Module.Template.UI锛?
+     璇存槑锛氭柊寤烘祴璇曟ā鍧楃殑銆孶I 娈点€嶏紝涓庢牱鏉?AppFramework.Module.TorqueTest.UI 瀵圭О銆?
+           鎵胯浇鎻忚堪绗?/ 鑷湁椤甸潰 View路VM / 妯″潡璧勬簮瀛楀吀锛堥殣寮?DataTemplate锛夈€?
+           - net10.0-windows10.0.19041.0 + UseWPF锛?
+           - 闀滃儚瀹夸富 UseWindowsForms 璁剧疆锛氭秷闄?UserControl 浜屼箟鎬э紙蹇呴』涓庡涓讳竴鑷达級锛?
+           - 鍙湁鏈?.UI 椤圭洰鍙紩 AppFramework.UI / HandyControl 骞跺紑 UseWPF锛?
+           - 渚濊禆鏂瑰悜锛氭湰 UI 鈫?閫昏緫椤圭洰 AppFramework.Module.Template 鈫?Module 鎶借薄銆?
+           pack URI 鐨勭▼搴忛泦鍚?= 鏈」鐩悕 AppFramework.Module.Template.UI銆?
+    ============================================================================
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 闀滃儚瀹夸富 WinForms 璁剧疆锛氭秷闄?UserControl 浜屼箟鎬э紙妯″潡 UI 椤圭洰蹇呴』涓庡涓讳竴鑷达級 -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AppFramework.Module.Template.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+    <!-- G6-7（A2）：描述符 ContributeServices/ContributeStationServices 用一次性 ServiceCollection 收集描述符（需具体 DI 包，非 Abstractions） -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Module.Template\AppFramework.Module.Template.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+  </ItemGroup>
+
+</Project>

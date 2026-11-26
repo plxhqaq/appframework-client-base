@@ -1,0 +1,229 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+                    xmlns:hc="https://handyorg.github.io/handycontrol"
+                    xmlns:controls="clr-namespace:AppFramework.UI.Controls">
+
+    <!-- ==================================================================================
+         Ant Design 页签样式库
+         ==================================================================================
+         覆盖键（保留原键名，22 个视图零改动换肤）：TabControlSliding / TabItemSliding /
+         SlidingTabContainerBaseStyle（墨条绘制容器）
+         设计：顶部导航 + 2px 主色墨条（滑动动画由 hc:SlidingTabContainer 代码驱动，保留）；
+               页签项之间 8px 间隔；未选中次要色文字、hover 浅叠加 + 主色提亮、
+               选中 LightPrimaryBrush 圆角背景块 + 正文色加粗（与 SideBarStyles 选中语义一致）；
+               内容区顶边分割线由视图 BorderThickness 驱动（与左侧菜单用户信息线对齐）；
+               内容区切换时 0.2s 淡入（AnimatedContentControl，与页面切换同款）；所有颜色 DynamicResource。
+         【红线】TabItem（以及任何 ContentControl）上禁止设 FontWeight / FontSize / FontFamily / Foreground
+               这类"继承型文本属性"的 Style Setter 或 Trigger Setter（无 TargetName 即作用于 TabItem 本体）。
+               原因：选中页的 Content 虽然在视觉树上挂到 TabControl 的内容宿主里，但该元素的逻辑/继承父仍归
+               TabItem 所有，属性值会一路继承渗进整页 —— 表现为"标题加粗顺带把页面所有文字加粗"。
+               页签文字的颜色/粗细一律写在该模板内 contentPresenter 的 TextElement.* 附加属性上（只覆盖 Header 子树）。
+               注：TabControl 本体的 Foreground 可以设（正文色），它本来就是给整页内容用的。
+         ================================================================================== -->
+
+    <!-- ===== 一、墨条容器：PART_Sliding 作为透明滑动块，底部 2px 主色矩形即"墨条" ===== -->
+    <Style x:Key="SlidingTabContainerBaseStyle" TargetType="hc:SlidingTabContainer">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="hc:SlidingTabContainer">
+                    <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <hc:SimplePanel>
+                            <!-- 滑动块：宽高与位移由 hc:SlidingTabContainer 代码驱动（保留滑动动画）；
+                                 自身透明，仅底部 2px 主色矩形可见，形成 AntD 墨条 -->
+                            <Border x:Name="PART_Sliding" Width="0" Height="0"
+                                    Background="Transparent"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top">
+                                <Border.RenderTransform>
+                                    <TranslateTransform />
+                                </Border.RenderTransform>
+                                <Rectangle Height="2" RadiusX="1" RadiusY="1"
+                                           VerticalAlignment="Bottom"
+                                           Fill="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                            <ContentPresenter />
+                        </hc:SimplePanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 二、页签项：项间 8px 间隔；hover 浅叠加 / 选中主色浅底圆角块（与侧边菜单选中同一视觉语义）+ 加粗文字 ===== -->
+    <Style x:Key="TabItemSliding" TargetType="TabItem">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <!-- 不给 TabItem 设 Foreground：见文件头「红线」，会渗进整页。未选中次要色改由 contentPresenter 承担 -->
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid Background="Transparent">
+                        <!-- hover / 选中 两层独立叠加：上下留 4px 使背景块成为短一截的圆角胶囊 -->
+                        <Border x:Name="HoverLayer" CornerRadius="6" Margin="0,4"
+                                Background="{DynamicResource FillTertiaryBrush}" Opacity="0" />
+                        <Border x:Name="SelectedLayer" CornerRadius="6" Margin="0,4"
+                                Background="{DynamicResource LightPrimaryBrush}" Opacity="0" />
+                        <ContentPresenter x:Name="contentPresenter" ContentSource="Header"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.Foreground="{DynamicResource SecondaryTextBrush}"
+                                          Focusable="False" Margin="{TemplateBinding Padding}"
+                                          RecognizesAccessKey="True"
+                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.FastDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                            <Setter TargetName="contentPresenter" Property="TextElement.Foreground" Value="{DynamicResource PrimaryHoverBrush}" />
+                        </Trigger>
+                        <!-- 选中：主色浅底背景块 + 正文色加粗（浅主题色上不用主色文字，避免黄/橙等浅家族对比不足） -->
+                        <Trigger Property="IsSelected" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="{x:Static stylemanager:MotionManager.MidDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="{x:Static stylemanager:MotionManager.FastDuration}" EasingFunction="{StaticResource EaseOutCubic}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                            <Setter TargetName="contentPresenter" Property="TextElement.Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            <!-- 只加粗 Header：设在 TabItem 上会继承进整页内容，见文件头「红线」 -->
+                            <Setter TargetName="contentPresenter" Property="TextElement.FontWeight" Value="SemiBold" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="contentPresenter" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 三、TabControl（覆盖 TabControlSliding：导航无底色 + 底部 1px 分割线；
+             内容区切换使用 AnimatedContentControl 做 0.2s 淡入上移） ===== -->
+    <Style x:Key="TabControlSliding" TargetType="TabControl">
+        <Setter Property="BorderThickness" Value="0" />
+        <!-- 分割线默认色：视图只传 BorderThickness（如设置页 "0 1 0 0"）时由此提供淡分割色 -->
+        <Setter Property="BorderBrush" Value="{DynamicResource SplitBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource TabItemSliding}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid x:Name="templateRoot" Background="{TemplateBinding Background}" ClipToBounds="True" SnapsToDevicePixels="True">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ColumnDefinition0" />
+                            <ColumnDefinition x:Name="ColumnDefinition1" Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition x:Name="RowDefinition0" Height="Auto" />
+                            <RowDefinition x:Name="RowDefinition1" Height="*" />
+                        </Grid.RowDefinitions>
+                        <hc:SlidingTabContainer x:Name="TabContainer" Grid.Row="0" Grid.Column="0"
+                                                Background="Transparent"
+                                                BorderBrush="{DynamicResource SplitBrush}"
+                                                BorderThickness="0">
+                            <StackPanel x:Name="headerPanel" KeyboardNavigation.TabNavigation="Once"
+                                        KeyboardNavigation.DirectionalNavigation="Cycle"
+                                        Orientation="Horizontal" Background="Transparent" Margin="0,0,0,0" IsItemsHost="True" />
+                        </hc:SlidingTabContainer>
+                        <!-- 内容区顶边＝视图传入的 BorderThickness（设置页传 "0 1 0 0"）：页签栏下方 6px 处的 1px 分割线，
+                             与左侧菜单栏用户信息区下边框同一水平线（贯穿窗口的视觉分隔线） -->
+                        <Border x:Name="contentPanel" Margin="0,6,0,0"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                Background="Transparent"
+                                Grid.Column="0" Grid.Row="1">
+                            <controls:AnimatedContentControl x:Name="PART_SelectedContentHost"
+                                                             Content="{TemplateBinding SelectedContent}"
+                                                             ContentTemplate="{TemplateBinding SelectedContentTemplate}"
+                                                             ContentTemplateSelector="{TemplateBinding SelectedContentTemplateSelector}"
+                                                             ContentStringFormat="{TemplateBinding SelectedContentStringFormat}"
+                                                             HorizontalContentAlignment="Stretch"
+                                                             VerticalContentAlignment="Stretch"
+                                                             SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="TabStripPlacement" Value="Bottom">
+                            <Setter TargetName="RowDefinition0" Property="Height" Value="*" />
+                            <Setter TargetName="RowDefinition1" Property="Height" Value="Auto" />
+                            <Setter TargetName="TabContainer" Property="Grid.Row" Value="1" />
+                            <Setter TargetName="TabContainer" Property="BorderThickness" Value="0,1,0,0" />
+                            <Setter TargetName="contentPanel" Property="Margin" Value="0,0,0,6" />
+                            <Setter TargetName="contentPanel" Property="Grid.Row" Value="0" />
+                        </Trigger>
+                        <Trigger Property="TabStripPlacement" Value="Left">
+                            <Setter TargetName="RowDefinition0" Property="Height" Value="*" />
+                            <Setter TargetName="RowDefinition1" Property="Height" Value="0" />
+                            <Setter TargetName="ColumnDefinition0" Property="Width" Value="Auto" />
+                            <Setter TargetName="ColumnDefinition1" Property="Width" Value="*" />
+                            <Setter TargetName="contentPanel" Property="Grid.Column" Value="1" />
+                            <Setter TargetName="contentPanel" Property="Grid.Row" Value="0" />
+                            <Setter TargetName="contentPanel" Property="Margin" Value="12,0,0,0" />
+                            <Setter TargetName="TabContainer" Property="Grid.Column" Value="0" />
+                            <Setter TargetName="TabContainer" Property="Grid.Row" Value="0" />
+                            <Setter TargetName="TabContainer" Property="BorderThickness" Value="0,0,1,0" />
+                            <Setter TargetName="headerPanel" Property="Orientation" Value="Vertical" />
+                        </Trigger>
+                        <Trigger Property="TabStripPlacement" Value="Right">
+                            <Setter TargetName="RowDefinition0" Property="Height" Value="*" />
+                            <Setter TargetName="RowDefinition1" Property="Height" Value="0" />
+                            <Setter TargetName="ColumnDefinition0" Property="Width" Value="*" />
+                            <Setter TargetName="ColumnDefinition1" Property="Width" Value="Auto" />
+                            <Setter TargetName="contentPanel" Property="Grid.Column" Value="0" />
+                            <Setter TargetName="contentPanel" Property="Grid.Row" Value="0" />
+                            <Setter TargetName="contentPanel" Property="Margin" Value="0,0,12,0" />
+                            <Setter TargetName="TabContainer" Property="Grid.Column" Value="1" />
+                            <Setter TargetName="TabContainer" Property="Grid.Row" Value="0" />
+                            <Setter TargetName="TabContainer" Property="BorderThickness" Value="1,0,0,0" />
+                            <Setter TargetName="headerPanel" Property="Orientation" Value="Vertical" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

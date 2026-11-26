@@ -1,0 +1,172 @@
+<UserControl x:Class="AppFramework.Hardware.PLC.UI.Views.PlcDeviceWindowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.PLC.UI.ViewModels"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             d:DesignHeight="560" d:DesignWidth="960"
+             d:DataContext="{d:DesignInstance Type=vm:PlcDeviceWindowViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+        <!-- ===== 「当前值」列呈现模板 ===== -->
+        <!-- bool 状态灯：红=false / 绿=true（色盲友好硬编码，对比强、更醒目），与 FY072 徽章同法。
+             默认红必须用 Style Setter 而非元素本地值 Fill：本地值优先级高于 Style 触发器，
+             若写成 <Ellipse Fill="..."> 则 DataTrigger 永远无法覆盖，灯不会随值变色。 -->
+        <DataTemplate x:Key="PlcLampTemplate">
+            <Ellipse Width="14" Height="14" HorizontalAlignment="Left">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="#C62828"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding BoolValue}" Value="True">
+                                <Setter Property="Fill" Value="#2E7D32"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+        </DataTemplate>
+        <!-- 非 bool：当前值文本（1s 刷新） -->
+        <DataTemplate x:Key="PlcValueTextTemplate">
+            <TextBlock Text="{Binding CurrentValueText}" Opacity="0.85" TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentValueText}"/>
+        </DataTemplate>
+
+        <!-- ===== 「写入」列编辑器模板（按 AddressKind 自适应） ===== -->
+        <!-- bool→开关（应用级 AntSwitchStyle） -->
+        <DataTemplate x:Key="PlcToggleEditorTemplate">
+            <ToggleButton Style="{StaticResource AntSwitchStyle}" IsChecked="{Binding EditToggle}"
+                          VerticalAlignment="Center" HorizontalAlignment="Left"/>
+        </DataTemplate>
+        <!-- int/uint/float/double→数值框（范围/小数位由 VM 按类型给出：int/uint 0 位、float/double 10 位） -->
+        <DataTemplate x:Key="PlcNumericEditorTemplate">
+            <hc:NumericUpDown Height="30" MinWidth="150" HorizontalAlignment="Stretch" Margin="0"
+                              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                              Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" DecimalPlaces="{Binding DecimalPlaces}"
+                              Value="{Binding NumericValue, UpdateSourceTrigger=PropertyChanged}"/>
+        </DataTemplate>
+        <!-- string→文本框 -->
+        <DataTemplate x:Key="PlcTextEditorTemplate">
+            <TextBox MinWidth="150" Height="30" VerticalContentAlignment="Center"
+                     Text="{Binding EditInput, UpdateSourceTrigger=PropertyChanged}"/>
+        </DataTemplate>
+
+        <!-- 编辑器选择器：按行的布尔判定切内容模板（用 ContentTemplate，避免 Style 内共享单例元素） -->
+        <Style x:Key="PlcEditorSelectorStyle" TargetType="ContentControl">
+            <Setter Property="ContentTemplate" Value="{x:Null}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsToggleEditor}" Value="True">
+                    <Setter Property="ContentTemplate" Value="{StaticResource PlcToggleEditorTemplate}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsIntegerEditor}" Value="True">
+                    <Setter Property="ContentTemplate" Value="{StaticResource PlcNumericEditorTemplate}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsFloatEditor}" Value="True">
+                    <Setter Property="ContentTemplate" Value="{StaticResource PlcNumericEditorTemplate}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsTextEditor}" Value="True">
+                    <Setter Property="ContentTemplate" Value="{StaticResource PlcTextEditorTemplate}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 「当前值」列选择器：默认文本，bool 切状态灯 -->
+        <Style x:Key="PlcCurrentValueStyle" TargetType="ContentControl">
+            <Setter Property="ContentTemplate" Value="{StaticResource PlcValueTextTemplate}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowBoolLamp}" Value="True">
+                    <Setter Property="ContentTemplate" Value="{StaticResource PlcLampTemplate}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="4" MinWidth="900">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Blocks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,12" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6">
+                            <!-- 本块表头 Grid 与各行 Grid 是各自独立的 Grid，Auto 列按自身内容分别取宽会错位；
+                                 用 IsSharedSizeScope + 列 SharedSizeGroup 让同名列在块内共享最大desired宽度对齐。 -->
+                            <DockPanel Grid.IsSharedSizeScope="True">
+                                <Border DockPanel.Dock="Top" Background="{DynamicResource SecondaryRegionBrush}" Padding="12,8" CornerRadius="5,5,0,0">
+                                    <TextBlock Text="{Binding Header}" FontWeight="Bold"/>
+                                </Border>
+                                <!-- 无声明地址提示 -->
+                                <TextBlock DockPanel.Dock="Top" Margin="12" Opacity="0.6"
+                                           Visibility="{Binding NoDeclaredAddresses, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                           Text="{Binding [DWF_Plc_NoDeclared], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <!-- 表头 -->
+                                <Grid DockPanel.Dock="Top" Margin="12,6" MinHeight="26">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="160"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="PAddr"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="72" SharedSizeGroup="PType"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="84" SharedSizeGroup="PAccess"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="90" SharedSizeGroup="PCurrent"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="240" SharedSizeGroup="PWrite"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding [DWF_Plc_Key], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding [DWF_Plc_Key], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding [DWF_Plc_Address], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding [DWF_Plc_Address], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding [DWF_Plc_Type], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding [DWF_Plc_Type], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding [DWF_Plc_Access], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding [DWF_Plc_Access], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Grid.Column="4" Text="{Binding [DWF_Plc_Current], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding [DWF_Plc_Current], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <TextBlock Grid.Column="5" Text="{Binding [DWF_Plc_Write], Source={x:Static lang:LanguageManager.Instance}}" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding [DWF_Plc_Write], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="12,5" MinHeight="34">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" MinWidth="160"/>
+                                                    <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="PAddr"/>
+                                                    <ColumnDefinition Width="Auto" MinWidth="72" SharedSizeGroup="PType"/>
+                                                    <ColumnDefinition Width="Auto" MinWidth="84" SharedSizeGroup="PAccess"/>
+                                                    <ColumnDefinition Width="Auto" MinWidth="90" SharedSizeGroup="PCurrent"/>
+                                                    <ColumnDefinition Width="Auto" MinWidth="240" SharedSizeGroup="PWrite"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Key}"/>
+                                                    <TextBlock Text="{Binding DescriptionText}" Opacity="0.55" TextWrapping="Wrap"
+                                                               FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                               Visibility="{Binding HasDescription, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Address}" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="Consolas" TextTrimming="CharacterEllipsis" ToolTip="{Binding Address}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding TypeText}" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeText}"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding AccessText}" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip="{Binding AccessText}"/>
+                                                <!-- 当前值（1s 刷新）：bool 状态灯，其余文本 -->
+                                                <ContentControl Grid.Column="4" Content="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource PlcCurrentValueStyle}"/>
+                                                <!-- 写入：仅可写行出现，按类型自适应编辑器 + SaveButton 状态反馈 -->
+                                                <DockPanel Grid.Column="5" LastChildFill="True" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                           Visibility="{Binding IsWritable, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                    <controls:SaveButtonControl DockPanel.Dock="Right" MinWidth="64" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                                Style="{StaticResource SettingPrimaryButtonStyle}"
+                                                                                Command="{Binding WriteCommand}"
+                                                                                SaveButtonState="{Binding WriteState, Mode=TwoWay}"
+                                                                                Content="{Binding [DWF_Plc_Write], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                    <ContentControl Content="{Binding}" Style="{StaticResource PlcEditorSelectorStyle}"/>
+                                                </DockPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Text="{Binding [DWF_Plc_Empty], Source={x:Static lang:LanguageManager.Instance}}"
+                   Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding HasAnyRow, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>
+    </Grid>
+</UserControl>

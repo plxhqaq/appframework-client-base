@@ -1,0 +1,197 @@
+<controls:AntWindow x:Class="AppFramework.View.Archive.ExpressionEditorWindow"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+               xmlns:hc="https://handyorg.github.io/handycontrol"
+               xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+               xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+               xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+               xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive"
+               mc:Ignorable="d"
+               d:DesignHeight="660" d:DesignWidth="820"
+               d:DataContext="{d:DesignInstance viewmodels:ExpressionEditorViewModel}"
+               Height="660" Width="820" MinHeight="480" MinWidth="720"
+               WindowStartupLocation="CenterScreen"
+               ShowTitle="False"
+               Title="{Binding [EXPR_WindowTitle], Source={x:Static lang:LanguageManager.Instance}}"
+               ResizeMode="CanResize">
+    <controls:AntWindow.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+    </controls:AntWindow.Resources>
+
+    <Grid Margin="0 20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 标题 -->
+        <TextBlock Grid.Row="0" Text="{Binding [EXPR_WindowTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                   Style="{StaticResource SettingTitleTextBlockStyle}" Margin="20 0 20 12"/>
+
+        <!-- 表达式文本区 + 已插入变量 chips：整体套 ScrollViewer，内容超高时内部滚动而非向下溢出压住下方输入区；
+             统一用 Top 版式 LabeledField（标签在输入框左上方），跨行输入框左缘与宽度对齐 -->
+        <ScrollViewer Grid.Row="1" Margin="20 0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <controls:LabeledField LabelPlacement="Top" Label="{Binding [EXPR_Expression], Source={x:Static lang:LanguageManager.Instance}}">
+                    <!-- 多行、半角符号全保留、中文/全角键入即清洗（复用 AsciiInput 附加属性） -->
+                    <TextBox x:Name="ExpressionTextBox" MinHeight="80" MaxHeight="240"
+                             Style="{StaticResource SettingTextBoxStyle}"
+                             controls:AsciiInput.Filter="True"
+                             AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             FontFamily="Consolas,Courier New"
+                             VerticalContentAlignment="Top"
+                             Text="{Binding ExpressionText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </controls:LabeledField>
+                <controls:LabeledField LabelPlacement="Top" Margin="0,10,0,0" Label="{Binding [EXPR_Inserted], Source={x:Static lang:LanguageManager.Instance}}">
+                    <StackPanel>
+                        <!-- 已插入变量 chips（Auto：名称 → 已选轴；随文本变化重算） -->
+                        <ItemsControl ItemsSource="{Binding InsertedVariables}"
+                                      Visibility="{Binding IsAutoMode, Converter={StaticResource Boolean2VisibilityConverter}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type viewmodels:ExpressionEditorVariable}">
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+                                            Padding="6,2" Margin="0,0,6,4">
+                                        <TextBlock Style="{StaticResource SettingValueTextBlockStyle}">
+                                            <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" → "/><Run Text="{Binding SelectedAxis, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- 已定义变量 chips（Custom：名称 → 原始输入(轴)；取自变量映射行 + 本次新增） -->
+                        <ItemsControl ItemsSource="{Binding DefinedVariables}"
+                                      Visibility="{Binding IsCustomMode, Converter={StaticResource Boolean2VisibilityConverter}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type viewmodels:ExpressionEditorVariable}">
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+                                            Padding="6,2" Margin="0,0,6,4">
+                                        <TextBlock Text="{Binding DisplayName, Mode=OneWay}"
+                                                   Style="{StaticResource SettingValueTextBlockStyle}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </controls:LabeledField>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 函数插入：下拉（签名 — 说明）+ 插入按钮 -->
+        <controls:LabeledField Grid.Row="2" Margin="20,12,20,0" LabelPlacement="Top" Label="{Binding [EXPR_Functions], Source={x:Static lang:LanguageManager.Instance}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox Grid.Column="0" Style="{StaticResource SettingComboBoxStyle}" VerticalAlignment="Center"
+                          ItemsSource="{Binding Functions}" DisplayMemberPath="Display" IsEditable="False"
+                          SelectedItem="{Binding SelectedFunction, Mode=TwoWay}"/>
+                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe65a;" MinWidth="0" Height="32" FontSize="14" Padding="10,0"
+                        Content="{Binding [EXPR_InsertFunction], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding InsertFunctionCommand}"/>
+            </Grid>
+        </controls:LabeledField>
+
+        <!-- 变量插入：Auto=宿主给定变量按名插入；Custom=自定义名 + 选中原始输入 + 轴 落成一个变量 -->
+        <StackPanel Grid.Row="3" Margin="20,0">
+            <!-- Custom 模式：自定义变量名输入 -->
+            <controls:LabeledField LabelPlacement="Top"
+                                   Visibility="{Binding IsCustomMode, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                   Label="{Binding [EXPR_VariableName], Source={x:Static lang:LanguageManager.Instance}}">
+                <TextBox Style="{StaticResource SettingTextBoxStyle}" VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                         controls:AsciiInput.Filter="True"
+                         Text="{Binding NewVariableName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField>
+            <controls:LabeledField LabelPlacement="Top" Label="{Binding [EXPR_Variable], Source={x:Static lang:LanguageManager.Instance}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- Auto：宿主给定变量 -->
+                    <ComboBox Grid.Column="0" Style="{StaticResource SettingComboBoxStyle}" VerticalAlignment="Center"
+                              Visibility="{Binding IsAutoMode, Converter={StaticResource Boolean2VisibilityConverter}}"
+                              ItemsSource="{Binding AvailableVariables}" DisplayMemberPath="DisplayName" IsEditable="False"
+                              SelectedItem="{Binding SelectedVariable, Mode=TwoWay}"/>
+                    <!-- Custom：原始输入（节点直接上游） -->
+                    <ComboBox Grid.Column="0" Style="{StaticResource SettingComboBoxStyle}" VerticalAlignment="Center"
+                              Visibility="{Binding IsCustomMode, Converter={StaticResource Boolean2VisibilityConverter}}"
+                              ItemsSource="{Binding AvailableInputs}" DisplayMemberPath="DisplayName" IsEditable="False"
+                              SelectedItem="{Binding SelectedInput, Mode=TwoWay}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                                Visibility="{Binding EnableAxisSelection, Converter={StaticResource Boolean2VisibilityConverter}}">
+                        <TextBlock Text="{Binding [EXPR_Axis], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Style="{StaticResource SettingHintTextBlockStyle}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <RadioButton GroupName="ExprAxis" Content="{Binding [EXPR_AxisX], Source={x:Static lang:LanguageManager.Instance}}"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"
+                                     IsChecked="{Binding AxisXChecked, Mode=TwoWay}" IsEnabled="{Binding AxisXEnabled}"/>
+                        <RadioButton GroupName="ExprAxis" Content="{Binding [EXPR_AxisY], Source={x:Static lang:LanguageManager.Instance}}"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"
+                                     IsChecked="{Binding AxisYChecked, Mode=TwoWay}" IsEnabled="{Binding AxisYEnabled}"/>
+                        <RadioButton GroupName="ExprAxis" Content="{Binding [EXPR_AxisXY], Source={x:Static lang:LanguageManager.Instance}}"
+                                     VerticalAlignment="Center"
+                                     Visibility="{Binding AxisXYVisible, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                     IsChecked="{Binding AxisXYChecked, Mode=TwoWay}" IsEnabled="{Binding AxisXYEnabled}"/>
+                    </StackPanel>
+                    <controls:IconButtonControl Grid.Column="2" IconGlyph="&#xe65a;" MinWidth="0" Height="32" FontSize="14" Padding="10,0"
+                            Content="{Binding [EXPR_InsertVariable], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding InsertVariableCommand}"/>
+                </Grid>
+            </controls:LabeledField>
+        </StackPanel>
+
+        <!-- 校验区：校验按钮 + 通过提示 + 错误文本 -->
+        <Grid Grid.Row="4" Margin="20,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Style="{StaticResource SettingButtonStyle}" MinWidth="90" Padding="15,5" VerticalAlignment="Center"
+                    Content="{Binding [EXPR_Validate], Source={x:Static lang:LanguageManager.Instance}}"
+                    Command="{Binding ValidateCommand}"/>
+            <TextBlock Grid.Column="1" Text="{Binding [EXPR_Valid], Source={x:Static lang:LanguageManager.Instance}}"
+                       Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"
+                       Visibility="{Binding IsValidShown, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            <TextBlock Grid.Column="2" Text="{Binding ValidationError}" Style="{StaticResource SettingErrorTextBlockStyle}"
+                       VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding HasValidationError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+        </Grid>
+
+        <!-- 底部：确定 / 取消 -->
+        <Border Grid.Row="5" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0">
+            <StackPanel Margin="20 20 20 0" Orientation="Horizontal" HorizontalAlignment="Right">
+                <controls:IconButtonControl IconGlyph="&#xe689;"
+                        Content="{Binding [EXPR_Ok], Source={x:Static lang:LanguageManager.Instance}}"
+                        Padding="20 0" Margin="0 0 10 0"
+                        Style="{StaticResource SettingPrimaryButtonStyle}"
+                        Command="{Binding OkCommand}"/>
+                <controls:IconButtonControl IconGlyph="&#xeca0;"
+                        Content="{Binding [EXPR_Cancel], Source={x:Static lang:LanguageManager.Instance}}"
+                        Padding="20 0"
+                        Style="{StaticResource SettingButtonStyle}"
+                        Command="{Binding CancelCommand}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</controls:AntWindow>

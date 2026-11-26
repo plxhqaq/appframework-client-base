@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 【仅设计期使用】AppFramework.UI 是类库、没有 App.xaml；本工程的样式/画刷键（AntBrushes、Ant* 控件字典、
+         hc Theme 键等）运行期由宿主 client/AppFramework/App.xaml 合并提供，类库设计器加载不到 →
+         Controls 下所有控件报“无法解析资源 RegionBrush/TextBlockBaseStyle/...”，设计器里也无样式预览。
+
+         修法（VS/WPF 类库官方约定）：本文件位于 Properties\DesignTimeResources.xaml（VS 设计器硬编码只读取
+         此路径 + 文件名），csproj 对本 Page 标注 ContainsDesignTimeResources=true → 设计器自动合并本文件；
+         运行期不加载，不遮蔽宿主 App.xaml 主题链，对发布产物零影响。
+
+         合并顺序与 App.xaml 运行期完全对齐（皮肤槽位 → hc Theme → AntBrushes → AntMotion → Ant* 控件字典），
+         因此能预览真实 Ant 样式，StaticResource 前置键也能在字典内部解析成功。
+         同程序集字典用相对路径（解析确定可靠）；跨程序集（HandyControl / AppFramework.Resources）仅在本文件
+         合并——这就是该约定的设计用途，若某些 VS 版本对跨程序集 pack URI 仍解析失败，退化方案是在本文件
+         末尾补相应键的占位定义（画刷/空样式）。
+
+         追加规则：Controls 下控件新引用了哪本字典的键（如 AntMenu/AntCard/AntTable），在末尾按 App.xaml 顺序补挂即可；
+         控件自己窗口内定义的键（如 AlarmToastHost 的 AlarmCardStyle）无需处理。
+         注意：运行期必需的合并字典只能写在控件自身 Resources 里（如 App.xaml 的 [4..] 约定），本文件绝不参与运行。 -->
+
+    <ResourceDictionary.MergedDictionaries>
+        <!-- [0] 主题皮肤槽位（对应 App.xaml [0]，默认 BlueLight 主题，与 App.xaml.cs 初始主题一致）；
+             内部再合并 ColorsBlueLight.xaml 色板，向 AntBrushes 提供 DynamicResource 的 Color 键 -->
+        <ResourceDictionary Source="pack://application:,,,/AppFramework.Resources;component/Themes/Basic/SkinBlueLight.xaml"/>
+        <!-- [1] HandyControl 模板引擎与画刷基线（TextBlockBaseStyle/TextBoxExtend/ButtonPrimary/ButtonDanger 等 origo 键源） -->
+        <ResourceDictionary Source="pack://application:,,,/HandyControl;component/Themes/Theme.xaml"/>
+        <!-- [2] AntD 语义画刷唯一源（覆盖 hc 基线）：RegionBrush/BorderBrush/SecondaryTextBrush/EffectShadow 等 -->
+        <ResourceDictionary Source="/Themes/AntBrushes.xaml"/>
+        <!-- [3] AntD 动效系统：EaseOutCubic 等共享缓动（Ant* 控件字典内部 StaticResource 依赖它，必须先挂） -->
+        <ResourceDictionary Source="/Themes/AntMotion.xaml"/>
+        <!-- [4..] AntD 控件样式库：只挂 Controls 目录控件实际引用到的字典，顺序与 App.xaml 一致。
+             同程序集用短相对路径（component 前缀可省）；若某字典内部 StaticResource 又依赖未挂的键，
+             设计器会整本加载失败 → 按报错补挂对应字典即可 -->
+        <ResourceDictionary Source="/Themes/Controls/AntButton.xaml"/>
+        <ResourceDictionary Source="/Themes/Controls/AntInput.xaml"/>
+        <ResourceDictionary Source="/Themes/Controls/AntSegmentTabs.xaml"/>
+        <ResourceDictionary Source="/Themes/Controls/AntList.xaml"/>
+        <ResourceDictionary Source="/Themes/Controls/TitleBarStyles.xaml"/>
+        <ResourceDictionary Source="/Themes/Controls/SideBarStyles.xaml"/>
+        <ResourceDictionary Source="/Themes/Controls/ShellStyles.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+</ResourceDictionary>

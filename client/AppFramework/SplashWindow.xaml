@@ -1,0 +1,143 @@
+<Window x:Class="AppFramework.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Splash"
+        Width="508" Height="348"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True">
+    <!-- 闪屏留在主线程承载（见 SplashScreen 类注释）。这里只允许使用字面颜色与纯 WPF 控件：
+         建窗时刻远早于 OnStartup 中合并主题字典、合并模块资源的那几步，引用 App 级资源或 HandyControl
+         会取不到样式（历史上就出现过因缺字典导致控件隐形的坑），所以全程自包含。
+         配色固定为亮色卡（不随用户换肤、也不再用暗色）：启动阶段主窗主题还没合并完，
+         暗底白字在浅色桌面上对比突兀，且闪屏要传达的是"机器是好的、正在起来"。 -->
+    <Grid>
+        <!-- ============ 两层分离：阴影层 + 内容层 ============
+             阴影由独立的**空** Border 承载 DropShadowEffect（与主窗壳层 EffectShadowShell 同一手法），
+             卡片本体另起一层压在上面。原因是 Effect 会把所在元素连子树一起推进位图效果管线：
+             之前阴影和内容挂在同一个 Border 上，进度条与计时文本每帧一变，
+             整个 18px 高斯模糊就要重算一次，在 AllowsTransparency 的透明窗口里表现为明显的掉帧。
+             现在内容层再怎么刷新也只触发该层重绘，阴影层保持不动（它没有任何会变化的子元素）。
+             两层都画同样的白底与圆角：下面那层的实心部分被遮住，只有外扩的柔和阴影露出来。
+
+             卡片与窗口边缘之间留 24px 透明余量：DropShadowEffect（ShadowDepth=0、BlurRadius=18）
+             需要约 18px 的外扩空间渲染。若 Border 紧贴窗口边缘，阴影会被窗口边界裁切、
+             堆积在"圆角卡片角"与"方形窗口角"之间的缝隙里，看起来就是圆角外残留的灰色直角。 -->
+        <Border Margin="24" Background="#FFFFFFFF" CornerRadius="16" BorderBrush="#FFE5E6EB" BorderThickness="1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.18" Color="#FF000000"/>
+            </Border.Effect>
+        </Border>
+
+        <Border Margin="24" Background="#FFFFFFFF" CornerRadius="16" BorderBrush="#FFE5E6EB" BorderThickness="1"
+                Padding="30,24" MouseLeftButtonDown="OnCardMouseLeftButtonDown">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <!-- 标题 -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- 版本 -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- 当前阶段 -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- 进度条 -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- 百分比 + 已用时 -->
+                    <RowDefinition Height="*"/>
+                    <!-- 步骤日志 -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- 兜底退出 -->
+                </Grid.RowDefinitions>
+
+                <!-- 应用名：由 SplashWindow 构造函数按产品中文名赋值（AppInfoStore.Current.ProductName），此处不写死 -->
+                <TextBlock x:Name="TitleText" Grid.Row="0"
+                           FontSize="24" FontWeight="SemiBold"
+                           Foreground="#FF1F1F2B"
+                           HorizontalAlignment="Center"/>
+
+                <!-- 版本 -->
+                <TextBlock x:Name="VersionText" Grid.Row="1"
+                           Margin="0,4,0,0"
+                           FontSize="12"
+                           Foreground="#FF8A8A99"
+                           HorizontalAlignment="Center"/>
+
+                <!-- 当前阶段文本。给固定 MinHeight：换阶段时文字长度变化会引起整页重排，
+                     锁定这一行的最小高度后，单行→单行的切换只重绘该行 -->
+                <TextBlock x:Name="StatusText" Grid.Row="2"
+                           Margin="0,18,0,0" MinHeight="20"
+                           Text="正在启动..."
+                           FontSize="14"
+                           Foreground="#FF3A3A4A"
+                           HorizontalAlignment="Center"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"/>
+
+                <!-- 总进度条（由代码平滑插值填充）。
+                     这里给显式 Template 而不是依赖隐式样式：应用级主题（AntProgress 继承 HandyControl 的
+                     ProgressBarBaseStyle）会在条内画一个居中百分比，而本窗口只有 6px 高，那个数字既显不全
+                     也与下方说明重复；且闪屏外观必须不随用户换肤而变。
+                     模板刻意**不带** PART_GlowRect 那道扫过闪光：它是一段常驻 Storyboard，即使进度不变也每帧
+                     重绘整条；闪屏每 70ms 就有一次真实更新，不需要再叠一层无休止的动画。
+                     （已实测：Indicator 的宽度由 ProgressBar 按 Value 驱动，缺 PART_GlowRect 不影响填充。）-->
+                <ProgressBar Grid.Row="3" x:Name="Determinate" Minimum="0" Maximum="100" Value="0"
+                             Margin="0,12,0,0" Height="6"
+                             Foreground="#FF1677FF"
+                             HorizontalAlignment="Stretch">
+                    <ProgressBar.Template>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Grid ClipToBounds="True">
+                                <Border x:Name="PART_Track" Background="#1F000000" CornerRadius="3"/>
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                        Background="#FF1677FF" CornerRadius="3"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </ProgressBar.Template>
+                </ProgressBar>
+
+                <!-- 百分比 + 已用时（这行是条下方的说明，不是条内文字）。
+                     定宽居中：这一行每 250ms 变一次文字，宽度若随内容浮动就会不断引发兄弟重排 -->
+                <TextBlock x:Name="MetricText" Grid.Row="4"
+                           Margin="0,8,0,0" Width="220" TextAlignment="Center"
+                           FontSize="11"
+                           Foreground="#FF8A8A99"
+                           HorizontalAlignment="Center"/>
+
+                <!-- 启动过程步骤日志（每阶段追加一行，带时间戳） -->
+                <Border Grid.Row="5" Margin="0,16,0,0" CornerRadius="6"
+                        Background="#FFF5F6F8" BorderBrush="#FFE5E6EB" BorderThickness="1" Padding="10,8">
+                    <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" MaxHeight="96"
+                                  Padding="0">
+                        <StackPanel x:Name="LogPanel"/>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- 兜底退出口：启动流程在某阶段卡死（窗口还在、流程不再推进）时，操作员能从这里退出重开，
+                     不必去任务管理器杀进程。两段式确认防误触；样式自包含（同本窗其它控件，不引主题）。
+                     主线程若真阻塞在同步调用上，点击同样无人响应——那属于消息循环已死的更重故障。 -->
+                <Button Grid.Row="6" x:Name="QuitButton" Content="强制退出"
+                        Margin="0,8,2,0" HorizontalAlignment="Right"
+                        FontSize="11" Cursor="Hand" Foreground="#FF8A8A99" BorderThickness="0"
+                        Click="OnQuitButtonClick">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="Transparent" Padding="6,2">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Foreground" Value="#FFFF4D4F"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

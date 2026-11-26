@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 客户端登录架构（C3）：登录/注销/切换 + 单次密钥登录 + 会话时长 + 操作日志（ST-10/ST-15 落地实现）。
+       从既有 LoginViewModel/SysSharedResources/PermissionService 迁移，保持行为等价。-->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Service.Login</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ReactiveUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+    <ProjectReference Include="..\AppFramework.Communication.Server\AppFramework.Communication.Server.csproj" />
+  </ItemGroup>
+
+</Project>

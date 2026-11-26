@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    绝缘耐压测试模块单元测试工程（执行计划工作流 A，A6-4）。
+
+    约束 R1：TorqueTest / VirtualPosition / HipotTest 的状态机骨架是「模块逻辑完全隔离」的
+    刻意设计，各模块各自建独立测试工程、各自写单元测试，不建共享测试基类、不复用他方用例。
+    本工程的 RootNamespace / AssemblyName 均与模块同名加 .Tests，与被测模块一一对应
+    （AppFramework.Module.HipotTest 已 InternalsVisibleTo 开放 internal 接缝）。
+
+    Nullable / ImplicitUsings / LangVersion 由仓库根 Directory.Build.props 提供；
+    包版本由 Directory.Packages.props 集中管理，此处只写 Include。
+
+    本轮覆盖「纯确定性、无需硬件/线程机」的行为：
+      · 响应解析 HipotTestResponseParser.Parse（协议帧 → 步骤结果：字段映射/容错/安全方向/占位与精度）；
+      · 等待完成判据 HipotResultTracker（测试中占位结论不判完成、终结论合并规则/快照排序）；
+      · 结果合成 HipotTestResultComposer.Compose（每步骤一项的稳定契约/单位换算/缺失与未完成步骤/总结果）；
+      · 档案段 HipotTestProfileSection 默认值与 JSON 往返（新建档案的安全默认契约）。
+    状态机「异步轮询转移」需驱动真实线程机与仪器连接，归实机冒烟清单覆盖（docs 冒烟清单）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>AppFramework.Module.HipotTest.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Module.HipotTest.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测：绝缘耐压测试模块（传递 AppFramework.Core / Hardware / Data.Processing 等） -->
+    <ProjectReference Include="..\..\AppFramework.Module.HipotTest\AppFramework.Module.HipotTest.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

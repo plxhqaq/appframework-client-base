@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 闀滃儚瀹夸富 WinForms 璁剧疆锛氭秷闄?UserControl 浜屼箟鎬э紙UI 椤圭洰蹇呴』涓庡涓讳竴鑷达級 -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AppFramework.Hardware.Scan.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Hardware.Scan\AppFramework.Hardware.Scan.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+  </ItemGroup>
+
+</Project>

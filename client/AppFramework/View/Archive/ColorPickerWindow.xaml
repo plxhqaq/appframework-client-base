@@ -1,0 +1,335 @@
+<controls:AntWindow x:Class="AppFramework.View.Archive.ColorPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:hc="https://handyorg.github.io/handycontrol"
+        xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+        xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+        Title="{Binding [CPM_PickerTitle], Source={x:Static lang:LanguageManager.Instance}}"
+        Width="400" Height="640"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <!-- 自研颜色选择面板，布局/交互逐项复刻 HandyControl ColorPickerBaseStyle.xaml 的实际视觉效果：
+         上=饱和度/明度(SV)方块，中=圆形预览 + 横向色相(彩虹)滑块 + 横向透明度滑块，下=十六进制/RGBA 切换输入 + 预设色板。
+         色相↔HSV 与 HC ColorRange 的「红→品红→蓝→青→绿→黄→红」彩虹序一致。
+         本窗只保留“选色”能力；预设色板的增删一律走色板管理窗（与颜色下拉旁的“管理色板”入口同一入口），避免两个入口互相覆盖造成色板不同步。
+         注意：SV/色相/透明度三条拖拽与尺寸事件均在 code-behind 构造函数里挂载（+=），故此处不重复声明事件。 -->
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style x:Key="SvThumbStyle" TargetType="Border">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ReverseTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style x:Key="SliderThumbStyle" TargetType="Border">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#33000000" />
+            <Setter Property="Background" Value="{DynamicResource ReverseTextBrush}" />
+        </Style>
+        <!-- SV 方块叠层渐变（白→透 横向 + 黑→透 纵向），与 HC ColorPicker 模板等效。
+             方向必须与代码侧 UpdateFromSvPoint 的 sat=x/宽、val=1-y/高 一致：
+             横向左端白（饱和度 0）→ 右端透明（露出纯色，饱和度 1）；纵向顶端透明 → 底端黑（明度 0）。
+             曾把横向写反（StartPoint=1,0.5）导致“所见颜色与取到颜色左右镜像”。 -->
+        <LinearGradientBrush x:Key="SatGradient" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Offset="0" Color="#FFFFFFFF" />
+            <GradientStop Offset="1" Color="#00FFFFFF" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="ValGradient" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Offset="0" Color="#00000000" />
+            <GradientStop Offset="1" Color="#FF000000" />
+        </LinearGradientBrush>
+        <!-- 色相滑块：HC ColorRange 线性近似的六段彩虹 -->
+        <LinearGradientBrush x:Key="ColorPickerRainbowBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Offset="0.00" Color="#FFFF0000" />
+            <GradientStop Offset="0.17" Color="#FFFF00FF" />
+            <GradientStop Offset="0.33" Color="#FF0000FF" />
+            <GradientStop Offset="0.50" Color="#FF00FFFF" />
+            <GradientStop Offset="0.67" Color="#FF00FF00" />
+            <GradientStop Offset="0.83" Color="#FFFFFF00" />
+            <GradientStop Offset="1.00" Color="#FFFF0000" />
+        </LinearGradientBrush>
+        <!-- 透明度滑块底纹：浅棋盘格，衬托颜色渐变 -->
+        <DrawingBrush x:Key="ColorPickerOpacityBrush" TileMode="Tile" Viewport="0,0,8,8" ViewportUnits="Absolute" Opacity="0.4">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="White">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,2,2" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#CCCCCC">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <RectangleGeometry Rect="0,0,1,1" />
+                                <RectangleGeometry Rect="1,1,1,1" />
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </Window.Resources>
+    <Grid Margin="18" Width="348">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Background="{DynamicResource RegionBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                ClipToBounds="True">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- SV 方块：色相纯色作底，嵌套 Border 用「背景画笔随圆角裁切」的特性叠加饱和/明度渐变，
+                     保证左上/右上两个圆角一致（Rectangle 叠层不会被裁角，故改用 Border）。 -->
+                <Border x:Name="SvBorder"
+                        Grid.Row="0"
+                        Height="220"
+                        Margin="1"
+                        Background="#FFFF0000"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        CornerRadius="5,5,0,0"
+                        Cursor="Hand">
+                    <Border CornerRadius="5,5,0,0" Background="{StaticResource SatGradient}">
+                        <Border CornerRadius="5,5,0,0" Background="{StaticResource ValGradient}">
+                            <Canvas ClipToBounds="False">
+                                <Border x:Name="SvThumb" Style="{StaticResource SvThumbStyle}" />
+                            </Canvas>
+                        </Border>
+                    </Border>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="16,16,16,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 吸管取色：置最左，圆形预览紧随其后（走 IconButtonControl+IconGlyph，与确定/取消同一渲染路径，图标颜色随主题可见） -->
+                    <controls:IconButtonControl x:Name="DropperButton"
+                            Grid.Row="0"
+                            Grid.Column="3"
+                            Width="35"
+                            Height="35"
+                            Padding="0"
+                            Margin="5 0 0 0"
+                            VerticalAlignment="Center"
+                            FontSize="18"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Style="{StaticResource SettingButtonStyle}"
+                            ToolTip="{Binding [CPM_PickColor], Source={x:Static lang:LanguageManager.Instance}}"
+                            Click="OnDropperClick"
+                            IconGlyph="&#xe6c0;" />
+
+                    <Border Grid.Row="0"
+                            Grid.Column="0"
+                            Width="44"
+                            Height="44"
+                            Margin="0"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            CornerRadius="22"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource BorderBrush}">
+                        <Border x:Name="PreviewCircleBorder" CornerRadius="22" Background="#FFFF0000" />
+                    </Border>
+
+                    <!-- 色相 + 透明度滑块：左侧留出间距，避免圆点在最左时与预览重叠 -->
+                    <Grid Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="16,0,2,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="HueBorder"
+                                Grid.Row="0"
+                                Height="18"
+                                VerticalAlignment="Center"
+                                CornerRadius="9"
+                                Background="{StaticResource ColorPickerRainbowBrush}"
+                                Cursor="Hand">
+                            <Canvas ClipToBounds="False">
+                                <Border x:Name="HueThumb" Style="{StaticResource SliderThumbStyle}" />
+                            </Canvas>
+                        </Border>
+                        <Border x:Name="OpacityBorder"
+                                Grid.Row="2"
+                                Height="18"
+                                VerticalAlignment="Center"
+                                CornerRadius="9"
+                                Background="{StaticResource ColorPickerOpacityBrush}"
+                                Cursor="Hand">
+                            <Grid>
+                                <!-- 透明度填充铺满整条，用「不透明→透明」渐变呈现（代码随 RGB 更新）；圆点指示当前 alpha -->
+                                <Border x:Name="OpacityFill" CornerRadius="9" />
+                                <Canvas ClipToBounds="False">
+                                    <Border x:Name="OpacityThumb" Style="{StaticResource SliderThumbStyle}" />
+                                </Canvas>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- HEX / RGBA 单一切换按钮（图标 e615）：与输入区同行，高度拉伸至整个 RGBA/hex 区（输入框+标签），左侧留间距 -->
+                    <controls:IconButtonControl x:Name="SwitchButton"
+                            Grid.Row="1"
+                            Grid.Column="3"
+                            Width="35"
+                            Height="35"
+                            Padding="0"
+                            Margin="5 14 0 0"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="15"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Style="{StaticResource SettingButtonStyle}"
+                            Click="OnSwitchClick"
+                            IconGlyph="&#xe615;" />
+
+                    <StackPanel x:Name="HexPanel"
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                Grid.ColumnSpan="3"
+                                Margin="-4,14,-4,0"
+                                Visibility="Collapsed">
+                        <TextBox x:Name="HexTextBox"
+                                 Height="30"
+                                 Margin="4,0"
+                                 HorizontalAlignment="Stretch"
+                                 VerticalContentAlignment="Center"
+                                 HorizontalContentAlignment="Center"
+                                 FontFamily="Consolas,Courier New,monospace"
+                                 FontSize="13"
+                                 TextAlignment="Center"
+                                 TextChanged="OnHexTextChanged" />
+                        <TextBlock x:Name="HexCaptionText"
+                                   Margin="0,4,0,0"
+                                   HorizontalAlignment="Center"
+                                   FontSize="10"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="HEX" />
+                    </StackPanel>
+
+                    <UniformGrid x:Name="RgbPanel"
+                                 Grid.Row="1"
+                                 Grid.Column="0"
+                                 Grid.ColumnSpan="3"
+                                 Margin="-4,14,-4,0"
+                                 Rows="1">
+                        <StackPanel Margin="4,0,4,0">
+                            <TextBox x:Name="RTextBox"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="13"
+                                     TextAlignment="Center"
+                                     TextChanged="OnRgbTextChanged" />
+                            <TextBlock Margin="0,4,0,0"
+                                       HorizontalAlignment="Center"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="R" />
+                        </StackPanel>
+                        <StackPanel Margin="4,0,4,0">
+                            <TextBox x:Name="GTextBox"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="13"
+                                     TextAlignment="Center"
+                                     TextChanged="OnRgbTextChanged" />
+                            <TextBlock Margin="0,4,0,0"
+                                       HorizontalAlignment="Center"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="G" />
+                        </StackPanel>
+                        <StackPanel Margin="4,0,4,0">
+                            <TextBox x:Name="BTextBox"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="13"
+                                     TextAlignment="Center"
+                                     TextChanged="OnRgbTextChanged" />
+                            <TextBlock Margin="0,4,0,0"
+                                       HorizontalAlignment="Center"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="B" />
+                        </StackPanel>
+                        <StackPanel Margin="4,0,4,0">
+                            <TextBox x:Name="ATextBox"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="13"
+                                     TextAlignment="Center"
+                                     TextChanged="OnRgbTextChanged" />
+                            <TextBlock Margin="0,4,0,0"
+                                       HorizontalAlignment="Center"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="A" />
+                        </StackPanel>
+                    </UniformGrid>
+                </Grid>
+
+                <Border Grid.Row="2"
+                        Margin="0 10 0 5"
+                        Background="{DynamicResource SecondaryRegionBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0 1 0 0"
+                        CornerRadius="0 0 8 8">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Border Margin="1"
+                                Padding="2"
+                                Background="{DynamicResource RegionBrush}">
+                            <WrapPanel x:Name="SwatchPanel" Margin="2,4" />
+                        </Border>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="1"
+                    Margin="0,14,0,0"
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal">
+            <controls:IconButtonControl x:Name="CancelButton"
+                                        IconGlyph="&#xeca0;"
+                                        MinWidth="96"
+                                        Height="38"
+                                        Margin="0"
+                                        Content="{Binding [REW_Cancel], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Style="{StaticResource SettingButtonStyle}"
+                                        Click="OnCancelClick" />
+            <controls:IconButtonControl x:Name="OkButton"
+                                        IconGlyph="&#xe689;"
+                                        MinWidth="96"
+                                        Height="38"
+                                        Margin="10,0,0,0"
+                                        Content="{Binding [REW_Ok], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Style="{StaticResource SettingPrimaryButtonStyle}"
+                                        Click="OnOkClick" />
+        </StackPanel>
+    </Grid>
+</controls:AntWindow>

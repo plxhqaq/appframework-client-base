@@ -1,0 +1,559 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol"
+                    xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+                    xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+                    xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+                    xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+                    xmlns:catalog="clr-namespace:AppFramework.Model.Archive"
+                    xmlns:local="clr-namespace:AppFramework.View.Archive"
+                    xmlns:viewmodels="clr-namespace:AppFramework.ViewModels.Archive">
+
+    <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
+
+    <!-- ============ 本域 LabeledField 隐式样式：标签列走 Auto + 共享组 NPLabel（复刻整页对齐） ============
+         凡「左标题 + 输入」参数行统一改用 ui:LabeledField；Detail 承载控件列第二行（提示/错误/chips）。
+         以 BasedOn 全局隐式样式不丢模板；共享组须在宿主 Grid.IsSharedSizeScope 作用域根下生效。 -->
+    <Style TargetType="{x:Type controls:LabeledField}" BasedOn="{StaticResource {x:Type controls:LabeledField}}">
+        <Setter Property="LabelWidth" Value="Auto"/>
+        <Setter Property="LabelSharedSizeGroup" Value="NPLabel"/>
+    </Style>
+
+    <!-- ============ 范围段摘要 chips 样式（宿主只给 ItemsSource 与可见性，段文本与解析口径统一由 VM 产出） ============ -->
+    <!-- 字号统一走 TextElement.FontSize（继承给 chip 文本），宿主不再逐元素写死字号 -->
+    <Style x:Key="RangeChipsStyle" TargetType="ItemsControl">
+        <Setter Property="TextElement.FontSize" Value="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <WrapPanel/>
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="3" Padding="6,1" Margin="0,0,6,3">
+                        <TextBlock Text="{Binding}"/>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 参数行统一骨架（两种版式，全页一致，一律走 ui:LabeledField） ============
+         P1 单行字段：LabeledField —— Label=左标题（LabelWidth=Auto + LabelSharedSizeGroup=NPLabel 整页共享最宽标签、
+            右对齐、控件同 seam 左对齐），Content=控件本体，Detail=控件列第二行的摘要/提示/错误（null 自动塌陷）。
+            LabeledField 内部即「row0 标签+控件互居中 / row1 Detail」两行骨架，等价于旧 Grid 版式；
+            提示有无只影响 Detail 行，不会把控件挤出与标签的互居中线（旧写法把提示塞进控件同列 StackPanel 会贴顶）。
+            不变式：凡「下方还有摘要/提示/错误」的输入控件一律 Margin="0"（样式默认 Margin=10 会让控件
+            比 Detail 提示右移 10px、破坏左对齐）。
+         P2 多行块（条目列表 / 变量映射）：Content 放 VerticalAlignment="Center" 的 StackPanel，整块与标签互相垂直居中。
+         BooleanParamTemplate 例外：勾选框 Content 即说明文字、无左标题，保留裸 Grid（标签列留空占位以对齐 seam）。 -->
+
+    <!-- ============ 整数参数（NumericUpDown） ============ -->
+    <DataTemplate x:Key="IntegerParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <!-- DecimalPlaces=0：Integer 参数 → 显示锁为整数，避免手打小数后箭头步进产出的尾差泄到 UI。
+                     hc:NumericUpDown 默认 DecimalPlaces=null 会走 Value.ToString() 的 shortest-round-trip，
+                     1.1 经 +1/-1 累加后会拉到 0.10000000000000009 一类长尾。 -->
+                <hc:NumericUpDown Margin="0" Style="{StaticResource SettingNumberUpDownStyle}"
+                                  DecimalPlaces="0"
+                                  Value="{Binding NumericValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 浮点参数（NumericUpDown） ============ -->
+    <DataTemplate x:Key="DoubleParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <!-- DecimalPlaces=6：与 ConfigRangeExtension 对未声明字段的兜底一致（浮点默认 6 位）。
+                     既盖住 IEEE754 尾差，又保留力矩/角度/截止频率等工程量的实际精度（普遍 ≤ 4 位）。 -->
+                <hc:NumericUpDown Margin="0" Style="{StaticResource SettingNumberUpDownStyle}"
+                                  DecimalPlaces="6"
+                                  Value="{Binding NumericValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <StackPanel>
+                    <!-- 跨参数联动告警（当前仅 Butterworth 截止频率的奈奎斯特越界） -->
+                    <TextBlock Text="{Binding FilterNyquistWarning}" Style="{StaticResource SettingErrorTextBlockStyle}"
+                               Margin="0,2,0,0"
+                               Visibility="{Binding HasFilterNyquistWarning, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                    <TextBlock Text="{Binding Hint}" HorizontalAlignment="Left" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                               Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                </StackPanel>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 布尔参数（CheckBox） ============ -->
+    <DataTemplate x:Key="BooleanParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <!-- 勾选项的说明就是勾选框自身的文字，合并进 Content 即完成「描述 + 输入 = 一个控件」；标签列留空占位 -->
+        <Grid Margin="0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="NPLabel"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <CheckBox Grid.Row="0" Grid.Column="1" Margin="0" Style="{StaticResource SettingCheckBoxStyle}"
+                      Content="{Binding DisplayName}" VerticalAlignment="Center"
+                      IsChecked="{Binding BoolValue, Mode=TwoWay}"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                       Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+        </Grid>
+    </DataTemplate>
+
+    <!-- ============ 枚举参数（ComboBox） ============ -->
+    <DataTemplate x:Key="EnumParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                          ItemsSource="{Binding EnumOptions}"
+                          DisplayMemberPath="Display"
+                          SelectedValuePath="Value"
+                          SelectedValue="{Binding TextValue, Mode=TwoWay}"/>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 区间范围参数（TextBox） ============ -->
+    <DataTemplate x:Key="RangeParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <!-- 范围串只允许半角协议字符：键入/粘贴/拖放/IME 统一由 AsciiInput 清洗（双击或点「可视化编辑」开表格编辑器） -->
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <!-- 输入框 + 入口按钮自成一行（整行居中）：按钮不会因下方摘要/提示变高而下漂 -->
+                <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                             controls:AsciiInput.Filter="True"
+                             controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.RangeStripPattern}"
+                             Text="{Binding TextValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{Binding [ARC_VisualEditHint], Source={x:Static lang:LanguageManager.Instance}}">
+                        <!-- DataTemplate 内无 code-behind，双击只能走 InputBindings；直接文本输入完全保留 -->
+                        <TextBox.InputBindings>
+                            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding OpenRangeEditorCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;"
+                            Content="{Binding [ARC_VisualEdit], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}" MinWidth="0" Height="32" FontSize="14" Padding="8,0"
+                            Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding OpenRangeEditorCommand}"/>
+                </Grid>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <StackPanel>
+                    <ItemsControl Style="{StaticResource RangeChipsStyle}" Margin="0,2,0,0" ItemsSource="{Binding RangeSummarySegments}"
+                                  Visibility="{Binding HasRangeSummary, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                               Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                </StackPanel>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 普通字符串参数（TextBox） ============ -->
+    <DataTemplate x:Key="StringParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <TextBox Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                         Text="{Binding TextValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 文件路径参数（TextBox + 浏览按钮） ============ -->
+    <DataTemplate x:Key="FileParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                             Text="{Binding TextValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe792;" MinWidth="40" Height="32" FontSize="14"
+                            Style="{StaticResource SettingButtonStyle}" Margin="6,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding BrowseFileCommand}"/>
+                </Grid>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 颜色参数（预览色块 + 色板下拉） ============ -->
+    <DataTemplate x:Key="ColorParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <!-- 预览色块属于控件本体，留在控件列的下拉框左侧（不再占用标签列） -->
+                <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Rectangle Grid.Column="0" Width="18" Height="18" RadiusX="3" RadiusY="3" Fill="{Binding ColorBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="1" Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                              ItemsSource="{Binding ColorOptions}"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding TextValue, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Margin="0,0,8,0"
+                                               Fill="{Binding ColorBrush}" VerticalAlignment="Center"
+                                               Visibility="{Binding IsColor, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 表达式参数（TextBox + 校验 + 函数说明） ============ -->
+    <DataTemplate x:Key="ExpressionParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- 表达式一律为英文函数名与半角符号：中文与全角字符键入/粘贴即被清洗掉；双击或点「可视化编辑」开可复用表达式编辑器 -->
+                    <TextBox Grid.Column="0" Margin="0" Style="{StaticResource SettingTextBoxStyle}"
+                             controls:AsciiInput.Filter="True"
+                             Text="{Binding TextValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{Binding [ARC_VisualEditHint], Source={x:Static lang:LanguageManager.Instance}}">
+                        <TextBox.InputBindings>
+                            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding OpenExpressionEditorCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <controls:IconButtonControl IconGlyph="&#xe7e5;"
+                                Content="{Binding [ARC_VisualEdit], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource SettingButtonStyle}" MinWidth="0" Padding="8,0"
+                                Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding OpenExpressionEditorCommand}"/>
+                        <Button Style="{StaticResource SettingButtonStyle}" MinWidth="90" Margin="8,0,0,0" Padding="8,0" VerticalAlignment="Center"
+                                Command="{Binding ValidateExpressionCommand}"
+                                Content="{Binding [ARC_ExpressionValidate], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <TextBlock Text="{Binding [ARC_ExpressionValid], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   Visibility="{Binding IsExpressionValid, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                    </StackPanel>
+                </Grid>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <StackPanel>
+                    <TextBlock Text="{Binding ExpressionError}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"
+                               Visibility="{Binding HasExpressionError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                               Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                    <Expander Margin="0,6,0,0" HorizontalAlignment="Left"
+                              Header="{Binding [ARC_ExpressionFunctions], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ItemsControl ItemsSource="{Binding Source={x:Static catalog:MathExpressionCatalog.CurrentEntries}}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,1">
+                                        <TextBlock Text="{Binding Display}" Style="{StaticResource SettingHintTextBlockStyle}" VerticalAlignment="Center"/>
+                                        <controls:IconButtonControl IconGlyph="&#xe66e;"
+                                                Content="{Binding [ARC_ExpressionCopy], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0" Padding="6,1" FontSize="11"
+                                                Command="{x:Static catalog:MathExpressionCatalog.CopyCommand}"
+                                                CommandParameter="{Binding Name}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
+                </StackPanel>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 前序步骤引用参数（ComboBox） ============ -->
+    <DataTemplate x:Key="StepReferenceParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+                <ComboBox Margin="0" Style="{StaticResource SettingComboBoxStyle}"
+                          ItemsSource="{Binding StepRefCandidates}"
+                          SelectedItem="{Binding TextValue, Mode=TwoWay}"/>
+            </controls:LabeledField.Content>
+            <controls:LabeledField.Detail>
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+            </controls:LabeledField.Detail>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 变量映射参数（键值行编辑） ============ -->
+    <DataTemplate x:Key="VariableMapParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+            <!-- 变量行与添加按钮同处控件列：整体与上方输入框同一 seam 左对齐 -->
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <ItemsControl ItemsSource="{Binding VariableItems}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type viewmodels:VariableMappingItemViewModel}">
+                            <!-- 三行紧凑布局：行1 变量名 + 删除；行2 变量名非法提示（仅非法时占行）；行3 上游步骤 + 取值轴 + 类型徽章 -->
+                            <!-- 行内小标题（变量名/上游步骤）自成一列，宽到能容下较长的那个即可，不参与页级共享列 -->
+                            <Grid Margin="0,3">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <!-- 行1：变量名 + 删除 -->
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding [ARC_VariableName], Source={x:Static lang:LanguageManager.Instance}}"
+                                           VerticalAlignment="Center" Style="{StaticResource SettingHintTextBlockStyle}"/>
+                                <!-- 变量名 = 表达式里的标识符，只允许英文字母/数字/下划线（中文与全角键入/粘贴即被清洗） -->
+                                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         controls:AsciiInput.Filter="True"
+                                         controls:AsciiInput.StripPattern="{x:Static controls:AsciiInput.IdentifierStripPattern}"
+                                         Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"/>
+                                <Button Grid.Row="0" Grid.Column="2" Content="&#xe6a8;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                        Style="{StaticResource SettingButtonStyle}" HorizontalAlignment="Left" Margin="10 0 0 0"
+                                        Command="{Binding DataContext.RemoveVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"/>
+                                <!-- 行2：变量名非法提示（不能以数字开头，与表达式里的数字字面量歧义）——紧贴变量名输入框下方 -->
+                                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding NameError}"
+                                           Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,8,0"
+                                           Visibility="{Binding HasNameError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                <!-- 行3：上游步骤 + 取值轴 + 类型徽章 -->
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding [ARC_VariableStep], Source={x:Static lang:LanguageManager.Instance}}"
+                                           VerticalAlignment="Center" Style="{StaticResource SettingHintTextBlockStyle}" Margin="0 0 10 0"/>
+                                <ComboBox Grid.Row="2" Grid.Column="1" Style="{StaticResource SettingComboBoxStyle}" Margin="0,4,8,0"
+                                          ItemsSource="{Binding DataContext.StepRefCandidates, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                          SelectedItem="{Binding Step, Mode=TwoWay}"/>
+                                <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal" Margin="0,4,0,0">
+                                    <ComboBox Style="{StaticResource SettingComboBoxStyle}"
+                                              ItemsSource="{Binding AxisOptions}"
+                                              DisplayMemberPath="Display"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding Axis, Mode=TwoWay}"
+                                              IsEnabled="{Binding IsAxisSelectable}"/>
+                                    <Border Background="{DynamicResource PrimaryBrush}" CornerRadius="3" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                            Visibility="{Binding HasUpstream, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBlock Text="{Binding UpstreamKindText}" FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" Foreground="{DynamicResource OnPrimaryTextBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <controls:IconButtonControl IconGlyph="&#xe65a;"
+                        Command="{Binding AddVariableCommand}"
+                        Content="{Binding [ARC_AddVariable], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}"
+                        Margin="0,6,0,0" HorizontalAlignment="Left" MinWidth="110"/>
+            </StackPanel>
+            </controls:LabeledField.Content>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 数值列表参数（条目化：逐条添加测量值） ============ -->
+    <DataTemplate x:Key="DoubleListParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <ItemsControl ItemsSource="{Binding ListItems}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type viewmodels:ToolParameterListItemViewModel}">
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <hc:NumericUpDown Grid.Column="0" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,0,8,0"
+                                                  DecimalPlaces="6"
+                                                  Value="{Binding NumericValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <Button Grid.Column="1" Content="&#xe6a8;" FontFamily="{StaticResource IconFont}" Width="36" Height="32" FontSize="14"
+                                        Style="{StaticResource SettingButtonStyle}"
+                                        Command="{Binding DataContext.RemoveListItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <controls:IconButtonControl IconGlyph="&#xe65a;"
+                        Command="{Binding AddListItemCommand}"
+                        Content="{Binding [ARC_AddListItem], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}"
+                        Margin="0,6,0,0" HorizontalAlignment="Left" MinWidth="110"/>
+            </StackPanel>
+            </controls:LabeledField.Content>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 点列表参数（条目化：逐条添加 x,y） ============ -->
+    <DataTemplate x:Key="PointListParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <Expander IsExpanded="{Binding IsListExpanded, Mode=TwoWay}" Margin="0,4,0,0">
+                    <Expander.Header>
+                        <TextBlock Text="{Binding ListHeaderText}" Style="{StaticResource SettingHintTextBlockStyle}"/>
+                    </Expander.Header>
+                    <!-- 点集行可能上千：用 ListBox（默认 VirtualizingStackPanel + CanContentScroll）按需 realize，
+                         避免展开时一次性创建全部行导致卡顿；MaxHeight 给出确定视口才能触发虚拟化。
+                         Margin 右侧留栏避开外层滚动条，Padding 右侧留栏避开删除按钮与内滞滚动条重叠。 -->
+                    <ListBox ItemsSource="{Binding ListItems}"
+                             MaxHeight="240" Margin="0,4,0,0" Padding="0,0,16,0"
+                             Background="Transparent" BorderThickness="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             VirtualizingStackPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemContainerStyle>
+                            <!-- 仅承载可编辑行：去选中高亮与内边距，不干扰按钮点击 -->
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type viewmodels:ToolParameterListItemViewModel}">
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"/>
+                                    <Button Grid.Column="1" Content="&#xe6a8;" FontFamily="{StaticResource IconFont}" Width="36" Height="32" FontSize="14"
+                                            Style="{StaticResource SettingButtonStyle}"
+                                            Command="{Binding DataContext.RemoveListItemCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Expander>
+                <controls:IconButtonControl IconGlyph="&#xe65a;"
+                        Command="{Binding AddListItemCommand}"
+                        Content="{Binding [ARC_AddListItem], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}"
+                        Margin="0,6,0,0" HorizontalAlignment="Left" MinWidth="110"/>
+                <!-- 包络点集导入/下载模板（仅 PointList：上限/下限点集） -->
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" HorizontalAlignment="Left"
+                            Visibility="{Binding CanManageEnvelopePoints, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <Button Content="{Binding [ENV_Import], Source={x:Static lang:LanguageManager.Instance}}"
+                            Command="{Binding ImportPointsCommand}"
+                            Style="{StaticResource SettingButtonStyle}" Margin="0,0,8,0" MinWidth="96"/>
+                    <Button Content="{Binding [ENV_DownloadTemplate], Source={x:Static lang:LanguageManager.Instance}}"
+                            Command="{Binding DownloadEnvelopeTemplateCommand}"
+                            Style="{StaticResource SettingButtonStyle}" MinWidth="96"/>
+                </StackPanel>
+            </StackPanel>
+            </controls:LabeledField.Content>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 文件列表参数（条目化：逐条添加文件路径） ============ -->
+    <DataTemplate x:Key="FileListParamTemplate" DataType="{x:Type viewmodels:ToolParameterItemViewModel}">
+        <controls:LabeledField Margin="0,4" Label="{Binding DisplayName}">
+            <controls:LabeledField.Content>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource SettingHintTextBlockStyle}"
+                           Visibility="{Binding HasHint, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                <ItemsControl ItemsSource="{Binding ListItems}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type viewmodels:ToolParameterListItemViewModel}">
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"/>
+                                <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe792;" MinWidth="40" Height="32" FontSize="14"
+                                        Style="{StaticResource SettingButtonStyle}" Margin="0,0,8,0"
+                                        Command="{Binding DataContext.BrowseListItemFileCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"/>
+                                <Button Grid.Column="2" Content="&#xe6a8;" FontFamily="{StaticResource IconFont}" Width="36" Height="32" FontSize="14"
+                                        Style="{StaticResource SettingButtonStyle}"
+                                        Command="{Binding DataContext.RemoveListItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <controls:IconButtonControl IconGlyph="&#xe65a;"
+                        Command="{Binding AddListItemCommand}"
+                        Content="{Binding [ARC_AddListItem], Source={x:Static lang:LanguageManager.Instance}}"
+                        Style="{StaticResource SettingButtonStyle}"
+                        Margin="0,6,0,0" HorizontalAlignment="Left" MinWidth="110"/>
+            </StackPanel>
+            </controls:LabeledField.Content>
+        </controls:LabeledField>
+    </DataTemplate>
+
+    <!-- ============ 参数模板选择器（下沉到本字典：合并本字典的宿主自带 selector，无需重复 14 行声明） ============
+         必须放在 14 个模板之后，StaticResource 才能向后解析到。 -->
+    <local:ParameterTemplateSelector x:Key="ParameterTemplateSelector"
+                                     IntegerTemplate="{StaticResource IntegerParamTemplate}"
+                                     DoubleTemplate="{StaticResource DoubleParamTemplate}"
+                                     BooleanTemplate="{StaticResource BooleanParamTemplate}"
+                                     EnumTemplate="{StaticResource EnumParamTemplate}"
+                                     RangeTemplate="{StaticResource RangeParamTemplate}"
+                                     StringTemplate="{StaticResource StringParamTemplate}"
+                                     ColorTemplate="{StaticResource ColorParamTemplate}"
+                                     ExpressionTemplate="{StaticResource ExpressionParamTemplate}"
+                                     StepReferenceTemplate="{StaticResource StepReferenceParamTemplate}"
+                                     VariableMapTemplate="{StaticResource VariableMapParamTemplate}"
+                                     FileTemplate="{StaticResource FileParamTemplate}"
+                                     DoubleListTemplate="{StaticResource DoubleListParamTemplate}"
+                                     PointListTemplate="{StaticResource PointListParamTemplate}"
+                                     FileListTemplate="{StaticResource FileListParamTemplate}"/>
+</ResourceDictionary>
