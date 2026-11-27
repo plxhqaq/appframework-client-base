@@ -6,6 +6,18 @@ namespace AppFramework.Module.ResistanceTest.Testing;
 /// <summary>ECG 使用 TH2518A-30 采集，但上下限与补偿一律由软件判定。</summary>
 public sealed class EcgResistanceEngine : IResistanceTestEngine
 {
+    public IReadOnlyList<SectionValidationError> ValidateProfile(ResistanceTestProfileSection profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return [];
+    }
+
+    public IReadOnlyList<ResistanceTestDebugCommand> GetDebugCommands() =>
+    [
+        new(Th2518A30Commands.Identity, true),
+        new(Th2518A30Commands.Trigger, true),
+    ];
+
     public async Task<ResistanceTestRunResult> RunAsync(IInstrumentDevice instrument,
         ResistanceTestProfileSection profile, ResistanceTestSubStation subStation,
         CancellationToken cancellationToken = default)
@@ -14,7 +26,11 @@ public sealed class EcgResistanceEngine : IResistanceTestEngine
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(subStation);
         DateTimeOffset startedAt = DateTimeOffset.Now;
-        IReadOnlyList<SectionValidationError> errors = ResistanceTestSectionValidator.ValidateProfile(profile);
+        IReadOnlyList<SectionValidationError> errors =
+        [
+            .. ResistanceTestSectionValidator.ValidateProfile(profile),
+            .. ValidateProfile(profile),
+        ];
         List<ResistanceTestChannelConfig> channels = [.. profile.Channels
             .Where(c => c.Enabled && c.ChannelId >= subStation.FirstChannel && c.ChannelId <= subStation.LastChannel)
             .OrderBy(c => c.ChannelId)];
@@ -52,7 +68,7 @@ public sealed class EcgResistanceEngine : IResistanceTestEngine
             {
                 if (!parsed.TryGetValue(c.ChannelId, out Th2518A30Reading reading))
                     return new ResistanceTestReading(c.ChannelId, Label(c), null, null, c.LowerLimit, c.UpperLimit, false, raw, "响应缺失");
-                double compensated = ResistanceTestEngineSupport.Compensate(profile, c, reading.RawValue);
+                double compensated = ResistanceTestEngineSupport.Compensate(profile, c, Math.Abs(reading.RawValue));
                 return new ResistanceTestReading(c.ChannelId, Label(c), compensated, reading.RawValue,
                     c.LowerLimit, c.UpperLimit, reading.StatusOk && ResistanceTestEngineSupport.InRange(c, compensated), raw);
             })];

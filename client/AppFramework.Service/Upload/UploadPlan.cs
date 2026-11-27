@@ -122,7 +122,9 @@ namespace AppFramework.Service.Upload
     /// <summary>
     /// 一次测试结果的上传编排：按通道给出的视图清单（空 = 模块不做编排，走全量）。
     /// </summary>
-    public sealed record UploadPlan(IReadOnlyList<UploadChannelPlan> Channels)
+    public sealed record UploadPlan(
+        IReadOnlyList<UploadChannelPlan> Channels,
+        IReadOnlyList<string>? AllowedChannelIds = null)
     {
         /// <summary>空编排（等价于「不改动」）</summary>
         public static UploadPlan Empty { get; } = new([]);

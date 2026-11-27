@@ -44,7 +44,7 @@ public sealed class ResistanceTestStateMachineTests
         await instrument.ConnectAsync();
         RecordingValidator validator = new(PreTestValidationResult.Reject("UploadData", "20", "工装未就绪"));
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Capacitance, plc,
+            CapacitanceDefinition.Instance, plc,
             ResistanceTestFakes.CreateRegistry(plc, instrument), instrument,
             new PreTestValidationPipeline([validator]));
         context.ResolveRunSettings().SetupCommands = ["FREQ?"];
@@ -111,7 +111,7 @@ public sealed class ResistanceTestStateMachineTests
         Assert.Equal(ResistanceTestAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(moduleId, validator.Request?.ModuleId);
         if (definition.EngineKind == ResistanceTestEngineKind.LcrSerial)
-            Assert.Equal(["FREQ?"], instrument.SentCommands);
+            Assert.Equal(["FREQ?", "CHAN1", "*TRG"], instrument.SentCommands);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class ResistanceTestStateMachineTests
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
         await instrument.ConnectAsync();
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Insulation, plc,
+            InsulationResistanceDefinition.Instance, plc,
             ResistanceTestFakes.CreateRegistry(plc, instrument), instrument);
         context.AttachMachine(new RecordingStateMachine());
         List<ResistanceTestSubStationCompletedEventArgs> completed = [];
@@ -147,7 +147,7 @@ public sealed class ResistanceTestStateMachineTests
         await instrument.ConnectAsync();
         RecordingSafetyFixture fixture = new(safe: false);
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Insulation, plc,
+            InsulationResistanceDefinition.Instance, plc,
             ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: fixture);
         context.ResolveRunSettings().SoakSeconds = 0;
         context.ResolveRunSettings().SampleOffsetSeconds = 0;
@@ -172,7 +172,7 @@ public sealed class ResistanceTestStateMachineTests
         await instrument.ConnectAsync();
         RecordingSafetyFixture fixture = new(dischargeSucceeds: false);
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Insulation, plc,
+            InsulationResistanceDefinition.Instance, plc,
             ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: fixture);
         context.ResolveRunSettings().SoakSeconds = 0;
         context.ResolveRunSettings().SampleOffsetSeconds = 0;
@@ -185,11 +185,14 @@ public sealed class ResistanceTestStateMachineTests
         await context.PollIdleAsync();
         await new ResistanceTestTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
-        Assert.True(Assert.Single(completed).Result.IsOk);
+        ResistanceTestSubStationCompletedEventArgs completedResult = Assert.Single(completed);
+        Assert.False(completedResult.Result.IsOk);
+        Assert.Equal(ResistanceTestOutcome.Invalid, completedResult.Result.Outcome);
         Assert.Equal(1, fixture.ConnectCount);
         Assert.Equal(1, fixture.DisconnectCount);
         Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
-        Assert.Contains("放电失败", context.ErrorMessage);
+        Assert.Contains("安全释放失败", context.ErrorMessage);
+        Assert.Contains("模拟放电失败", context.ErrorMessage);
     }
 
     [Fact]
@@ -199,7 +202,7 @@ public sealed class ResistanceTestStateMachineTests
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("2nF");
         await instrument.ConnectAsync();
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Capacitance, plc,
+            CapacitanceDefinition.Instance, plc,
             ResistanceTestFakes.CreateRegistry(plc, instrument), instrument);
         context.ResolveRunSettings().SetupCommands = ["FREQ?"];
         context.ResolveRunSettings().QueryCommand = "FETC?";
@@ -230,7 +233,7 @@ public sealed class ResistanceTestStateMachineTests
         await instrument.ConnectAsync();
         DateTimeOffset now = new(2026, 11, 25, 8, 9, 10, 123, TimeSpan.Zero);
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Capacitance, plc,
+            CapacitanceDefinition.Instance, plc,
             ResistanceTestFakes.CreateRegistry(plc, instrument), instrument,
             clock: () => now);
         context.ResolveRunSettings().SetupCommands = ["FREQ?"];
@@ -337,9 +340,12 @@ public sealed class ResistanceTestStateMachineTests
         services.AddSingleton<IProfileManager>(new EmptyProfileManager());
         services.AddSingleton<IStateMachineManager>(new StateMachineManager());
         services.AddSingleton<IHardwareRegistry>(ResistanceTestFakes.CreateRegistry(plc));
-        services.AddResistanceTestSystem(ResistanceTestDefinition.Insulation);
-        services.AddResistanceTestSystem(ResistanceTestDefinition.Capacitance);
-        services.AddResistanceTestSystem(ResistanceTestDefinition.Ecg);
+        services.AddResistanceTestSystem(InsulationResistanceDefinition.Instance,
+            _ => new Keithley2602InsulationEngine());
+        services.AddResistanceTestSystem(CapacitanceDefinition.Instance,
+            _ => new LcrSerialEngine());
+        services.AddResistanceTestSystem(EcgResistanceDefinition.Instance,
+            _ => new EcgResistanceEngine());
         using ServiceProvider provider = services.BuildServiceProvider();
 
         var engines = new[]
@@ -435,6 +441,32 @@ public sealed class ResistanceTestStateMachineTests
         public double ChartFontSize { get; set; } = 12;
     }
 
+    [Fact]
+    public void ResolveInstrument_BoundNameWithWrongType_FallsBackOnlyWithinRequiredType()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument wrong = ResistanceTestFakes.CreateInstrument("1nF", "TH9110");
+        FakeInstrument expected = ResistanceTestFakes.CreateInstrument(
+            "1nF", CapacitanceDefinition.Instance.InstrumentTypeId);
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            CapacitanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, wrong, expected), wrong);
+
+        Assert.Same(expected, context.ResolveInstrument());
+    }
+
+    [Fact]
+    public void ResolveInstrument_NoMatchingConcreteType_ReturnsNull()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument wrong = ResistanceTestFakes.CreateInstrument("1nF", "TH9110");
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            CapacitanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, wrong), wrong);
+
+        Assert.Null(context.ResolveInstrument());
+    }
+
     private static void AssertDescriptor(ITestModuleDescriptor descriptor, string moduleId, int order, string instrumentTypeId)
     {
         Assert.Equal(typeof(object), descriptor.GetType().BaseType);
@@ -448,9 +480,9 @@ public sealed class ResistanceTestStateMachineTests
 
     private static ResistanceTestDefinition Definition(string moduleId) => moduleId switch
     {
-        "InsulationResistance" => ResistanceTestDefinition.Insulation,
-        "Capacitance" => ResistanceTestDefinition.Capacitance,
-        "EcgResistance" => ResistanceTestDefinition.Ecg,
+        "InsulationResistance" => InsulationResistanceDefinition.Instance,
+        "Capacitance" => CapacitanceDefinition.Instance,
+        "EcgResistance" => EcgResistanceDefinition.Instance,
         _ => throw new ArgumentOutOfRangeException(nameof(moduleId))
     };
 
@@ -466,7 +498,7 @@ public sealed class ResistanceTestStateMachineTests
     {
         FakePlcClient plc = ResistanceTestFakes.CreatePlc();
         ResistanceTestContext context = ResistanceTestFakes.CreateContext(
-            ResistanceTestDefinition.Capacitance, plc, ResistanceTestFakes.CreateRegistry(plc));
+            CapacitanceDefinition.Instance, plc, ResistanceTestFakes.CreateRegistry(plc));
         context.AttachMachine(new RecordingStateMachine());
         return context;
     }
@@ -486,7 +518,7 @@ public sealed class ResistanceTestStateMachineTests
             "工位1", serialNumber, now, now,
             [new ResistanceTestReading(1, "CH1", 1e-6, 1e-6, 1e-9, 1e-3, true, "C=1uF")],
             ResistanceTestOutcome.Ok, 1);
-        GraphExecutionResult graph = ResistanceTestResultComposer.Compose(result, ResistanceTestDefinition.Capacitance);
+        GraphExecutionResult graph = ResistanceTestResultComposer.Compose(result, CapacitanceDefinition.Instance);
         return new(result, graph, result.SubStationName, serialNumber, now.DateTime, now.DateTime);
     }
 

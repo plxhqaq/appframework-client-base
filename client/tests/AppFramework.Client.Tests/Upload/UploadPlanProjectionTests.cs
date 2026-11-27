@@ -13,6 +13,9 @@
 
 using AppFramework.Communication.Upload;
 using AppFramework.Communication.Upload.Models;
+using AppFramework.Core.Config.Model;
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Upload;
@@ -160,6 +163,71 @@ public sealed class UploadPlanProjectionTests
     }
 
     [Fact]
+    public void Assemble_MesRelayOnlyPolicy_PropagatesToPayloadAndChannelView()
+    {
+        UploadPlan plan = new(
+            [new UploadChannelPlan(UploadChannelIds.MesRelay, null)],
+            [UploadChannelIds.MesRelay]);
+
+        TestResultUploadPayload payload = Assemble(plan);
+
+        Assert.True(payload.IsChannelAllowed(UploadChannelIds.MesRelay));
+        Assert.False(payload.IsChannelAllowed(UploadChannelIds.Mes));
+        Assert.False(payload.IsChannelAllowed(UploadChannelIds.IoT));
+        Assert.True(payload.ForChannel(UploadChannelIds.MesRelay).IsChannelAllowed(UploadChannelIds.MesRelay));
+    }
+
+    [Fact]
+    public async Task Dispatch_MesRelayOnlyPolicy_SkipsAllOtherEnabledChannels()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "upload-policy-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        using ConfigManager config = new(new ConfigOptions { BaseDirectory = directory, EnableFileWatcher = false });
+        config.Set(new SoftwareSettings { EnableResultUpload = true });
+        RecordingChannel mes = new(UploadChannelIds.Mes);
+        RecordingChannel iot = new(UploadChannelIds.IoT);
+        RecordingChannel relay = new(UploadChannelIds.MesRelay);
+        ResultUploadDispatcher dispatcher = new([mes, iot, relay], config);
+        TestResultUploadPayload payload = Assemble(new(
+            [new UploadChannelPlan(UploadChannelIds.MesRelay, null)],
+            [UploadChannelIds.MesRelay]));
+        try
+        {
+            await dispatcher.DispatchAsync(payload);
+
+            Assert.Empty(mes.Payloads);
+            Assert.Empty(iot.Payloads);
+            Assert.Single(relay.Payloads);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Dispatch_EmptyAllowedChannels_SendsNothing()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "upload-policy-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        using ConfigManager config = new(new ConfigOptions { BaseDirectory = directory, EnableFileWatcher = false });
+        config.Set(new SoftwareSettings { EnableResultUpload = true });
+        RecordingChannel relay = new(UploadChannelIds.MesRelay);
+        ResultUploadDispatcher dispatcher = new([relay], config);
+        TestResultUploadPayload payload = Assemble(new([], []));
+        try
+        {
+            await dispatcher.DispatchAsync(payload);
+
+            Assert.Empty(relay.Payloads);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ForChannel_IsCaseInsensitive()
     {
         UploadPlan plan = new(
@@ -179,6 +247,18 @@ public sealed class UploadPlanProjectionTests
         TestResultUploadPayload? payload = _assembler.Assemble(Context(), plan);
         Assert.NotNull(payload);
         return payload;
+    }
+
+    private sealed class RecordingChannel(string channelId) : IResultUploadChannel
+    {
+        public string ChannelId { get; } = channelId;
+        public bool IsEnabled => true;
+        public List<TestResultUploadPayload> Payloads { get; } = [];
+        public Task UploadAsync(TestResultUploadPayload payload, CancellationToken cancellationToken = default)
+        {
+            Payloads.Add(payload);
+            return Task.CompletedTask;
+        }
     }
 
     private static UploadItemProjection Projection(string itemName) =>

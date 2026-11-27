@@ -43,7 +43,9 @@ namespace AppFramework.ViewModels.Setting
 
             Items.Add(_p.CreateInstrumentItem(new InstrumentInstanceConfig
             {
-                Name = HardwareSettingViewModel.GenerateUniqueName(descriptor.TypeId, Items.Select(i => i.Name)),
+                Name = HardwareSettingViewModel.GenerateUniqueName(
+                    HardwareSettingViewModel.GetDefaultNamePrefix("HSW_InstrumentDefaultNamePrefix", "Instrument"),
+                    Items.Select(i => i.Name)),
                 TypeId = descriptor.TypeId,
             }));
             _p.RefreshAllStationDeviceOptions();

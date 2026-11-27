@@ -78,7 +78,7 @@ public sealed class ResistanceTestContext : IStationRuntime
     public ResistanceTestStationSection StationSettings { get; }
     public TestProfile? Profile { get; set; }
     public ResistanceTestSubStationRunner? Runner { get; init; }
-    public IInsulationSafetyFixture? SafetyFixture { get; init; }
+    public IResistanceTestEngine? Engine { get; init; }
     public PreTestValidationPipeline? PreTestValidation { get; init; }
     public IStateMachine? Machine { get; private set; }
     public string? ErrorMessage { get; set; }
@@ -140,9 +140,8 @@ public sealed class ResistanceTestContext : IStationRuntime
             _plc = plc;
             _testWordAccess = new PlcClientWordAccess(plc);
         }
-        _instrument ??= _hardwareRegistry.Get(HardwareCategory.Instrument, InstrumentName) as IInstrumentDevice
-            ?? _hardwareRegistry.Devices.OfType<IInstrumentDevice>()
-                .FirstOrDefault(d => d.TypeId == Definition.InstrumentTypeId);
+        _instrument ??= InstrumentDeviceResolver.Resolve(
+            _hardwareRegistry, InstrumentName, Definition.InstrumentTypeId);
     }
 
     /// <summary>编排层约 100ms 调用；只接受 PLC 启动请求，不对手动条码直接启动。</summary>

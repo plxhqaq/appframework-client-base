@@ -50,7 +50,9 @@ namespace AppFramework.ViewModels.Setting
 
             Items.Add(_p.CreateServoPressItem(new ServoPressInstanceConfig
             {
-                Name = HardwareSettingViewModel.GenerateUniqueName(descriptor.TypeId, Items.Select(p => p.Name)),
+                Name = HardwareSettingViewModel.GenerateUniqueName(
+                    HardwareSettingViewModel.GetDefaultNamePrefix("HSW_ServoPressDefaultNamePrefix", "ServoPress"),
+                    Items.Select(p => p.Name)),
                 TypeId = descriptor.TypeId,
             }));
             RebuildNames();

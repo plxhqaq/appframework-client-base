@@ -10,6 +10,7 @@
 // ============================================================================
 
 using AppFramework.Data.Processing.Models;
+using AppFramework.Extensions;
 using AppFramework.Module;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Upload;
@@ -63,6 +64,52 @@ public sealed class UploadPlanProviderTests
     }
 
     [Fact]
+    public void Build_FourResistanceFamilyModules_AllowOnlyMesRelay()
+    {
+        string[] moduleIds =
+        [
+            "InternalResistance", "InsulationResistance", "Capacitance", "EcgResistance",
+        ];
+        UploadPlanProvider provider = CreateProvider(TestModules.All.ToArray());
+
+        foreach (string moduleId in moduleIds)
+        {
+            UploadPlan? plan = provider.Build(Context(moduleId), new GraphExecutionResult());
+
+            Assert.NotNull(plan);
+            Assert.Equal(UploadChannelIds.MesRelay, Assert.Single(plan.AllowedChannelIds!));
+            Assert.Equal(UploadChannelIds.MesRelay, Assert.Single(plan.Channels).ChannelId);
+        }
+    }
+
+    [Fact]
+    public void Build_RestrictedContributionThrows_KeepsFailClosedChannelPolicy()
+    {
+        FakeUploadContribution contribution = new(
+            _ => throw new InvalidOperationException("模块编排缺陷"),
+            [UploadChannelIds.MesRelay]);
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor("ModA", contribution));
+
+        UploadPlan? plan = provider.Build(Context("ModA"), new GraphExecutionResult());
+
+        Assert.NotNull(plan);
+        Assert.Empty(plan.Channels);
+        Assert.Equal(UploadChannelIds.MesRelay, Assert.Single(plan.AllowedChannelIds!));
+    }
+
+    [Fact]
+    public void Build_RestrictedContributionReturnsNull_KeepsFailClosedChannelPolicy()
+    {
+        FakeUploadContribution contribution = new(_ => null, []);
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor("ModA", contribution));
+
+        UploadPlan? plan = provider.Build(Context("ModA"), new GraphExecutionResult());
+
+        Assert.NotNull(plan);
+        Assert.Empty(plan.AllowedChannelIds!);
+    }
+
+    [Fact]
     public void Build_UnknownModuleId_ReturnsNull()
     {
         UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
@@ -89,7 +136,14 @@ public sealed class UploadPlanProviderTests
     {
         private readonly Func<UploadPlanInput, UploadPlan?> _build;
 
-        public FakeUploadContribution(Func<UploadPlanInput, UploadPlan?> build) => _build = build;
+        public FakeUploadContribution(Func<UploadPlanInput, UploadPlan?> build,
+            IReadOnlyList<string>? allowedChannelIds = null)
+        {
+            _build = build;
+            AllowedChannelIds = allowedChannelIds;
+        }
+
+        public IReadOnlyList<string>? AllowedChannelIds { get; }
 
         public UploadPlan? BuildPlan(UploadPlanInput input) => _build(input);
     }

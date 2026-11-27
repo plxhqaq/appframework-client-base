@@ -36,7 +36,6 @@ public sealed class MesRelayTestUploadMapper : IUploadPayloadMapper<MesRelayFini
             LineCode = endpoint.LineCode,
             WorkStationCode = endpoint.WorkStationCode,
             Sn = payload.SerialNumber,
-            IsOk = payload.OverallOk,
             WorkStationResult = payload.OverallOk ? 10 : 20,
         };
 
@@ -54,7 +53,6 @@ public sealed class MesRelayTestUploadMapper : IUploadPayloadMapper<MesRelayFini
                 ItemValue = item.Value is double value
                     ? FormatNumber(value)
                     : item.StringValue ?? string.Empty,
-                IsOk = item.IsOk,
                 ItemResult = item.IsOk ? 10 : 20,
                 ItemTime = payload.FinishedAt,
                 UpperLimit = FormatNumber(item.MaxValue),

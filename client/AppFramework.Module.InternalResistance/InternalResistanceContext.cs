@@ -1,3 +1,4 @@
+using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -249,10 +250,8 @@ public sealed partial class InternalResistanceContext : IStationRuntime
             _testWordAccess = new PlcClientWordAccess(plc);
         }
 
-        _instrument ??= _hardwareRegistry.Get(HardwareCategory.Instrument, InstrumentName) as IInstrumentDevice
-            ?? _hardwareRegistry.Devices
-                .OfType<IInstrumentDevice>()
-                .FirstOrDefault(d => d.TypeId == "TH2518A30");
+        _instrument ??= InstrumentDeviceResolver.Resolve(
+            _hardwareRegistry, InstrumentName, HardwareDeviceTypes.TH2518A30);
     }
 
     /// <summary>

@@ -203,7 +203,6 @@ public sealed class MesRelayStartworkCheckValidatorTests
                 {
                     ModuleId = moduleId,
                     Enabled = true,
-                    UploadUrl = $"http://{moduleId.ToLowerInvariant()}.example/api",
                     StartworkCheckEnabled = true,
                 },
             ];

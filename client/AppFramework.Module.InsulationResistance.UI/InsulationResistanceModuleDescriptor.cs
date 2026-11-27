@@ -7,6 +7,7 @@ using AppFramework.Module;
 using AppFramework.Module.ResistanceTest;
 using AppFramework.Module.ResistanceTest.Extensions;
 using AppFramework.Module.ResistanceTest.Models;
+using AppFramework.Module.ResistanceTest.Testing;
 using AppFramework.Module.ResistanceTest.UI.ViewModels;
 using AppFramework.Module.ResistanceTest.UI.Views;
 using AppFramework.Orchestration.Stations;
@@ -22,7 +23,7 @@ namespace AppFramework.Module.InsulationResistance.UI;
 [TestModule("InsulationResistance", Order = 4)]
 public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
 {
-    private static readonly ResistanceTestDefinition TestDefinition = ResistanceTestDefinition.Insulation;
+    private static readonly ResistanceTestDefinition TestDefinition = InsulationResistanceDefinition.Instance;
 
     public string ModuleId => TestDefinition.ModuleId;
     public string DisplayNameKey => TestDefinition.DisplayNameKey;
@@ -30,7 +31,7 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
     public IModulePersistenceContribution? PersistenceContribution => null;
-    public IModuleUploadContribution? UploadContribution => null;
+    public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
     public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
     public Type? StationViewModelType => typeof(ResistanceTestStationViewModel);
     public bool SupportsDeviceDebug => true;
@@ -55,7 +56,8 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     public IEnumerable<ServiceDescriptor> ContributeServices()
     {
         ServiceCollection services = new();
-        services.AddResistanceTestSystem(TestDefinition);
+        services.AddResistanceTestSystem(TestDefinition, provider =>
+            new Keithley2602InsulationEngine(provider.GetService<IInsulationSafetyFixture>()));
         return services;
     }
 

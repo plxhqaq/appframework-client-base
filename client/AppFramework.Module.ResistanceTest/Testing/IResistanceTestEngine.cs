@@ -5,10 +5,24 @@ namespace AppFramework.Module.ResistanceTest.Testing;
 
 public interface IResistanceTestEngine
 {
+    IReadOnlyList<SectionValidationError> ValidateProfile(ResistanceTestProfileSection profile);
+
+    Task PrepareAsync(IInstrumentDevice instrument, ResistanceTestProfileSection profile,
+        ResistanceTestSubStation subStation, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    Task ReleaseAsync(IInstrumentDevice instrument, ResistanceTestProfileSection profile,
+        ResistanceTestSubStation subStation, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
     Task<ResistanceTestRunResult> RunAsync(IInstrumentDevice instrument,
         ResistanceTestProfileSection profile, ResistanceTestSubStation subStation,
         CancellationToken cancellationToken = default);
+
+    bool RequiresSafetyFixture => false;
+    bool IsSafetyFixtureConfigured => true;
+    IReadOnlyList<ResistanceTestDebugCommand> GetDebugCommands() => [];
 }
+
+public sealed record ResistanceTestDebugCommand(string Command, bool Query);
 
 /// <summary>将档案超时传递到 IInstrumentDevice 查询；仪表传输差异由各引擎隔离。</summary>
 public sealed class InstrumentCommandAdapter(IInstrumentDevice device)
@@ -51,9 +65,7 @@ public static class ResistanceTestEngineSupport
         new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
 
     public static double Compensate(ResistanceTestProfileSection profile, ResistanceTestChannelConfig channel, double raw) =>
-        profile.EngineKind == ResistanceTestEngineKind.Th2518A30
-            ? Math.Abs(raw) + profile.Compensation + channel.Compensation
-            : raw + profile.Compensation + channel.Compensation;
+        raw + profile.Compensation + channel.Compensation;
 
     public static bool InRange(ResistanceTestChannelConfig channel, double value) =>
         channel.LowerLimit is { } lower && channel.UpperLimit is { } upper && value >= lower && value <= upper;

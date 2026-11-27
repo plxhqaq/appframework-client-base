@@ -6,8 +6,5 @@
     <DataTemplate DataType="{x:Type vm:ResistanceTestStationViewModel}"><views:ResistanceTestStationView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ResistanceTestDebugPanelViewModel}"><views:ResistanceTestDebugPanelView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ResistanceTestStationSettingsPanelViewModel}"><views:ResistanceTestStationSettingsPanelView/></DataTemplate>
-    <!-- 编辑器派生类型保留各自默认档案，视图与校验规则完全共用。 -->
-    <DataTemplate DataType="{x:Type vm:InsulationResistanceProfileSectionEditorViewModel}"><views:ResistanceTestProfileSectionEditorView/></DataTemplate>
-    <DataTemplate DataType="{x:Type vm:CapacitanceProfileSectionEditorViewModel}"><views:ResistanceTestProfileSectionEditorView/></DataTemplate>
-    <DataTemplate DataType="{x:Type vm:EcgResistanceProfileSectionEditorViewModel}"><views:ResistanceTestProfileSectionEditorView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ResistanceTestProfileSectionEditorViewModel}"><views:ResistanceTestProfileSectionEditorView/></DataTemplate>
 </ResourceDictionary>

@@ -26,6 +26,7 @@ internal static class ResistanceTestFakes
         Func<DateTimeOffset>? clock = null)
     {
         FakeInstrument? resolvedInstrument = instrument;
+        IResistanceTestEngine engine = CreateEngine(definition, fixture);
         return new ResistanceTestContext(
             definition, 1, "电阻工位", "P1", resolvedInstrument?.Name ?? string.Empty,
             plc.Name, string.Empty, registry, clock)
@@ -36,9 +37,8 @@ internal static class ResistanceTestFakes
                 ModuleId = definition.ModuleId,
                 ModuleSection = definition.CreateProfile()
             },
-            Runner = new ResistanceTestSubStationRunner(
-                definition, CreateEngine(definition, fixture)),
-            SafetyFixture = fixture,
+            Runner = new ResistanceTestSubStationRunner(definition, engine),
+            Engine = engine,
             PreTestValidation = validation
         };
     }

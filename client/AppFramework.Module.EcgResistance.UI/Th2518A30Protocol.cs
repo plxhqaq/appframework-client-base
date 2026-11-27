@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace AppFramework.Module.ResistanceTest.Testing;
 
-/// <summary>ECG 复用的 TH2518A-30 命令；只负责仪表协议，不采用仪表比较器判定。</summary>
+/// <summary>ECG 复用的 TH2518A-30 命令；上下限与补偿由软件判定。</summary>
 public static class Th2518A30Commands
 {
     public const string Identity = "*IDN?";

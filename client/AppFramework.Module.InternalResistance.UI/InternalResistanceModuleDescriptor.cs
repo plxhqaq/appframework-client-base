@@ -72,8 +72,8 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
     public IModulePersistenceContribution? PersistenceContribution => null;
 
     /// <inheritdoc />
-    /// <remarks>无上传贡献（D12）：通道发全量，两侧子站差异已由条码/工位名体现。</remarks>
-    public IModuleUploadContribution? UploadContribution => null;
+    /// <remarks>只允许 MES 中转站上传；两侧子站差异由条码/工位名体现。</remarks>
+    public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
 
     /// <inheritdoc />
     /// <remarks>声明式贡献——在一次性服务集合上跑本模块自有 DI（<c>AddInternalResistanceSystem</c>），

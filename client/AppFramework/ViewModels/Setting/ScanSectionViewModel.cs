@@ -56,7 +56,9 @@ namespace AppFramework.ViewModels.Setting
 
             Items.Add(_p.CreateScannerItem(new ScanInstanceConfig
             {
-                Name = HardwareSettingViewModel.GenerateUniqueName(descriptor.TypeId, Items.Select(s => s.Name)),
+                Name = HardwareSettingViewModel.GenerateUniqueName(
+                    HardwareSettingViewModel.GetDefaultNamePrefix("HSW_ScannerDefaultNamePrefix", "Scanner"),
+                    Items.Select(s => s.Name)),
                 TypeId = descriptor.TypeId,
             }));
             RebuildNames();

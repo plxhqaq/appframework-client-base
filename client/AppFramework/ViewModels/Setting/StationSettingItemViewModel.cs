@@ -133,8 +133,15 @@ namespace AppFramework.ViewModels.Setting
                 }
 
                 this.RaiseAndSetIfChanged(ref _instrumentName, newValue);
+                this.RaisePropertyChanged(nameof(InstrumentTypeDisplay));
             }
         }
+
+        /// <summary>当前绑定仪表的具体类型显示名（用于避免把仪器大类误当成具体型号）。</summary>
+        public string InstrumentTypeDisplay => _host.GetInstrumentTypeDisplay(InstrumentName);
+
+        internal void RefreshInstrumentTypeDisplay()
+            => this.RaisePropertyChanged(nameof(InstrumentTypeDisplay));
 
         /// <summary>可选的采集器名称列表（按本工位模块能力过滤；宿主于能力/设备集变更时重建）</summary>
         public ObservableCollection<string> AvailableCollectors { get; } = [];

@@ -2945,6 +2945,22 @@
     <value>Collector</value>
     <comment>Hardware Settings View - generic collector default name prefix (multi-type aware)</comment>
   </data>
+  <data name="HSW_PlcDefaultNamePrefix" xml:space="preserve">
+    <value>PLC</value>
+    <comment>Hardware Settings View - generic PLC default name prefix</comment>
+  </data>
+  <data name="HSW_ScannerDefaultNamePrefix" xml:space="preserve">
+    <value>Scanner</value>
+    <comment>Hardware Settings View - generic scanner default name prefix</comment>
+  </data>
+  <data name="HSW_InstrumentDefaultNamePrefix" xml:space="preserve">
+    <value>Instrument</value>
+    <comment>Hardware Settings View - generic instrument default name prefix</comment>
+  </data>
+  <data name="HSW_ServoPressDefaultNamePrefix" xml:space="preserve">
+    <value>ServoPress</value>
+    <comment>Hardware Settings View - generic servo press default name prefix</comment>
+  </data>
   <data name="HSW_SaveChannelApplied" xml:space="preserve">
     <value>Saved. Station channel bindings applied immediately (other changes take effect after restart)</value>
     <comment>Hardware Settings View - Save success with channel rebind toast</comment>
@@ -2968,6 +2984,10 @@
   <data name="HSW_ValidationPlcMissing" xml:space="preserve">
     <value>The PLC "{1}" referenced by station "{0}" does not exist, please select again</value>
     <comment>Hardware Settings View - Validation: PLC binding missing</comment>
+  </data>
+  <data name="HSW_ValidationInstrumentBindingInvalid" xml:space="preserve">
+    <value>The instrument "{1}" referenced by station "{0}" does not exist or its type is not allowed by the module, please select again</value>
+    <comment>Hardware Settings View - Validation: instrument binding missing or wrong concrete type</comment>
   </data>
   <data name="HSW_ValidationCollectorRequired" xml:space="preserve">
     <value>At least one collector must be configured</value>

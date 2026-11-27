@@ -47,10 +47,15 @@ public sealed class MesRelayApiClient : IMesRelayApiClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        MesRelayResolvedEndpointSettings endpoint = MesRelayEndpointResolver.Resolve(
-            _config.Get<MesRelayApiSettings>(),
-            moduleId);
+        MesRelayApiSettings settings = _config.Get<MesRelayApiSettings>();
         string moduleIdForLog = string.IsNullOrWhiteSpace(moduleId) ? "(unknown)" : moduleId;
+        MesRelayResolvedEndpointSettings endpoint = MesRelayEndpointResolver.Resolve(settings, moduleId);
+        if (MesRelayEndpointResolver.FindDuplicateWorkStationCode(settings) is { } duplicateCode)
+        {
+            string duplicateMessage = $"MES UploadData 工位编码重复：{duplicateCode}（ModuleId={moduleIdForLog}）";
+            _logger.Error(duplicateMessage, LogSource, category: LogCategory.Config);
+            return ApiResult<MesRelayUploadDataResponse>.Fail(duplicateMessage);
+        }
         string operationName = startwork ? "StartworkCheck" : "Finishwork";
         bool operationEnabled = startwork ? endpoint.StartworkCheckEnabled : endpoint.FinishworkEnabled;
         string configuredHost = Uri.TryCreate(endpoint.UploadUrl, UriKind.Absolute, out Uri? configuredUri)

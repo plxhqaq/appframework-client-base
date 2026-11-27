@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AppFramework.Communication.Upload.Channels;
 using AppFramework.Communication.Upload.Mappers;
 using AppFramework.Communication.Upload.Models;
@@ -41,14 +42,14 @@ public sealed class MesRelayFinishworkMapperTests
         Assert.Equal("LINE-CAP", request.LineCode);
         Assert.Equal("CAP-STATION", request.WorkStationCode);
         Assert.Equal("SN-1", request.Sn);
-        Assert.False(request.IsOk);
+        Assert.Null(request.IsOk);
         Assert.Equal(20, request.WorkStationResult);
         Assert.Equal(2, request.CheckDetailList.Count);
         MesRelayFinishworkCheckDetail passed = request.CheckDetailList[0];
         Assert.Equal("C1", passed.ItemCode);
         Assert.Equal("C1", passed.ItemName);
         Assert.Equal("1.25", passed.ItemValue);
-        Assert.True(passed.IsOk);
+        Assert.Null(passed.IsOk);
         Assert.Equal(10, passed.ItemResult);
         Assert.Equal(payload.FinishedAt, passed.ItemTime);
         Assert.Equal("10", passed.UpperLimit);
@@ -56,14 +57,19 @@ public sealed class MesRelayFinishworkMapperTests
         Assert.Equal("5", passed.StandardValue);
         Assert.Equal(20, request.CheckDetailList[1].ItemResult);
 
-        string json = JsonSerializer.Serialize(request);
+        string json = JsonSerializer.Serialize(request, new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        });
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
         Assert.Equal("LINE-CAP", root.GetProperty("lineCode").GetString());
         Assert.Equal("CAP-STATION", root.GetProperty("workStationCode").GetString());
         Assert.Equal("SN-1", root.GetProperty("sn").GetString());
         Assert.Equal(20, root.GetProperty("workStationResult").GetInt32());
+        Assert.False(root.TryGetProperty("isOk", out _));
         Assert.Equal(2, root.GetProperty("checkDetailList").GetArrayLength());
+        Assert.False(root.GetProperty("checkDetailList")[0].TryGetProperty("isOk", out _));
         Assert.False(root.TryGetProperty("isNg", out _));
         Assert.False(root.TryGetProperty("testvalue", out _));
         Assert.False(root.TryGetProperty("modelName", out _));
@@ -227,7 +233,6 @@ public sealed class MesRelayFinishworkMapperTests
             {
                 ModuleId = moduleId,
                 Enabled = true,
-                UploadUrl = $"http://{moduleId.ToLowerInvariant()}.example/api",
                 LineCode = "LINE-CAP",
                 WorkStationCode = "CAP-STATION",
             },
@@ -248,7 +253,6 @@ public sealed class MesRelayFinishworkMapperTests
         {
             ModuleId = moduleId,
             Enabled = true,
-            UploadUrl = $"http://{moduleId.ToLowerInvariant()}.example/api",
             FinishworkEnabled = true,
             WorkStationCode = $"STATION-{moduleId}",
         }).ToList();

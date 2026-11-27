@@ -12,20 +12,15 @@ namespace AppFramework.Module.ResistanceTest.Extensions;
 public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddResistanceTestSystem(
-        this IServiceCollection services, ResistanceTestDefinition definition)
+        this IServiceCollection services, ResistanceTestDefinition definition,
+        Func<IServiceProvider, IResistanceTestEngine> engineFactory)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(engineFactory);
 
         services.AddSingleton(InstrumentCommandCoordinator.Shared);
-        services.AddKeyedSingleton<IResistanceTestEngine>(definition.ModuleId, (provider, _) => definition.EngineKind switch
-        {
-            ResistanceTestEngineKind.Keithley2602 => new Keithley2602InsulationEngine(
-                provider.GetService<IInsulationSafetyFixture>()),
-            ResistanceTestEngineKind.LcrSerial => new LcrSerialEngine(),
-            ResistanceTestEngineKind.Th2518A30 => new EcgResistanceEngine(),
-            _ => throw new InvalidOperationException($"不支持的电阻测试仪表类型：{definition.EngineKind}")
-        });
+        services.AddKeyedSingleton<IResistanceTestEngine>(definition.ModuleId, (provider, _) => engineFactory(provider));
         services.AddKeyedSingleton<ResistanceTestSubStationRunner>(definition.ModuleId, (provider, _) => new ResistanceTestSubStationRunner(
             definition,
             provider.GetRequiredKeyedService<IResistanceTestEngine>(definition.ModuleId),
@@ -36,7 +31,6 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IHardwareRegistry>(),
             provider.GetRequiredKeyedService<ResistanceTestSubStationRunner>(definition.ModuleId),
             definition,
-            provider.GetService<IInsulationSafetyFixture>(),
             provider.GetService<PreTestValidationPipeline>()));
         return services;
     }

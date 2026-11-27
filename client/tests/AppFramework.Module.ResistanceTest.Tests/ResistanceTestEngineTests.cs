@@ -1,3 +1,6 @@
+using AppFramework.Module.Capacitance.UI;
+using AppFramework.Module.EcgResistance.UI;
+using AppFramework.Module.InsulationResistance.UI;
 using AppFramework.Module.ResistanceTest.Models;
 using AppFramework.Module.ResistanceTest.Testing;
 
@@ -38,14 +41,14 @@ public sealed class ResistanceTestEngineTests
         if (queryMissing) profile.QueryCommand = "  ";
         else profile.SetupCommands = [" "];
 
-        ResistanceTestRunResult result = await new LcrSerialEngine().RunAsync(
+        LcrSerialEngine engine = new();
+        ResistanceTestRunResult result = await engine.RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(0, instrument.QueryCount);
-        Assert.Contains(ResistanceTestSectionValidator.ValidateProfile(profile),
-            error => error.Member == expectedMember);
+        Assert.Contains(engine.ValidateProfile(profile), error => error.Member == expectedMember);
     }
 
     [Fact]
@@ -61,7 +64,7 @@ public sealed class ResistanceTestEngineTests
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(ResistanceTestOutcome.Ok, result.Outcome);
-        Assert.Equal(["FREQ 1000", "FUNC:IMP CP"], instrument.SentCommands);
+        Assert.Equal(["FREQ 1000", "FUNC:IMP CP", "CHAN1", "*TRG"], instrument.SentCommands);
         Assert.Equal(1, instrument.QueryCount);
         Assert.Equal(1.25e-6, Assert.Single(result.Readings).RawValue);
         Assert.Equal(1.25e-6, result.Readings[0].Value);
@@ -74,7 +77,7 @@ public sealed class ResistanceTestEngineTests
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument(response, "Keithley2602");
         await instrument.ConnectAsync();
         RecordingSafetyFixture fixture = new();
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Insulation.CreateProfile();
+        ResistanceTestProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
         profile.SoakSeconds = 0;
         profile.SampleOffsetSeconds = 0;
 
@@ -98,7 +101,7 @@ public sealed class ResistanceTestEngineTests
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
         await instrument.ConnectAsync();
         RecordingSafetyFixture fixture = new();
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Insulation.CreateProfile();
+        ResistanceTestProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
         profile.SerialChannel = serialChannel;
         profile.SoakSeconds = 0;
         profile.SampleOffsetSeconds = 0;
@@ -118,20 +121,20 @@ public sealed class ResistanceTestEngineTests
     [InlineData(3)]
     public void KeithleyConfigure_RejectsUnsupportedSourceMeterChannel(int serialChannel)
     {
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Insulation.CreateProfile();
+        ResistanceTestProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
         profile.SerialChannel = serialChannel;
         Assert.Throws<InvalidOperationException>(() => Keithley2602Commands.Configure(profile));
-        Assert.Contains(ResistanceTestSectionValidator.ValidateProfile(profile),
+        Assert.Contains(new Keithley2602InsulationEngine().ValidateProfile(profile),
             error => error.Key == "RT_Err_SerialChannel");
     }
 
     [Fact]
     public void KeithleyConfigure_RejectsAnyVoltageOtherThan5V()
     {
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Insulation.CreateProfile();
+        ResistanceTestProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
         profile.TestVoltage = 10;
         Assert.Throws<InvalidOperationException>(() => Keithley2602Commands.Configure(profile));
-        Assert.Contains(ResistanceTestSectionValidator.ValidateProfile(profile),
+        Assert.Contains(new Keithley2602InsulationEngine().ValidateProfile(profile),
             error => error.Key == "RT_Err_Fixed5V");
     }
 
@@ -144,7 +147,7 @@ public sealed class ResistanceTestEngineTests
     {
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument(response, "Keithley2602");
         await instrument.ConnectAsync();
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Insulation.CreateProfile();
+        ResistanceTestProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
         profile.SoakSeconds = 0;
         profile.SampleOffsetSeconds = 0;
 
@@ -161,13 +164,13 @@ public sealed class ResistanceTestEngineTests
     {
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
         await instrument.ConnectAsync();
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Insulation.CreateProfile();
+        ResistanceTestProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
 
         ResistanceTestRunResult result = await new Keithley2602InsulationEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
-        Assert.Equal([Keithley2602Commands.SafeOff], instrument.SentCommands);
+        Assert.Empty(instrument.SentCommands);
         Assert.Equal(0, instrument.QueryCount);
     }
 
@@ -176,7 +179,7 @@ public sealed class ResistanceTestEngineTests
     {
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("CH1,100,+01;CH2,100,-01", "TH2518A30");
         await instrument.ConnectAsync();
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Ecg.CreateProfile();
+        ResistanceTestProfileSection profile = EcgResistanceDefinition.Instance.CreateProfile();
         profile.Channels[0].UpperLimit = 200;
         profile.Channels[0].LowerLimit = 50;
         profile.Channels[1].Enabled = true;
@@ -210,7 +213,7 @@ public sealed class ResistanceTestEngineTests
     {
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("CH1,100,+01", "TH2518A30");
         await instrument.ConnectAsync();
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Ecg.CreateProfile();
+        ResistanceTestProfileSection profile = EcgResistanceDefinition.Instance.CreateProfile();
         ResistanceTestSubStation station = new()
         {
             Name = "工位1",
@@ -232,7 +235,7 @@ public sealed class ResistanceTestEngineTests
 
     private static ResistanceTestProfileSection CapacitanceProfile()
     {
-        ResistanceTestProfileSection profile = ResistanceTestDefinition.Capacitance.CreateProfile();
+        ResistanceTestProfileSection profile = CapacitanceDefinition.Instance.CreateProfile();
         profile.SetupCommands = ["FREQ?"];
         profile.QueryCommand = "FETC?";
         return profile;

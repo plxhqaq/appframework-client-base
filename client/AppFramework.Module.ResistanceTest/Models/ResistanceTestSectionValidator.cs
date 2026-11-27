@@ -1,4 +1,5 @@
 using AppFramework.Module.ResistanceTest.Protocol;
+using AppFramework.Module.ResistanceTest.Testing;
 
 namespace AppFramework.Module.ResistanceTest.Models;
 
@@ -10,7 +11,8 @@ public static class ResistanceTestSectionValidator
     public const int PhysicalChannelCount = 16;
 
     public static IReadOnlyList<SectionValidationError> ValidateProfile(
-        ResistanceTestProfileSection profile, ResistanceTestDefinition? definition = null)
+        ResistanceTestProfileSection profile, ResistanceTestDefinition? definition = null,
+        IResistanceTestEngine? engine = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         List<SectionValidationError> errors = [];
@@ -42,41 +44,8 @@ public static class ResistanceTestSectionValidator
             else if (!double.IsFinite(channel.LowerLimit.Value) || !double.IsFinite(channel.UpperLimit.Value)
                      || channel.LowerLimit >= channel.UpperLimit)
                 errors.Add(new("RT_Err_LimitOrder", member));
-            if (profile.EngineKind == ResistanceTestEngineKind.LcrSerial
-                && (channel.LowerLimit is < 0 || channel.UpperLimit is < 0))
-                errors.Add(new("RT_Err_LimitOrder", member));
         }
-
-        switch (profile.EngineKind)
-        {
-            case ResistanceTestEngineKind.Keithley2602:
-                if (profile.TestVoltage != 5) errors.Add(new("RT_Err_Fixed5V", nameof(profile.TestVoltage)));
-                if (!PositiveFinite(profile.CurrentLimitA)) errors.Add(new("RT_Err_CurrentLimit", nameof(profile.CurrentLimitA)));
-                if (!PositiveFinite(profile.CurrentRangeA)) errors.Add(new("RT_Err_CurrentRange", nameof(profile.CurrentRangeA)));
-                if (!PositiveFinite(profile.Nplc) || profile.Nplc > 10) errors.Add(new("RT_Err_Nplc", nameof(profile.Nplc)));
-                if (!NonNegativeFinite(profile.SoakSeconds)) errors.Add(new("RT_Err_Soak", nameof(profile.SoakSeconds)));
-                if (!NonNegativeFinite(profile.SampleOffsetSeconds)) errors.Add(new("RT_Err_SampleOffset", nameof(profile.SampleOffsetSeconds)));
-                if (!PositiveFinite(profile.VoltageTolerancePercent) || profile.VoltageTolerancePercent > 100)
-                    errors.Add(new("RT_Err_VoltageTolerance", nameof(profile.VoltageTolerancePercent)));
-                if (!PositiveFinite(profile.MinReportableCurrentA)) errors.Add(new("RT_Err_MinCurrent", nameof(profile.MinReportableCurrentA)));
-                if (profile.MinReportableCurrentA > profile.CurrentLimitA) errors.Add(new("RT_Err_MinCurrent", nameof(profile.MinReportableCurrentA)));
-                if (profile.SerialChannel is < 1 or > 2) errors.Add(new("RT_Err_SerialChannel", nameof(profile.SerialChannel)));
-                break;
-            case ResistanceTestEngineKind.LcrSerial:
-                if (!PositiveFinite(profile.FrequencyHz)) errors.Add(new("RT_Err_Frequency", nameof(profile.FrequencyHz)));
-                if (!PositiveFinite(profile.AcVoltage)) errors.Add(new("RT_Err_AcVoltage", nameof(profile.AcVoltage)));
-                if (profile.MeasurementFunction is not ("Cp" or "Cs" or "Lp" or "Ls" or "Z" or "D" or "Q"))
-                    errors.Add(new("RT_Err_MeasureFunction", nameof(profile.MeasurementFunction)));
-                if (profile.SetupCommands is null || !profile.SetupCommands.Any(c => !string.IsNullOrWhiteSpace(c)))
-                    errors.Add(new("RT_Err_SetupCommands", nameof(profile.SetupCommands)));
-                if (string.IsNullOrWhiteSpace(profile.QueryCommand)) errors.Add(new("RT_Err_QueryCommand", nameof(profile.QueryCommand)));
-                break;
-            case ResistanceTestEngineKind.Th2518A30:
-                break;
-            default:
-                errors.Add(new("RT_Err_EngineKind", nameof(profile.EngineKind)));
-                break;
-        }
+        if (engine is not null) errors.AddRange(engine.ValidateProfile(profile));
         return errors;
     }
 

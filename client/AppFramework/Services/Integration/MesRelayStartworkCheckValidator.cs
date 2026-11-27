@@ -69,6 +69,11 @@ public sealed class MesRelayStartworkCheckValidator : IPreTestValidator
             return PreTestValidationResult.Permit(ValidatorId);
         }
 
+        if (MesRelayEndpointResolver.FindDuplicateWorkStationCode(_config.Get<MesRelayApiSettings>()) is { } duplicateCode)
+        {
+            return Reject("MES_STARTWORK_CONFIG_ERROR", $"MES 开工检查工位编码重复：{duplicateCode}");
+        }
+
         if (string.IsNullOrWhiteSpace(endpoint.UploadUrl))
         {
             return Reject(

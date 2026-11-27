@@ -78,6 +78,17 @@ public sealed class ResultUploadPayloadAssembler
         };
 
         TestResultUploadPayload assembled = plan is null ? payload : WithChannelViews(payload, plan);
+        if (plan?.AllowedChannelIds is not null)
+        {
+            assembled = assembled with
+            {
+                AllowedChannelIds = [.. plan.AllowedChannelIds],
+                ChannelViews = assembled.ChannelViews?.ToDictionary(
+                    pair => pair.Key,
+                    pair => pair.Value with { AllowedChannelIds = assembled.AllowedChannelIds },
+                    StringComparer.OrdinalIgnoreCase),
+            };
+        }
 
         // 档案「浮点数精度」：上传项数值与本地落库/落盘 同口径收敛，
         // 避免同一批数据在本地与下游系统出现尾差（通道视图共用同一套取整）。

@@ -47,7 +47,9 @@ namespace AppFramework.ViewModels.Setting
 
             Items.Add(_p.CreatePlcItem(new PlcConnectionConfig
             {
-                Name = HardwareSettingViewModel.GenerateUniqueName(descriptor.TypeId, Items.Select(p => p.Name)),
+                Name = HardwareSettingViewModel.GenerateUniqueName(
+                    HardwareSettingViewModel.GetDefaultNamePrefix("HSW_PlcDefaultNamePrefix", "PLC"),
+                    Items.Select(p => p.Name)),
                 TypeId = descriptor.TypeId,
             }));
             RebuildNames();
@@ -90,7 +92,12 @@ namespace AppFramework.ViewModels.Setting
             IPlcPluginDescriptor? descriptor = _plugins.FirstOrDefault();
             return descriptor is null
                 ? new PlcConnectionConfig()
-                : new PlcConnectionConfig { Name = HardwareSettingViewModel.GenerateUniqueName(descriptor.TypeId, []), TypeId = descriptor.TypeId };
+                : new PlcConnectionConfig
+                {
+                    Name = HardwareSettingViewModel.GenerateUniqueName(
+                        HardwareSettingViewModel.GetDefaultNamePrefix("HSW_PlcDefaultNamePrefix", "PLC"), []),
+                    TypeId = descriptor.TypeId
+                };
         }
 
         /// <summary>

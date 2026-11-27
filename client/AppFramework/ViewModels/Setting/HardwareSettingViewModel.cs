@@ -594,6 +594,21 @@ namespace AppFramework.ViewModels.Setting
                     return false;
                 }
 
+                if (station.ShowsInstrument)
+                {
+                    ModuleCapabilities? instrumentCaps = ResolveStationModule(station.ModuleId)?.Capabilities;
+                    InstrumentSettingItemViewModel? boundInstrument = Instruments.FirstOrDefault(i =>
+                        string.Equals(i.Name, station.InstrumentName, StringComparison.OrdinalIgnoreCase));
+                    if (boundInstrument is null
+                        || (instrumentCaps is not null && !instrumentCaps.IsInstrumentTypeAllowed(boundInstrument.TypeId)))
+                    {
+                        message = string.Format(
+                            LanguageManager.Instance["HSW_ValidationInstrumentBindingInvalid"],
+                            station.StationName, station.InstrumentName);
+                        return false;
+                    }
+                }
+
                 // 伺服压机：允许未绑定（旧配置只填了 PLC 时运行时按回退规则走 PLC），
                 // 但一旦填了就必须是存在的实例（避免指向已删实例的悬空引用）。
                 if (station.ShowsServoPress
@@ -982,6 +997,21 @@ namespace AppFramework.ViewModels.Setting
                 : Scanners.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))?.Name
                   ?? string.Empty;
 
+        internal string GetInstrumentTypeDisplay(string? instrumentName)
+        {
+            InstrumentSettingItemViewModel? instrument = Instruments.FirstOrDefault(i =>
+                string.Equals(i.Name, instrumentName, StringComparison.OrdinalIgnoreCase));
+            if (instrument is null)
+            {
+                return string.Empty;
+            }
+
+            IInstrumentPluginDescriptor? descriptor = ResolveInstrumentDescriptor(instrument.TypeId);
+            return descriptor is null
+                ? instrument.TypeId
+                : LanguageManager.Instance[descriptor.DisplayNameKey];
+        }
+
         /// <summary>
         /// 按名称解析工位仪器绑定（按本工位模块能力过滤）：指定名称对应实例存在且类型允许时取其名；
         /// 否则回退本工位模块允许的第一个仪器；模块能力空集/无可用实例时返回空串（不绑定）。
@@ -995,7 +1025,7 @@ namespace AppFramework.ViewModels.Setting
             {
                 InstrumentSettingItemViewModel? matched = Instruments.FirstOrDefault(i =>
                     string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)
-                    && IsTypeAllowed(i.TypeId, allowed));
+                    && (caps is null || caps.IsInstrumentTypeAllowed(i.TypeId)));
                 if (matched is not null)
                 {
                     return matched.Name;
@@ -1003,6 +1033,12 @@ namespace AppFramework.ViewModels.Setting
             }
 
             return Instruments.FirstOrDefault(i => IsTypeAllowed(i.TypeId, allowed))?.Name ?? string.Empty;
+        }
+
+        internal static string GetDefaultNamePrefix(string resourceKey, string fallback)
+        {
+            string prefix = LanguageManager.Instance[resourceKey];
+            return string.IsNullOrWhiteSpace(prefix) ? fallback : prefix;
         }
 
         /// <summary>生成 {前缀}-{n} 形式的唯一名称（忽略大小写比较，n 从 1 递增）</summary>
@@ -1514,11 +1550,12 @@ namespace AppFramework.ViewModels.Setting
                         .Select(s => s.Name)));
 
             station.ApplyVisibility(caps, module?.DataSources.Count > 0);
+            station.RefreshInstrumentTypeDisplay();
         }
 
         /// <summary>类型是否允许（允许集 null = 不限制）</summary>
         private static bool IsTypeAllowed(string typeId, IReadOnlySet<string>? allowed)
-            => allowed is null || allowed.Contains(typeId);
+            => allowed is null || allowed.Contains(typeId, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>已绑定实例是否仍允许（空绑定或实例已不在集合内 → 视为可，交由名称回退机制处理）</summary>
         private static bool IsBindingAllowed(string boundName, IEnumerable<(string Name, string TypeId)> items, IReadOnlySet<string>? allowed)
@@ -1530,9 +1567,9 @@ namespace AppFramework.ViewModels.Setting
 
             foreach ((string name, string typeId) in items)
             {
-                if (string.Equals(name, boundName, StringComparison.Ordinal))
+                if (string.Equals(name, boundName, StringComparison.OrdinalIgnoreCase))
                 {
-                    return allowed.Contains(typeId);
+                    return IsTypeAllowed(typeId, allowed);
                 }
             }
 

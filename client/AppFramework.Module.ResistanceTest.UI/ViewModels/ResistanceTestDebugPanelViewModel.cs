@@ -32,12 +32,7 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
-        // 2602 只保留标识与安全断输出，避免调试按钮绕过绝缘安全夹具触发加压。
-        PreparedCommands =
-        [
-            new(Keithley2602Commands.Identity, true),
-            new(Keithley2602Commands.SafeOff, false)
-        ];
+        PreparedCommands = _context.Engine?.GetDebugCommands() ?? [];
         SendCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, false));
         QueryCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, true));
         PreparedCommandInvoked = ReactiveCommand.CreateFromTask(
@@ -51,11 +46,11 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
     public ReactiveCommand<ResistanceTestDebugCommand, RxVoid> PreparedCommandInvoked { get; }
-    public string SafetyStatus => _context.Definition.EngineKind != ResistanceTestEngineKind.Keithley2602
+    public string SafetyStatus => _context.Engine is not { RequiresSafetyFixture: true } engine
         ? LanguageManager.Instance["RT_SafetyNotRequired"]
-        : _context.SafetyFixture is null
-            ? LanguageManager.Instance["RT_SafetyFixtureMissing"]
-            : LanguageManager.Instance["RT_SafetyFixtureConfigured"];
+        : engine.IsSafetyFixtureConfigured
+            ? LanguageManager.Instance["RT_SafetyFixtureConfigured"]
+            : LanguageManager.Instance["RT_SafetyFixtureMissing"];
 
     public void RefreshRealtime()
     {
@@ -174,5 +169,3 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
         ResponseText = string.Join(Environment.NewLine, _responseLines);
     }
 }
-
-public sealed record ResistanceTestDebugCommand(string Command, bool Query);

@@ -58,7 +58,7 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
             ResistanceTestProfileSection profile = Context.ResolveRunSettings();
             IReadOnlyList<SectionValidationError> errors =
             [
-                .. ResistanceTestSectionValidator.ValidateProfile(profile, Context.Definition),
+                .. ResistanceTestSectionValidator.ValidateProfile(profile, Context.Definition, Context.Engine),
                 .. ResistanceTestSectionValidator.ValidateStation(Context.StationSettings, profile)
             ];
             if (errors.Count > 0)
@@ -111,16 +111,8 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
                     continue;
                 }
 
-                bool fixtureConnected = false;
                 try
                 {
-                    if (Context.Definition.EngineKind == ResistanceTestEngineKind.Keithley2602)
-                    {
-                        if (Context.SafetyFixture is null || !await Context.SafetyFixture.IsSafeAsync(cancellationToken).ConfigureAwait(false))
-                            throw new InvalidOperationException("未配置或未确认真实绝缘安全夹具，禁止加压");
-                        await Context.SafetyFixture.ConnectAsync(cancellationToken).ConfigureAwait(false);
-                        fixtureConnected = true;
-                    }
                     ResistanceTestSubStationRunner runner = Context.Runner ?? throw new InvalidOperationException("测试执行器未注入");
                     ResistanceTestRunResult result = await runner.RunAsync(profile, sub, instrument,
                         cancellationToken, Context.StationSettings.NgRetryCount).ConfigureAwait(false);
@@ -134,18 +126,6 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
                 {
                     await CompleteAsync(sub, ResistanceTestEngineSupport.Failure(profile, sub, ex.Message, DateTimeOffset.Now,
                         outcome: ResistanceTestOutcome.Invalid) with { SerialNumber = barcode }, ex.Message, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    if (fixtureConnected && Context.SafetyFixture is not null)
-                    {
-                        try
-                        {
-                            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-                            await Context.SafetyFixture.DisconnectAndDischargeAsync(cts.Token).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-                        }
-                        catch (Exception ex) { Context.ReportError($"绝缘安全夹具断开/放电失败：{ex.Message}"); }
-                    }
                 }
             }
         }
@@ -188,15 +168,14 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
 public sealed class ResistanceTestStateMachineFactory(
     IProfileManager profileManager, IStateMachineManager stateMachineManager,
     IHardwareRegistry hardwareRegistry, ResistanceTestSubStationRunner runner,
-    ResistanceTestDefinition definition, IInsulationSafetyFixture? safetyFixture = null,
-    PreTestValidationPipeline? preTestValidation = null)
+    ResistanceTestDefinition definition, PreTestValidationPipeline? preTestValidation = null)
 {
     public ResistanceTestContext CreateStationContext(StationRuntimeRequest request)
     {
         TestProfile? profile = string.IsNullOrWhiteSpace(request.ProfileName) ? null : profileManager.GetProfile(request.ProfileName);
         return new ResistanceTestContext(definition, request.StationNumber, request.StationName, request.ProfileName,
             request.InstrumentName, request.PlcClientName, request.ModuleSectionJson, hardwareRegistry)
-        { Profile = profile, Runner = runner, SafetyFixture = safetyFixture, PreTestValidation = preTestValidation };
+        { Profile = profile, Runner = runner, Engine = runner.Engine, PreTestValidation = preTestValidation };
     }
 
     public IStateMachine CreateMachine(ResistanceTestContext context)

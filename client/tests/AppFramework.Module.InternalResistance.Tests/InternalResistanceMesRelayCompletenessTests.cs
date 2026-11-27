@@ -26,7 +26,7 @@ public sealed class InternalResistanceMesRelayCompletenessTests
         MesRelayFinishworkRequest request = new MesRelayTestUploadMapper(new MesRelayApiSettings())
             .Map(ToPayload(graph));
 
-        Assert.False(request.IsOk);
+        Assert.Null(request.IsOk);
         Assert.Equal(20, request.WorkStationResult);
         Assert.Equal(graph.ItemResults.Count, request.CheckDetailList.Count);
         for (int index = 0; index < graph.ItemResults.Count; index++)
@@ -35,6 +35,7 @@ public sealed class InternalResistanceMesRelayCompletenessTests
             MesRelayFinishworkCheckDetail uploadItem = request.CheckDetailList[index];
             Assert.Equal(graphItem.ItemName, uploadItem.ItemCode);
             Assert.Equal(graphItem.ItemName, uploadItem.ItemName);
+            Assert.Null(uploadItem.IsOk);
             Assert.Equal(20, uploadItem.ItemResult);
             Assert.Equal("0", uploadItem.ItemValue);
             Assert.Equal(graphItem.MinValue?.ToString("G17", CultureInfo.InvariantCulture) ?? string.Empty, uploadItem.LowerLimit);
@@ -52,7 +53,7 @@ public sealed class InternalResistanceMesRelayCompletenessTests
         MesRelayFinishworkRequest request = new MesRelayTestUploadMapper(new MesRelayApiSettings())
             .Map(ToPayload(graph));
 
-        Assert.False(request.IsOk);
+        Assert.Null(request.IsOk);
         Assert.Equal(20, request.WorkStationResult);
         Assert.Empty(request.CheckDetailList);
     }

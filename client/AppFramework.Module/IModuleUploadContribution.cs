@@ -18,6 +18,9 @@ namespace AppFramework.Module
         /// </summary>
         /// <param name="input">本次测试的模块/工位/结果投影</param>
         UploadPlan? BuildPlan(UploadPlanInput input);
+
+        /// <summary>模块固定通道约束；投影失败或未产出视图时仍须保持，避免退化为全量上传。</summary>
+        IReadOnlyList<string>? AllowedChannelIds => null;
     }
 
     /// <summary>

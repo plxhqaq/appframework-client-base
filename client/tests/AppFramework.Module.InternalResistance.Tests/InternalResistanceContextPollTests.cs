@@ -171,6 +171,24 @@ public sealed class InternalResistanceContextPollTests
         Assert.Same(instrument, context.ResolveInstrument());
     }
 
+    [Fact]
+    public void ResolveInstrument_BoundNameWithWrongType_FallsBackOnlyToTh2518A30()
+    {
+        FakeInstrument wrong = new("Shared", "LcrSerial");
+        FakeInstrument expected = new("TH2518A30-1", "TH2518A30");
+        FakeRegistry registry = new(wrong, expected);
+        InternalResistanceContext context = new(
+            stationNumber: 1,
+            stationName: "电阻工位",
+            profileName: "P1",
+            instrumentName: "Shared",
+            plcName: string.Empty,
+            moduleSectionJson: null,
+            hardwareRegistry: registry);
+
+        Assert.Same(expected, context.ResolveInstrument());
+    }
+
     [Theory]
     [InlineData(true, "MANUAL")]
     [InlineData(true, null)]

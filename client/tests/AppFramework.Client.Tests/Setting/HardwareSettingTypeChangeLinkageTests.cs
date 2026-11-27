@@ -31,6 +31,20 @@ public sealed class HardwareSettingTypeChangeLinkageTests
         Assert.Contains($"_host.{callback}(this)", source, StringComparison.Ordinal);
     }
 
+    /// <summary>新增硬件实例的默认名必须按硬件类别生成，不能绑定首个具体插件 TypeId。</summary>
+    [Theory]
+    [InlineData("InstrumentSectionViewModel.cs", "HSW_InstrumentDefaultNamePrefix")]
+    [InlineData("PlcSectionViewModel.cs", "HSW_PlcDefaultNamePrefix")]
+    [InlineData("ScanSectionViewModel.cs", "HSW_ScannerDefaultNamePrefix")]
+    [InlineData("ServoPressSectionViewModel.cs", "HSW_ServoPressDefaultNamePrefix")]
+    public void Section_Add_UsesGenericLocalizedDefaultNamePrefix(string fileName, string resourceKey)
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), SettingFolderRelativePath, fileName));
+
+        Assert.Contains($"GetDefaultNamePrefix(\"{resourceKey}\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("GenerateUniqueName(descriptor.TypeId", source, StringComparison.Ordinal);
+    }
+
     /// <summary>宿主侧的 PLC 类型变更处理必须：重建全部工位设备清单 + 按模块 PLC 能力白名单判定。</summary>
     [Fact]
     public void Host_OnPlcTypeChanged_RebuildsStationOptions_WithModulePlcCapabilities()

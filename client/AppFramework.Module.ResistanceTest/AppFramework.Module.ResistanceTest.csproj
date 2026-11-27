@@ -5,8 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj" />
-    <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602\AppFramework.Hardware.Instrument.Keithley2602.csproj" />
-    <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

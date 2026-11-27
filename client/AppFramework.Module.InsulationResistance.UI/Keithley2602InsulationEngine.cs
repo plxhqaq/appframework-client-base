@@ -37,7 +37,6 @@ public static partial class Keithley2602Commands
 
     public static string ConnectFixture() => SafeOff;
 
-    // 2602 只有 SMUA/SMUB 两个源表通道；配置值必须真实映射到对应通道。
     private static string Channel(ResistanceTestProfileSection profile) => profile.SerialChannel switch
     {
         1 => "smua",
@@ -49,6 +48,7 @@ public static partial class Keithley2602Commands
 
     [GeneratedRegex(@"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*[,; ]\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)", RegexOptions.CultureInvariant)]
     private static partial Regex SamplePair();
+
     public static bool TryParseSample(string? response, out double currentA, out double voltageV)
     {
         currentA = voltageV = 0;
@@ -64,6 +64,70 @@ public static partial class Keithley2602Commands
 /// <summary>2602 绝缘电阻：配置/输出/读取失败均为 Invalid/NG，所有仪器出口 SafeOff。</summary>
 public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safetyFixture = null) : IResistanceTestEngine
 {
+    public bool RequiresSafetyFixture => true;
+    public bool IsSafetyFixtureConfigured => safetyFixture is not null;
+
+    public IReadOnlyList<SectionValidationError> ValidateProfile(ResistanceTestProfileSection profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        List<SectionValidationError> errors = [];
+        if (profile.TestVoltage != 5) errors.Add(new("RT_Err_Fixed5V", nameof(profile.TestVoltage)));
+        if (!PositiveFinite(profile.CurrentLimitA)) errors.Add(new("RT_Err_CurrentLimit", nameof(profile.CurrentLimitA)));
+        if (!PositiveFinite(profile.CurrentRangeA)) errors.Add(new("RT_Err_CurrentRange", nameof(profile.CurrentRangeA)));
+        if (!PositiveFinite(profile.Nplc) || profile.Nplc > 10) errors.Add(new("RT_Err_Nplc", nameof(profile.Nplc)));
+        if (!NonNegativeFinite(profile.SoakSeconds)) errors.Add(new("RT_Err_Soak", nameof(profile.SoakSeconds)));
+        if (!NonNegativeFinite(profile.SampleOffsetSeconds)) errors.Add(new("RT_Err_SampleOffset", nameof(profile.SampleOffsetSeconds)));
+        if (!PositiveFinite(profile.VoltageTolerancePercent) || profile.VoltageTolerancePercent > 100)
+            errors.Add(new("RT_Err_VoltageTolerance", nameof(profile.VoltageTolerancePercent)));
+        if (!PositiveFinite(profile.MinReportableCurrentA)) errors.Add(new("RT_Err_MinCurrent", nameof(profile.MinReportableCurrentA)));
+        if (profile.MinReportableCurrentA > profile.CurrentLimitA) errors.Add(new("RT_Err_MinCurrent", nameof(profile.MinReportableCurrentA)));
+        if (profile.SerialChannel is < 1 or > 2) errors.Add(new("RT_Err_SerialChannel", nameof(profile.SerialChannel)));
+        return errors;
+    }
+
+    public async Task PrepareAsync(IInstrumentDevice instrument, ResistanceTestProfileSection profile,
+        ResistanceTestSubStation subStation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(instrument);
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(subStation);
+        if (safetyFixture is null || !await safetyFixture.IsSafeAsync(cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("未配置或未确认真实绝缘安全夹具，禁止加压输出");
+        try
+        {
+            await safetyFixture.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+                await safetyFixture.DisconnectAndDischargeAsync(cts.Token).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            }
+            catch (Exception cleanupException)
+            {
+                throw new InvalidOperationException($"安全夹具连接失败：{ex.Message}；断开/放电失败：{cleanupException.Message}", ex);
+            }
+            throw;
+        }
+    }
+
+    public Task ReleaseAsync(IInstrumentDevice instrument, ResistanceTestProfileSection profile,
+        ResistanceTestSubStation subStation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(instrument);
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(subStation);
+        return safetyFixture?.DisconnectAndDischargeAsync(cancellationToken)
+            ?? throw new InvalidOperationException("未配置真实绝缘安全夹具，无法断开/放电");
+    }
+
+    public IReadOnlyList<ResistanceTestDebugCommand> GetDebugCommands() =>
+    [
+        new(Keithley2602Commands.Identity, true),
+        new(Keithley2602Commands.SafeOff, false),
+    ];
+
     public async Task<ResistanceTestRunResult> RunAsync(IInstrumentDevice instrument,
         ResistanceTestProfileSection profile, ResistanceTestSubStation subStation,
         CancellationToken cancellationToken = default)
@@ -72,7 +136,11 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(subStation);
         DateTimeOffset startedAt = DateTimeOffset.Now;
-        IReadOnlyList<SectionValidationError> errors = ResistanceTestSectionValidator.ValidateProfile(profile);
+        IReadOnlyList<SectionValidationError> errors =
+        [
+            .. ResistanceTestSectionValidator.ValidateProfile(profile),
+            .. ValidateProfile(profile),
+        ];
         List<ResistanceTestChannelConfig> channels = [.. profile.Channels
             .Where(c => c.Enabled && c.ChannelId >= subStation.FirstChannel && c.ChannelId <= subStation.LastChannel)
             .OrderBy(c => c.ChannelId)];
@@ -80,13 +148,15 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
             return ResistanceTestEngineSupport.Failure(profile, subStation,
                 "绝缘配置无效或本子站无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
 
+        if (!IsSafetyFixtureConfigured)
+            return ResistanceTestEngineSupport.Failure(profile, subStation,
+                "未配置真实安全夹具，禁止加压测试", startedAt, outcome: ResistanceTestOutcome.Invalid);
+
         InstrumentCommandAdapter adapter = new(instrument);
         string? failure = null;
         List<ResistanceTestReading> readings = [];
         try
         {
-            if (safetyFixture is null || !await safetyFixture.IsSafeAsync(cancellationToken).ConfigureAwait(false))
-                throw new InvalidOperationException("未配置或未确认真实绝缘安全夹具，禁止加压输出");
             await adapter.SendAsync(Keithley2602Commands.SafeOff, cancellationToken).ConfigureAwait(false);
             await adapter.SendAsync(Keithley2602Commands.Configure(profile), cancellationToken).ConfigureAwait(false);
             if (profile.SoakSeconds > 0)
@@ -104,7 +174,7 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
                 if (Math.Abs(current) > profile.CurrentLimitA)
                     throw new InvalidOperationException($"2602 超过限流：{Math.Abs(current)}A > {profile.CurrentLimitA}A");
                 if (Math.Abs(voltage - profile.TestVoltage) > allowedVoltageDeviation)
-                    throw new InvalidOperationException($"2602  sensed voltage 偏差超限：{voltage}V");
+                    throw new InvalidOperationException($"2602 sensed voltage 偏差超限：{voltage}V");
                 if (Math.Abs(current) < profile.MinReportableCurrentA)
                     throw new InvalidOperationException($"2602 电流低于可报告阈值：{Math.Abs(current)}A");
                 double resistance = voltage / current;
@@ -127,7 +197,6 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
         {
             try
             {
-                // 停机/通信失败时也必须用独立令牌尝试安全断输出，不传播原取消令牌。
                 using CancellationTokenSource cts = new(TimeSpan.FromSeconds(2));
                 await adapter.SendAsync(Keithley2602Commands.SafeOff, cts.Token).ConfigureAwait(false);
             }
@@ -139,7 +208,6 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
 
         if (failure is not null)
         {
-            // 保留已经取得的原始响应，同时把该轮所有测量项判为 NG。
             return ResistanceTestEngineSupport.Failure(profile, subStation, failure, startedAt, readings.Count,
                 ResistanceTestOutcome.Invalid) with
             {
@@ -151,6 +219,9 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
         return new(subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings,
             readings.All(r => r.IsOk) ? ResistanceTestOutcome.Ok : ResistanceTestOutcome.Ng, readings.Count);
     }
+
+    private static bool PositiveFinite(double value) => double.IsFinite(value) && value > 0;
+    private static bool NonNegativeFinite(double value) => double.IsFinite(value) && value >= 0;
 
     private static string Label(ResistanceTestChannelConfig channel) =>
         string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();

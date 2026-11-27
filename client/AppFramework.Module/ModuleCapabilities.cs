@@ -41,6 +41,11 @@ namespace AppFramework.Module
         /// <summary>本模块是否使用仪器（允许类型为空集时 = false）</summary>
         public bool UsesInstrument => AllowedInstrumentTypeIds is not { Count: 0 };
 
+        /// <summary>模块是否允许指定具体仪表类型（比较忽略大小写；null = 不限制）。</summary>
+        public bool IsInstrumentTypeAllowed(string typeId)
+            => AllowedInstrumentTypeIds is null
+                || AllowedInstrumentTypeIds.Contains(typeId, StringComparer.OrdinalIgnoreCase);
+
         /// <summary>本模块是否使用伺服压机（允许类型为空集时 = false）</summary>
         public bool UsesServoPress => AllowedServoPressTypeIds is not { Count: 0 };
     }

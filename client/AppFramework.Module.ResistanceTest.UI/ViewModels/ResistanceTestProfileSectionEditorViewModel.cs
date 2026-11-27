@@ -192,13 +192,6 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public sealed class InsulationResistanceProfileSectionEditorViewModel()
-    : ResistanceTestProfileSectionEditorViewModel(ResistanceTestDefinition.Insulation);
-public sealed class CapacitanceProfileSectionEditorViewModel()
-    : ResistanceTestProfileSectionEditorViewModel(ResistanceTestDefinition.Capacitance);
-public sealed class EcgResistanceProfileSectionEditorViewModel()
-    : ResistanceTestProfileSectionEditorViewModel(ResistanceTestDefinition.Ecg);
-
 public sealed class ResistanceTestChannelRowViewModel(
     ResistanceTestChannelConfig model, Action changed) : INotifyPropertyChanged
 {

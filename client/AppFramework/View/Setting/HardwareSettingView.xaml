@@ -111,11 +111,15 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Label Grid.Column="0" Content="{Binding [HSW_StationInstrument], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
                     <hc:ComboBox Grid.Column="1" Margin="0 0 10 0" Style="{StaticResource SettingComboBoxStyle}"
                                  ItemsSource="{Binding AvailableInstruments}"
                                  SelectedItem="{Binding InstrumentName, Mode=TwoWay}"/>
+                    <TextBlock Grid.Column="2" Margin="0 0 0 10" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Text="{Binding InstrumentTypeDisplay, Mode=OneWay}"/>
                 </Grid>
                 <!-- 伺服压机绑定行（需求4：压机为独立硬件，与 PLC 分列；模块能力白名单非空时显示；
                      空 = 未绑定 → 运行时回退 PlcName 指向的 RTU 客户端，保证旧配置可继续运行） -->

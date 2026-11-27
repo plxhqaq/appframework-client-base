@@ -57,9 +57,6 @@ public sealed class MesRelayTypeEndpointSettings
 
     public bool Enabled { get; set; }
 
-    /// <summary>历史类型端点地址；公共 UploadUrl 非空时统一使用公共地址，留空时仅作旧配置兼容。</summary>
-    public string UploadUrl { get; set; } = string.Empty;
-
     public bool StartworkCheckEnabled { get; set; }
 
     /// <summary>是否启用完工上传；默认开启以兼容已有类型端点配置。</summary>
@@ -155,9 +152,7 @@ public static class MesRelayEndpointResolver
             {
                 ModuleId = moduleId,
                 Enabled = endpoint?.Enabled ?? false,
-                UploadUrl = string.IsNullOrWhiteSpace(settings.UploadUrl)
-                    ? endpoint?.UploadUrl ?? string.Empty
-                    : settings.UploadUrl,
+                UploadUrl = settings.UploadUrl ?? string.Empty,
                 StartworkCheckEnabled = endpoint?.StartworkCheckEnabled ?? false,
                 FinishworkEnabled = endpoint?.FinishworkEnabled ?? false,
                 LineCode = endpoint?.LineCode ?? string.Empty,
@@ -184,4 +179,15 @@ public static class MesRelayEndpointResolver
 
     private static string DefaultWorkStationCode(string? configured, string moduleId) =>
         string.IsNullOrWhiteSpace(configured) ? moduleId : configured.Trim();
+
+    public static string? FindDuplicateWorkStationCode(MesRelayApiSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return AllModuleIds
+            .Select(moduleId => Resolve(settings, moduleId).WorkStationCode)
+            .GroupBy(code => code, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .FirstOrDefault();
+    }
 }

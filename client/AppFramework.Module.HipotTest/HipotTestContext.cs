@@ -155,16 +155,8 @@ public sealed class HipotTestContext : IStationRuntime
     /// </summary>
     public IInstrumentDevice? ResolveInstrument()
     {
-        List<IInstrumentDevice> matches = [];
-        foreach (IHardwareDevice device in _hardwareRegistry.Devices)
-        {
-            if (device.Category == HardwareCategory.Instrument
-                && string.Equals(device.TypeId, HardwareDeviceTypes.TH9110, StringComparison.OrdinalIgnoreCase)
-                && device is IInstrumentDevice instrument)
-            {
-                matches.Add(instrument);
-            }
-        }
+        IReadOnlyList<IInstrumentDevice> matches =
+            InstrumentDeviceResolver.FindAllowed(_hardwareRegistry, HardwareDeviceTypes.TH9110);
 
         if (matches.Count == 0)
         {

@@ -1316,7 +1316,6 @@ namespace AppFramework.ViewModels.Setting
                     {
                         ModuleId = endpoint.ModuleId,
                         Enabled = endpoint.Enabled,
-                        UploadUrl = (MesRelayUrl ?? string.Empty).Trim(),
                         StartworkCheckEnabled = endpoint.StartworkCheckEnabled,
                         FinishworkEnabled = endpoint.FinishworkEnabled,
                         LineCode = (endpoint.LineCode ?? string.Empty).Trim(),

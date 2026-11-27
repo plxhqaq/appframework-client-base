@@ -33,9 +33,9 @@ public sealed class MesRelayEndpointResolverTests
             TimeoutSeconds = 11,
             TypeEndpoints =
             [
-                Endpoint("InsulationResistance", "http://insulation.example/api", true, false),
-                Endpoint("Capacitance", "http://capacitance.example/api", false, true),
-                Endpoint("EcgResistance", "http://ecg.example/api", true, true),
+                Endpoint("InsulationResistance", true, false),
+                Endpoint("Capacitance", false, true),
+                Endpoint("EcgResistance", true, true),
             ],
         };
 
@@ -96,7 +96,7 @@ public sealed class MesRelayEndpointResolverTests
             UploadUrl = "http://internal.example/api",
             StartworkCheckEnabled = true,
             FinishworkEnabled = true,
-            TypeEndpoints = [Endpoint("Capacitance", "http://capacitance.example/api", false, false)],
+            TypeEndpoints = [Endpoint("Capacitance", false, false)],
         };
         settings.TypeEndpoints[0].Enabled = false;
 
@@ -109,16 +109,16 @@ public sealed class MesRelayEndpointResolverTests
     }
 
     [Fact]
-    public void Resolve_TypeWithoutSharedUrl_UsesLegacyTypeUrlOnlyForThatModule()
+    public void Resolve_TypeWithoutSharedUrl_DoesNotUseLegacyPerModuleUrl()
     {
         MesRelayApiSettings settings = new()
         {
-            TypeEndpoints = [Endpoint("Capacitance", "http://legacy-capacitance.example/api", true, true)],
+            TypeEndpoints = [Endpoint("Capacitance", true, true)],
         };
 
         MesRelayResolvedEndpointSettings endpoint = MesRelayEndpointResolver.Resolve(settings, "Capacitance");
 
-        Assert.Equal("http://legacy-capacitance.example/api", endpoint.UploadUrl);
+        Assert.Equal(string.Empty, endpoint.UploadUrl);
         Assert.Equal(string.Empty, MesRelayEndpointResolver.Resolve(settings, "EcgResistance").UploadUrl);
     }
 
@@ -134,7 +134,7 @@ public sealed class MesRelayEndpointResolverTests
             FinishworkEnabled = false,
             LineCode = "LINE-1",
             WorkStationCode = "INTERNAL-CUSTOM",
-            TypeEndpoints = [Endpoint("Capacitance", "http://capacitance.example/api", true, false)],
+            TypeEndpoints = [Endpoint("Capacitance", true, false)],
         };
         settings.TypeEndpoints[0].LineCode = "LINE-2";
         settings.TypeEndpoints[0].WorkStationCode = "CAP-CUSTOM";
@@ -151,6 +151,25 @@ public sealed class MesRelayEndpointResolverTests
         Assert.False(type.FinishworkEnabled);
         Assert.Equal("LINE-2", type.LineCode);
         Assert.Equal("CAP-CUSTOM", type.WorkStationCode);
+    }
+
+    [Fact]
+    public void FindDuplicateWorkStationCode_DetectsConfiguredDuplicatesCaseInsensitively()
+    {
+        MesRelayApiSettings settings = new()
+        {
+            WorkStationCode = "shared-station",
+            TypeEndpoints = [Endpoint("Capacitance", true, true)],
+        };
+        settings.TypeEndpoints[0].WorkStationCode = "SHARED-STATION";
+
+        Assert.Equal("shared-station", MesRelayEndpointResolver.FindDuplicateWorkStationCode(settings));
+    }
+
+    [Fact]
+    public void FindDuplicateWorkStationCode_ReturnsNullForUniqueDefaults()
+    {
+        Assert.Null(MesRelayEndpointResolver.FindDuplicateWorkStationCode(new MesRelayApiSettings()));
     }
 
     [Theory]
@@ -178,13 +197,11 @@ public sealed class MesRelayEndpointResolverTests
 
     private static MesRelayTypeEndpointSettings Endpoint(
         string moduleId,
-        string uploadUrl,
         bool start,
         bool finish) => new()
         {
             ModuleId = moduleId,
             Enabled = true,
-            UploadUrl = uploadUrl,
             StartworkCheckEnabled = start,
             FinishworkEnabled = finish,
             TimeoutSeconds = 23,

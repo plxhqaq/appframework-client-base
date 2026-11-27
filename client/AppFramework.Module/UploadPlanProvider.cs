@@ -49,12 +49,21 @@ namespace AppFramework.Module
                     context.FinishedAt ?? DateTime.Now,
                     result));
 
-                return plan is null || plan.Channels.Count == 0 ? null : plan;
+                IReadOnlyList<string>? allowedChannels = plan?.AllowedChannelIds ?? contribution.AllowedChannelIds;
+                if (plan is null || plan.Channels.Count == 0)
+                {
+                    return allowedChannels is null ? null : new UploadPlan([], allowedChannels);
+                }
+                return plan.AllowedChannelIds is not null || contribution.AllowedChannelIds is null
+                    ? plan
+                    : plan with { AllowedChannelIds = contribution.AllowedChannelIds };
             }
             catch (Exception ex)
             {
-                AppLogger.Warn($"模块 {context.ModuleId} 上传编排失败，回退全量上传：{ex.Message}", "Upload", category: LogCategory.External);
-                return null;
+                AppLogger.Warn($"模块 {context.ModuleId} 上传编排失败，保留模块固定通道约束：{ex.Message}", "Upload", category: LogCategory.External);
+                return contribution.AllowedChannelIds is { } allowedChannels
+                    ? new UploadPlan([], allowedChannels)
+                    : null;
             }
         }
     }
