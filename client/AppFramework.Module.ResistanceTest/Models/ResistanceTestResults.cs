@@ -21,7 +21,8 @@ public sealed record ResistanceTestRunResult(
     IReadOnlyList<ResistanceTestReading> Readings,
     ResistanceTestOutcome Outcome,
     int Attempts = 0,
-    string? Error = null)
+    string? Error = null,
+    bool SafetyConfirmed = true)
 {
-    public bool IsOk => Outcome == ResistanceTestOutcome.Ok && Readings.Count > 0 && Readings.All(r => r.IsOk);
+    public bool IsOk => Outcome == ResistanceTestOutcome.Ok && SafetyConfirmed && Readings.Count > 0 && Readings.All(r => r.IsOk);
 }

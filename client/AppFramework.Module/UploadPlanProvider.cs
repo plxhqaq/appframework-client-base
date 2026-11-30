@@ -50,19 +50,33 @@ namespace AppFramework.Module
                     result));
 
                 IReadOnlyList<string>? allowedChannels = plan?.AllowedChannelIds ?? contribution.AllowedChannelIds;
-                if (plan is null || plan.Channels.Count == 0)
+                IReadOnlyList<string>? excludedChannels = plan?.ExcludedChannelIds ?? contribution.ExcludedChannelIds;
+                if (plan is null || (plan.Channels.Count == 0 && plan.ExcludedChannelIds.Count == 0))
                 {
-                    return allowedChannels is null ? null : new UploadPlan([], allowedChannels);
+                    return allowedChannels is null && excludedChannels is not { Count: > 0 }
+                        ? null
+                        : new UploadPlan([], allowedChannels) { ExcludedChannelIds = excludedChannels ?? [] };
                 }
-                return plan.AllowedChannelIds is not null || contribution.AllowedChannelIds is null
-                    ? plan
-                    : plan with { AllowedChannelIds = contribution.AllowedChannelIds };
+                if (plan.AllowedChannelIds is null && contribution.AllowedChannelIds is null
+                    && contribution.ExcludedChannelIds.Count == 0)
+                    return plan;
+                return plan with
+                {
+                    AllowedChannelIds = plan.AllowedChannelIds ?? contribution.AllowedChannelIds,
+                    ExcludedChannelIds = plan.ExcludedChannelIds.Count > 0
+                        ? plan.ExcludedChannelIds
+                        : contribution.ExcludedChannelIds
+                };
             }
             catch (Exception ex)
             {
                 AppLogger.Warn($"模块 {context.ModuleId} 上传编排失败，保留模块固定通道约束：{ex.Message}", "Upload", category: LogCategory.External);
                 return contribution.AllowedChannelIds is { } allowedChannels
-                    ? new UploadPlan([], allowedChannels)
+                    || contribution.ExcludedChannelIds.Count > 0
+                    ? new UploadPlan([], contribution.AllowedChannelIds)
+                    {
+                        ExcludedChannelIds = contribution.ExcludedChannelIds
+                    }
                     : null;
             }
         }

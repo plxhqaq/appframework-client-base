@@ -1,0 +1,121 @@
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Addressing;
+using AppFramework.Hardware.PLC.ServoPress;
+using AppFramework.Module.RightWiperMotor.Hardware;
+
+namespace AppFramework.Module.RightWiperMotor.Tests;
+
+internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTransport
+{
+    private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _readyAddresses = new(StringComparer.Ordinal);
+
+    public FakePlcTransport() : base("FakePlc", "Fake", "Fake", HardwareCategory.Plc)
+    {
+    }
+
+    public bool IsConnected => State == HardwareConnectionState.Connected;
+
+    public List<(string Address, object Value)> Writes { get; } = [];
+
+    public void Set(string address, object value) => _values[address] = value;
+
+    public void SetReady(string address)
+    {
+        _readyAddresses.Add(address);
+        _values[address] = (ushort)1;
+    }
+
+    protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
+        => Task.FromResult(true);
+
+    protected override Task OnDisconnectCoreAsync(CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    public Task<T> ReadAsync<T>(string address, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        object value = _readyAddresses.Contains(address)
+            ? (object)(ushort)1
+            : _values.TryGetValue(address, out object? stored) ? stored : default(T)!;
+        return Task.FromResult((T)value);
+    }
+
+    public Task WriteAsync<T>(string address, T value, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Writes.Add((address, value!));
+        _values[address] = value!;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyDictionary<string, object>> ReadManyAsync(IEnumerable<string> addresses, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Dictionary<string, object> result = new(StringComparer.Ordinal);
+        foreach (string address in addresses)
+        {
+            if (_values.TryGetValue(address, out object? value))
+            {
+                result[address] = value;
+            }
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<string, object>>(result);
+    }
+}
+
+internal sealed class FakeBoardClient : IBoardCommunicationClient
+{
+    private readonly Dictionary<AdbDjiRegister, Queue<int>> _reads = new();
+    private readonly Dictionary<AdbDjiRegister, Queue<int>> _writeResults = new();
+
+    public FakeBoardClient()
+    {
+        foreach (AdbDjiRegister register in Enum.GetValues<AdbDjiRegister>())
+        {
+            _reads[register] = new Queue<int>();
+            _writeResults[register] = new Queue<int>();
+        }
+    }
+
+    public List<(AdbDjiRegister Register, int Value)> Writes { get; } = [];
+
+    public bool ConnectResult { get; set; } = true;
+
+    public bool ThrowOnEmptyRead { get; set; }
+
+    public void EnqueueRead(AdbDjiRegister register, params int[] values)
+    {
+        foreach (int value in values)
+        {
+            _reads[register].Enqueue(value);
+        }
+    }
+
+    public Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(ConnectResult);
+
+    public Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_reads[register].Count == 0)
+        {
+            if (ThrowOnEmptyRead)
+            {
+                throw new InvalidOperationException("Fake board read failed");
+            }
+
+            return Task.FromResult(0);
+        }
+
+        return Task.FromResult(_reads[register].Dequeue());
+    }
+
+    public Task WriteInt32Async(AdbDjiRegister register, int value, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Writes.Add((register, value));
+        return Task.CompletedTask;
+    }
+}

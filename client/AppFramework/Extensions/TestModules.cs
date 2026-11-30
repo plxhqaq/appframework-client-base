@@ -42,6 +42,7 @@ namespace AppFramework.Extensions
             "AppFramework.Module.InsulationResistance.UI",
             "AppFramework.Module.Capacitance.UI",
             "AppFramework.Module.EcgResistance.UI",
+            "AppFramework.Module.RightWiperMotor.UI",
         ];
 
         /// <summary>集中清单（扫描装配；进程内计算一次并缓存）。</summary>

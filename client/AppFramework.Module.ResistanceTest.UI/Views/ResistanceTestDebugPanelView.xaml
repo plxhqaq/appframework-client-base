@@ -41,7 +41,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <DockPanel Grid.Row="3" Margin="0,0,0,6" LastChildFill="True" IsEnabled="{Binding CanSendCommands}">
+            <DockPanel Grid.Row="3" Margin="0,0,0,6" LastChildFill="True" IsEnabled="{Binding CanEditFreeCommand}">
                 <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="60" Margin="4,0,0,0"
                         Content="{Binding [IR_DebugSend], Source={x:Static lang:LanguageManager.Instance}}" Command="{Binding SendCommand}" Style="{StaticResource SettingButtonStyle}"/>
                 <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;" MinWidth="70" Margin="4,0,0,0"

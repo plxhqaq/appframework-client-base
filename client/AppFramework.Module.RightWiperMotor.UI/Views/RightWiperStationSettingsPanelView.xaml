@@ -1,0 +1,38 @@
+<UserControl x:Class="AppFramework.Module.RightWiperMotor.UI.Views.RightWiperStationSettingsPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
+             mc:Ignorable="d"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="520" d:DesignWidth="900"
+             d:DataContext="{d:DesignInstance vm:RightWiperStationSettingsPanelViewModel}">
+    <StackPanel>
+        <ContentControl Content="{Binding Hardware}" ContentTemplate="{DynamicResource StationHardwareBindingTemplate}"/>
+        <hc:Divider Style="{StaticResource SettingDividingStyle}"
+                    Content="{Binding [RW_GroupAdb], Source={x:Static lang:LanguageManager.Instance}}"/>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Label Content="{Binding [RW_AdbPath], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+            <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding AdbPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <Label Content="{Binding [RW_AdbDeviceId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+            <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding AdbDeviceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <Label Content="{Binding [RW_AdbTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5" Minimum="100" Maximum="120000"
+                              Value="{Binding AdbCommandTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <Label Content="{Binding [RW_AdbRate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5" Minimum="0" Maximum="60000"
+                              Value="{Binding AdbRateLimitMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <Label Content="{Binding [RW_PlcTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5" Minimum="100" Maximum="120000"
+                              Value="{Binding PlcCommandTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <Label Content="{Binding [RW_PlcReadyTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5" Minimum="100" Maximum="120000"
+                              Value="{Binding PlcReadyTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+    </StackPanel>
+</UserControl>

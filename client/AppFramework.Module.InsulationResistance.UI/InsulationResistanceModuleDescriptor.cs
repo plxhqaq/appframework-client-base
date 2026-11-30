@@ -49,7 +49,7 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
         AllowedCollectorTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.KeyenceMc },
         AllowedScanTypeIds = null,
-        AllowedInstrumentTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { TestDefinition.InstrumentTypeId },
+        AllowedInstrumentTypeIds = new HashSet<string>(TestDefinition.SupportedInstrumentTypeIds, StringComparer.OrdinalIgnoreCase),
         Channels = [],
     };
 
@@ -57,7 +57,9 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ServiceCollection services = new();
         services.AddResistanceTestSystem(TestDefinition, provider =>
-            new Keithley2602InsulationEngine(provider.GetService<IInsulationSafetyFixture>()));
+            new InsulationResistanceEngineDispatcher(
+                new Keithley2602InsulationEngine(provider.GetService<IInsulationSafetyFixture>()),
+                new Th2690InsulationEngine()));
         return services;
     }
 

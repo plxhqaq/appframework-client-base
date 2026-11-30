@@ -9976,6 +9976,48 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>The module provides no chart spec, so no chart image is generated and no range needs to be set</value>
     <comment>PRV - batch export: no chart spec note</comment>
   </data>
+  <data name="MOD_RightWiperMotor" xml:space="preserve">
+    <value>Right Wiper Motor Test</value>
+  </data>
+  <data name="RW_GroupRanges" xml:space="preserve"><value>Judgement Ranges and Compensation</value></data>
+  <data name="RW_GroupProcess" xml:space="preserve"><value>Test Process</value></data>
+  <data name="RW_GroupUpload" xml:space="preserve"><value>Fixed-Format Upload Files</value></data>
+  <data name="RW_GroupAdb" xml:space="preserve"><value>Board Communication (ADB)</value></data>
+  <data name="RW_ItemName" xml:space="preserve"><value>Test Item</value></data>
+  <data name="RW_Range" xml:space="preserve"><value>Judgement Range</value></data>
+  <data name="RW_Unit" xml:space="preserve"><value>Unit</value></data>
+  <data name="RW_CoefficientK" xml:space="preserve"><value>Compensation K</value></data>
+  <data name="RW_CoefficientB" xml:space="preserve"><value>Compensation B</value></data>
+  <data name="RW_EditRange" xml:space="preserve"><value>Edit Range</value></data>
+  <data name="RW_FirstSpeed" xml:space="preserve"><value>Closed-Loop Speed</value></data>
+  <data name="RW_SecondSpeed" xml:space="preserve"><value>Open-Loop Speed</value></data>
+  <data name="RW_ReadTimes" xml:space="preserve"><value>Closed-Loop Current Read Count</value></data>
+  <data name="RW_ReadInterval" xml:space="preserve"><value>Closed-Loop Read Interval (ms)</value></data>
+  <data name="RW_UnloadSeconds" xml:space="preserve"><value>No-Load Read Duration (s)</value></data>
+  <data name="RW_LoadSeconds" xml:space="preserve"><value>Load Read Duration (s)</value></data>
+  <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
+  <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
+  <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
+  <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
+  <data name="RW_SaveRoot" xml:space="preserve"><value>Single-Item File Root</value></data>
+  <data name="RW_StationId" xml:space="preserve"><value>Equipment ID</value></data>
+  <data name="RW_StationName" xml:space="preserve"><value>Reported Station Name</value></data>
+  <data name="RW_TestSite" xml:space="preserve"><value>Test Site</value></data>
+  <data name="RW_ProjectName" xml:space="preserve"><value>Project Name</value></data>
+  <data name="RW_OperatorId" xml:space="preserve"><value>Default Operator</value></data>
+  <data name="RW_SoftwareRevision" xml:space="preserve"><value>Test Software Revision</value></data>
+  <data name="RW_PcName" xml:space="preserve"><value>Reported Computer Name</value></data>
+  <data name="RW_AdbPath" xml:space="preserve"><value>ADB Path (blank = adb under app folder)</value></data>
+  <data name="RW_AdbDeviceId" xml:space="preserve"><value>ADB Device ID (blank = first device)</value></data>
+  <data name="RW_AdbTimeout" xml:space="preserve"><value>ADB Command Timeout (ms)</value></data>
+  <data name="RW_AdbRate" xml:space="preserve"><value>ADB Minimum Command Interval (ms)</value></data>
+  <data name="RW_PlcTimeout" xml:space="preserve"><value>PLC Command Timeout (ms)</value></data>
+  <data name="RW_PlcReadyTimeout" xml:space="preserve"><value>PLC Ready Timeout (ms)</value></data>
+  <data name="RW_AggregationMax" xml:space="preserve"><value>Maximum</value></data>
+  <data name="RW_AggregationMin" xml:space="preserve"><value>Minimum</value></data>
+  <data name="RW_AggregationAverage" xml:space="preserve"><value>Average</value></data>
+  <data name="RW_TimeoutPositive" xml:space="preserve"><value>ADB and PLC timeouts must be greater than zero</value></data>
+  <data name="RW_RateNonNegative" xml:space="preserve"><value>ADB minimum command interval cannot be negative</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>Servo Press</value>
   </data>
@@ -11592,6 +11634,22 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Err_EngineKind" xml:space="preserve">
     <value>Test engine does not match the module type</value>
   </data>
+  <data name="RT_Err_EngineDefinitionMismatch" xml:space="preserve"><value>The selected test engine is not supported by this module</value></data>
+  <data name="RT_Err_Th2690SingleChannel" xml:space="preserve"><value>TH2690 insulation testing requires exactly one enabled physical channel</value></data>
+  <data name="RT_Err_Th2690Settings" xml:space="preserve"><value>TH2690 settings are missing</value></data>
+  <data name="RT_Err_Th2690Voltage" xml:space="preserve"><value>TH2690 DC voltage must be greater than 0 and no more than 1000 V</value></data>
+  <data name="RT_Err_Th2690SourceRange" xml:space="preserve"><value>TH2690 source range does not match the voltage: range 1 up to 20 V, range 2 up to 1000 V</value></data>
+  <data name="RT_Err_Th2690Speed" xml:space="preserve"><value>TH2690 test speed must be FAST, MID, or SLOW</value></data>
+  <data name="RT_Err_Th2690Range" xml:space="preserve"><value>TH2690 resistance range must be between 1 and 11</value></data>
+  <data name="RT_Err_Th2690Mode" xml:space="preserve"><value>TH2690 resistance calculation must use measured voltage or source set voltage</value></data>
+  <data name="RT_Err_Th2690Ground" xml:space="preserve"><value>TH2690 ground mode must be common or float</value></data>
+  <data name="RT_Err_Th2690OffState" xml:space="preserve"><value>TH2690 source-off state must be high impedance, normal, or zero volts</value></data>
+  <data name="RT_Err_Th2690HighImpedanceRange" xml:space="preserve"><value>TH2690 high-impedance source-off state is allowed only with the ±20 V source range</value></data>
+  <data name="RT_Err_Th2690CurrentLimit" xml:space="preserve"><value>TH2690 current-limit resistor must be 0 Ω or 20 MΩ</value></data>
+  <data name="RT_Err_Th2690TriggerDelay" xml:space="preserve"><value>TH2690 trigger delay must be between 0 and 3600 seconds</value></data>
+  <data name="RT_Err_Th2690SourceDelay" xml:space="preserve"><value>TH2690 source-start delay must be between 0 and 3600 seconds</value></data>
+  <data name="RT_Err_Th2690Timeout" xml:space="preserve"><value>TH2690 trigger timeout must cover both delays plus a 1-second communication allowance</value></data>
+  <data name="RT_Err_Th2690DebugCommandNotAllowed" xml:space="preserve"><value>TH2690 allows only predefined safe diagnostic commands; free-form commands are disabled</value></data>
   <data name="RT_Err_BarcodeLength" xml:space="preserve">
     <value>Barcode length must be between 1 and 24</value>
   </data>
@@ -11626,6 +11684,31 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_ProfileSetupCommands" xml:space="preserve"><value>Setup commands (one per line; verify against the instrument manual)</value></data>
   <data name="RT_ProfileQueryCommand" xml:space="preserve"><value>Measurement query (verify against the instrument manual)</value></data>
   <data name="RT_ProfileKeithley" xml:space="preserve"><value>Keithley 2602 measurement</value></data>
+  <data name="RT_ProfileEngine" xml:space="preserve"><value>Insulation instrument</value></data>
+  <data name="RT_ProfileTh2690" xml:space="preserve"><value>TH Hui TH2690 measurement</value></data>
+  <data name="RT_Th2690ProtocolLocked" xml:space="preserve"><value>The TH2690 automatic measurement protocol is not confirmed. Energizing is blocked; configuration and safe diagnostics only.</value></data>
+  <data name="RT_Th2690Voltage" xml:space="preserve"><value>DC test voltage (V)</value></data>
+  <data name="RT_Th2690SourceRange" xml:space="preserve"><value>Source range (1 ≤ 20 V, 2 ≤ 1000 V)</value></data>
+  <data name="RT_Th2690Speed" xml:space="preserve"><value>Test speed</value></data>
+  <data name="RT_Th2690Range" xml:space="preserve"><value>Resistance range (1-11)</value></data>
+  <data name="RT_Th2690Mode" xml:space="preserve"><value>Resistance calculation mode</value></data>
+  <data name="RT_Th2690SpeedFast" xml:space="preserve"><value>Fast</value></data>
+  <data name="RT_Th2690SpeedMid" xml:space="preserve"><value>Medium</value></data>
+  <data name="RT_Th2690SpeedSlow" xml:space="preserve"><value>Slow</value></data>
+  <data name="RT_Th2690CalcMeasured" xml:space="preserve"><value>Voltmeter measured voltage</value></data>
+  <data name="RT_Th2690CalcSource" xml:space="preserve"><value>Source set voltage</value></data>
+  <data name="RT_Th2690Ground" xml:space="preserve"><value>Ground mode</value></data>
+  <data name="RT_Th2690GroundCommon" xml:space="preserve"><value>Common</value></data>
+  <data name="RT_Th2690GroundFloat" xml:space="preserve"><value>Float</value></data>
+  <data name="RT_Th2690OffState" xml:space="preserve"><value>Source-off state</value></data>
+  <data name="RT_Th2690HighImpedance" xml:space="preserve"><value>High impedance</value></data>
+  <data name="RT_Th2690Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="RT_Th2690Zero" xml:space="preserve"><value>Zero volts</value></data>
+  <data name="RT_Th2690CurrentLimit" xml:space="preserve"><value>Current-limit resistor</value></data>
+  <data name="RT_Th2690LimitZero" xml:space="preserve"><value>0 Ω</value></data>
+  <data name="RT_Th2690Limit20M" xml:space="preserve"><value>20 MΩ</value></data>
+  <data name="RT_Th2690TriggerDelay" xml:space="preserve"><value>Trigger delay (s)</value></data>
+  <data name="RT_Th2690SourceDelay" xml:space="preserve"><value>Source-start delay (s)</value></data>
   <data name="RT_ProfileFixedVoltage" xml:space="preserve"><value>Fixed test voltage (V)</value></data>
   <data name="RT_ProfileCurrentLimit" xml:space="preserve"><value>Current limit (A)</value></data>
   <data name="RT_ProfileCurrentRange" xml:space="preserve"><value>Current range (A)</value></data>
@@ -11644,6 +11727,34 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="HSW_PluginKeithley2602" xml:space="preserve">
     <value>Keithley 2602 SourceMeter</value>
   </data>
+  <data name="HSW_PluginTH2690" xml:space="preserve"><value>TH Hui TH2690 insulation resistance tester</value></data>
+  <data name="HSW_Th2690Mode" xml:space="preserve"><value>Connection mode</value></data>
+  <data name="HSW_Th2690PortName" xml:space="preserve"><value>Serial port</value></data>
+  <data name="HSW_Th2690BaudRate" xml:space="preserve"><value>Baud rate</value></data>
+  <data name="HSW_Th2690LanIp" xml:space="preserve"><value>Instrument IP</value></data>
+  <data name="HSW_Th2690LanPort" xml:space="preserve"><value>Instrument port</value></data>
+  <data name="HSW_Th2690CommandTimeout" xml:space="preserve"><value>Command timeout (ms)</value></data>
+  <data name="HSW_Th2690ResponseTimeout" xml:space="preserve"><value>Response timeout (ms)</value></data>
+  <data name="HSW_Th2690HandshakeTimeout" xml:space="preserve"><value>Connection handshake timeout (ms)</value></data>
+  <data name="HSW_Th2690DiagnosticsTitle" xml:space="preserve"><value>TH2690 safe diagnostics</value></data>
+  <data name="HSW_Th2690SafetyWarning" xml:space="preserve"><value>Only identity, read-only diagnostics and controlled STOP/OFF are allowed. Automatic insulation testing, energizing and measurement-result parsing are prohibited. Software source-off does not replace hardware interlock, discharge or site safety procedures.</value></data>
+  <data name="HSW_Th2690ProtocolUnconfirmed" xml:space="preserve"><value>LAN Raw TCP + LF is a candidate implementation only and is not bench-confirmed. The manual does not confirm TCP/UDP, Raw Socket/VXI-11, terminators or response framing.</value></data>
+  <data name="HSW_Th2690ConnectionState" xml:space="preserve"><value>Connection state</value></data>
+  <data name="HSW_Th2690Identity" xml:space="preserve"><value>Instrument identity</value></data>
+  <data name="HSW_Th2690SourceFunction" xml:space="preserve"><value>Source function state</value></data>
+  <data name="HSW_Th2690AmmeterFunction" xml:space="preserve"><value>Ammeter function state</value></data>
+  <data name="HSW_Th2690AutoReturn" xml:space="preserve"><value>Auto-return state</value></data>
+  <data name="HSW_Th2690Query" xml:space="preserve"><value>Query</value></data>
+  <data name="HSW_Th2690QueryAll" xml:space="preserve"><value>Query all</value></data>
+  <data name="HSW_Th2690SafetyStop" xml:space="preserve"><value>Safety stop</value></data>
+  <data name="HSW_Th2690ClearTraffic" xml:space="preserve"><value>Clear traffic</value></data>
+  <data name="HSW_Th2690RawTraffic" xml:space="preserve"><value>Raw traffic</value></data>
+  <data name="HSW_Th2690Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="HSW_Th2690Disconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="HSW_Th2690QueryOk" xml:space="preserve"><value>Query succeeded</value></data>
+  <data name="HSW_Th2690QueryAllCompleted" xml:space="preserve"><value>All queries completed</value></data>
+  <data name="HSW_Th2690SafetyStopCompleted" xml:space="preserve"><value>Safety-stop commands sent</value></data>
+  <data name="HSW_Th2690SafetyStopFailed" xml:space="preserve"><value>Safety stop did not complete fully: </value></data>
   <data name="HSW_KeithleyPortName" xml:space="preserve">
     <value>Serial port</value>
   </data>

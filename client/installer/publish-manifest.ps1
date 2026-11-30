@@ -6,7 +6,7 @@
 #
 #  事实源（全部来自同一份 build-manifest.json，不手工输入）：
 #    - version / productVersion  → 四段产品版本（GitVersion 生成）
-#    - branch                    → 安装器 family（full/torque/hipot/servopress）
+#    - branch                    → 安装器 family（full/torque/hipot/servopress/resistance/motor）
 #    - fileName / sha256         → 安装包物理文件与内容哈希
 #    - gitVersion / gitCommit    → 追溯用（写进发布说明尾部）
 #
@@ -37,7 +37,7 @@ param(
     [string]$ServerUrl = 'http://localhost:5000',
     # 构建清单；缺省 = 本脚本同级 Output\{branch}\build-manifest.json（各分支独立目录）。
     [string]$ManifestPath,
-    # 指定安装器 family（full/torque/hipot/servopress）以定位默认清单；只存一个分支目录时可省略。
+    # 指定安装器 family（full/torque/hipot/servopress/resistance/motor）以定位默认清单；只存一个分支目录时可省略。
     [string]$Branch,
     # 管理员账号（AdminManage 策略）。-Token 已给时可省略。
     [string]$Username,

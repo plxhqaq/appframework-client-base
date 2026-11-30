@@ -21,6 +21,9 @@ public sealed class AppProductNameTests
     [InlineData("resistance", "电容电阻测试")]
     [InlineData("RESISTANCE", "电容电阻测试")]
     [InlineData("resistance-lic", "电容电阻测试（授权版）")]
+    [InlineData("motor", "电机综合测试")]
+    [InlineData("MOTOR", "电机综合测试")]
+    [InlineData("motor-lic", "电机综合测试（授权版）")]
     public void Lookup_KnownBranches_ReturnChineseProductName(string branch, string expected) =>
         Assert.Equal(expected, AppProductName.Lookup(branch));
 

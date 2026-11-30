@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using AppFramework.Core.Internationalization;
 using AppFramework.Module.ResistanceTest.Models;
 using AppFramework.Service.Profile.Models;
 
@@ -30,14 +31,70 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
     public ObservableCollection<ResistanceTestChannelRowViewModel> Channels { get; } = [];
     public IReadOnlyList<string> MeasurementFunctions { get; } = ["Cp", "Cs", "Lp", "Ls", "Z", "D", "Q"];
     public bool ShowLcr => _definition.EngineKind == ResistanceTestEngineKind.LcrSerial;
-    public bool ShowKeithley => _definition.EngineKind == ResistanceTestEngineKind.Keithley2602;
+    public bool ShowKeithley => _definition.EngineKind == ResistanceTestEngineKind.Keithley2602
+        && _section.EngineKind == ResistanceTestEngineKind.Keithley2602;
+    public bool ShowTh2690 => _definition.SupportsEngineSelection && _section.EngineKind == ResistanceTestEngineKind.Th2690;
+    public bool ShowEngineSelector => _definition.SupportsEngineSelection;
+    public IReadOnlyList<ResistanceTestEditorOption<ResistanceTestEngineKind>> EngineOptions { get; } =
+    [
+        new(ResistanceTestEngineKind.Keithley2602, "RT_ProfileKeithley"),
+        new(ResistanceTestEngineKind.Th2690, "RT_ProfileTh2690")
+    ];
+    public IReadOnlyList<ResistanceTestEditorOption<Th2690TestSpeed>> TestSpeedOptions { get; } =
+    [
+        new(Th2690TestSpeed.Fast, "RT_Th2690SpeedFast"),
+        new(Th2690TestSpeed.Mid, "RT_Th2690SpeedMid"),
+        new(Th2690TestSpeed.Slow, "RT_Th2690SpeedSlow")
+    ];
+    public IReadOnlyList<ResistanceTestEditorOption<Th2690ResistanceCalculationMode>> CalculationModeOptions { get; } =
+    [
+        new(Th2690ResistanceCalculationMode.MeasuredVoltage, "RT_Th2690CalcMeasured"),
+        new(Th2690ResistanceCalculationMode.SourceVoltage, "RT_Th2690CalcSource")
+    ];
+    public IReadOnlyList<ResistanceTestEditorOption<Th2690GroundMode>> GroundModeOptions { get; } =
+    [
+        new(Th2690GroundMode.Common, "RT_Th2690GroundCommon"),
+        new(Th2690GroundMode.Float, "RT_Th2690GroundFloat")
+    ];
+    public IReadOnlyList<ResistanceTestEditorOption<Th2690SourceOffState>> SourceOffStateOptions { get; } =
+    [
+        new(Th2690SourceOffState.HighImpedance, "RT_Th2690HighImpedance"),
+        new(Th2690SourceOffState.Normal, "RT_Th2690Normal"),
+        new(Th2690SourceOffState.Zero, "RT_Th2690Zero")
+    ];
+    public IReadOnlyList<ResistanceTestEditorOption<Th2690CurrentLimitResistor>> CurrentLimitResistorOptions { get; } =
+    [
+        new(Th2690CurrentLimitResistor.Zero, "RT_Th2690LimitZero"),
+        new(Th2690CurrentLimitResistor.High20M, "RT_Th2690Limit20M")
+    ];
+
+    public ResistanceTestEngineKind SelectedEngineKind
+    {
+        get => _section.EngineKind;
+        set
+        {
+            if (!_definition.SupportsEngineSelection || _section.EngineKind == value) return;
+            _section.EngineKind = value;
+            if (value == ResistanceTestEngineKind.Th2690)
+            {
+                _section.ChannelCount = 1;
+                _channelCount = 1;
+                ResizeChannels();
+                _section.Th2690.SourceRange = _section.Th2690.SourceVoltageV <= 20 ? 1 : 2;
+            }
+            Raise();
+            Raise(nameof(ShowKeithley));
+            Raise(nameof(ShowTh2690));
+            NotifyChanged();
+        }
+    }
 
     public int ChannelCount
     {
         get => _channelCount;
         set
         {
-            int count = Math.Clamp(value, 1, 16);
+            int count = Math.Clamp(value, 1, _section.EngineKind == ResistanceTestEngineKind.Th2690 ? 1 : 16);
             if (count == _channelCount) return;
             _channelCount = count;
             _section.ChannelCount = count;
@@ -134,11 +191,71 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         get => _section.SerialChannel;
         set => SetSection(Math.Clamp(value, 1, 2), v => _section.SerialChannel = v);
     }
+    public double Th2690SourceVoltageV
+    {
+        get => _section.Th2690.SourceVoltageV;
+        set
+        {
+            double voltage = Math.Clamp(value, 0.001, 1000);
+            if (EqualityComparer<double>.Default.Equals(_section.Th2690.SourceVoltageV, voltage)) return;
+            _section.Th2690.SourceVoltageV = voltage;
+            _section.Th2690.SourceRange = voltage <= 20 ? 1 : 2;
+            Raise();
+            Raise(nameof(Th2690SourceRange));
+            NotifyChanged();
+        }
+    }
+    public int Th2690SourceRange
+    {
+        get => _section.Th2690.SourceRange;
+        set => SetTh2690(Math.Clamp(value, 1, 2), v => _section.Th2690.SourceRange = v);
+    }
+    public Th2690TestSpeed Th2690TestSpeed
+    {
+        get => _section.Th2690.TestSpeed;
+        set => SetTh2690(value, v => _section.Th2690.TestSpeed = v);
+    }
+    public int Th2690ResistanceRange
+    {
+        get => _section.Th2690.ResistanceRange;
+        set => SetTh2690(Math.Clamp(value, 1, 11), v => _section.Th2690.ResistanceRange = v);
+    }
+    public Th2690ResistanceCalculationMode Th2690CalculationMode
+    {
+        get => _section.Th2690.CalculationMode;
+        set => SetTh2690(value, v => _section.Th2690.CalculationMode = v);
+    }
+    public Th2690GroundMode Th2690GroundMode
+    {
+        get => _section.Th2690.GroundMode;
+        set => SetTh2690(value, v => _section.Th2690.GroundMode = v);
+    }
+    public Th2690SourceOffState Th2690SourceOffState
+    {
+        get => _section.Th2690.SourceOffState;
+        set => SetTh2690(value, v => _section.Th2690.SourceOffState = v);
+    }
+    public Th2690CurrentLimitResistor Th2690CurrentLimitResistor
+    {
+        get => _section.Th2690.CurrentLimitResistor;
+        set => SetTh2690(value, v => _section.Th2690.CurrentLimitResistor = v);
+    }
+    public double Th2690TriggerDelaySeconds
+    {
+        get => _section.Th2690.TriggerDelaySeconds;
+        set => SetTh2690(Math.Clamp(value, 0, 3600), v => _section.Th2690.TriggerDelaySeconds = v);
+    }
+    public double Th2690SourceStartDelaySeconds
+    {
+        get => _section.Th2690.SourceStartDelaySeconds;
+        set => SetTh2690(Math.Clamp(value, 0, 3600), v => _section.Th2690.SourceStartDelaySeconds = v);
+    }
 
     public void Load(IModuleProfileSection? section, Action changed)
     {
         _changed = changed;
         _section = section as ResistanceTestProfileSection ?? _definition.CreateProfile();
+        _section.Th2690 ??= new();
         _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
         _compensation = _section.Compensation;
@@ -149,6 +266,19 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         Raise(nameof(ChannelCount));
         Raise(nameof(TriggerTimeoutMs));
         Raise(nameof(Compensation));
+        Raise(nameof(SelectedEngineKind));
+        Raise(nameof(ShowKeithley));
+        Raise(nameof(ShowTh2690));
+        Raise(nameof(Th2690SourceVoltageV));
+        Raise(nameof(Th2690SourceRange));
+        Raise(nameof(Th2690TestSpeed));
+        Raise(nameof(Th2690ResistanceRange));
+        Raise(nameof(Th2690CalculationMode));
+        Raise(nameof(Th2690GroundMode));
+        Raise(nameof(Th2690SourceOffState));
+        Raise(nameof(Th2690CurrentLimitResistor));
+        Raise(nameof(Th2690TriggerDelaySeconds));
+        Raise(nameof(Th2690SourceStartDelaySeconds));
     }
 
     private void ResizeChannels()
@@ -187,9 +317,24 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         Raise(name);
         NotifyChanged();
     }
+    private void SetTh2690<T>(T value, Action<T> assign, [CallerMemberName] string? name = null)
+    {
+        string member = name?.StartsWith("Th2690", StringComparison.Ordinal) == true ? name["Th2690".Length..] : name ?? string.Empty;
+        T current = (T)typeof(Th2690ProfileSettings)
+            .GetProperty(member)!.GetValue(_section.Th2690)!;
+        if (EqualityComparer<T>.Default.Equals(current, value)) return;
+        assign(value);
+        Raise(name);
+        NotifyChanged();
+    }
     private void NotifyChanged() => _changed?.Invoke();
     private void Raise([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+public sealed record ResistanceTestEditorOption<T>(T Value, string LabelKey)
+{
+    public string Label => LanguageManager.Instance.TryGet(LabelKey) ?? LabelKey;
 }
 
 public sealed class ResistanceTestChannelRowViewModel(

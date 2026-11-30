@@ -1051,8 +1051,10 @@ namespace AppFramework.ViewModels.Home
                     case RuntimePhase.Completed:
                         ApplyResult();
                         ResultsReady?.Invoke(this, EventArgs.Empty);
-                        // 测试数据持久化（DB 总保存 + 开关控制的文件落盘；后台执行不阻塞 UI）
-                        _ = CaptureAndSaveAsync();
+                        if (!_context.HandlesResultPersistence)
+                        {
+                            _ = CaptureAndSaveAsync();
+                        }
                         break;
 
                     case RuntimePhase.RunForward:
@@ -1301,7 +1303,8 @@ namespace AppFramework.ViewModels.Home
                 {
                     StepName = item.ItemName,
                     Value = item.Value,
-                    IsOk = item.IsSuccess && item.IsOk,
+                    StringValue = item.StringValue,
+                    IsOk = !item.IsJudged || (item.IsSuccess && item.IsOk),
                     Level = item.Level,
                     Marker = item.Marker is { } point ? (point.X, point.Y) : null,
                     MarkerVisible = item.MarkerVisible,
@@ -1440,6 +1443,9 @@ namespace AppFramework.ViewModels.Home
 
         /// <summary>补偿后的主输出值；失败或无值时为 null</summary>
         public double? Value { get; init; }
+
+        /// <summary>字符串型测试项的原始结果（如旋向/霍尔的 true/false）</summary>
+        public string? StringValue { get; init; }
 
         /// <summary>点输出 X 补偿后值（输出轴包含 X 时有值）</summary>
         public double? XValue { get; init; }
@@ -1589,9 +1595,17 @@ namespace AppFramework.ViewModels.Home
                     return XText;
                 }
 
-                return Value.HasValue
-                    ? $"{ValueLabel ?? LanguageManager.Instance["STV_Value"]}: {Value.Value.ToString("F3", CultureInfo.InvariantCulture)}"
-                    : "-";
+                if (Value.HasValue)
+                {
+                    return $"{ValueLabel ?? LanguageManager.Instance["STV_Value"]}: {Value.Value.ToString("F3", CultureInfo.InvariantCulture)}";
+                }
+
+                if (!string.IsNullOrEmpty(StringValue))
+                {
+                    return StringValue;
+                }
+
+                return "-";
             }
         }
 

@@ -51,7 +51,7 @@ param(
     # full = Setup 安装包；incremental = 文件级增量 zip；media = 驱动媒体分包直传（不产包）。
     [ValidateSet('full', 'incremental', 'media')][string]$Kind = 'full',
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    # 安装器 family（编译期裁剪）：full / torque / hipot / servopress，合法值取自
+    # 安装器 family（编译期裁剪）：full / torque / hipot / servopress / resistance / motor，合法值取自
     # scripts\components.manifest.json 的 families（旧值 default 映射到 full）。
     [string]$Branch = 'full',
     # 四段产品版本（x.y.z.提交数）；缺省由 client/tools/resolve-gitversion.ps1 自动解析。

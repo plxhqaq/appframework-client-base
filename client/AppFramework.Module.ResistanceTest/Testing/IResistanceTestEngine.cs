@@ -18,8 +18,18 @@ public interface IResistanceTestEngine
         CancellationToken cancellationToken = default);
 
     bool RequiresSafetyFixture => false;
+    bool RequiresSafetyFixtureFor(ResistanceTestProfileSection profile) => RequiresSafetyFixture;
     bool IsSafetyFixtureConfigured => true;
+    bool IsSafetyFixtureConfiguredFor(ResistanceTestProfileSection profile) => IsSafetyFixtureConfigured;
+    bool RequiresSafetyConfirmation => false;
+    bool RequiresSafetyConfirmationFor(ResistanceTestProfileSection profile) => RequiresSafetyConfirmation;
+    bool LatchesSafetyFault => false;
+    bool LatchesSafetyFaultFor(ResistanceTestProfileSection profile) => LatchesSafetyFault;
+    Task<bool> IsSafetyRecoveredAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+    Task<bool> IsSafetyRecoveredAsync(ResistanceTestProfileSection profile, CancellationToken cancellationToken = default) =>
+        IsSafetyRecoveredAsync(cancellationToken);
     IReadOnlyList<ResistanceTestDebugCommand> GetDebugCommands() => [];
+    IReadOnlyList<ResistanceTestDebugCommand> GetDebugCommandsFor(ResistanceTestProfileSection profile) => GetDebugCommands();
 }
 
 public sealed record ResistanceTestDebugCommand(string Command, bool Query);

@@ -29,6 +29,7 @@ public sealed class BuildManifestTrimTests : IDisposable
     [InlineData("torque")]
     [InlineData("hipot")]
     [InlineData("servopress")]
+    [InlineData("motor")]
     public void Trim_SingleFamilyPackage_KeepsOnlyThatFamily(string branch)
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Trim(branch)));

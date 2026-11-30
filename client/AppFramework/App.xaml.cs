@@ -54,6 +54,8 @@ using AppFramework.Services.Integration;
 using AppFramework.Services.Licensing;
 #endif
 using AppFramework.UI.Controls;
+using AppFramework.UI.Services;
+using AppFramework.ViewModels.Archive;
 using AppFramework.UI.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -178,6 +180,7 @@ namespace AppFramework
                 _host = Host.CreateDefaultBuilder()
                     .ConfigureServices(ConfigureServices)
                     .Build();
+                RangeEditorBridge.Editor = RangeEditorLauncher.Edit;
 
                 // 设置全局服务提供者
                 RootServiceProvider = _host.Services;

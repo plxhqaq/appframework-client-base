@@ -13,7 +13,7 @@
 using AppFramework.Hardware.DataAcquisition.C2A4.Plugins;
 using AppFramework.Hardware.DataAcquisition.FY072.Plugins;
 #endif
-#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_MOTOR
 using AppFramework.Hardware.PLC.Modbus.Plugins;
 #endif
 #if BRANCH_FULL || BRANCH_HIPOT
@@ -23,6 +23,7 @@ using AppFramework.Hardware.Instrument.TH9110;
 using AppFramework.Hardware.Instrument.Keithley2602;
 using AppFramework.Hardware.Instrument.LcrSerial;
 using AppFramework.Hardware.Instrument.TH2518A30;
+using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Hardware.PLC.Keyence.Plugins;
 #endif
 using AppFramework.Hardware.DataAcquisition.Plugins;
@@ -54,7 +55,7 @@ namespace AppFramework.Composition
         /// <summary>PLC 插件清单（hipot 分支无 PLC，编译期裁剪为空；servopress 仅串口 RTU）</summary>
         public static IReadOnlyList<IPlcPluginDescriptor> PlcPlugins { get; } =
         [
-#if BRANCH_FULL || BRANCH_TORQUE
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_MOTOR
             ModbusTcpPlcPlugin.Instance,
 #endif
 #if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS
@@ -83,6 +84,7 @@ namespace AppFramework.Composition
 #if BRANCH_FULL || BRANCH_RESISTANCE
             Th2518A30Plugin.Instance,
             Keithley2602Plugin.Instance,
+            Th2690Plugin.Instance,
             LcrSerialPlugin.Instance
 #endif
         ];

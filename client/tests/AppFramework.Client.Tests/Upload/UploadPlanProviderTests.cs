@@ -110,6 +110,31 @@ public sealed class UploadPlanProviderTests
     }
 
     [Fact]
+    public void Build_ExclusionOnlyPlan_DoesNotFallBackToFullUpload()
+    {
+        UploadPlan expected = new([]) { ExcludedChannelIds = [UploadChannelIds.MesRelay] };
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
+            "ModA", new FakeUploadContribution(_ => expected)));
+
+        Assert.Same(expected, provider.Build(Context("ModA"), new GraphExecutionResult()));
+    }
+
+    [Fact]
+    public void Build_ExcludedContributionThrows_PreservesExclusionPolicy()
+    {
+        FakeUploadContribution contribution = new(
+            _ => throw new InvalidOperationException("模块编排缺陷"),
+            excludedChannelIds: [UploadChannelIds.MesRelay]);
+        UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor("ModA", contribution));
+
+        UploadPlan? plan = provider.Build(Context("ModA"), new GraphExecutionResult());
+
+        Assert.NotNull(plan);
+        Assert.Empty(plan.Channels);
+        Assert.Equal(UploadChannelIds.MesRelay, Assert.Single(plan.ExcludedChannelIds));
+    }
+
+    [Fact]
     public void Build_UnknownModuleId_ReturnsNull()
     {
         UploadPlanProvider provider = CreateProvider(new FakeModuleDescriptor(
@@ -137,13 +162,16 @@ public sealed class UploadPlanProviderTests
         private readonly Func<UploadPlanInput, UploadPlan?> _build;
 
         public FakeUploadContribution(Func<UploadPlanInput, UploadPlan?> build,
-            IReadOnlyList<string>? allowedChannelIds = null)
+            IReadOnlyList<string>? allowedChannelIds = null,
+            IReadOnlyList<string>? excludedChannelIds = null)
         {
             _build = build;
             AllowedChannelIds = allowedChannelIds;
+            ExcludedChannelIds = excludedChannelIds ?? [];
         }
 
         public IReadOnlyList<string>? AllowedChannelIds { get; }
+        public IReadOnlyList<string> ExcludedChannelIds { get; }
 
         public UploadPlan? BuildPlan(UploadPlanInput input) => _build(input);
     }

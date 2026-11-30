@@ -15,6 +15,8 @@ public sealed class ProductNamesTests
     [InlineData("HIPOT", "绝缘耐压测试")]
     [InlineData("resistance", "电容电阻测试")]
     [InlineData("RESISTANCE", "电容电阻测试")]
+    [InlineData("motor", "电机综合测试")]
+    [InlineData("MOTOR", "电机综合测试")]
     public void Lookup_KnownFamilies_ReturnChineseProductName(string familyId, string expected) =>
         Assert.Equal(expected, ProductNames.Lookup(familyId));
 

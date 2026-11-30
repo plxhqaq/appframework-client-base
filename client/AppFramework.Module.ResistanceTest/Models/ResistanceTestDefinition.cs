@@ -9,6 +9,10 @@ public sealed record ResistanceTestDefinition(
     string Unit,
     Func<ResistanceTestProfileSection> CreateProfile)
 {
+    public IReadOnlyList<string> SupportedInstrumentTypeIds { get; init; } = [InstrumentTypeId];
+    public IReadOnlyList<ResistanceTestEngineKind> SupportedEngineKinds { get; init; } = [EngineKind];
+    public bool SupportsEngineSelection => SupportedEngineKinds.Count > 1;
+
     public static ResistanceTestChannelConfig Channel(int id, double lower, double upper, bool enabled) => new()
     {
         ChannelId = id,
@@ -19,4 +23,4 @@ public sealed record ResistanceTestDefinition(
     };
 }
 
-public enum ResistanceTestEngineKind { Keithley2602, LcrSerial, Th2518A30 }
+public enum ResistanceTestEngineKind { Keithley2602, LcrSerial, Th2518A30, Th2690 }

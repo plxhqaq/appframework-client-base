@@ -18,7 +18,10 @@ public static class ResistanceTestResultComposer
             MaxValue = reading.UpperLimit,
             IsOk = reading.IsOk,
             IsJudged = true,
-            IsSuccess = true,
+            IsSuccess = result.SafetyConfirmed
+                && result.Outcome != ResistanceTestOutcome.Invalid
+                && reading.Value is double value && double.IsFinite(value)
+                && string.IsNullOrWhiteSpace(reading.Error),
             Error = reading.Error,
             SortNumber = reading.ChannelId,
             NodeId = $"RT_{definition.ModuleId}_{result.SubStationName}_CH{reading.ChannelId}"

@@ -1,3 +1,4 @@
+using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Module.ResistanceTest.Models;
 using AppFramework.Module.ResistanceTest.UI.ViewModels;
 
@@ -17,7 +18,11 @@ public static class InsulationResistanceDefinition
             MinReportableCurrentA = 0.000000001,
             TestVoltage = 5,
             EngineKind = ResistanceTestEngineKind.Keithley2602,
-        });
+        })
+    {
+        SupportedInstrumentTypeIds = [HardwareDeviceTypes.Keithley2602, HardwareDeviceTypes.TH2690],
+        SupportedEngineKinds = [ResistanceTestEngineKind.Keithley2602, ResistanceTestEngineKind.Th2690]
+    };
 }
 
 public sealed class InsulationResistanceProfileSectionEditorViewModel()

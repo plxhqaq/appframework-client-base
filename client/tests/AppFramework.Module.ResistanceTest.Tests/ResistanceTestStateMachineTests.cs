@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using AppFramework.Communication.Upload;
 using AppFramework.Communication.Upload.Models;
@@ -9,6 +10,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Manager;
+using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
 using AppFramework.Module;
@@ -193,6 +195,206 @@ public sealed class ResistanceTestStateMachineTests
         Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
         Assert.Contains("安全释放失败", context.ErrorMessage);
         Assert.Contains("模拟放电失败", context.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task SafetyFixture_DischargeFailureLocksFaultAndSuppressesPlcResultReady()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        await instrument.ConnectAsync();
+        RecordingSafetyFixture fixture = new(dischargeSucceeds: false);
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: fixture);
+        context.ResolveRunSettings().SoakSeconds = 0;
+        context.ResolveRunSettings().SampleOffsetSeconds = 0;
+        context.AttachMachine(new RecordingStateMachine());
+        List<ResistanceTestRunResult> completed = [];
+        context.SubStationCompleted += (_, e) => completed.Add(e.Result);
+        plc.Words["DM301"] = 1;
+        plc.Strings["DM320"] = "SN-FIXTURE";
+
+        await context.PollIdleAsync();
+        await new ResistanceTestTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
+        await context.ReconcilePlcAcknowledgementsAsync();
+
+        ResistanceTestRunResult result = Assert.Single(completed);
+        Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
+        Assert.False(result.SafetyConfirmed);
+        Assert.True(context.IsSafetyFaulted);
+        Assert.Equal(1, fixture.ConnectCount);
+        Assert.Equal(1, fixture.DisconnectCount);
+        Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
+        Assert.Equal(ResistanceTestAddressTable.ResultNg, plc.Words["DM313"]);
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
+
+        fixture.DischargeSucceeds = true;
+        Assert.True(await context.ConfirmSafetyRecoveredAsync());
+        Assert.False(context.IsSafetyFaulted);
+        await context.ReconcilePlcAcknowledgementsAsync();
+        Assert.Equal(ResistanceTestAddressTable.AckResultReady, plc.Words["DM310"]);
+    }
+
+    [Fact]
+    public async Task KeithleySafeOffFailure_SuppressesPlcResultReadyAcrossReconciliation()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        instrument.FailCommandNumber = 4;
+        await instrument.ConnectAsync();
+        RecordingSafetyFixture fixture = new();
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: fixture);
+        context.ResolveRunSettings().SoakSeconds = 0;
+        context.ResolveRunSettings().SampleOffsetSeconds = 0;
+        context.AttachMachine(new RecordingStateMachine());
+        List<ResistanceTestRunResult> completed = [];
+        context.SubStationCompleted += (_, e) => completed.Add(e.Result);
+        plc.Words["DM301"] = 1;
+        plc.Strings["DM320"] = "SN-SAFEOFF";
+
+        await context.PollIdleAsync();
+        await new ResistanceTestTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
+        await context.ReconcilePlcAcknowledgementsAsync();
+
+        ResistanceTestRunResult result = Assert.Single(completed);
+        Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
+        Assert.False(result.SafetyConfirmed);
+        Assert.Contains("最终 SafeOff 失败", result.Error);
+        Assert.Equal(1, fixture.DisconnectCount);
+        Assert.True(context.IsSafetyFaulted);
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
+    }
+
+    [Fact]
+    public async Task InsulationStartworkRejected_BlocksResultReadyWithoutLatchingSafetyFault()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        await instrument.ConnectAsync();
+        RecordingSafetyFixture fixture = new();
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, instrument), instrument,
+            new PreTestValidationPipeline([new RecordingValidator(
+                PreTestValidationResult.Reject("UploadData", "20", "工装未就绪"))]), fixture);
+        context.AttachMachine(new RecordingStateMachine());
+        List<ResistanceTestRunResult> completed = [];
+        context.SubStationCompleted += (_, e) => completed.Add(e.Result);
+        plc.Words["DM301"] = 1;
+        plc.Strings["DM320"] = "SN-START-NG";
+
+        await context.PollIdleAsync();
+        await new ResistanceTestTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
+        await context.ReconcilePlcAcknowledgementsAsync();
+        await context.ReconcilePlcAcknowledgementsAsync();
+
+        ResistanceTestRunResult result = Assert.Single(completed);
+        Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
+        Assert.False(result.SafetyConfirmed);
+        Assert.Empty(instrument.SentCommands);
+        Assert.Empty(instrument.QueriedCommands);
+        Assert.Equal(0, fixture.SafeChecks);
+        Assert.Equal(ResistanceTestAddressTable.ResultNg, plc.Words["DM313"]);
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
+        Assert.False(context.IsSafetyFaulted);
+        Assert.True(context.IsResultReadyBlocked("工位1"));
+    }
+
+    [Fact]
+    public async Task Th2690StateMachine_FailsClosedWithoutCommandsOrSafetyFault()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("", HardwareDeviceTypes.TH2690);
+        await instrument.ConnectAsync();
+        RecordingSafetyFixture fixture = new();
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: fixture);
+        context.ResolveRunSettings().EngineKind = ResistanceTestEngineKind.Th2690;
+        context.AttachMachine(new RecordingStateMachine());
+        List<ResistanceTestRunResult> completed = [];
+        context.SubStationCompleted += (_, e) => completed.Add(e.Result);
+        plc.Words["DM301"] = 1;
+        plc.Strings["DM320"] = "SN-TH2690";
+
+        await context.PollIdleAsync();
+        await new ResistanceTestTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
+        await context.ReconcilePlcAcknowledgementsAsync();
+
+        ResistanceTestRunResult result = Assert.Single(completed);
+        Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
+        Assert.False(result.SafetyConfirmed);
+        Assert.Empty(instrument.SentCommands);
+        Assert.Empty(instrument.QueriedCommands);
+        Assert.Equal(0, fixture.SafeChecks);
+        Assert.Equal(0, fixture.ConnectCount);
+        Assert.False(context.IsSafetyFaulted);
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
+    }
+
+    [Fact]
+    public async Task InsulationEmptyBarcode_RemainsBlockedAcrossReconciliation()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        await instrument.ConnectAsync();
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: new RecordingSafetyFixture());
+        context.StationSettings.TimestampFallbackWhenBarcodeEmpty = false;
+        context.AttachMachine(new RecordingStateMachine());
+        plc.Words["DM301"] = 1;
+
+        await context.PollIdleAsync();
+        await context.ReconcilePlcAcknowledgementsAsync();
+        await context.ReconcilePlcAcknowledgementsAsync();
+
+        Assert.Empty(instrument.SentCommands);
+        Assert.Empty(instrument.QueriedCommands);
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
+        Assert.True(context.IsResultReadyBlocked("工位1"));
+        Assert.Contains("已阻断 PLC 结果就绪", context.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task InsulationEarlyCancellation_BlocksEveryTakenStation()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        await instrument.ConnectAsync();
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, instrument), instrument, fixture: new RecordingSafetyFixture());
+        ResistanceTestProfileSection profile = context.ResolveRunSettings();
+        profile.ChannelCount = 2;
+        profile.Channels.Add(ResistanceTestDefinition.Channel(2, 1_000_000, 1_000_000_000_000, true));
+        context.StationSettings.SubStations.Add(new ResistanceTestSubStation
+        {
+            Name = "工位2", AddressStart = 332, FirstChannel = 2, ChannelCount = 1, Enabled = true
+        });
+        context.AttachMachine(new RecordingStateMachine());
+        plc.Words["DM301"] = 1;
+        plc.Words["DM333"] = 1;
+        plc.Strings["DM320"] = "SN-CANCEL-1";
+        plc.Strings["DM351"] = "SN-CANCEL-2";
+
+        await context.PollIdleAsync();
+        using CancellationTokenSource cancellation = new();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new ResistanceTestTestingState(context).ExecuteAsync(new TestStateContext(), cancellation.Token));
+        await context.ReconcilePlcAcknowledgementsAsync();
+
+        Assert.Empty(instrument.SentCommands);
+        Assert.Empty(instrument.QueriedCommands);
+        Assert.True(context.IsResultReadyBlocked("工位1"));
+        Assert.True(context.IsResultReadyBlocked("工位2"));
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
+        Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM342"]);
     }
 
     [Fact]
@@ -456,6 +658,42 @@ public sealed class ResistanceTestStateMachineTests
     }
 
     [Fact]
+    public void ResolveInstrument_InsulationBoundWrongType_DoesNotFallBack()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument wrong = ResistanceTestFakes.CreateInstrument("1nF", HardwareDeviceTypes.TH2690, "BOUND");
+        FakeInstrument expected = ResistanceTestFakes.CreateInstrument("1e-6,5", HardwareDeviceTypes.Keithley2602);
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, wrong, expected), wrong,
+            fixture: new RecordingSafetyFixture());
+
+        Assert.Null(context.ResolveInstrument());
+        Assert.Contains("BOUND", context.DeviceResolutionError);
+        Assert.Contains(HardwareDeviceTypes.Keithley2602, context.DeviceResolutionError);
+    }
+
+    [Fact]
+    public void ResolveInstrument_InsulationSameNameReplacement_ResolvesImmediately()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument original = ResistanceTestFakes.CreateInstrument("1e-6,5", HardwareDeviceTypes.Keithley2602, "BOUND");
+        FakeRegistry registry = ResistanceTestFakes.CreateRegistry(plc, original);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc, registry, original,
+            fixture: new RecordingSafetyFixture(), clock: () => now);
+        Assert.Same(original, context.ResolveInstrument());
+
+        Assert.True(registry.Unregister(HardwareCategory.Instrument, original.Name));
+        FakeInstrument replacement = ResistanceTestFakes.CreateInstrument("1e-6,5", HardwareDeviceTypes.Keithley2602, original.Name);
+        registry.Register(replacement);
+
+        Assert.Same(replacement, context.ResolveInstrument());
+        Assert.Null(context.DeviceResolutionError);
+    }
+
+    [Fact]
     public void ResolveInstrument_NoMatchingConcreteType_ReturnsNull()
     {
         FakePlcClient plc = ResistanceTestFakes.CreatePlc();
@@ -467,6 +705,37 @@ public sealed class ResistanceTestStateMachineTests
         Assert.Null(context.ResolveInstrument());
     }
 
+    [Fact]
+    public async Task DebugPanel_Th2690UsesSafeCommandsAndRejectsFreeFormBeforeSending()
+    {
+        FakePlcClient plc = ResistanceTestFakes.CreatePlc();
+        FakeInstrument keithley = ResistanceTestFakes.CreateInstrument("1e-6,5", HardwareDeviceTypes.Keithley2602);
+        FakeInstrument th2690 = ResistanceTestFakes.CreateInstrument("", HardwareDeviceTypes.TH2690);
+        await th2690.ConnectAsync();
+        ResistanceTestContext context = ResistanceTestFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            ResistanceTestFakes.CreateRegistry(plc, keithley, th2690), fixture: new RecordingSafetyFixture());
+        context.ResolveRunSettings().EngineKind = ResistanceTestEngineKind.Th2690;
+        ResistanceTestDebugPanelViewModel panel = new(context, new InstrumentCommandCoordinator());
+
+        Assert.False(panel.CanEditFreeCommand);
+        Assert.Contains(panel.PreparedCommands, command => command.Command == AppFramework.Hardware.Instrument.TH2690.Th2690Commands.SourceOff);
+        panel.CommandText = "VOLT 100";
+        MethodInfo run = typeof(ResistanceTestDebugPanelViewModel).GetMethod("RunAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await (Task)run.Invoke(panel, [panel.CommandText, false])!;
+
+        Assert.Empty(th2690.SentCommands);
+        Assert.Contains("TH2690", panel.ResponseText);
+
+        context.ResolveRunSettings().EngineKind = ResistanceTestEngineKind.Keithley2602;
+        panel.RefreshTexts();
+        Assert.True(panel.CanEditFreeCommand);
+        Assert.Contains(panel.PreparedCommands, command => command.Command == Keithley2602Commands.SafeOff);
+        Assert.DoesNotContain(panel.PreparedCommands,
+            command => command.Command == AppFramework.Hardware.Instrument.TH2690.Th2690Commands.SourceOff);
+    }
+
     private static void AssertDescriptor(ITestModuleDescriptor descriptor, string moduleId, int order, string instrumentTypeId)
     {
         Assert.Equal(typeof(object), descriptor.GetType().BaseType);
@@ -474,7 +743,11 @@ public sealed class ResistanceTestStateMachineTests
         Assert.Equal(moduleId, descriptor.ModuleId);
         Assert.Equal(moduleId, attribute.ModuleId);
         Assert.Equal(order, attribute.Order);
-        Assert.Equal(instrumentTypeId, Assert.Single(descriptor.Capabilities.AllowedInstrumentTypeIds!));
+        Assert.Contains(instrumentTypeId, descriptor.Capabilities.AllowedInstrumentTypeIds!);
+        if (moduleId == InsulationResistanceDefinition.Instance.ModuleId)
+            Assert.Equal(["Keithley2602", "TH2690"], descriptor.Capabilities.AllowedInstrumentTypeIds!.OrderBy(id => id, StringComparer.Ordinal));
+        else
+            Assert.Equal(instrumentTypeId, Assert.Single(descriptor.Capabilities.AllowedInstrumentTypeIds!));
         Assert.Equal(typeof(ResistanceTestProfileSection), descriptor.ProfileSectionType);
     }
 

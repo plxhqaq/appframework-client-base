@@ -88,6 +88,8 @@ public abstract class HardwareDeviceBase : IHardwareDevice
     /// <inheritdoc />
     public HardwareConnectionState State => _state;
 
+    protected virtual bool PreserveErrorStateOnDisconnect => false;
+
     /// <inheritdoc />
     public DateTimeOffset? ConnectedAt
     {
@@ -226,20 +228,25 @@ public abstract class HardwareDeviceBase : IHardwareDevice
         }
         catch (Exception ex)
         {
-            // 断开异常不中断状态收敛，仅记录
+            // 断开异常不中断资源清理；最终状态由 PreserveErrorStateOnDisconnect 策略决定
             AppendLog(HardwareLogLevel.Warn, $"断开异常：{ex.Message}");
         }
 
         HardwareConnectionState previous;
+        HardwareConnectionState nextState;
         lock (_stateLock)
         {
             previous = _state;
-            _state = HardwareConnectionState.Disconnected;
+            nextState = PreserveErrorStateOnDisconnect && previous == HardwareConnectionState.Error
+                ? HardwareConnectionState.Error
+                : HardwareConnectionState.Disconnected;
+            _state = nextState;
             _connectedAt = null;
             _lastDisconnectedAt = DateTimeOffset.Now;
         }
-        RaiseStateChanged(previous, HardwareConnectionState.Disconnected);
-        AppendLog(HardwareLogLevel.Info, "已断开连接");
+        RaiseStateChanged(previous, nextState);
+        AppendLog(nextState == HardwareConnectionState.Error ? HardwareLogLevel.Error : HardwareLogLevel.Info,
+            nextState == HardwareConnectionState.Error ? "断开后仍有安全或通信故障，保持错误状态" : "已断开连接");
     }
 
     /// <summary>
@@ -363,7 +370,7 @@ public abstract class HardwareDeviceBase : IHardwareDevice
 
     /// <summary>
     /// 断开核心逻辑（子类实现 IO 停止，须幂等）。
-    /// 抛出的异常由基类捕获并记录，状态仍收敛为 Disconnected。
+    /// 抛出的异常由基类捕获并记录；默认置为 Disconnected，安全敏感设备可保留 Error。
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     protected abstract Task OnDisconnectCoreAsync(CancellationToken cancellationToken);

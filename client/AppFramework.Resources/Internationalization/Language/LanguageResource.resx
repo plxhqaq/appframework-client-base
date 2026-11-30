@@ -10495,6 +10495,49 @@
     <value>当前模块未提供图表规格，本批次不生成图表图，无需设置显示范围</value>
     <comment>PRV - 批量导出：模块无图表规格时的范围说明</comment>
   </data>
+  <data name="MOD_RightWiperMotor" xml:space="preserve">
+    <value>右摆臂电机测试</value>
+    <comment>模块显示名</comment>
+  </data>
+  <data name="RW_GroupRanges" xml:space="preserve"><value>判定范围与补偿</value></data>
+  <data name="RW_GroupProcess" xml:space="preserve"><value>测试过程</value></data>
+  <data name="RW_GroupUpload" xml:space="preserve"><value>固定格式上传文件</value></data>
+  <data name="RW_GroupAdb" xml:space="preserve"><value>板卡通讯（ADB）</value></data>
+  <data name="RW_ItemName" xml:space="preserve"><value>测试项名称</value></data>
+  <data name="RW_Range" xml:space="preserve"><value>判定范围</value></data>
+  <data name="RW_Unit" xml:space="preserve"><value>单位</value></data>
+  <data name="RW_CoefficientK" xml:space="preserve"><value>补偿 K</value></data>
+  <data name="RW_CoefficientB" xml:space="preserve"><value>补偿 B</value></data>
+  <data name="RW_EditRange" xml:space="preserve"><value>范围编辑</value></data>
+  <data name="RW_FirstSpeed" xml:space="preserve"><value>闭环转速</value></data>
+  <data name="RW_SecondSpeed" xml:space="preserve"><value>开环转速</value></data>
+  <data name="RW_ReadTimes" xml:space="preserve"><value>闭环电流读取次数</value></data>
+  <data name="RW_ReadInterval" xml:space="preserve"><value>闭环电流读取间隔（ms）</value></data>
+  <data name="RW_UnloadSeconds" xml:space="preserve"><value>空载读取时长（s）</value></data>
+  <data name="RW_LoadSeconds" xml:space="preserve"><value>负载读取时长（s）</value></data>
+  <data name="RW_LayoutPause" xml:space="preserve"><value>外摆到位等待（s）</value></data>
+  <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
+  <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
+  <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
+  <data name="RW_SaveRoot" xml:space="preserve"><value>单件文件保存根目录</value></data>
+  <data name="RW_StationId" xml:space="preserve"><value>设备编号</value></data>
+  <data name="RW_StationName" xml:space="preserve"><value>上报工位名称</value></data>
+  <data name="RW_TestSite" xml:space="preserve"><value>测试站点</value></data>
+  <data name="RW_ProjectName" xml:space="preserve"><value>项目名称</value></data>
+  <data name="RW_OperatorId" xml:space="preserve"><value>默认操作员</value></data>
+  <data name="RW_SoftwareRevision" xml:space="preserve"><value>测试软件版本</value></data>
+  <data name="RW_PcName" xml:space="preserve"><value>上报计算机名</value></data>
+  <data name="RW_AdbPath" xml:space="preserve"><value>ADB 路径（空=程序目录 adb）</value></data>
+  <data name="RW_AdbDeviceId" xml:space="preserve"><value>ADB 设备号（空=首台）</value></data>
+  <data name="RW_AdbTimeout" xml:space="preserve"><value>ADB 命令超时（ms）</value></data>
+  <data name="RW_AdbRate" xml:space="preserve"><value>ADB 命令最小间隔（ms）</value></data>
+  <data name="RW_PlcTimeout" xml:space="preserve"><value>PLC 命令超时（ms）</value></data>
+  <data name="RW_PlcReadyTimeout" xml:space="preserve"><value>PLC 到位超时（ms）</value></data>
+  <data name="RW_AggregationMax" xml:space="preserve"><value>最大值</value></data>
+  <data name="RW_AggregationMin" xml:space="preserve"><value>最小值</value></data>
+  <data name="RW_AggregationAverage" xml:space="preserve"><value>平均值</value></data>
+  <data name="RW_TimeoutPositive" xml:space="preserve"><value>ADB 与 PLC 超时时间必须大于 0</value></data>
+  <data name="RW_RateNonNegative" xml:space="preserve"><value>ADB 命令最小间隔不能为负数</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>伺服压机</value>
   </data>
@@ -12111,6 +12154,22 @@
   <data name="RT_Err_EngineKind" xml:space="preserve">
     <value>测试引擎与模块类型不一致</value>
   </data>
+  <data name="RT_Err_EngineDefinitionMismatch" xml:space="preserve"><value>当前模块不支持所选测试引擎</value></data>
+  <data name="RT_Err_Th2690SingleChannel" xml:space="preserve"><value>TH2690 绝缘测试只能配置一个启用的物理通道</value></data>
+  <data name="RT_Err_Th2690Settings" xml:space="preserve"><value>TH2690 参数缺失</value></data>
+  <data name="RT_Err_Th2690Voltage" xml:space="preserve"><value>TH2690 直流电压必须大于 0 且不超过 1000V</value></data>
+  <data name="RT_Err_Th2690SourceRange" xml:space="preserve"><value>TH2690 源量程与电压不匹配：≤20V 用量程 1，≤1000V 用量程 2</value></data>
+  <data name="RT_Err_Th2690Speed" xml:space="preserve"><value>TH2690 测试速度必须为 FAST、MID 或 SLOW</value></data>
+  <data name="RT_Err_Th2690Range" xml:space="preserve"><value>TH2690 电阻量程必须在 1 到 11 之间</value></data>
+  <data name="RT_Err_Th2690Mode" xml:space="preserve"><value>TH2690 电阻计算模式必须为实测电压或源设定电压</value></data>
+  <data name="RT_Err_Th2690Ground" xml:space="preserve"><value>TH2690 接地模式必须为共地或浮地</value></data>
+  <data name="RT_Err_Th2690OffState" xml:space="preserve"><value>TH2690 源关闭状态必须为高阻、普通或零伏</value></data>
+  <data name="RT_Err_Th2690HighImpedanceRange" xml:space="preserve"><value>TH2690 高阻关闭状态仅允许用于 ±20V 源量程</value></data>
+  <data name="RT_Err_Th2690CurrentLimit" xml:space="preserve"><value>TH2690 限流电阻必须为 0Ω 或 20MΩ</value></data>
+  <data name="RT_Err_Th2690TriggerDelay" xml:space="preserve"><value>TH2690 触发延时必须在 0 到 3600 秒之间</value></data>
+  <data name="RT_Err_Th2690SourceDelay" xml:space="preserve"><value>TH2690 源启动延时必须在 0 到 3600 秒之间</value></data>
+  <data name="RT_Err_Th2690Timeout" xml:space="preserve"><value>TH2690 触发超时不足以覆盖延时与 1 秒通信余量</value></data>
+  <data name="RT_Err_Th2690DebugCommandNotAllowed" xml:space="preserve"><value>TH2690 仅允许执行预置的安全诊断命令，自由命令已禁用</value></data>
   <data name="RT_Err_BarcodeLength" xml:space="preserve">
     <value>条码长度必须在 1 到 24 之间</value>
   </data>
@@ -12145,6 +12204,31 @@
   <data name="RT_ProfileSetupCommands" xml:space="preserve"><value>setup 命令（每行一条，须按实际仪表手册核对）</value></data>
   <data name="RT_ProfileQueryCommand" xml:space="preserve"><value>测量查询命令（须按实际仪表手册核对）</value></data>
   <data name="RT_ProfileKeithley" xml:space="preserve"><value>Keithley 2602 测量参数</value></data>
+  <data name="RT_ProfileEngine" xml:space="preserve"><value>绝缘测试仪表</value></data>
+  <data name="RT_ProfileTh2690" xml:space="preserve"><value>同惠 TH2690 测量参数</value></data>
+  <data name="RT_Th2690ProtocolLocked" xml:space="preserve"><value>TH2690 自动测量协议尚未确认，当前禁止加压；仅可用于档案配置与安全诊断。</value></data>
+  <data name="RT_Th2690Voltage" xml:space="preserve"><value>直流测试电压 (V)</value></data>
+  <data name="RT_Th2690SourceRange" xml:space="preserve"><value>源量程（1≤20V，2≤1000V）</value></data>
+  <data name="RT_Th2690Speed" xml:space="preserve"><value>测试速度</value></data>
+  <data name="RT_Th2690Range" xml:space="preserve"><value>电阻量程 (1-11)</value></data>
+  <data name="RT_Th2690Mode" xml:space="preserve"><value>电阻计算模式</value></data>
+  <data name="RT_Th2690SpeedFast" xml:space="preserve"><value>快速</value></data>
+  <data name="RT_Th2690SpeedMid" xml:space="preserve"><value>中速</value></data>
+  <data name="RT_Th2690SpeedSlow" xml:space="preserve"><value>慢速</value></data>
+  <data name="RT_Th2690CalcMeasured" xml:space="preserve"><value>电压表实测电压</value></data>
+  <data name="RT_Th2690CalcSource" xml:space="preserve"><value>源输出设定电压</value></data>
+  <data name="RT_Th2690Ground" xml:space="preserve"><value>接地模式</value></data>
+  <data name="RT_Th2690GroundCommon" xml:space="preserve"><value>共地</value></data>
+  <data name="RT_Th2690GroundFloat" xml:space="preserve"><value>浮地</value></data>
+  <data name="RT_Th2690OffState" xml:space="preserve"><value>源关闭状态</value></data>
+  <data name="RT_Th2690HighImpedance" xml:space="preserve"><value>高阻</value></data>
+  <data name="RT_Th2690Normal" xml:space="preserve"><value>普通</value></data>
+  <data name="RT_Th2690Zero" xml:space="preserve"><value>零伏</value></data>
+  <data name="RT_Th2690CurrentLimit" xml:space="preserve"><value>限流电阻</value></data>
+  <data name="RT_Th2690LimitZero" xml:space="preserve"><value>0Ω</value></data>
+  <data name="RT_Th2690Limit20M" xml:space="preserve"><value>20MΩ</value></data>
+  <data name="RT_Th2690TriggerDelay" xml:space="preserve"><value>触发延时 (s)</value></data>
+  <data name="RT_Th2690SourceDelay" xml:space="preserve"><value>源启动延时 (s)</value></data>
   <data name="RT_ProfileFixedVoltage" xml:space="preserve"><value>固定测试电压 (V)</value></data>
   <data name="RT_ProfileCurrentLimit" xml:space="preserve"><value>电流限值 (A)</value></data>
   <data name="RT_ProfileCurrentRange" xml:space="preserve"><value>电流量程 (A)</value></data>
@@ -12163,6 +12247,34 @@
   <data name="HSW_PluginKeithley2602" xml:space="preserve">
     <value>Keithley 2602 源表</value>
   </data>
+  <data name="HSW_PluginTH2690" xml:space="preserve"><value>同惠 TH2690 高阻绝缘电阻测试仪</value></data>
+  <data name="HSW_Th2690Mode" xml:space="preserve"><value>连接方式</value></data>
+  <data name="HSW_Th2690PortName" xml:space="preserve"><value>串口</value></data>
+  <data name="HSW_Th2690BaudRate" xml:space="preserve"><value>波特率</value></data>
+  <data name="HSW_Th2690LanIp" xml:space="preserve"><value>仪器 IP</value></data>
+  <data name="HSW_Th2690LanPort" xml:space="preserve"><value>仪器端口</value></data>
+  <data name="HSW_Th2690CommandTimeout" xml:space="preserve"><value>命令超时 (ms)</value></data>
+  <data name="HSW_Th2690ResponseTimeout" xml:space="preserve"><value>响应超时 (ms)</value></data>
+  <data name="HSW_Th2690HandshakeTimeout" xml:space="preserve"><value>连接握手超时 (ms)</value></data>
+  <data name="HSW_Th2690DiagnosticsTitle" xml:space="preserve"><value>TH2690 安全诊断</value></data>
+  <data name="HSW_Th2690SafetyWarning" xml:space="preserve"><value>当前仅允许身份识别、只读诊断与受控 STOP/OFF；禁止自动绝缘测试、加压和测量结果解析。软件关源不能替代硬件联锁、放电与现场安全流程。</value></data>
+  <data name="HSW_Th2690ProtocolUnconfirmed" xml:space="preserve"><value>LAN Raw TCP + LF 仅为候选实现，尚未实机确认；手册未确认 TCP/UDP、Raw Socket/VXI-11、终止符或回包格式。</value></data>
+  <data name="HSW_Th2690ConnectionState" xml:space="preserve"><value>连接状态</value></data>
+  <data name="HSW_Th2690Identity" xml:space="preserve"><value>仪器标识</value></data>
+  <data name="HSW_Th2690SourceFunction" xml:space="preserve"><value>源功能状态</value></data>
+  <data name="HSW_Th2690AmmeterFunction" xml:space="preserve"><value>电流表功能状态</value></data>
+  <data name="HSW_Th2690AutoReturn" xml:space="preserve"><value>自动返回状态</value></data>
+  <data name="HSW_Th2690Query" xml:space="preserve"><value>查询</value></data>
+  <data name="HSW_Th2690QueryAll" xml:space="preserve"><value>全部查询</value></data>
+  <data name="HSW_Th2690SafetyStop" xml:space="preserve"><value>安全停止</value></data>
+  <data name="HSW_Th2690ClearTraffic" xml:space="preserve"><value>清空通信记录</value></data>
+  <data name="HSW_Th2690RawTraffic" xml:space="preserve"><value>原始通信记录</value></data>
+  <data name="HSW_Th2690Connected" xml:space="preserve"><value>已连接</value></data>
+  <data name="HSW_Th2690Disconnected" xml:space="preserve"><value>未连接</value></data>
+  <data name="HSW_Th2690QueryOk" xml:space="preserve"><value>查询成功</value></data>
+  <data name="HSW_Th2690QueryAllCompleted" xml:space="preserve"><value>全部查询完成</value></data>
+  <data name="HSW_Th2690SafetyStopCompleted" xml:space="preserve"><value>安全停止命令已发送</value></data>
+  <data name="HSW_Th2690SafetyStopFailed" xml:space="preserve"><value>安全停止未完整执行：</value></data>
   <data name="HSW_KeithleyPortName" xml:space="preserve">
     <value>串口</value>
   </data>

@@ -126,6 +126,9 @@ namespace AppFramework.Service.Upload
         IReadOnlyList<UploadChannelPlan> Channels,
         IReadOnlyList<string>? AllowedChannelIds = null)
     {
+        /// <summary>明确禁用的通道；优先级高于缺省全量回退。</summary>
+        public IReadOnlyList<string> ExcludedChannelIds { get; init; } = [];
+
         /// <summary>空编排（等价于「不改动」）</summary>
         public static UploadPlan Empty { get; } = new([]);
     }

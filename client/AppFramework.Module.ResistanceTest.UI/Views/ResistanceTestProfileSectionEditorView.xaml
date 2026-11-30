@@ -47,6 +47,85 @@
                 </StackPanel>
             </Border>
 
+            <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowEngineSelector, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Label Content="{Binding [RT_ProfileEngine], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                    <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding EngineOptions}"
+                              DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding SelectedEngineKind, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                </Grid>
+            </Border>
+
+            <!-- TH2690 参数：自动测量在协议样本确认前保持禁用，仅用于档案与诊断配置。 -->
+            <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowTh2690, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding [RT_ProfileTh2690], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
+                    <TextBlock Text="{Binding [RT_Th2690ProtocolLocked], Source={x:Static lang:LanguageManager.Instance}}"
+                               Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690Voltage], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.001" Maximum="1000" DecimalPlaces="3" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690SourceVoltageV, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690SourceRange], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="2" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690SourceRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690Speed], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding TestSpeedOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690TestSpeed, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690Range], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="11" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690ResistanceRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690Mode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding CalculationModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690CalculationMode, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690Ground], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding GroundModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690GroundMode, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690OffState], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding SourceOffStateOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690SourceOffState, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690CurrentLimit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding CurrentLimitResistorOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690CurrentLimitResistor, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690TriggerDelay], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0" Maximum="3600" DecimalPlaces="3" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690TriggerDelaySeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690SourceDelay], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0" Maximum="3600" DecimalPlaces="3" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690SourceStartDelaySeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- LCR 参数：命令保持空白，现场按仪表手册核对后再启用。 -->
             <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowLcr, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>

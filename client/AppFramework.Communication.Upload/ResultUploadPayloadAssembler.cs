@@ -75,6 +75,7 @@ public sealed class ResultUploadPayloadAssembler
             Operator = string.IsNullOrEmpty(context.OperatorName) ? null : context.OperatorName,
             AppVersion = AppInfoStore.Current.Version,
             Items = items,
+            ExcludedChannelIds = plan?.ExcludedChannelIds ?? [],
         };
 
         TestResultUploadPayload assembled = plan is null ? payload : WithChannelViews(payload, plan);

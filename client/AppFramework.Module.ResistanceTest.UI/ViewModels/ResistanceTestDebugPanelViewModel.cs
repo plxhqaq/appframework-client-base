@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -27,12 +28,12 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
     private bool _isConnected;
     private string _commandText = string.Empty;
     private string _responseText = string.Empty;
+    private ResistanceTestEngineKind? _preparedEngineKind;
 
     public ResistanceTestDebugPanelViewModel(ResistanceTestContext context, InstrumentCommandCoordinator coordinator)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
-        PreparedCommands = _context.Engine?.GetDebugCommands() ?? [];
         SendCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, false));
         QueryCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, true));
         PreparedCommandInvoked = ReactiveCommand.CreateFromTask(
@@ -42,18 +43,24 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
 
     public string StationName => _context.StationName;
     public int StationNumber => _context.StationNumber;
-    public IReadOnlyList<ResistanceTestDebugCommand> PreparedCommands { get; }
+    public ObservableCollection<ResistanceTestDebugCommand> PreparedCommands { get; } = [];
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
     public ReactiveCommand<ResistanceTestDebugCommand, RxVoid> PreparedCommandInvoked { get; }
-    public string SafetyStatus => _context.Engine is not { RequiresSafetyFixture: true } engine
+    public bool IsTh2690 => _context.ResolveRunSettings().EngineKind == ResistanceTestEngineKind.Th2690;
+    public string SafetyStatus => _context.Engine is not { } engine
         ? LanguageManager.Instance["RT_SafetyNotRequired"]
-        : engine.IsSafetyFixtureConfigured
-            ? LanguageManager.Instance["RT_SafetyFixtureConfigured"]
-            : LanguageManager.Instance["RT_SafetyFixtureMissing"];
+        : IsTh2690
+            ? LanguageManager.Instance["RT_Th2690ProtocolLocked"]
+            : !engine.RequiresSafetyFixtureFor(_context.ResolveRunSettings())
+                ? LanguageManager.Instance["RT_SafetyNotRequired"]
+                : engine.IsSafetyFixtureConfiguredFor(_context.ResolveRunSettings())
+                    ? LanguageManager.Instance["RT_SafetyFixtureConfigured"]
+                    : LanguageManager.Instance["RT_SafetyFixtureMissing"];
 
     public void RefreshRealtime()
     {
+        RefreshPreparedCommands();
         IInstrumentDevice? instrument = _context.ResolveInstrument();
         string signature = instrument is null ? "none" : $"{instrument.Name}|{instrument.State}";
         if (signature != _lastSignature)
@@ -67,10 +74,12 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
         {
             _isStationTesting = testing;
             this.RaisePropertyChanged(nameof(CanSendCommands));
+            this.RaisePropertyChanged(nameof(CanEditFreeCommand));
         }
     }
     public void RefreshTexts()
     {
+        RefreshPreparedCommands();
         IInstrumentDevice? instrument = _context.ResolveInstrument();
         _lastSignature = instrument is null ? "none" : $"{instrument.Name}|{instrument.State}";
         InstrumentNameText = instrument?.Name ?? NotConnectedText();
@@ -94,6 +103,7 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
         private set => this.RaiseAndSetIfChanged(ref _isConnected, value);
     }
     public bool CanSendCommands => !_isStationTesting && !_isBusy;
+    public bool CanEditFreeCommand => CanSendCommands && !IsTh2690;
     public bool IsBusy
     {
         get => _isBusy;
@@ -101,6 +111,7 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
         {
             this.RaiseAndSetIfChanged(ref _isBusy, value);
             this.RaisePropertyChanged(nameof(CanSendCommands));
+            this.RaisePropertyChanged(nameof(CanEditFreeCommand));
         }
     }
     public string CommandText
@@ -114,10 +125,31 @@ public sealed class ResistanceTestDebugPanelViewModel : ViewModelBase, IDeviceDe
         private set => this.RaiseAndSetIfChanged(ref _responseText, value);
     }
 
+    private void RefreshPreparedCommands()
+    {
+        ResistanceTestProfileSection profile = _context.ResolveRunSettings();
+        if (_preparedEngineKind == profile.EngineKind) return;
+        _preparedEngineKind = profile.EngineKind;
+        PreparedCommands.Clear();
+        foreach (ResistanceTestDebugCommand command in _context.Engine?.GetDebugCommandsFor(profile) ?? [])
+            PreparedCommands.Add(command);
+        this.RaisePropertyChanged(nameof(PreparedCommands));
+        this.RaisePropertyChanged(nameof(IsTh2690));
+        this.RaisePropertyChanged(nameof(CanEditFreeCommand));
+        this.RaisePropertyChanged(nameof(SafetyStatus));
+    }
+
     private async Task RunAsync(string command, bool query)
     {
         string text = command?.Trim() ?? string.Empty;
         if (text.Length == 0 || !CanSendCommands) return;
+        ResistanceTestProfileSection profile = _context.ResolveRunSettings();
+        if (IsTh2690 && _context.Engine?.GetDebugCommandsFor(profile).Any(candidate =>
+                string.Equals(candidate.Command, text, StringComparison.OrdinalIgnoreCase) && candidate.Query == query) != true)
+        {
+            AppendResponse(LanguageManager.Instance["RT_Err_Th2690DebugCommandNotAllowed"]);
+            return;
+        }
         IsBusy = true;
         try
         {

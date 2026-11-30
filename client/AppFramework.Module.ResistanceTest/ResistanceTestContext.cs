@@ -1,3 +1,4 @@
+using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -25,6 +26,7 @@ public sealed class ResistanceTestContext : IStationRuntime
     private readonly List<string> _pendingRuns = [];
     private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlcAcknowledgement> _acknowledged = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _resultReadyBlocked = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _pollBackoff = new(StringComparer.Ordinal);
     private readonly Func<DateTimeOffset> _clock;
     private static readonly TimeSpan PollBackoff = TimeSpan.FromSeconds(1);
@@ -33,6 +35,9 @@ public sealed class ResistanceTestContext : IStationRuntime
     private IPlcWordAccess? _testWordAccess;
     private IInstrumentDevice? _instrument;
     private DateTime _lastResolveAttempt = DateTime.MinValue;
+    private ResistanceTestEngineKind? _resolvedSafetyEngineKind;
+    private string? _deviceResolutionError;
+    private string? _safetyFault;
     private string? _lastPollError;
     private string? _pendingBarcode;
     private string? _serialNumber;
@@ -87,6 +92,60 @@ public sealed class ResistanceTestContext : IStationRuntime
     public int ScanTimeoutMs { get; set; }
     public ResistanceTestProfileSection? RunSettings => Profile?.ModuleSection as ResistanceTestProfileSection;
     public ResistanceTestProfileSection ResolveRunSettings() => RunSettings ?? Definition.CreateProfile();
+    public string? DeviceResolutionError => _deviceResolutionError;
+    public bool IsSafetyFaulted { get { lock (_pendingLock) return _safetyFault is not null; } }
+    public string? SafetyFault { get { lock (_pendingLock) return _safetyFault; } }
+
+    internal bool RequiresSafetyConfirmation(ResistanceTestProfileSection profile)
+    {
+        if (Engine is null) return false;
+        try { return Engine.RequiresSafetyConfirmationFor(profile); }
+        catch (InvalidOperationException) { return Engine.RequiresSafetyConfirmation; }
+    }
+
+    internal bool LatchesSafetyFault(ResistanceTestProfileSection profile)
+    {
+        if (Engine is null) return false;
+        try { return Engine.LatchesSafetyFaultFor(profile); }
+        catch (InvalidOperationException) { return Engine.LatchesSafetyFault; }
+    }
+
+    public void LatchSafetyFault(string message)
+    {
+        string fault;
+        lock (_pendingLock)
+        {
+            fault = string.IsNullOrWhiteSpace(message) ? "未知安全故障" : message;
+            _safetyFault = fault;
+        }
+        ReportError(fault);
+    }
+
+    public void BlockResultReady(string subStationName)
+    {
+        if (string.IsNullOrWhiteSpace(subStationName)) return;
+        lock (_pendingLock) _resultReadyBlocked.Add(subStationName);
+    }
+
+    internal bool IsResultReadyBlocked(string subStationName)
+    {
+        lock (_pendingLock) return _safetyFault is not null || _resultReadyBlocked.Contains(subStationName);
+    }
+
+    public async Task<bool> ConfirmSafetyRecoveredAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsSafetyFaulted || Runner is null) return false;
+        ResistanceTestProfileSection profile = ResolveRunSettings();
+        IInstrumentDevice? instrument = ResolveInstrument();
+        if (instrument is null || instrument.State != HardwareConnectionState.Connected) return false;
+        if (!await Runner.ResetSafetyFaultAsync(profile, instrument, cancellationToken).ConfigureAwait(false)) return false;
+        lock (_pendingLock)
+        {
+            _safetyFault = null;
+            _resultReadyBlocked.Clear();
+        }
+        return true;
+    }
 
     public string? SerialNumber
     {
@@ -130,8 +189,22 @@ public sealed class ResistanceTestContext : IStationRuntime
 
     private void EnsureDevices()
     {
-        if (_hardwareRegistry is null || (_testWordAccess is not null && _instrument is not null)) return;
-        DateTime now = DateTime.UtcNow;
+        if (_hardwareRegistry is null) return;
+        ResistanceTestProfileSection profile = ResolveRunSettings();
+        if (RequiresSafetyConfirmation(profile))
+        {
+            EnsureSafetyDevices(profile);
+            return;
+        }
+        string expectedTypeId = Definition.SupportedEngineKinds.Contains(ResistanceTestEngineKind.Th2690)
+            && profile.EngineKind == ResistanceTestEngineKind.Th2690
+            ? HardwareDeviceTypes.TH2690
+            : Definition.InstrumentTypeId;
+        bool instrumentNeedsResolve = _instrument is null
+            || !Definition.SupportedInstrumentTypeIds.Contains(_instrument.TypeId, StringComparer.OrdinalIgnoreCase)
+            || !string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
+        if (!instrumentNeedsResolve && _testWordAccess is not null) return;
+        DateTime now = _clock().UtcDateTime;
         if ((now - _lastResolveAttempt).TotalSeconds < 1) return;
         _lastResolveAttempt = now;
         if (_testWordAccess is null && PlcName.Length > 0
@@ -140,8 +213,67 @@ public sealed class ResistanceTestContext : IStationRuntime
             _plc = plc;
             _testWordAccess = new PlcClientWordAccess(plc);
         }
-        _instrument ??= InstrumentDeviceResolver.Resolve(
-            _hardwareRegistry, InstrumentName, Definition.InstrumentTypeId);
+        if (!instrumentNeedsResolve) return;
+        _deviceResolutionError = null;
+        _instrument = InstrumentDeviceResolver.Resolve(_hardwareRegistry, InstrumentName, expectedTypeId);
+    }
+
+    private void EnsureSafetyDevices(ResistanceTestProfileSection profile)
+    {
+        string expectedTypeId = profile.EngineKind == ResistanceTestEngineKind.Th2690
+            ? HardwareDeviceTypes.TH2690
+            : Definition.InstrumentTypeId;
+        bool engineChanged = _resolvedSafetyEngineKind != profile.EngineKind;
+        bool bindingReplaced = InstrumentName.Length > 0
+            && !ReferenceEquals(_hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName), _instrument);
+        bool instrumentReady = _instrument is not null
+            && string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
+        if (!engineChanged && !bindingReplaced && instrumentReady && _testWordAccess is not null)
+        {
+            _deviceResolutionError = null;
+            return;
+        }
+        DateTime now = _clock().UtcDateTime;
+        if (!engineChanged && !bindingReplaced && (now - _lastResolveAttempt).TotalSeconds < 1) return;
+        _lastResolveAttempt = now;
+        if (_testWordAccess is null && PlcName.Length > 0
+            && _hardwareRegistry!.Get(HardwareCategory.Plc, PlcName) is IPlcClient plc)
+        {
+            _plc = plc;
+            _testWordAccess = new PlcClientWordAccess(plc);
+        }
+        ResolveSafetyInstrument(expectedTypeId, profile.EngineKind);
+    }
+
+    private void ResolveSafetyInstrument(string expectedTypeId, ResistanceTestEngineKind engineKind)
+    {
+        IInstrumentDevice? resolved;
+        if (InstrumentName.Length > 0)
+        {
+            resolved = _hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName) as IInstrumentDevice;
+            if (resolved is null)
+                _deviceResolutionError = $"未找到绑定仪表 {InstrumentName}";
+            else if (!string.Equals(resolved.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase))
+            {
+                _deviceResolutionError = $"绑定仪表 {InstrumentName} 类型为 {resolved.TypeId}，当前档案需要 {expectedTypeId}";
+                resolved = null;
+            }
+        }
+        else
+        {
+            IInstrumentDevice[] matches = [.. _hardwareRegistry!.Devices.OfType<IInstrumentDevice>()
+                .Where(device => string.Equals(device.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase))];
+            resolved = matches.Length == 1 ? matches[0] : null;
+            _deviceResolutionError = matches.Length switch
+            {
+                0 => $"未找到 {expectedTypeId} 仪表",
+                1 => null,
+                _ => $"找到多台 {expectedTypeId} 仪表，必须显式绑定"
+            };
+        }
+        _instrument = resolved;
+        _resolvedSafetyEngineKind = resolved is null ? null : engineKind;
+        if (resolved is not null) _deviceResolutionError = null;
     }
 
     /// <summary>编排层约 100ms 调用；只接受 PLC 启动请求，不对手动条码直接启动。</summary>
@@ -162,6 +294,16 @@ public sealed class ResistanceTestContext : IStationRuntime
                 return;
             }
             await ReconcileAcknowledgementsAsync(plc, cancellationToken).ConfigureAwait(false);
+            if (IsSafetyFaulted)
+            {
+                ReportPollErrorOnce("安全故障已锁存，禁止启动新测试：" + SafetyFault);
+                return;
+            }
+            if (_deviceResolutionError is not null)
+            {
+                ReportPollErrorOnce(_deviceResolutionError);
+                return;
+            }
             bool anyQueued = false;
             foreach (ResistanceTestSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
             {
@@ -205,8 +347,11 @@ public sealed class ResistanceTestContext : IStationRuntime
                         anyQueued |= barcode.Length > 0;
                         if (barcode.Length == 0)
                         {
+                            if (RequiresSafetyConfirmation(ResolveRunSettings())) BlockResultReady(sub.Name);
                             await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false);
-                            ReportError("PLC 条码为空且无手动兜底，已回写 NG");
+                            ReportError(RequiresSafetyConfirmation(ResolveRunSettings())
+                                ? "PLC 条码为空且无手动兜底，已阻断 PLC 结果就绪"
+                                : "PLC 条码为空且无手动兜底，已回写 NG");
                         }
                     }
                     lock (_pendingLock) _pollBackoff.Remove(sub.Name);
@@ -264,6 +409,7 @@ public sealed class ResistanceTestContext : IStationRuntime
             ForgetAcknowledgement(sub.Name);
             return;
         }
+        if (IsResultReadyBlocked(sub.Name)) return;
         if ((stage is PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing)) && snapshot.StartRequest)
         {
             await BoundedAsync(() => handshake.WriteResultAsync(ResistanceTestAddressTable.ResultNg, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -318,6 +464,7 @@ public sealed class ResistanceTestContext : IStationRuntime
         lock (_pendingLock)
         {
             _acknowledged.Remove(name); _barcodes.Remove(name); _pendingRuns.Remove(name); _pollBackoff.Remove(name);
+            _resultReadyBlocked.Remove(name);
         }
     }
     internal bool HasPlcAcknowledgement(string name) { lock (_pendingLock) return _acknowledged.ContainsKey(name); }

@@ -180,6 +180,9 @@ namespace AppFramework.Module
 
         /// <summary>本次测试完成时间（未完成时为 null；持久化落库与分目录用）</summary>
         DateTime? TestFinishedAt { get; }
+
+        /// <summary>模块是否自行完成结果持久化与上传（true 时共享主页不再重复保存）</summary>
+        bool HandlesResultPersistence => false;
     }
 
     /// <summary>

@@ -21,6 +21,9 @@ namespace AppFramework.Module
 
         /// <summary>模块固定通道约束；投影失败或未产出视图时仍须保持，避免退化为全量上传。</summary>
         IReadOnlyList<string>? AllowedChannelIds => null;
+
+        /// <summary>模块固定禁用的通道；优先于允许清单和缺省全量回退。</summary>
+        IReadOnlyList<string> ExcludedChannelIds => [];
     }
 
     /// <summary>

@@ -13,7 +13,8 @@ namespace AppFramework.Module.ResistanceTest.Tests;
 internal static class ResistanceTestFakes
 {
     public static FakePlcClient CreatePlc() => new();
-    public static FakeInstrument CreateInstrument(string payload, string typeId = "LcrSerial") => new(payload, typeId);
+    public static FakeInstrument CreateInstrument(string payload, string typeId = "LcrSerial", string? name = null) =>
+        new(payload, typeId, name);
     public static FakeRegistry CreateRegistry(params IHardwareDevice[] devices) => new(devices);
 
     public static ResistanceTestContext CreateContext(
@@ -26,7 +27,9 @@ internal static class ResistanceTestFakes
         Func<DateTimeOffset>? clock = null)
     {
         FakeInstrument? resolvedInstrument = instrument;
-        IResistanceTestEngine engine = CreateEngine(definition, fixture);
+        IResistanceTestEngine engine = definition.EngineKind == ResistanceTestEngineKind.Keithley2602
+            ? new InsulationResistanceEngineDispatcher(new Keithley2602InsulationEngine(fixture), new Th2690InsulationEngine())
+            : CreateEngine(definition, fixture);
         return new ResistanceTestContext(
             definition, 1, "电阻工位", "P1", resolvedInstrument?.Name ?? string.Empty,
             plc.Name, string.Empty, registry, clock)
@@ -55,12 +58,13 @@ internal static class ResistanceTestFakes
 }
 
 /// <summary>记录命令并按脚本返回响应的假仪表。</summary>
-internal sealed class FakeInstrument(string payload, string typeId)
-    : HardwareDeviceBase($"仪表-{Guid.NewGuid():N}", typeId, "FakeInstrument", HardwareCategory.Instrument), IInstrumentDevice
+internal sealed class FakeInstrument(string payload, string typeId, string? name = null)
+    : HardwareDeviceBase(name ?? $"仪表-{Guid.NewGuid():N}", typeId, "FakeInstrument", HardwareCategory.Instrument), IInstrumentDevice
 {
     public List<string> SentCommands { get; } = [];
     public List<string> QueriedCommands { get; } = [];
     public int QueryCount { get; private set; }
+    public int? FailCommandNumber { get; set; }
     public string Payload { get; set; } = payload;
 
     protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken) => Task.FromResult(true);
@@ -76,6 +80,7 @@ internal sealed class FakeInstrument(string payload, string typeId)
     public Task SendAsync(string command, CancellationToken cancellationToken = default)
     {
         SentCommands.Add(command);
+        if (FailCommandNumber == SentCommands.Count) throw new InvalidOperationException($"模拟第 {SentCommands.Count} 条命令失败");
         return Task.CompletedTask;
     }
 
@@ -128,7 +133,8 @@ internal sealed class FakeRegistry(params IHardwareDevice[] devices) : IHardware
     public event EventHandler<IHardwareDevice>? DeviceAdded { add { } remove { } }
     public event EventHandler<IHardwareDevice>? DeviceRemoved { add { } remove { } }
     public void Register(IHardwareDevice device) => _devices.Add(device);
-    public bool Unregister(HardwareCategory category, string name) => false;
+    public bool Unregister(HardwareCategory category, string name) =>
+        _devices.RemoveAll(device => device.Category == category && device.Name == name) > 0;
     public IHardwareDevice? Get(HardwareCategory category, string name) =>
         _devices.FirstOrDefault(d => d.Category == category && d.Name == name);
 }
@@ -184,6 +190,7 @@ internal sealed class RecordingValidator(PreTestValidationResult result) : IPreT
 internal sealed class RecordingSafetyFixture(bool safe = true, bool dischargeSucceeds = true) : IInsulationSafetyFixture
 {
     public bool Safe { get; set; } = safe;
+    public bool DischargeSucceeds { get; set; } = dischargeSucceeds;
     public int SafeChecks { get; private set; }
     public int ConnectCount { get; private set; }
     public int DisconnectCount { get; private set; }
@@ -200,6 +207,6 @@ internal sealed class RecordingSafetyFixture(bool safe = true, bool dischargeSuc
     public Task DisconnectAndDischargeAsync(CancellationToken cancellationToken = default)
     {
         DisconnectCount++;
-        return dischargeSucceeds ? Task.CompletedTask : throw new InvalidOperationException("模拟放电失败");
+        return DischargeSucceeds ? Task.CompletedTask : throw new InvalidOperationException("模拟放电失败");
     }
 }

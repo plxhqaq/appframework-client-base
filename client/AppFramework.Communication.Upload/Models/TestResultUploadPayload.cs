@@ -63,8 +63,15 @@ public sealed record TestResultUploadPayload
     /// <summary>模块允许的通道；null = 不限制，空集合 = 禁止全部通道。</summary>
     public IReadOnlyList<string>? AllowedChannelIds { get; init; }
 
+    /// <summary>模块明确禁用的通道；优先级高于缺省全量回退。</summary>
+    public IReadOnlyList<string> ExcludedChannelIds { get; init; } = [];
+
     public bool IsChannelAllowed(string channelId) =>
         AllowedChannelIds is null || AllowedChannelIds.Contains(channelId, StringComparer.OrdinalIgnoreCase);
+
+    public bool IsChannelExcluded(string channelId) =>
+        !string.IsNullOrEmpty(channelId)
+        && ExcludedChannelIds.Contains(channelId, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// 取指定通道的视图：无编排或无该通道视图时原样返回本实例（= 全量，行为与改造前一致）。

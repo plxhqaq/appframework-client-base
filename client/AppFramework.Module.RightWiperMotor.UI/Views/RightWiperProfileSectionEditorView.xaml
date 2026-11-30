@@ -1,0 +1,164 @@
+<UserControl x:Class="AppFramework.Module.RightWiperMotor.UI.Views.RightWiperProfileSectionEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
+             xmlns:tm="clr-namespace:AppFramework.Module.RightWiperMotor.Models;assembly=AppFramework.Module.RightWiperMotor"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+             d:DesignHeight="760" d:DesignWidth="1100"
+             d:DataContext="{d:DesignInstance vm:RightWiperProfileSectionEditorViewModel}">
+    <UserControl.Resources>
+        <DataTemplate DataType="{x:Type vm:RightWiperNumericItemViewModel}">
+            <Grid Margin="0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260"/>
+                    <ColumnDefinition Width="220"/>
+                    <ColumnDefinition Width="100"/>
+                    <ColumnDefinition Width="70"/>
+                    <ColumnDefinition Width="90"/>
+                    <ColumnDefinition Width="90"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBox Grid.Column="0" Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"
+                         Text="{Binding TestName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"
+                         Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource ButtonDefault}"
+                        Content="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                        Command="{Binding EditRangeCommand}"/>
+                <TextBox Grid.Column="3" Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"
+                         Text="{Binding Unit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                <hc:NumericUpDown Grid.Column="4" Margin="0,0,8,0" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                  Value="{Binding CoefficientK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                <hc:NumericUpDown Grid.Column="5" Margin="0,0,8,0" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                  Value="{Binding CoefficientB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="10,12,10,12">
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [RW_GroupRanges], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260"/><ColumnDefinition Width="220"/><ColumnDefinition Width="100"/>
+                            <ColumnDefinition Width="70"/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{Binding [RW_ItemName], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <TextBlock Grid.Column="3" Text="{Binding [RW_Unit], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <TextBlock Grid.Column="4" Text="{Binding [RW_CoefficientK], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <TextBlock Grid.Column="5" Text="{Binding [RW_CoefficientB], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding NumericItems}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [RW_GroupProcess], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RW_FirstSpeed], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=FirstSpeed, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=FirstSpeed, Field=Maximum}"
+                                          Value="{Binding FirstSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_SecondSpeed], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SecondSpeed, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SecondSpeed, Field=Maximum}"
+                                          Value="{Binding SecondSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_ReadTimes], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=ClosedLoopReadTimes, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=ClosedLoopReadTimes, Field=Maximum}"
+                                          Value="{Binding ClosedLoopReadTimes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_ReadInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
+                                          Value="{Binding ClosedLoopReadIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_UnloadSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
+                                          Value="{Binding PlcUnloadReadSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_LoadSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
+                                          Value="{Binding PlcLoadReadSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_LayoutPause], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
+                                          Value="{Binding LayoutPauseSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_TakebackPause], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
+                                          Value="{Binding TakebackPauseSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:ComboBox Margin="0,5" Style="{StaticResource SettingComboBoxStyle}"
+                                     ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label"
+                                     SelectedValuePath="Value" SelectedValue="{Binding SelectedAggregation, Mode=TwoWay}"/>
+                        <Label Content="{Binding [RW_ExpectedDirection], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5" Minimum="0" Maximum="65535"
+                                          Value="{Binding ExpectedRotationDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [RW_GroupUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding DriveLetter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_StationId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding StationId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_StationName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding StationName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_TestSite], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding TestSite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_ProjectName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding ProjectName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_OperatorId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding OperatorId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_SoftwareRevision], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding TestSoftwareRevision, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_PcName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding PcName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                               Text="{Binding [RW_GroupAdb], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RW_AdbPath], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding AdbPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_AdbDeviceId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding AdbDeviceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_AdbTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbCommandTimeoutMs, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbCommandTimeoutMs, Field=Maximum}"
+                                          Value="{Binding AdbCommandTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RW_AdbRate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbRateLimitMs, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbRateLimitMs, Field=Maximum}"
+                                          Value="{Binding AdbRateLimitMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

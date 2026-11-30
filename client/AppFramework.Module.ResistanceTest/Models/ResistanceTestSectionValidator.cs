@@ -18,6 +18,8 @@ public static class ResistanceTestSectionValidator
         List<SectionValidationError> errors = [];
         if (definition is not null && profile.ModuleId != definition.ModuleId)
             errors.Add(new("RT_Err_ModuleId", nameof(profile.ModuleId)));
+        if (definition is not null && !definition.SupportedEngineKinds.Contains(profile.EngineKind))
+            errors.Add(new("RT_Err_EngineDefinitionMismatch", nameof(profile.EngineKind)));
         if (profile.ChannelCount is < 1 or > PhysicalChannelCount)
             errors.Add(new("RT_Err_ChannelCount", nameof(profile.ChannelCount)));
         if (profile.Channels.Count != profile.ChannelCount)

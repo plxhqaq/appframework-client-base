@@ -46,6 +46,8 @@ public sealed class ResistanceTestProfileSection : IModuleProfileSection
     public double MinReportableCurrentA { get; set; } = 1e-9;
     public int SerialChannel { get; set; } = 1;
 
+    public Th2690ProfileSettings Th2690 { get; set; } = new();
+
     public ResistanceTestEngineKind EngineKind { get; set; } = ResistanceTestEngineKind.Keithley2602;
 }
 

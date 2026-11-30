@@ -1,7 +1,7 @@
 ﻿# ============================================================================
 #  增量更新包构建脚本（需求 1/6/7）——与 build-installer.ps1 分离，不依赖 media 素材
 #  用法：powershell -NoProfile -ExecutionPolicy Bypass -File build-update-package.ps1 `
-#            [-Branch full|torque|hipot|servopress|resistance] [-Configuration Release] [-Version X.Y.Z.N] [-BuildDate yyyy-MM-dd] [-SkipPublish]
+#            [-Branch full|torque|hipot|servopress|resistance|motor] [-Configuration Release] [-Version X.Y.Z.N] [-BuildDate yyyy-MM-dd] [-SkipPublish]
 #            [-LicenseGuard $false|$true] [-LicensePublicKeyFile <公钥文件>] [-AllowKeylessLicense]
 #  流程：解析产品版本（GitVersion 四段）→ dotnet 自包含发布(win-x64，按 -Branch 物理裁剪，与全量脚本同参数保证文件集一致)
 #        → 覆盖 appsettings 版本/发布时间 → 分支物理裁剪断言 → 并入更新器 → 生成全文件清单 manifest.json
@@ -206,20 +206,23 @@ $moduleTorque = @('AppFramework.Module.TorqueTest.UI.dll', 'AppFramework.Module.
 $moduleHipot  = @('AppFramework.Module.HipotTest.UI.dll')
 $moduleServoPress = @('AppFramework.Module.ServoPress.UI.dll')
 $moduleResistance = @('AppFramework.Module.ResistanceTest.dll', 'AppFramework.Module.ResistanceTest.UI.dll', 'AppFramework.Module.InternalResistance.UI.dll', 'AppFramework.Module.InsulationResistance.UI.dll', 'AppFramework.Module.Capacitance.UI.dll', 'AppFramework.Module.EcgResistance.UI.dll')
+$moduleMotor = @('AppFramework.Module.RightWiperMotor.dll', 'AppFramework.Module.RightWiperMotor.UI.dll')
 $hwTorque     = @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.PLC.Modbus.dll')
 $hwHipot      = @('AppFramework.Hardware.Instrument.TH9110.dll')
 # servopress 的 RTU 与 TCP 同属一个 DLL，故断言只认 AppFramework.Hardware.PLC.Modbus.dll
 $hwServoPress = @('AppFramework.Hardware.PLC.Modbus.dll')
+$hwMotor = @('AppFramework.Hardware.PLC.Modbus.dll', 'AppFramework.Hardware.PLC.UI.dll')
 $hwResistance = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.PLC.UI.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
 $hwResistanceExclusive = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
 switch ($Branch) {
-    'torque'     { $mustExist = $moduleTorque + $hwTorque; $mustNotExist = $moduleHipot + $hwHipot + $moduleServoPress + $moduleResistance + $hwResistanceExclusive }
-    'hipot'      { $mustExist = $moduleHipot + $hwHipot;  $mustNotExist = $moduleTorque + $hwTorque + $moduleServoPress + $moduleResistance + $hwResistanceExclusive }
-    'servopress' { $mustExist = $moduleServoPress + $hwServoPress; $mustNotExist = $moduleTorque + $moduleHipot + $moduleResistance + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') }
-    'resistance' { $mustExist = $moduleResistance + $hwResistance; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $hwTorque + $hwHipot + $hwServoPress }
+    'torque'     { $mustExist = $moduleTorque + $hwTorque; $mustNotExist = $moduleHipot + $hwHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive }
+    'hipot'      { $mustExist = $moduleHipot + $hwHipot;  $mustNotExist = $moduleTorque + $hwTorque + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive }
+    'servopress' { $mustExist = $moduleServoPress + $hwServoPress; $mustNotExist = $moduleTorque + $moduleHipot + $moduleResistance + $moduleMotor + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') }
+    'resistance' { $mustExist = $moduleResistance + $hwResistance; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleMotor + $hwTorque + $hwHipot + $hwServoPress }
+    'motor'      { $mustExist = $moduleMotor + $hwMotor; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') }
     # full（全功能/综合测试平台）含全部家族模块：工位设置的测试类型下拉需能选到全部测试类型。
     # 伺服压机所需 Modbus（RTU）已含在 $hwTorque 的 AppFramework.Hardware.PLC.Modbus.dll 中。
-    default      { $mustExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $hwTorque + $hwHipot + $hwResistance; $mustNotExist = @() }
+    default      { $mustExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwTorque + $hwHipot + $hwMotor + $hwResistance; $mustNotExist = @() }
 }
 foreach ($f in $mustExist) {
     if (-not (Test-Path (Join-Path $PublishDir $f))) { throw "分支裁剪断言失败：$Branch 包缺少 $f" }

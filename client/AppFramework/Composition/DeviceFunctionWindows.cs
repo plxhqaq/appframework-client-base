@@ -12,7 +12,7 @@ using AppFramework.Hardware.DataAcquisition.C2A4.UI;
 using AppFramework.Hardware.DataAcquisition.FY072.UI;
 using AppFramework.Hardware.DataAcquisition.UI;
 #endif
-#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_RESISTANCE
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_RESISTANCE || BRANCH_MOTOR
 using AppFramework.Hardware.PLC.UI;
 #endif
 #if BRANCH_FULL || BRANCH_HIPOT
@@ -20,6 +20,7 @@ using AppFramework.Hardware.Instrument.TH9110.UI;
 #endif
 #if BRANCH_FULL || BRANCH_RESISTANCE
 using AppFramework.Hardware.Instrument.TH2518A30.UI;
+using AppFramework.Hardware.Instrument.TH2690.UI;
 using AppFramework.Hardware.Instrument.Keithley2602.UI;
 using AppFramework.Hardware.Instrument.LcrSerial.UI;
 #endif
@@ -48,7 +49,7 @@ namespace AppFramework.Composition
             // 按 TypeId 精确覆盖：C2A4 采集卡自定义页（优先于采集器默认页）
             C2A4DeviceWindowDescriptor.Instance,
 #endif
-#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_RESISTANCE
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_RESISTANCE || BRANCH_MOTOR
             // PLC 功能页：Modbus（TCP/RTU）与 Keyence MC 参数/寄存器调试
             PlcDeviceWindowDescriptor.Instance,
 #endif
@@ -64,6 +65,7 @@ namespace AppFramework.Composition
             // 按 (Category=Instrument, TypeId=TH2518A30) 精确页：自由命令控制台
             Th2518A30DeviceWindowDescriptor.Instance,
             Keithley2602DeviceWindowDescriptor.Instance,
+            Th2690DeviceWindowDescriptor.Instance,
             LcrSerialDeviceWindowDescriptor.Instance,
 #endif
         ];

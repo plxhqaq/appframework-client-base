@@ -66,6 +66,11 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
 {
     public bool RequiresSafetyFixture => true;
     public bool IsSafetyFixtureConfigured => safetyFixture is not null;
+    public bool RequiresSafetyConfirmation => true;
+    public bool LatchesSafetyFault => true;
+
+    public Task<bool> IsSafetyRecoveredAsync(CancellationToken cancellationToken = default) =>
+        safetyFixture?.IsSafeAsync(cancellationToken) ?? Task.FromResult(false);
 
     public IReadOnlyList<SectionValidationError> ValidateProfile(ResistanceTestProfileSection profile)
     {
@@ -146,71 +151,90 @@ public sealed class Keithley2602InsulationEngine(IInsulationSafetyFixture? safet
             .OrderBy(c => c.ChannelId)];
         if (errors.Count > 0 || channels.Count == 0)
             return ResistanceTestEngineSupport.Failure(profile, subStation,
-                "绝缘配置无效或本子站无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
+                "绝缘配置无效或本子站无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt)
+                with { SafetyConfirmed = false };
 
         if (!IsSafetyFixtureConfigured)
             return ResistanceTestEngineSupport.Failure(profile, subStation,
-                "未配置真实安全夹具，禁止加压测试", startedAt, outcome: ResistanceTestOutcome.Invalid);
+                "未配置真实安全夹具，禁止加压测试", startedAt)
+                with { SafetyConfirmed = false };
 
         InstrumentCommandAdapter adapter = new(instrument);
         string? failure = null;
+        bool cancellationRequested = false;
         List<ResistanceTestReading> readings = [];
         try
         {
             await adapter.SendAsync(Keithley2602Commands.SafeOff, cancellationToken).ConfigureAwait(false);
-            await adapter.SendAsync(Keithley2602Commands.Configure(profile), cancellationToken).ConfigureAwait(false);
-            if (profile.SoakSeconds > 0)
-                await Task.Delay(TimeSpan.FromSeconds(profile.SoakSeconds), cancellationToken).ConfigureAwait(false);
-            await adapter.SendAsync(Keithley2602Commands.Energize(profile), cancellationToken).ConfigureAwait(false);
-            foreach (ResistanceTestChannelConfig channel in channels)
-            {
-                if (profile.SampleOffsetSeconds > 0)
-                    await Task.Delay(TimeSpan.FromSeconds(profile.SampleOffsetSeconds), cancellationToken).ConfigureAwait(false);
-                string raw = await adapter.QueryAsync(Keithley2602Commands.ReadSample(profile),
-                    TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
-                if (!Keithley2602Commands.TryParseSample(raw, out double current, out double voltage))
-                    throw new InvalidOperationException($"2602 采样响应非法：{raw}");
-                double allowedVoltageDeviation = profile.TestVoltage * profile.VoltageTolerancePercent / 100;
-                if (Math.Abs(current) > profile.CurrentLimitA)
-                    throw new InvalidOperationException($"2602 超过限流：{Math.Abs(current)}A > {profile.CurrentLimitA}A");
-                if (Math.Abs(voltage - profile.TestVoltage) > allowedVoltageDeviation)
-                    throw new InvalidOperationException($"2602 sensed voltage 偏差超限：{voltage}V");
-                if (Math.Abs(current) < profile.MinReportableCurrentA)
-                    throw new InvalidOperationException($"2602 电流低于可报告阈值：{Math.Abs(current)}A");
-                double resistance = voltage / current;
-                double compensated = ResistanceTestEngineSupport.Compensate(profile, channel, resistance);
-                readings.Add(new(channel.ChannelId, Label(channel), compensated, resistance,
-                    channel.LowerLimit, channel.UpperLimit,
-                    double.IsFinite(compensated) && resistance > 0 && ResistanceTestEngineSupport.InRange(channel, compensated),
-                    raw));
-            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            throw;
+            cancellationRequested = true;
         }
         catch (Exception ex)
         {
-            failure = ex.Message;
+            failure = $"2602 初始 SafeOff 失败：{ex.Message}";
         }
-        finally
+
+        if (failure is null)
         {
             try
             {
-                using CancellationTokenSource cts = new(TimeSpan.FromSeconds(2));
-                await adapter.SendAsync(Keithley2602Commands.SafeOff, cts.Token).ConfigureAwait(false);
+                await adapter.SendAsync(Keithley2602Commands.Configure(profile), cancellationToken).ConfigureAwait(false);
+                if (profile.SoakSeconds > 0)
+                    await Task.Delay(TimeSpan.FromSeconds(profile.SoakSeconds), cancellationToken).ConfigureAwait(false);
+                await adapter.SendAsync(Keithley2602Commands.Energize(profile), cancellationToken).ConfigureAwait(false);
+                foreach (ResistanceTestChannelConfig channel in channels)
+                {
+                    if (profile.SampleOffsetSeconds > 0)
+                        await Task.Delay(TimeSpan.FromSeconds(profile.SampleOffsetSeconds), cancellationToken).ConfigureAwait(false);
+                    string raw = await adapter.QueryAsync(Keithley2602Commands.ReadSample(profile),
+                        TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
+                    if (!Keithley2602Commands.TryParseSample(raw, out double current, out double voltage))
+                        throw new InvalidOperationException($"2602 采样响应非法：{raw}");
+                    double allowedVoltageDeviation = profile.TestVoltage * profile.VoltageTolerancePercent / 100;
+                    if (Math.Abs(current) > profile.CurrentLimitA)
+                        throw new InvalidOperationException($"2602 超过限流：{Math.Abs(current)}A > {profile.CurrentLimitA}A");
+                    if (Math.Abs(voltage - profile.TestVoltage) > allowedVoltageDeviation)
+                        throw new InvalidOperationException($"2602 sensed voltage 偏差超限：{voltage}V");
+                    if (Math.Abs(current) < profile.MinReportableCurrentA)
+                        throw new InvalidOperationException($"2602 电流低于可报告阈值：{Math.Abs(current)}A");
+                    double resistance = voltage / current;
+                    double compensated = ResistanceTestEngineSupport.Compensate(profile, channel, resistance);
+                    readings.Add(new(channel.ChannelId, Label(channel), compensated, resistance,
+                        channel.LowerLimit, channel.UpperLimit,
+                        double.IsFinite(compensated) && resistance > 0 && ResistanceTestEngineSupport.InRange(channel, compensated),
+                        raw));
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                cancellationRequested = true;
             }
             catch (Exception ex)
             {
-                failure ??= $"2602 SafeOff 失败：{ex.Message}";
+                failure = ex.Message;
             }
         }
 
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(2));
+            await adapter.SendAsync(Keithley2602Commands.SafeOff, cts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            string safeOffError = $"2602 最终 SafeOff 失败：{ex.Message}";
+            failure = failure is null ? safeOffError : $"{failure}；{safeOffError}";
+        }
+
+        if (cancellationRequested) cancellationToken.ThrowIfCancellationRequested();
         if (failure is not null)
         {
             return ResistanceTestEngineSupport.Failure(profile, subStation, failure, startedAt, readings.Count,
                 ResistanceTestOutcome.Invalid) with
             {
+                SafetyConfirmed = false,
                 Readings = readings.Count == channels.Count
                     ? [.. readings.Select(r => r with { IsOk = false, Error = failure })]
                     : ResistanceTestEngineSupport.FailureReadings(profile, subStation, failure)

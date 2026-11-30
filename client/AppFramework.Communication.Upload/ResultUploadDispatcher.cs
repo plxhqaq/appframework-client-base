@@ -37,7 +37,7 @@ public sealed class ResultUploadDispatcher
 
         foreach (IResultUploadChannel channel in _channels)
         {
-            if (!payload.IsChannelAllowed(channel.ChannelId) || !channel.IsEnabled)
+            if (!channel.IsEnabled || payload.IsChannelExcluded(channel.ChannelId) || !payload.IsChannelAllowed(channel.ChannelId))
             {
                 continue;
             }

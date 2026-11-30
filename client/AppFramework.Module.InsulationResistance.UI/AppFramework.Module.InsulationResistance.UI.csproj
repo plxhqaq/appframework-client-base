@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AppFramework.Module.ResistanceTest.UI\AppFramework.Module.ResistanceTest.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2690\AppFramework.Hardware.Instrument.TH2690.csproj" />
   </ItemGroup>
 </Project>

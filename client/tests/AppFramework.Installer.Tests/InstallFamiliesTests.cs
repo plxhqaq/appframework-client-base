@@ -32,6 +32,18 @@ public class InstallFamiliesTests
     }
 
     [Fact]
+    public void Families_ContainMotor_WithRightWiperAndModbusTcp()
+    {
+        FamilyDef motor = Manifest.Families.Single(f => f.Id == "motor");
+        Assert.Equal("电机综合测试", motor.ProductName);
+        Assert.Equal(["RightWiperMotor"], motor.ModuleIds);
+        Assert.Equal(
+            ["ModbusTcp", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"],
+            motor.HardwareIds);
+        Assert.Contains("drv_scanner", motor.RecommendedComponents);
+    }
+
+    [Fact]
     public void Families_ContainResistance_WithNoDriverComponents()
     {
         FamilyDef resistance = Manifest.Families.Single(f => f.Id == "resistance");
@@ -42,7 +54,7 @@ public class InstallFamiliesTests
         }, resistance.ModuleIds);
         Assert.Equal(new[]
         {
-            "KeyenceMc", "TH2518A30", "Keithley2602", "LcrSerial", "ScanUsb", "ScanSerial",
+            "KeyenceMc", "TH2518A30", "Keithley2602", "TH2690", "LcrSerial", "ScanUsb", "ScanSerial",
             "ScanEthernetClient", "ScanEthernetServer"
         }, resistance.HardwareIds);
         Assert.DoesNotContain(resistance.RecommendedComponents,

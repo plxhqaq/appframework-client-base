@@ -1,0 +1,200 @@
+<UserControl x:Class="AppFramework.Hardware.Instrument.TH2690.UI.Views.Th2690DiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.Instrument.TH2690.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="960"
+             d:DataContext="{d:DesignInstance Type=vm:Th2690DiagnosticsViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <Style x:Key="Th2690StateTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Th2690SectionTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DiagnosticsTitle}" FontSize="18" FontWeight="SemiBold"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <TextBlock Text="{Binding DeviceName}" Margin="12,0,0,0" FontSize="16"
+                               TextTrimming="CharacterEllipsis" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ConnectionStateLabel}" Margin="0,0,8,0"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource Th2690StateTextStyle}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="1" Margin="0,8,0,0" Padding="10" CornerRadius="6"
+                Background="{DynamicResource WarningBgBrush}" BorderThickness="2" BorderBrush="{DynamicResource WarningBrush}">
+            <TextBlock Text="{Binding WarningText}" Foreground="{DynamicResource PrimaryTextBrush}"
+                       FontWeight="Bold" TextWrapping="Wrap" Style="{StaticResource AntTextBlockBaseStyle}"/>
+        </Border>
+
+        <Border Grid.Row="2" Margin="0,8,0,0" Padding="10" CornerRadius="6"
+                Background="{DynamicResource SecondaryRegionBrush}" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+            <TextBlock Text="{Binding ProtocolWarningText}" Foreground="{DynamicResource PrimaryTextBrush}"
+                       TextWrapping="Wrap" Style="{StaticResource AntTextBlockBaseStyle}"/>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Grid.Column="0" Margin="0,0,6,6" Padding="10" CornerRadius="6"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding IdentityLabel}"
+                                   Style="{StaticResource Th2690SectionTitleStyle}"/>
+                        <Button DockPanel.Dock="Right" MinWidth="88" Command="{Binding QueryIdentityCommand}"
+                                Content="{Binding QueryButtonText}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </DockPanel>
+                    <TextBox Grid.Row="2" MinHeight="44" Margin="0,4,0,0" IsReadOnly="True" TextWrapping="Wrap"
+                             BorderThickness="0" Background="Transparent" Foreground="{DynamicResource PrimaryTextBrush}"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                             FontFamily="Consolas" Text="{Binding IdentityText, Mode=OneWay}"/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="0" Grid.Column="1" Margin="6,0,0,6" Padding="10" CornerRadius="6"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding SourceFunctionLabel}"
+                                   Style="{StaticResource Th2690SectionTitleStyle}"/>
+                        <Button DockPanel.Dock="Right" MinWidth="88" Command="{Binding QuerySourceFunctionCommand}"
+                                Content="{Binding QueryButtonText}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </DockPanel>
+                    <TextBox Grid.Row="2" MinHeight="44" Margin="0,4,0,0" IsReadOnly="True" TextWrapping="Wrap"
+                             BorderThickness="0" Background="Transparent" Foreground="{DynamicResource PrimaryTextBrush}"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                             FontFamily="Consolas" Text="{Binding SourceFunctionText, Mode=OneWay}"/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Grid.Column="0" Margin="0,0,6,0" Padding="10" CornerRadius="6"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding AmmeterFunctionLabel}"
+                                   Style="{StaticResource Th2690SectionTitleStyle}"/>
+                        <Button DockPanel.Dock="Right" MinWidth="88" Command="{Binding QueryAmmeterFunctionCommand}"
+                                Content="{Binding QueryButtonText}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </DockPanel>
+                    <TextBox Grid.Row="2" MinHeight="44" Margin="0,4,0,0" IsReadOnly="True" TextWrapping="Wrap"
+                             BorderThickness="0" Background="Transparent" Foreground="{DynamicResource PrimaryTextBrush}"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                             FontFamily="Consolas" Text="{Binding AmmeterFunctionText, Mode=OneWay}"/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Grid.Column="1" Margin="6,0,0,0" Padding="10" CornerRadius="6"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding AutoReturnLabel}"
+                                   Style="{StaticResource Th2690SectionTitleStyle}"/>
+                        <Button DockPanel.Dock="Right" MinWidth="88" Command="{Binding QueryAutoReturnCommand}"
+                                Content="{Binding QueryButtonText}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                    </DockPanel>
+                    <TextBox Grid.Row="2" MinHeight="44" Margin="0,4,0,0" IsReadOnly="True" TextWrapping="Wrap"
+                             BorderThickness="0" Background="Transparent" Foreground="{DynamicResource PrimaryTextBrush}"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                             FontFamily="Consolas" Text="{Binding AutoReturnText, Mode=OneWay}"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+            <Button MinWidth="110" Margin="0,0,8,0" Command="{Binding QueryAllCommand}"
+                    Content="{Binding QueryAllButtonText}"
+                    Style="{StaticResource SettingPrimaryButtonStyle}"/>
+            <Button MinWidth="150" Margin="0,0,8,0" Command="{Binding SafetyStopCommand}"
+                    Content="{Binding SafetyStopButtonText}"
+                    Foreground="{DynamicResource DangerBrush}" Style="{StaticResource SettingButtonStyle}"/>
+            <Button MinWidth="110" Command="{Binding ClearTrafficCommand}"
+                    Content="{Binding ClearTrafficButtonText}"
+                    Style="{StaticResource SettingButtonStyle}"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="5" Margin="2,8,2,0" Text="{Binding OperationMessage}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource PrimaryTextBrush}" Style="{StaticResource AntTextBlockBaseStyle}"/>
+
+        <Border Grid.Row="6" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Top" Margin="10,8" FontWeight="Bold"
+                           Text="{Binding RawTrafficTitle}"
+                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <ListBox Margin="8,0,8,8" ItemsSource="{Binding RawTraffic}" Background="Transparent"
+                         BorderThickness="0" Foreground="{DynamicResource PrimaryTextBrush}"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

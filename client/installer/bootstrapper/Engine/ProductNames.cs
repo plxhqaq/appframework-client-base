@@ -39,6 +39,7 @@ public static class ProductNames
             "hipot" => "绝缘耐压测试",
             "servopress" => "伺服压机测试",
             "resistance" => "电容电阻测试",
+            "motor" => "电机综合测试",
             "full" => Default,
             _ => null,
         };

@@ -94,10 +94,12 @@ public sealed class Keithley2602DeviceTests
 
         Assert.False(await device.ConnectAsync());
 
-        Assert.Equal(
-            ["*IDN?", Keithley2602Device.SmuaOutputOff,
-                Keithley2602Device.SmuaOutputOff, Keithley2602Device.SmubOutputOff],
-            stream.Commands);
+        string[] commands = [.. stream.Commands];
+        Assert.Equal(["*IDN?", Keithley2602Device.SmuaOutputOff], commands.Take(2));
+        Assert.Contains(Keithley2602Device.SmuaOutputOff, commands.Skip(2));
+        Assert.Contains(Keithley2602Device.SmubOutputOff, commands.Skip(2));
+        Assert.All(commands.Skip(2), command =>
+            Assert.True(command is Keithley2602Device.SmuaOutputOff or Keithley2602Device.SmubOutputOff));
         Assert.Equal(HardwareConnectionState.Error, device.State);
         Assert.False(transport.IsOpen);
     }

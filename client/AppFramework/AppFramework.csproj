@@ -17,10 +17,10 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <!-- 分支物理裁剪（需求3）：安装器 family 决定编译期引用哪些模块/硬件工程，
-         full=全功能（TorqueTest+VirtualPosition+HipotTest+ServoPress+四种电阻/电容测试）；
+         full=全功能（TorqueTest+VirtualPosition+HipotTest+ServoPress+四种电阻/电容测试+RightWiperMotor）；
          torque=TorqueTest+VirtualPosition（+C2A4/FY072/Modbus）；hipot=HipotTest（+TH9110）；
          servopress=ServoPress（+Modbus，仅 RTU）；resistance=内阻/绝缘电阻/电容/ECG 电阻
-         （+Keyence MC/TH2518A-30/Keithley 2602/LCR 串口）。
+         （+Keyence MC/TH2518A-30/Keithley 2602/LCR 串口）；motor=RightWiperMotor（+Modbus TCP）。
          不传参数即 full（本地/CI 默认行为与裁剪前一致）；构建脚本传 -p:BranchFamily=<family>。 -->
     <BranchFamily Condition="'$(BranchFamily)' == ''">full</BranchFamily>
     <DefineConstants Condition="'$(BranchFamily)' == 'full'">$(DefineConstants);BRANCH_FULL</DefineConstants>
@@ -28,6 +28,7 @@
     <DefineConstants Condition="'$(BranchFamily)' == 'hipot'">$(DefineConstants);BRANCH_HIPOT</DefineConstants>
     <DefineConstants Condition="'$(BranchFamily)' == 'servopress'">$(DefineConstants);BRANCH_SERVOPRESS</DefineConstants>
     <DefineConstants Condition="'$(BranchFamily)' == 'resistance'">$(DefineConstants);BRANCH_RESISTANCE</DefineConstants>
+    <DefineConstants Condition="'$(BranchFamily)' == 'motor'">$(DefineConstants);BRANCH_MOTOR</DefineConstants>
     <!-- 软件授权开关（可选能力）：默认开启，与 BranchFamily 同构。
          `-p:LicenseGuard=false` 时：不定义 LICENSE_GUARD（接线点整段不编译）、
          并用下面的 Compile/Page Remove 把授权实现与视图目录物理排除 —— 出厂包彻底不含该功能。
@@ -157,10 +158,15 @@
     <ProjectReference Include="..\AppFramework.Module.VirtualPosition.UI\AppFramework.Module.VirtualPosition.UI.csproj" />
   </ItemGroup>
 
-  <!-- Modbus PLC 家族（full + torque + servopress）：TCP/RTU 同一工程，功能页共用 -->
-  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'torque' or '$(BranchFamily)' == 'servopress'">
+  <!-- Modbus PLC 家族（full + torque + servopress + motor）：TCP/RTU 同一工程，功能页共用 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'torque' or '$(BranchFamily)' == 'servopress' or '$(BranchFamily)' == 'motor'">
     <ProjectReference Include="..\AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj" />
+  </ItemGroup>
+
+  <!-- 电机综合测试家族（full + motor）：右摆臂电机模块与其配置页 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'motor'">
+    <ProjectReference Include="..\AppFramework.Module.RightWiperMotor.UI\AppFramework.Module.RightWiperMotor.UI.csproj" />
   </ItemGroup>
 
   <!-- 伺服压机模块（full + servopress）：full 是「综合测试平台/全功能」，
@@ -187,6 +193,8 @@
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602\AppFramework.Hardware.Instrument.Keithley2602.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602.UI\AppFramework.Hardware.Instrument.Keithley2602.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2690\AppFramework.Hardware.Instrument.TH2690.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2690.UI\AppFramework.Hardware.Instrument.TH2690.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial.UI\AppFramework.Hardware.Instrument.LcrSerial.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Module.InternalResistance.UI\AppFramework.Module.InternalResistance.UI.csproj" />
