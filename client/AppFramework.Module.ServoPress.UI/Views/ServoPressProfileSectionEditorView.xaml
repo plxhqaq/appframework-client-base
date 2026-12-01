@@ -106,7 +106,7 @@
         </Grid.RowDefinitions>
 
         <!-- ============ 引导条（单行）：标题在左、一句话引导在右，垂直空间全部留给步序卡片流 ============ -->
-        <Border Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,6" Padding="{StaticResource SpCardPaddingCompact}">
+        <ui:CollapsibleSettingCard Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,6" Padding="{StaticResource SpCardPaddingCompact}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -117,7 +117,7 @@
                 <TextBlock Grid.Column="1" Style="{StaticResource SettingCardHintStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
                            Text="{Binding [SP_Guide_StepListFlow], Source={x:Static lang:LanguageManager.Instance}}"/>
             </Grid>
-        </Border>
+        </ui:CollapsibleSettingCard>
 
         <!-- ============ 工具条：新增 / 修改 / 复制 / 删除 / 上移 / 下移 / 清空 ============ -->
         <WrapPanel Grid.Row="1" Margin="0,0,0,4">
@@ -166,8 +166,8 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ServoPressStepRowViewModel}">
-                        <Border Style="{StaticResource StepCardStyle}">
-                            <StackPanel>
+                        <ui:CollapsibleSettingCard Style="{StaticResource StepCardStyle}">
+                            <ui:CollapsibleSettingCard.Header>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <Border Style="{StaticResource StepNoBadgeStyle}">
                                         <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontWeight="Bold"
@@ -180,6 +180,8 @@
                                                     Content="{Binding ModeText, Mode=OneWay}"
                                                     Style="{StaticResource StateBadgeStyle}"/>
                                 </StackPanel>
+                            </ui:CollapsibleSettingCard.Header>
+                            <StackPanel>
 
                                 <!-- 生效项摘要：与弹窗折叠口径一致（Show* 来自 ServoPressStepFieldRules），
                                      非生效项就地折叠，整行无生效项时靠下方「—」兜底项仍可读 -->
@@ -219,7 +221,7 @@
                                     </StackPanel>
                                 </WrapPanel>
                             </StackPanel>
-                        </Border>
+                        </ui:CollapsibleSettingCard>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -246,7 +248,7 @@
         </Grid>
 
         <!-- ============ 档案级设置（与选中步无关）：整轮超时 + 条码校验正则（单行并排，卡内高 ~64） ============ -->
-        <Border Grid.Row="3" Style="{StaticResource SettingCardStyle}" Margin="0,4,0,0" Padding="{StaticResource SpCardPaddingCompact}">
+        <ui:CollapsibleSettingCard Grid.Row="3" Style="{StaticResource SettingCardStyle}" Margin="0,4,0,0" Padding="{StaticResource SpCardPaddingCompact}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,0,0,0"
                            Text="{Binding [SP_Group_Profile], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -268,7 +270,7 @@
                     </ui:LabeledField>
                 </WrapPanel>
             </StackPanel>
-        </Border>
+        </ui:CollapsibleSettingCard>
 
         <!-- 提示：无步序 / 已达 64 步上限（空串即隐藏） -->
         <TextBlock Grid.Row="4" Margin="0,6,0,0" TextWrapping="Wrap"

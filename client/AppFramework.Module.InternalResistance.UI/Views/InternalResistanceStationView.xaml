@@ -80,7 +80,7 @@
             <ItemsControl Grid.Row="1" ItemsSource="{Binding Cards}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Columns="2"/>
+                        <UniformGrid Columns="{Binding CardColumns}"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -119,26 +119,28 @@
                                           Style="{StaticResource AntDataGridBaseStyle}"
                                           AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                                           CanUserSortColumns="False" CanUserReorderColumns="False"
-                                          HeadersVisibility="Column" RowHeaderWidth="0" SelectionMode="Single"
+                                          HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single"
+                                          HorizontalScrollBarVisibility="Auto"
+                                          hc:DataGridAttach.ShowRowNumber="True"
                                           GridLinesVisibility="Horizontal"
                                           HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Width="50"
+                                        <DataGridTextColumn Width="Auto" MinWidth="44"
                                                             Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}"
                                                             Binding="{Binding ChannelId}"/>
-                                        <DataGridTextColumn Width="*"
+                                        <DataGridTextColumn Width="2*" MinWidth="90"
                                                             Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                             Binding="{Binding Label}"/>
-                                        <DataGridTextColumn Width="*"
+                                        <DataGridTextColumn Width="*" MinWidth="56"
                                                             Header="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}"
                                                             Binding="{Binding ValueText}"/>
-                                        <DataGridTextColumn Width="*"
+                                        <DataGridTextColumn Width="*" MinWidth="56"
                                                             Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
                                                             Binding="{Binding LowerLimitText}"/>
-                                        <DataGridTextColumn Width="*"
+                                        <DataGridTextColumn Width="*" MinWidth="56"
                                                             Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
                                                             Binding="{Binding UpperLimitText}"/>
-                                        <DataGridTemplateColumn Width="50"
+                                        <DataGridTemplateColumn Width="Auto" MinWidth="44"
                                                                 Header="{Binding [IR_CardResult], Source={x:Static lang:LanguageManager.Instance}}">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>

@@ -59,22 +59,23 @@
                   Style="{StaticResource AntDataGridBaseStyle}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   CanUserSortColumns="False" CanUserReorderColumns="False"
-                  HeadersVisibility="Column" RowHeaderWidth="0" SelectionMode="Single" SelectionUnit="Cell"
+                  HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="Cell"
+                  HorizontalScrollBarVisibility="Auto" hc:DataGridAttach.ShowRowNumber="True"
                   GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
             <DataGrid.Columns>
-                <DataGridTextColumn Width="*"
+                <DataGridTextColumn Width="2*" MinWidth="100"
                                     Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                     Binding="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTextColumn Width="*"
+                <DataGridTextColumn Width="*" MinWidth="84"
                                     Header="{Binding [IR_StationAddressStart], Source={x:Static lang:LanguageManager.Instance}}"
                                     Binding="{Binding AddressStart, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTextColumn Width="*"
+                <DataGridTextColumn Width="*" MinWidth="72"
                                     Header="{Binding [IR_StationFirstChannel], Source={x:Static lang:LanguageManager.Instance}}"
                                     Binding="{Binding FirstChannel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTextColumn Width="*"
+                <DataGridTextColumn Width="*" MinWidth="72"
                                     Header="{Binding [IR_StationChannelCount], Source={x:Static lang:LanguageManager.Instance}}"
                                     Binding="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTemplateColumn Width="70"
+                <DataGridTemplateColumn Width="Auto" MinWidth="52"
                                         Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>

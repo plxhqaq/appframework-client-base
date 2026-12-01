@@ -7,7 +7,7 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.ResistanceTest.UI.ViewModels;
 
-public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChanged, IProfileSectionEditor
+public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChanged, IProfileSectionEditor, IDisposable
 {
     private readonly ResistanceTestDefinition _definition;
     private Action? _changed;
@@ -15,6 +15,7 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
     private int _channelCount;
     private int _triggerTimeoutMs;
     private double _compensation;
+    private bool _disposed;
 
     protected ResistanceTestProfileSectionEditorViewModel(ResistanceTestDefinition definition)
     {
@@ -23,11 +24,12 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
         _compensation = _section.Compensation;
+        LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public IModuleProfileSection? Section => _section;
-    public string ModuleTitleKey => _definition.DisplayNameKey;
+    public string ModuleTitle => LanguageManager.Instance[_definition.DisplayNameKey];
     public ObservableCollection<ResistanceTestChannelRowViewModel> Channels { get; } = [];
     public IReadOnlyList<string> MeasurementFunctions { get; } = ["Cp", "Cs", "Lp", "Ls", "Z", "D", "Q"];
     public bool ShowLcr => _definition.EngineKind == ResistanceTestEngineKind.LcrSerial;
@@ -327,6 +329,19 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         Raise(name);
         NotifyChanged();
     }
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!_disposed && e.PropertyName == "item[]")
+            Raise(nameof(ModuleTitle));
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
+    }
+
     private void NotifyChanged() => _changed?.Invoke();
     private void Raise([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

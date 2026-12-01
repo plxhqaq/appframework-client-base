@@ -451,71 +451,79 @@
             </TabItem>
 
             <!-- ================= 页签 4：安全动作（限位/光幕/NG/急停） ================= -->
+            <!-- 分组标题不能放进 UniformGrid（会被当成一个格子，挤走后面字段），
+                 改为「整行标题 + 三列字段网格」分段，字段位置对齐 -->
             <TabItem Header="{Binding [SP_Tab_Safety], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
-                    <UniformGrid Columns="3">
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_LightCurtainEnable], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
-                                          IsChecked="{Binding LightCurtainEnabled, Mode=TwoWay}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_EmergencyStopEnable], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
-                                          IsChecked="{Binding EmergencyStopEnabled, Mode=TwoWay}"/>
-                        </ui:LabeledField>
+                    <StackPanel>
+                        <UniformGrid Columns="3">
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_LightCurtainEnable], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                              IsChecked="{Binding LightCurtainEnabled, Mode=TwoWay}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_EmergencyStopEnable], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
+                                              IsChecked="{Binding EmergencyStopEnabled, Mode=TwoWay}"/>
+                            </ui:LabeledField>
+                        </UniformGrid>
 
                         <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_SoftLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SoftLimitUpper], Source={x:Static lang:LanguageManager.Instance}}">
-                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
-                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitUpper, Field=Minimum}"
-                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitUpper, Field=Maximum}"
-                                              DecimalPlaces="0" Increment="1"
-                                              Value="{Binding Section.SoftLimitUpper, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_SoftLimitLower], Source={x:Static lang:LanguageManager.Instance}}">
-                            <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
-                                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitLower, Field=Minimum}"
-                                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitLower, Field=Maximum}"
-                                              DecimalPlaces="0" Increment="1"
-                                              Value="{Binding Section.SoftLimitLower, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_UpperLimitAction], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
-                                      ItemsSource="{Binding LimitActionOptions}"
-                                      SelectedIndex="{Binding Section.UpperLimitAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_LowerLimitAction], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
-                                      ItemsSource="{Binding LimitActionOptions}"
-                                      SelectedIndex="{Binding Section.LowerLimitAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_LightCurtainAction], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
-                                      ItemsSource="{Binding LightCurtainActionOptions}"
-                                      SelectedIndex="{Binding Section.LightCurtainAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
+                        <UniformGrid Columns="3">
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_SoftLimitUpper], Source={x:Static lang:LanguageManager.Instance}}">
+                                <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                                  Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitUpper, Field=Minimum}"
+                                                  Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitUpper, Field=Maximum}"
+                                                  DecimalPlaces="0" Increment="1"
+                                                  Value="{Binding Section.SoftLimitUpper, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_SoftLimitLower], Source={x:Static lang:LanguageManager.Instance}}">
+                                <hc:NumericUpDown Style="{StaticResource FldNumberStyle}" LostFocus="OnFieldLostFocus"
+                                                  Minimum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitLower, Field=Minimum}"
+                                                  Maximum="{utils:ConfigRange ConfigType={x:Type sec:ServoPressStationSection}, Property=SoftLimitLower, Field=Maximum}"
+                                                  DecimalPlaces="0" Increment="1"
+                                                  Value="{Binding Section.SoftLimitLower, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_UpperLimitAction], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                          ItemsSource="{Binding LimitActionOptions}"
+                                          SelectedIndex="{Binding Section.UpperLimitAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_LowerLimitAction], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                          ItemsSource="{Binding LimitActionOptions}"
+                                          SelectedIndex="{Binding Section.LowerLimitAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_LightCurtainAction], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                          ItemsSource="{Binding LightCurtainActionOptions}"
+                                          SelectedIndex="{Binding Section.LightCurtainAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                        </UniformGrid>
 
                         <TextBlock Style="{StaticResource GroupTitleStyle}" Text="{Binding [SP_Group_ActionPolicy], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_TaskAfterGrating], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}"
-                                      ItemsSource="{Binding TaskAfterGratingActionTexts}"
-                                      SelectedIndex="{Binding TaskAfterGratingActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_AfterNgAction], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}"
-                                      ItemsSource="{Binding AfterNgActionTexts}"
-                                      SelectedIndex="{Binding AfterNgActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_BackAfterGrating], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}"
-                                      ItemsSource="{Binding BackAfterGratingActionTexts}"
-                                      SelectedIndex="{Binding BackAfterGratingActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                        <ui:LabeledField Label="{Binding [HSW_ServoPress_EmergencyStopAction], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
-                                      ItemsSource="{Binding EmergencyStopActionOptions}"
-                                      SelectedIndex="{Binding Section.EmergencyStopAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </ui:LabeledField>
-                    </UniformGrid>
+                        <UniformGrid Columns="3">
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_TaskAfterGrating], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}"
+                                          ItemsSource="{Binding TaskAfterGratingActionTexts}"
+                                          SelectedIndex="{Binding TaskAfterGratingActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_AfterNgAction], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}"
+                                          ItemsSource="{Binding AfterNgActionTexts}"
+                                          SelectedIndex="{Binding AfterNgActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_BackAfterGrating], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}"
+                                          ItemsSource="{Binding BackAfterGratingActionTexts}"
+                                          SelectedIndex="{Binding BackAfterGratingActionIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="{Binding [HSW_ServoPress_EmergencyStopAction], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox Style="{StaticResource FldComboStyle}" LostFocus="OnFieldLostFocus"
+                                          ItemsSource="{Binding EmergencyStopActionOptions}"
+                                          SelectedIndex="{Binding Section.EmergencyStopAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            </ui:LabeledField>
+                        </UniformGrid>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
@@ -562,7 +570,7 @@
 
             <!-- ================= 页签 6：位置补偿（2560 区 10 点） ================= -->
             <TabItem Header="{Binding [SP_Tab_Compensation], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="0,6,0,0" MaxWidth="1000" HorizontalAlignment="Left">
+                <Grid Margin="0,6,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -570,7 +578,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- 启用开关：与其余字段同一 Top 版式（标签在开关左上角） -->
-                    <ui:LabeledField Grid.Row="0" Width="240" Margin="0,0,0,2"
+                    <ui:LabeledField Grid.Row="0" Width="240" Margin="0,0,0,2" HorizontalAlignment="Left"
                                      Label="{Binding [HSW_ServoPress_CompensationEnabled], Source={x:Static lang:LanguageManager.Instance}}">
                         <ToggleButton Style="{StaticResource FldSwitchStyle}" LostFocus="OnFieldLostFocus"
                                       IsChecked="{Binding Section.CompensationEnabled, Mode=TwoWay}"/>
@@ -593,6 +601,12 @@
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}"
                               Background="{DynamicResource RegionBrush}"
                               BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <!-- 全局行头样式 Padding=20,0 会把 44px 行头吃光，序号看不见；本表行头零内边距 -->
+                        <DataGrid.RowHeaderStyle>
+                            <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </DataGrid.RowHeaderStyle>
                         <DataGrid.Columns>
                             <DataGridTextColumn Width="2*"
                                                 Header="{Binding [HSW_ServoPress_CompPressureThreshold], Source={x:Static lang:LanguageManager.Instance}}"
@@ -627,7 +641,7 @@
 
             <!-- ================= 页签 8：传感器校正（G1 区 20 点 + 零漂自动校正） ================= -->
             <TabItem Header="{Binding [SP_Tab_Calibration], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="0,6,0,0" MaxWidth="1000" HorizontalAlignment="Left">
+                <Grid Margin="0,6,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -676,6 +690,12 @@
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}"
                               Background="{DynamicResource RegionBrush}"
                               BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <!-- 与补偿表同口径：行头零内边距保证序号可见 -->
+                        <DataGrid.RowHeaderStyle>
+                            <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </DataGrid.RowHeaderStyle>
                         <DataGrid.Columns>
                             <DataGridTextColumn Width="*"
                                                 Header="{Binding [HSW_ServoPress_CalSetLow], Source={x:Static lang:LanguageManager.Instance}}"

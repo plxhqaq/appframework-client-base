@@ -59,6 +59,22 @@ public sealed class InternalResistanceStationViewModelTests
         Assert.Equal(["SN-1", "SN-2"], persistence.SerialNumbers);
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    public void CardColumnsFillSingleStationAndKeepPairs(int subStationCount, int expectedColumns)
+    {
+        InternalResistanceContext context = CreateContext();
+        context.StationSettings.SubStations.Clear();
+        for (int i = 0; i < subStationCount; i++)
+            context.StationSettings.SubStations.Add(new InternalResistanceSubStation { Name = $"子站{i + 1}", Enabled = true });
+        using InternalResistanceStationViewModel viewModel = CreateViewModel(context, new ImmediatePersistence());
+
+        Assert.Equal(expectedColumns, viewModel.CardColumns);
+    }
+
     [Fact]
     public void StationViewModel_DoesNotExposeManualStartCommand()
     {

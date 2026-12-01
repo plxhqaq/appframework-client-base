@@ -128,7 +128,7 @@
         </Grid.RowDefinitions>
 
         <!-- ============ 顶部引导（两行）：第一行 标题 + 步名 + 填法说明，第二行当前模式要设哪几项 ============ -->
-        <Border Grid.Row="0" Style="{StaticResource GroupCardStyle}" Margin="0,0,0,6">
+        <controls:CollapsibleSettingCard Grid.Row="0" Style="{StaticResource GroupCardStyle}" Margin="0,0,0,6">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
@@ -142,7 +142,7 @@
                 <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,2,0,0" TextWrapping="Wrap"
                            FontWeight="SemiBold" Text="{Binding ModeGuideText, Mode=OneWay}"/>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
 
         <!-- ============ 参数区：六组按依赖顺序分摆左右两栏（①②③ / ④⑤⑥），不生效的项/组就地折叠 ============
              两栏而不是单列下排：720 高的可用内容区只 ~470，单列最重模式要滚两屏，两栏可降到接近一屏 -->
@@ -156,7 +156,7 @@
                 <StackPanel Grid.Column="0">
 
                 <!-- ① 基础设置：先定模式，后面的组才按模式出现 -->
-                <Border Style="{StaticResource GroupCardStyle}">
+                <controls:CollapsibleSettingCard Style="{StaticResource GroupCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
                             <Run Style="{StaticResource GroupOrdinalStyle}" Text="①"/><Run Text=" "/><Run Text="{Binding [SP_Group_Basic], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
@@ -189,10 +189,10 @@
                             </controls:LabeledField>
                         </WrapPanel>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
 
                 <!-- ② 位置与速度：整组随生效项折叠；速度标签随模式改名 -->
-                <Border Style="{StaticResource GroupCardStyle}"
+                <controls:CollapsibleSettingCard Style="{StaticResource GroupCardStyle}"
                         Visibility="{Binding ShowMotionGroup, Converter={StaticResource Boolean2VisibilityConverter}}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
@@ -236,10 +236,10 @@
                             </controls:LabeledField>
                         </WrapPanel>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
 
                 <!-- ③ 压力与 PID：仅压力模式（及速度模式-压力到达）出现 -->
-                <Border Style="{StaticResource GroupCardStyle}"
+                <controls:CollapsibleSettingCard Style="{StaticResource GroupCardStyle}"
                         Visibility="{Binding ShowPressureGroup, Converter={StaticResource Boolean2VisibilityConverter}}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
@@ -283,7 +283,7 @@
                             </controls:LabeledField>
                         </WrapPanel>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
                 
                 </StackPanel>
                 <!-- 右栏：时间 / 判定上下限 / 完成输出 -->
@@ -291,7 +291,7 @@
                 
                 <!-- ④ 时间：时:分:秒:毫四等分（触屏上 ToolTip 不可用，改为一格一个 Top 标签）；
                      标签本身随模式改名（TimeLabel），行内只给单个单位 -->
-                <Border Style="{StaticResource GroupCardStyle}"
+                <controls:CollapsibleSettingCard Style="{StaticResource GroupCardStyle}"
                         Visibility="{Binding ShowTime, Converter={StaticResource Boolean2VisibilityConverter}}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
@@ -324,10 +324,10 @@
                             </controls:LabeledField>
                         </UniformGrid>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
 
                 <!-- ⑤ 判定上下限：文档未设生效限制 → 常显（与老程序一致），仅做 min≤max 硬校验 -->
-                <Border Style="{StaticResource GroupCardStyle}">
+                <controls:CollapsibleSettingCard Style="{StaticResource GroupCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
                             <Run Style="{StaticResource GroupOrdinalStyle}" Text="⑤"/><Run Text=" "/><Run Text="{Binding [SP_Group_Judge], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
@@ -359,10 +359,10 @@
                             </controls:LabeledField>
                         </WrapPanel>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
 
                 <!-- ⑥ 完成输出：常显项，端子需在 P5-120~P5-127 预先分配（字段级说明走 Detail） -->
-                <Border Style="{StaticResource GroupCardStyle}">
+                <controls:CollapsibleSettingCard Style="{StaticResource GroupCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
                             <Run Style="{StaticResource GroupOrdinalStyle}" Text="⑥"/><Run Text=" "/><Run Text="{Binding [SP_Group_CompleteOutput], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
@@ -386,7 +386,7 @@
                             </controls:LabeledField>
                         </WrapPanel>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
                 </StackPanel>
             </Grid>
         </ScrollViewer>

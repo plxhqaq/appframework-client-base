@@ -13,6 +13,7 @@
 // ============================================================================
 
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using AppFramework.Communication.Upload;
@@ -90,6 +91,8 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
             Cards.Add(card);
         }
 
+        Cards.CollectionChanged += OnCardsChanged;
+
         // 状态机线程 → UI 线程（事件回调在状态机线程执行）
         _context.SubStationCompleted += OnSubStationCompleted;
         _context.ErrorReported += OnErrorReported;
@@ -141,6 +144,11 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
     /// <summary>结果卡片集合（视图经 ItemsControl + 隐式双卡布局渲染）</summary>
     public ObservableCollection<InternalResistanceSubStationCardViewModel> Cards { get; } = [];
+
+    public int CardColumns => Cards.Count <= 1 ? 1 : 2;
+
+    private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        this.RaisePropertyChanged(nameof(CardColumns));
 
     /// <summary>子站完成回调（状态机线程）：接受结果后更新卡片，并跟踪保存/上传至完成。</summary>
     private void OnSubStationCompleted(object? sender, InternalResistanceSubStationCompletedEventArgs e)
@@ -329,6 +337,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
             if (!_disposed)
             {
                 _disposed = true;
+                Cards.CollectionChanged -= OnCardsChanged;
                 _context.SubStationCompleted -= OnSubStationCompleted;
                 _context.ErrorReported -= OnErrorReported;
                 _context.StateMachine.StateChanged -= OnStateChanged;

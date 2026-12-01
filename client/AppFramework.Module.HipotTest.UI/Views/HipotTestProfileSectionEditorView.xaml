@@ -1,6 +1,7 @@
 <UserControl x:Class="AppFramework.Module.HipotTest.UI.Views.HipotTestProfileSectionEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:hc="https://handyorg.github.io/handycontrol"
@@ -21,7 +22,7 @@
         <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
              卡片区域到宿主编缉区上下分界线的间距才一致 -->
         <StackPanel Margin="10,12,10,0">
-            <Border Style="{StaticResource SettingCardStyle}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                Text="{Binding [HIP_Fld_GroupTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -53,7 +54,7 @@
                                           Value="{Binding OverallTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                 </StackPanel>
-            </Border>
+            </ui:CollapsibleSettingCard>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

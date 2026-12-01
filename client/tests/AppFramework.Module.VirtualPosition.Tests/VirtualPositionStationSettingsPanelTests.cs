@@ -141,6 +141,8 @@ public sealed class VirtualPositionStationSettingsPanelTests
 
         public string InstrumentName { get; set; } = string.Empty;
 
+        public string AndroidDeviceName { get; set; } = string.Empty;
+
         public string ServoPressName { get; set; } = string.Empty;
 
         public IReadOnlyList<string> AvailableCollectors { get; } = [];
@@ -150,6 +152,8 @@ public sealed class VirtualPositionStationSettingsPanelTests
         public IReadOnlyList<string> AvailableScanners { get; } = [string.Empty];
 
         public IReadOnlyList<string> AvailableInstruments { get; } = [];
+
+        public IReadOnlyList<string> AvailableAndroidDevices { get; } = [];
 
         public IReadOnlyList<string> AvailableServoPresses { get; } = [];
 
@@ -162,6 +166,8 @@ public sealed class VirtualPositionStationSettingsPanelTests
         public bool ShowsScanner => true;
 
         public bool ShowsInstrument => false;
+
+        public bool ShowsAndroidDevice => false;
 
         public bool ShowsServoPress => false;
 

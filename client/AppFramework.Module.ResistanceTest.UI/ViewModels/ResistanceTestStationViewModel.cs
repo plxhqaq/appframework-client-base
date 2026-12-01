@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using AppFramework.Communication.Upload;
@@ -60,6 +61,7 @@ public sealed class ResistanceTestStationViewModel : ViewModelBase, IDisposable
             _cards.Add(card);
             Cards.Add(card);
         }
+        Cards.CollectionChanged += OnCardsChanged;
         _context.SubStationCompleted += OnSubStationCompleted;
         _context.ErrorReported += OnErrorReported;
         _context.StateMachine.StateChanged += OnStateChanged;
@@ -76,6 +78,10 @@ public sealed class ResistanceTestStationViewModel : ViewModelBase, IDisposable
         : LanguageManager.Instance["IR_StateWait"];
     public bool IsTesting => _context.IsTesting;
     public ObservableCollection<ResistanceTestSubStationCardViewModel> Cards { get; } = [];
+    public int CardColumns => Cards.Count <= 1 ? 1 : 2;
+
+    private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        this.RaisePropertyChanged(nameof(CardColumns));
 
     public string ManualBarcode
     {
@@ -191,6 +197,7 @@ public sealed class ResistanceTestStationViewModel : ViewModelBase, IDisposable
             if (!_disposed)
             {
                 _disposed = true;
+                Cards.CollectionChanged -= OnCardsChanged;
                 _context.SubStationCompleted -= OnSubStationCompleted;
                 _context.ErrorReported -= OnErrorReported;
                 _context.StateMachine.StateChanged -= OnStateChanged;

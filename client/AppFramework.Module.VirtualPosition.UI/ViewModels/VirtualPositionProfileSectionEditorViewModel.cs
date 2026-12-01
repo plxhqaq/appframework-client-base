@@ -10,6 +10,7 @@
 
 using System.Runtime.CompilerServices;
 using AppFramework.Core.Share.ViewModels;
+using AppFramework.Data.Processing.Legacy;
 using AppFramework.Module.VirtualPosition.Models;
 using AppFramework.Service.Profile.Models;
 using ReactiveUI;
@@ -37,6 +38,51 @@ namespace AppFramework.Module.VirtualPosition.UI.ViewModels
         {
             _changed = changed ?? (() => { });
             _section = section as VirtualPositionProfileSection ?? new VirtualPositionProfileSection();
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// 老程序档案里与本段同名的测试参数整段覆盖（速度/角度/时间/扭矩保护/变位/启测力/减速比/采集设置）；
+        /// 字段一次性写完后统一发空属性名通知刷新全部绑定，不再逐属性判断是否变化。
+        /// </remarks>
+        public bool ImportLegacyTestParameters(LegacyArchiveTestParameters parameters)
+        {
+            ArgumentNullException.ThrowIfNull(parameters);
+
+            _section.SpeedPos = parameters.SpeedPos;
+            _section.SpeedNeg = parameters.SpeedNeg;
+            _section.SpaceSpeedPos = parameters.SpaceSpeedPos;
+            _section.SpaceSpeedNeg = parameters.SpaceSpeedNeg;
+            _section.AngleLow = parameters.AngleLow;
+            _section.AngleHigh = parameters.AngleHigh;
+            _section.BackPauseTime = parameters.BackPauseTime;
+            _section.WaitTime = parameters.WaitTime;
+            _section.SpaceTimes = parameters.SpaceTimes;
+            _section.TorqueChecked = parameters.TorqueChecked;
+            _section.TorqueLimitLow = parameters.TorqueLimitLow;
+            _section.TorqueLimitHigh = parameters.TorqueLimitHigh;
+            _section.TorqueLimitPercentLow = parameters.TorqueLimitPercentLow;
+            _section.TorqueLimitPercentHigh = parameters.TorqueLimitPercentHigh;
+            _section.PositionChangeEnableGo = parameters.PositionChangeEnableGo;
+            _section.PositionChangeXReverseEnableGo = parameters.PositionChangeXReverseEnableGo;
+            _section.PositionChangeTorqueGo = parameters.PositionChangeTorqueGo;
+            _section.PositionChangePositionGo = parameters.PositionChangePositionGo;
+            _section.PositionChangeXTheoryPositionGo = parameters.PositionChangeXTheoryPositionGo;
+            _section.StartCheckEnableZero = parameters.StartCheckEnableZero;
+            _section.StartCheckTorqueZero = parameters.StartCheckTorqueZero;
+            _section.StartCheckAngleZero = parameters.StartCheckAngleZero;
+            _section.StartCheckEnableTestStart = parameters.StartCheckEnableTestStart;
+            _section.StartCheckTorqueTestStart = parameters.StartCheckTorqueTestStart;
+            _section.ReductionRatioNumerator = parameters.ReductionRatioNumerator;
+            _section.ReductionRatioDenominator = parameters.ReductionRatioDenominator;
+            _section.DegInterval = parameters.DegInterval;
+            _section.IsIgnoreOrigin = parameters.IsIgnoreOrigin;
+            _section.IsIgnoreMutationAngle = parameters.IsIgnoreMutationAngle;
+            _section.AngleMutationInterval = parameters.AngleMutationInterval;
+
+            this.RaisePropertyChanged(string.Empty);
+            _changed();
+            return true;
         }
 
         /// <summary>字段写入：值变化才落段实例、通知视图并回调宿主标脏</summary>

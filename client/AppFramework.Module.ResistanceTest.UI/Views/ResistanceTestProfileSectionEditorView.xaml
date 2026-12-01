@@ -1,6 +1,7 @@
 <UserControl x:Class="AppFramework.Module.ResistanceTest.UI.Views.ResistanceTestProfileSectionEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:hc="https://handyorg.github.io/handycontrol"
@@ -19,10 +20,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="10,12,10,0">
             <!-- 公共参数：通道数与判定补偿适用于三个测试类型。 -->
-            <Border Style="{StaticResource SettingCardStyle}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
-                               Text="{Binding [ModuleTitleKey], Source={x:Static lang:LanguageManager.Instance}}"/>
+                               Text="{Binding ModuleTitle}"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Label Content="{Binding [IR_ProfileTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
@@ -45,9 +46,9 @@
                                           Value="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                 </StackPanel>
-            </Border>
+            </ui:CollapsibleSettingCard>
 
-            <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowEngineSelector, Converter={StaticResource BoolToVisibility}}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Header="{Binding [RT_ProfileEngine], Source={x:Static lang:LanguageManager.Instance}}" Visibility="{Binding ShowEngineSelector, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <Label Content="{Binding [RT_ProfileEngine], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
@@ -55,10 +56,10 @@
                               DisplayMemberPath="Label" SelectedValuePath="Value"
                               SelectedValue="{Binding SelectedEngineKind, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
                 </Grid>
-            </Border>
+            </ui:CollapsibleSettingCard>
 
             <!-- TH2690 参数：自动测量在协议样本确认前保持禁用，仅用于档案与诊断配置。 -->
-            <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowTh2690, Converter={StaticResource BoolToVisibility}}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowTh2690, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{Binding [RT_ProfileTh2690], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <TextBlock Text="{Binding [RT_Th2690ProtocolLocked], Source={x:Static lang:LanguageManager.Instance}}"
@@ -124,10 +125,10 @@
                                           Value="{Binding Th2690SourceStartDelaySeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                 </StackPanel>
-            </Border>
+            </ui:CollapsibleSettingCard>
 
             <!-- LCR 参数：命令保持空白，现场按仪表手册核对后再启用。 -->
-            <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowLcr, Converter={StaticResource BoolToVisibility}}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowLcr, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{Binding [RT_ProfileLcr], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <Grid>
@@ -154,10 +155,10 @@
                     <TextBlock Text="{Binding [RT_ProfileQueryCommand], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
                     <hc:TextBox Margin="0,5" Text="{Binding QueryCommand, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                 </StackPanel>
-            </Border>
+            </ui:CollapsibleSettingCard>
 
             <!-- 2602 参数：电压固定 5V；采样与限流参数用于现场安全核验。 -->
-            <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowKeithley, Converter={StaticResource BoolToVisibility}}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowKeithley, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{Binding [RT_ProfileKeithley], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <Grid>
@@ -215,23 +216,35 @@
                                           Value="{Binding SerialChannel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                 </StackPanel>
-            </Border>
+            </ui:CollapsibleSettingCard>
 
             <!-- 通道表：上下限为空或下限不小于上限时，由保存校验阻止测试。 -->
-            <Border Style="{StaticResource SettingCardStyle}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Text="{Binding [IR_ProfileChannels], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <DataGrid ItemsSource="{Binding Channels}" MaxHeight="360" Style="{StaticResource AntDataGridBaseStyle}"
                               AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
-                              HeadersVisibility="Column" RowHeaderWidth="0" SelectionMode="Single" SelectionUnit="Cell"
+                              HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="Cell"
+                              HorizontalScrollBarVisibility="Auto" hc:DataGridAttach.ShowRowNumber="True"
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Width="60" IsReadOnly="True" Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ChannelId}"/>
-                            <DataGridTextColumn Width="*" Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding LowerLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding UpperLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" Header="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTemplateColumn Width="60" Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
+                            <DataGridTextColumn Width="Auto" MinWidth="52"
+                                                Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding ChannelId}"/>
+                            <DataGridTextColumn Width="2*" MinWidth="110"
+                                                Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding LowerLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding UpperLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTemplateColumn Width="Auto" MinWidth="52"
+                                                    Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><CheckBox HorizontalAlignment="Center" IsChecked="{Binding Enabled, Mode=TwoWay}"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -239,7 +252,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </StackPanel>
-            </Border>
+            </ui:CollapsibleSettingCard>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

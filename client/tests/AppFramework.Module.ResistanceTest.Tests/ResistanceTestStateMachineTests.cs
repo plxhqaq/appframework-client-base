@@ -6,6 +6,7 @@ using AppFramework.Communication.Upload.Models;
 using AppFramework.Core.Config.Model;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
+using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
@@ -469,6 +470,31 @@ public sealed class ResistanceTestStateMachineTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    public void StationViewModel_CardColumnsFillSingleStationAndKeepPairs(int subStationCount, int expectedColumns)
+    {
+        ResistanceTestContext context = CreateViewModelContext();
+        context.StationSettings.SubStations.Clear();
+        for (int i = 0; i < subStationCount; i++)
+            context.StationSettings.SubStations.Add(new ResistanceTestSubStation { Name = $"子站{i + 1}", Enabled = true });
+        using ResistanceTestStationViewModel viewModel = CreateViewModel(context, new ImmediatePersistence());
+
+        Assert.Equal(expectedColumns, viewModel.CardColumns);
+    }
+
+    [Fact]
+    public void ProfileEditor_ModuleTitleUsesDefinitionResourceKey()
+    {
+        using CapacitanceProfileSectionEditorViewModel editor = new();
+
+        Assert.Equal(LanguageManager.Instance["MOD_Capacitance"], editor.ModuleTitle);
+        Assert.NotEqual("ModuleTitleKey", editor.ModuleTitle);
+    }
+
     [Fact]
     public async Task StationViewModel_SavesBeforeUpload_AndDisposeWaitsForUpload()
     {
@@ -620,17 +646,20 @@ public sealed class ResistanceTestStateMachineTests
         public int PlcStationNumber { get; set; }
         public string ScannerName { get; set; } = string.Empty;
         public string InstrumentName { get; set; } = string.Empty;
+        public string AndroidDeviceName { get; set; } = string.Empty;
         public string ServoPressName { get; set; } = string.Empty;
         public IReadOnlyList<string> AvailableCollectors => [];
         public IReadOnlyList<string> AvailablePlcs => [];
         public IReadOnlyList<string> AvailableScanners => [];
         public IReadOnlyList<string> AvailableInstruments => [];
+        public IReadOnlyList<string> AvailableAndroidDevices => [];
         public IReadOnlyList<string> AvailableServoPresses => [];
         public bool ShowsCollector => false;
         public bool ShowsChannels => false;
         public bool ShowsPlc => true;
         public bool ShowsScanner => false;
         public bool ShowsInstrument => true;
+        public bool ShowsAndroidDevice => false;
         public bool ShowsServoPress => false;
         public bool ShowsChart => false;
         public string ChartTitle { get; set; } = string.Empty;
