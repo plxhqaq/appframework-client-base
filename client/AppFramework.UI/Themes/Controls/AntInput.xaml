@@ -456,5 +456,11 @@
     <!-- ===== 四、隐式接线（hc 控件默认外观；已显式设 Style 的视图不受影响） ===== -->
     <Style TargetType="{x:Type hc:TextBox}" BasedOn="{StaticResource TextBoxPlusBaseStyle}" />
     <Style TargetType="{x:Type hc:PasswordBox}" BasedOn="{StaticResource PasswordBoxPlusBaseStyle}" />
+    <!-- 原生 TextBox 一并接线：hc [1] 槽的隐式样式把原生 TextBox 指向 hc 原版模板——
+         hover 读 SecondaryBorderBrush（比 BorderBrush 更浅，悬停“变淡”，与 TextBoxExtend 不一致），
+         且占位符不渲染本库口径的 InfoElement.Placeholder。设置页里少量未写 Style 的
+         普通输入框（采集器通道名称/单位、图表标题等）正因此与相邻输入框观感不一。
+         本字典排在 hc Theme.xaml 之后，隐式样式按就近命中覆盖 hc 基线。 -->
+    <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource TextBoxBaseStyle}" />
 
 </ResourceDictionary>

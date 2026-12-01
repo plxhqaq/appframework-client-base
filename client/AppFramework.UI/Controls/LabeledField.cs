@@ -16,12 +16,12 @@ namespace AppFramework.UI.Controls
     /// </summary>
     public class LabeledField : ContentControl
     {
-        /// <summary>标签摆放位置：左侧（默认，设置页横排）或顶部左侧（仿登录页，输入框上方左对齐）。</summary>
+        /// <summary>标签摆放位置：顶部左侧（默认，全应用统一）或左侧（兼容旧页面显式指定）。</summary>
         public enum LabelPlacementMode
         {
             /// <summary>标签在输入框左侧（右对齐，与 <see cref="LabelWidth"/> 列宽对齐）。</summary>
             Left,
-            /// <summary>标签在输入框正上方（左对齐，仿登录页 TitleElement 观感）。</summary>
+            /// <summary>标签在输入框正上方（左对齐，默认）。</summary>
             Top,
         }
 
@@ -46,9 +46,9 @@ namespace AppFramework.UI.Controls
         }
 
         public static readonly DependencyProperty LabelPlacementProperty = DependencyProperty.Register(
-            nameof(LabelPlacement), typeof(LabelPlacementMode), typeof(LabeledField), new PropertyMetadata(LabelPlacementMode.Left));
+            nameof(LabelPlacement), typeof(LabelPlacementMode), typeof(LabeledField), new PropertyMetadata(LabelPlacementMode.Top));
 
-        /// <summary>标签摆放位置（默认 <see cref="LabelPlacementMode.Left"/>；设为 Top 时标签移到输入框左上方）。</summary>
+        /// <summary>标签摆放位置（默认 <see cref="LabelPlacementMode.Top"/>；显式设为 Left 时回到输入框左侧）。</summary>
         public LabelPlacementMode LabelPlacement
         {
             get => (LabelPlacementMode)GetValue(LabelPlacementProperty);

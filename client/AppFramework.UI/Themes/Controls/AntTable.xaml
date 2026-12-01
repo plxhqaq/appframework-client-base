@@ -47,6 +47,7 @@
          ColumnHeaderStyle，BasedOn hc 原版会把固定高度重新带回来（历史查询页 9 个列头曾经如此） -->
     <Style x:Key="AntDataGridColumnHeaderStyle" TargetType="DataGridColumnHeader" BasedOn="{StaticResource DataGridColumnHeaderStyle}">
         <Setter Property="Height" Value="Auto" />
+        <Setter Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>

@@ -182,9 +182,12 @@
                 <Setter Property="Padding" Value="10,2,0,2"/>
                 <Setter Property="Margin" Value="0,8,0,10"/>
             </Style>
+            <!-- Setting 家族输入控件统一零外边距：左右由容器/LabeledField 决定，
+                 保证标签左缘与输入框左缘对齐、输入框两侧不留内缩空档；
+                 行间纵向间距由 LabeledField 默认 Margin 或调用处布局提供。 -->
             <Style x:Key="SettingTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource TextBoxExtend}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <!-- 单行输入取自然高（MinHeight=32）居中，不用 Stretch：否则行内相邻控件标题换行撑高本行时，
@@ -195,7 +198,7 @@
                  高度与多行语义由 MultilineTextBoxStyle 提供，此处不重复 -->
             <Style x:Key="SettingMultilineTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource MultilineTextBoxStyle}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="MinHeight" Value="60"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -203,14 +206,14 @@
             <!-- 多行输入无把手版（Setting 家族）：与 SettingMultilineTextBoxStyle 同参，仅去掉右下角拖把手，尺寸由布局定 -->
             <Style x:Key="SettingMultilineTextBoxNoResizeStyle" TargetType="TextBox" BasedOn="{StaticResource MultilineTextBoxNoResizeStyle}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="MinHeight" Value="60"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
             </Style>
             <Style x:Key="SettingComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource ComboBoxExtend}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <!-- 与 SettingTextBoxStyle 同策略：自然高居中，避免同行拉伸高度不一致 -->
@@ -218,7 +221,7 @@
             </Style>
             <Style x:Key="SettingNumberUpDownStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource NumericUpDownExtend}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <!-- 与 SettingTextBoxStyle 同策略：自然高居中，避免同行拉伸高度不一致 -->
@@ -234,8 +237,8 @@
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                 <Setter Property="Margin" Value="10"/>
                 <Setter Property="Height" Value="Auto"/>
-                <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                <Setter Property="VerticalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
             </Style>
             <!-- 开关（Setting 家族）：实时生效的布尔项用它，不再用 CheckBox。
                  外观与动效一律复用 AppFramework.UI 的 AntSwitchStyle（33×18 轨道 + 圆滑块，切换动画已挂 MotionManager，
@@ -257,14 +260,14 @@
             </Style>
             <Style x:Key="SettingHcPasswordBoxStyle" TargetType="hc:PasswordBox" BasedOn="{StaticResource PasswordBoxPlusBaseStyle}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
             </Style>
             <Style x:Key="SettingHcTextBoxStyle" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxExtend}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -273,7 +276,7 @@
                  ShowClearButton 无效；TextBoxPlus 家族模板才内置清空按钮，故单独派生一份，避免影响全站共用输入框 -->
             <Style x:Key="SettingHcTextBoxClearableStyle" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxPlusBaseStyle}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -354,65 +357,57 @@
                 <Setter Property="TextWrapping" Value="Wrap"/>
             </Style>
 
-            <!-- ============ 左标签 + 右输入 统一容器 LabeledField（全局默认：标签列 160） ============
-                 内部两列 Grid：左列定宽放右对齐 TextBlock 标签、右列放输入内容且纵向居中。
-                 标签右缘与输入左缘同落在固定列边界（seam），跨行天然对齐、垂直居中，
-                 取代 hc:TitleElement 左标题（收缩居中在自动行内不确定）。非 160 的页在页内
-                 以 BasedOn 本隐式样式覆盖 LabelWidth（隐式样式整体替换，必须 BasedOn 才不丢模板）。 -->
+            <!-- ============ LabeledField 统一容器（全应用默认：标签在输入框左上方） ============
+                 默认模板固定为顶部标签 + 左侧对齐，避免各页面重复声明 LabelPlacement。
+                 Detail 位于输入框下方，null 时自动塌陷；旧页面可显式指定 Left 使用横排布局。 -->
             <Style TargetType="{x:Type ui:LabeledField}">
-                <Setter Property="LabelWidth" Value="160"/>
-                <!-- 标签字号走 TextElement.FontSize 继承驱动（不在模板里硬写），实例可局部覆盖（如登录页放大）；
-                     输入控件自带样式的 FontSize，不受此继承影响 -->
-                <Setter Property="TextElement.FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                <Setter Property="LabelPlacement" Value="Top"/>
+                <!-- 统一行间距：未显式声明 Margin 的 LabeledField 之间保持 6px 纵向间隔；
+                     调用处显式 Margin 优先（如档案设置卡片 ProfileField 的 0,6,14,6）。 -->
+                <Setter Property="Margin" Value="0,6,0,0"/>
+                <Setter Property="TextElement.FontSize" Value="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type ui:LabeledField}">
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <!-- 标签列：Width 支持 GridLength Auto；SharedSizeGroup 由 LabelSharedSizeGroup 驱动（空=不参与）。
-                                         ColumnDefinition 不能用 TemplateBinding，必须 RelativeSource TemplatedParent -->
-                                    <ColumnDefinition Width="{Binding LabelWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                                      SharedSizeGroup="{Binding LabelSharedSizeGroup, RelativeSource={RelativeSource TemplatedParent}}"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="{TemplateBinding Label}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"
-                                           Margin="0,0,15,0" ui:AutoTrimTooltipBehavior.Enable="True"/>
-                                <ContentPresenter Grid.Row="0" Grid.Column="1" Content="{TemplateBinding Content}"
+                                <TextBlock Grid.Row="0" Text="{TemplateBinding Label}"
+                                           HorizontalAlignment="Left" VerticalAlignment="Bottom" TextWrapping="Wrap"
+                                           Margin="0,0,0,3" Opacity="0.75" ui:AutoTrimTooltipBehavior.Enable="True"/>
+                                <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}"
                                                   HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-                                <!-- Detail：控件列第二行（错误/提示/chips），null 时本行自动塌陷 -->
-                                <ContentPresenter Grid.Row="1" Grid.Column="1" Content="{TemplateBinding Detail}"
+                                <ContentPresenter Grid.Row="2" Content="{TemplateBinding Detail}"
                                                   HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
-                <!-- LabelPlacement=Top：标签移到输入框正上方、左对齐（仿登录页 TitleElement 观感），
-                     供设备调试页等窄卡片使用，避免左列固定宽把输入区挤得太窄。
-                     Detail 与 Left 版式对齐：落在第三行（控件正下方），用于字段级说明/校验提示；
-                     默认 null 时该行 Auto 塌陷，对不写 Detail 的既有 Top 用法零视觉影响。 -->
                 <Style.Triggers>
-                    <Trigger Property="LabelPlacement" Value="Top">
-                        <Setter Property="TextElement.FontSize" Value="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                    <Trigger Property="LabelPlacement" Value="Left">
+                        <Setter Property="TextElement.FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="{x:Type ui:LabeledField}">
                                     <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{Binding LabelWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                                              SharedSizeGroup="{Binding LabelSharedSizeGroup, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Text="{TemplateBinding Label}"
-                                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" TextWrapping="Wrap"
-                                                   Margin="0,0,0,3" Opacity="0.75" ui:AutoTrimTooltipBehavior.Enable="True"/>
-                                        <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}"
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{TemplateBinding Label}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                   Margin="0,0,15,0" ui:AutoTrimTooltipBehavior.Enable="True"/>
+                                        <ContentPresenter Grid.Row="0" Grid.Column="1" Content="{TemplateBinding Content}"
                                                           HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-                                        <ContentPresenter Grid.Row="2" Content="{TemplateBinding Detail}"
+                                        <ContentPresenter Grid.Row="1" Grid.Column="1" Content="{TemplateBinding Detail}"
                                                           HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
                                     </Grid>
                                 </ControlTemplate>

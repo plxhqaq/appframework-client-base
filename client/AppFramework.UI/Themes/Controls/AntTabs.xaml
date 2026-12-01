@@ -13,7 +13,7 @@
                页签项之间 8px 间隔；未选中次要色文字、hover 浅叠加 + 主色提亮、
                选中 LightPrimaryBrush 圆角背景块 + 正文色加粗（与 SideBarStyles 选中语义一致）；
                内容区顶边分割线由视图 BorderThickness 驱动（与左侧菜单用户信息线对齐）；
-               内容区切换时 0.2s 淡入（AnimatedContentControl，与页面切换同款）；所有颜色 DynamicResource。
+               内容区使用标准 ContentPresenter；所有颜色 DynamicResource。
          【红线】TabItem（以及任何 ContentControl）上禁止设 FontWeight / FontSize / FontFamily / Foreground
                这类"继承型文本属性"的 Style Setter 或 Trigger Setter（无 TargetName 即作用于 TabItem 本体）。
                原因：选中页的 Content 虽然在视觉树上挂到 TabControl 的内容宿主里，但该元素的逻辑/继承父仍归
@@ -137,8 +137,7 @@
         </Setter>
     </Style>
 
-    <!-- ===== 三、TabControl（覆盖 TabControlSliding：导航无底色 + 底部 1px 分割线；
-             内容区切换使用 AnimatedContentControl 做 0.2s 淡入上移） ===== -->
+    <!-- ===== 三、TabControl（覆盖 TabControlSliding：导航无底色 + 底部 1px 分割线） ===== -->
     <Style x:Key="TabControlSliding" TargetType="TabControl">
         <Setter Property="BorderThickness" Value="0" />
         <!-- 分割线默认色：视图只传 BorderThickness（如设置页 "0 1 0 0"）时由此提供淡分割色 -->
@@ -175,14 +174,11 @@
                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                 Background="Transparent"
                                 Grid.Column="0" Grid.Row="1">
-                            <controls:AnimatedContentControl x:Name="PART_SelectedContentHost"
-                                                             Content="{TemplateBinding SelectedContent}"
-                                                             ContentTemplate="{TemplateBinding SelectedContentTemplate}"
-                                                             ContentTemplateSelector="{TemplateBinding SelectedContentTemplateSelector}"
-                                                             ContentStringFormat="{TemplateBinding SelectedContentStringFormat}"
-                                                             HorizontalContentAlignment="Stretch"
-                                                             VerticalContentAlignment="Stretch"
-                                                             SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                            <ContentPresenter x:Name="PART_SelectedContentPresenter"
+                                              ContentSource="SelectedContent"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Stretch"
+                                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
