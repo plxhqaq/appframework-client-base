@@ -43,7 +43,7 @@ public static class RightWiperResultProjection
             .ToDictionary(result => result.TestName, StringComparer.Ordinal);
         List<TestItemResult> items = [];
         int sortNumber = 1;
-        foreach (RightWiperNumericItemSetting setting in profile.GetNumericItems())
+        foreach (RightWiperNumericItemSetting setting in profile.GetOrderedNumericItems())
         {
             RightWiperNumericTestResult result = numericResults.TryGetValue(setting.TestName, out RightWiperNumericTestResult? existing)
                 ? existing

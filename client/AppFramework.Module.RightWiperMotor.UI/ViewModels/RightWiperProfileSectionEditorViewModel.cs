@@ -71,7 +71,7 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         this.RaisePropertyChanged(nameof(TemplateVersion));
     }
 
-    /// <summary>上移/下移一行；只改主页显示顺序，固定格式文件的列序不受影响。</summary>
+    /// <summary>上移/下移一行；主页显示顺序与结果持久化顺序同步使用该顺序。</summary>
     private void MoveItem(RightWiperNumericItemViewModel item, int direction)
     {
         int index = NumericItems.IndexOf(item);

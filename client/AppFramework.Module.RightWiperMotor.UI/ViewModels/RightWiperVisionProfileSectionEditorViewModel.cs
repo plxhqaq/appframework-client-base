@@ -35,12 +35,13 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
         _changed = changed ?? (() => { });
         _section = section as RightWiperVisionProfileSection ?? new RightWiperVisionProfileSection();
         NumericItems.Clear();
-        foreach (RightWiperNumericItemSetting item in _section.GetNumericItems())
+        foreach (string key in _section.GetNumericItemOrder())
         {
             NumericItems.Add(new RightWiperNumericItemViewModel(
-                item.TestName, item, _changed, (_, _) => { }));
+                key, _section.GetNumericItem(key), _changed, MoveItem));
         }
 
+        RefreshMoveStates();
         this.RaisePropertyChanged(nameof(NumericItems));
         this.RaisePropertyChanged(nameof(SelectedAggregation));
         this.RaisePropertyChanged(nameof(FirstSpeed));
@@ -65,6 +66,30 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
         this.RaisePropertyChanged(nameof(EnableStationSummaryFile));
         this.RaisePropertyChanged(nameof(SummaryRoot));
         this.RaisePropertyChanged(nameof(TemplateVersion));
+    }
+
+    /// <summary>上移/下移一行；主页显示顺序与结果持久化顺序同步使用该顺序。</summary>
+    private void MoveItem(RightWiperNumericItemViewModel item, int direction)
+    {
+        int index = NumericItems.IndexOf(item);
+        int target = index + direction;
+        if (index < 0 || target < 0 || target >= NumericItems.Count)
+        {
+            return;
+        }
+
+        NumericItems.Move(index, target);
+        _section.NumericItemOrder = [.. NumericItems.Select(row => row.Key)];
+        _changed();
+        RefreshMoveStates();
+    }
+
+    private void RefreshMoveStates()
+    {
+        for (int index = 0; index < NumericItems.Count; index++)
+        {
+            NumericItems[index].SetMoveLimit(index > 0, index < NumericItems.Count - 1);
+        }
     }
 
     private void Set<T>(T value, T current, Action<T> assign, [CallerMemberName] string? name = null)

@@ -10124,12 +10124,10 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_RateNonNegative" xml:space="preserve"><value>ADB minimum command interval cannot be negative</value></data>
   <data name="RW_PlcTimeoutPositive" xml:space="preserve"><value>PLC timeouts must be greater than zero</value></data>
   <data name="RW_PlcSettings" xml:space="preserve"><value>PLC Settings</value></data>
-  <data name="RW_FileSwitchesHint" xml:space="preserve"><value>Control single-item, daily summary and station summary files independently. No fixed-format files are created when all are disabled.</value></data>
   <data name="RW_EnableSingleItem" xml:space="preserve"><value>Save single-item file</value></data>
   <data name="RW_EnableDailySummary" xml:space="preserve"><value>Save daily summary</value></data>
   <data name="RW_EnableStationSummary" xml:space="preserve"><value>Save station summary</value></data>
   <data name="RW_SummaryRoot" xml:space="preserve"><value>Summary File Root</value></data>
-  <data name="RW_SummaryRootHint" xml:space="preserve"><value>Blank uses the data path from General Settings. The %APPROOT% token is supported.</value></data>
   <data name="RW_TemplateVersion" xml:space="preserve"><value>File Template Version Directory</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>Servo Press</value>
@@ -11992,7 +11990,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_TestItem" xml:space="preserve"><value>Test Item</value></data>
   <data name="RW_Log" xml:space="preserve"><value>Runtime Log</value></data>
   <data name="RW_ClearLog" xml:space="preserve"><value>Clear Log</value></data>
-  <data name="RW_DetectionAutoHint" xml:space="preserve"><value>Detection method is selected automatically per requirement: load speed uses the external sensor, all other items use the companion board interface.</value></data>
   <data name="RW_TargetVoltage" xml:space="preserve"><value>Target voltage (mV)</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>Sample count</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>Sample interval (ms)</value></data>

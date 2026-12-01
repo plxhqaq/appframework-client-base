@@ -119,6 +119,71 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         Assert.DoesNotContain(",false,", summary);
     }
 
+    [Fact]
+    public void Write_DetailsAndSummaryFollowNumericItemOrder()
+    {
+        RightWiperProfileSection profile = CreateProfile();
+        profile.NumericItemOrder =
+        [
+            nameof(RightWiperProfileSection.HeightDiff),
+            nameof(RightWiperProfileSection.LoadSpeed),
+        ];
+        RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-ORDER");
+
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
+            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+
+        string[] lines = File.ReadAllLines(paths.SingleItemPath);
+        Assert.Equal(13, lines.Length);
+        Assert.Contains("测高", lines[5]);
+        Assert.DoesNotContain("测高", lines[6]);
+
+        string header = File.ReadAllText(paths.SummaryPath).Split("\r\n")[0];
+        string[] columns = header.Split(',');
+        Assert.Equal(30, columns.Length);
+        Assert.Equal(profile.HeightDiff.TestName, columns[6]);
+        Assert.Equal(profile.LoadSpeed.TestName, columns[9]);
+    }
+
+    [Fact]
+    public void Write_VisionDetailsEndWithBooleanJudgmentsInDisplayOrder()
+    {
+        RightWiperVisionProfileSection profile = new()
+        {
+            DriveLetter = Path.Combine(_root, "single"),
+            NumericItemOrder =
+            [
+                nameof(RightWiperVisionProfileSection.TakebackCurrent),
+                nameof(RightWiperVisionProfileSection.StaticCurrent),
+            ],
+        };
+        DateTime now = new(2026, 11, 27, 8, 0, 0);
+        RightWiperTestSnapshot snapshot = RightWiperTestSnapshot.Empty(1, "工位1", "档案", now) with
+        {
+            SerialNumber = "SN-VISION",
+            StartedAt = now,
+            FinishedAt = now.AddSeconds(1),
+            Completed = true,
+            OverallOk = true,
+            NumericResults = [.. profile.GetNumericItems().Select(item => item.Judge(LowerBound(item.RangeText)))],
+            RotationDirectionPassed = true,
+            TakebackHallPassed = false,
+        };
+
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
+            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+
+        string[] lines = File.ReadAllLines(paths.SingleItemPath);
+        Assert.Equal(16, lines.Length);
+        Assert.Contains("右边刷收回过程电流", lines[5]);
+        Assert.Contains("静态电流", lines[6]);
+        Assert.Contains("旋向检测", lines[14]);
+        Assert.Contains("边刷停位霍尔功能是否正常检测", lines[15]);
+
+        string summary = File.ReadAllText(paths.SummaryPath);
+        Assert.Equal(39, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
@@ -137,11 +202,14 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         OperatorId = "configured-operator",
     };
 
+    private static double LowerBound(string rangeText) =>
+        double.Parse(rangeText[1..].Split(';')[0].Split(',')[0], System.Globalization.CultureInfo.InvariantCulture);
+
     private static RightWiperTestSnapshot CreateSnapshot(RightWiperProfileSection profile, string serialNumber)
     {
         DateTime now = new(2026, 11, 27, 8, 0, 0);
         RightWiperNumericTestResult[] numeric = profile.GetNumericItems()
-            .Select(item => item.Judge(double.Parse(item.RangeText[1..].Split(';')[0].Split(',')[0], System.Globalization.CultureInfo.InvariantCulture)))
+            .Select(item => item.Judge(LowerBound(item.RangeText)))
             .ToArray();
         return RightWiperTestSnapshot.Empty(1, "工位1", "档案", now) with
         {

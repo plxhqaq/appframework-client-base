@@ -54,6 +54,62 @@ public sealed class RightWiperResultProjectionTests
     }
 
     [Fact]
+    public void Projection_FollowsProfileDisplayOrder()
+    {
+        RightWiperProfileSection profile = new()
+        {
+            NumericItemOrder =
+            [
+                nameof(RightWiperProfileSection.HeightDiff),
+                nameof(RightWiperProfileSection.LoadSpeed),
+            ],
+        };
+        RightWiperTestSnapshot snapshot = RightWiperTestSnapshot.Empty(1, "工位1", "档案", DateTime.Now) with
+        {
+            Completed = true,
+            OverallOk = true,
+            NumericResults = [profile.HeightDiff.Judge(2.5), profile.LoadSpeed.Judge(135)],
+        };
+
+        var result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
+
+        Assert.Equal(8, result.ItemResults.Count);
+        Assert.Equal(profile.HeightDiff.TestName, result.ItemResults[0].ItemName);
+        Assert.Equal(profile.LoadSpeed.TestName, result.ItemResults[1].ItemName);
+        Assert.Equal(Enumerable.Range(1, 8), result.ItemResults.Select(item => item.SortNumber));
+    }
+
+    [Fact]
+    public void VisionProjection_AppendsBooleanItemsAfterOrderedNumerics()
+    {
+        RightWiperVisionProfileSection profile = new()
+        {
+            NumericItemOrder =
+            [
+                nameof(RightWiperVisionProfileSection.TakebackCurrent),
+                nameof(RightWiperVisionProfileSection.StaticCurrent),
+            ],
+        };
+        RightWiperTestSnapshot snapshot = RightWiperTestSnapshot.Empty(1, "工位1", "档案", DateTime.Now) with
+        {
+            Completed = true,
+            OverallOk = true,
+            RotationDirectionPassed = true,
+            TakebackHallPassed = false,
+        };
+
+        var result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
+
+        Assert.Equal(11, result.ItemResults.Count);
+        Assert.Equal(profile.TakebackCurrent.TestName, result.ItemResults[0].ItemName);
+        Assert.Equal(profile.StaticCurrent.TestName, result.ItemResults[1].ItemName);
+        Assert.Equal(LanguageManager.Instance["RW_RotationDirection"], result.ItemResults[9].ItemName);
+        Assert.Equal(LanguageManager.Instance["RW_TakebackHall"], result.ItemResults[10].ItemName);
+        Assert.Equal(11, result.ItemResults[10].SortNumber);
+        Assert.False(result.ItemResults[10].IsOk);
+    }
+
+    [Fact]
     public void UploadPlan_CoversFiveChannelsExcludesRelayAndOmitsUnfinishedItems()
     {
         RightWiperProfileSection profile = new();

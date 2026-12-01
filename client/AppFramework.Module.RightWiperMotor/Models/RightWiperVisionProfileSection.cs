@@ -122,6 +122,22 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
     public string SummaryRoot { get; set; } = string.Empty;
     public string TemplateVersion { get; set; } = "v1";
 
+    /// <summary>主页/持久化的数值项顺序（存属性名，重命名测试项不影响排序）。</summary>
+    public List<string> NumericItemOrder { get; set; } = [];
+
+    public static readonly string[] NumericItemKeys =
+    [
+        nameof(StaticCurrent),
+        nameof(ClosedLoopSpeed),
+        nameof(ClosedLoopCurrent),
+        nameof(LoadCurrent),
+        nameof(LoadSpeed),
+        nameof(ZeroLocationAngle),
+        nameof(LayoutVoltage),
+        nameof(TakebackVoltage),
+        nameof(TakebackCurrent),
+    ];
+
     public IReadOnlyList<RightWiperNumericItemSetting> GetNumericItems() =>
     [
         StaticCurrent,
@@ -135,7 +151,25 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
         TakebackCurrent,
     ];
 
-    public IReadOnlyList<RightWiperNumericItemSetting> GetOrderedNumericItems() => GetNumericItems();
+    public RightWiperNumericItemSetting GetNumericItem(string key) => key switch
+    {
+        nameof(StaticCurrent) => StaticCurrent,
+        nameof(ClosedLoopSpeed) => ClosedLoopSpeed,
+        nameof(ClosedLoopCurrent) => ClosedLoopCurrent,
+        nameof(LoadCurrent) => LoadCurrent,
+        nameof(LoadSpeed) => LoadSpeed,
+        nameof(ZeroLocationAngle) => ZeroLocationAngle,
+        nameof(LayoutVoltage) => LayoutVoltage,
+        nameof(TakebackVoltage) => TakebackVoltage,
+        nameof(TakebackCurrent) => TakebackCurrent,
+        _ => StaticCurrent,
+    };
+
+    public IReadOnlyList<string> GetNumericItemOrder() =>
+        RightWiperNumericOrder.Resolve(NumericItemOrder, NumericItemKeys);
+
+    public IReadOnlyList<RightWiperNumericItemSetting> GetOrderedNumericItems() =>
+        [.. GetNumericItemOrder().Select(GetNumericItem)];
 
     public IReadOnlyList<string> Validate()
     {

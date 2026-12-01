@@ -128,7 +128,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         nameof(HeightDiff),
     ];
 
-    /// <summary>固定格式文件/测试引擎使用的规范顺序（协议顺序，不随显示顺序变化）。</summary>
+    /// <summary>协议规范顺序（引擎执行/缺省显示用），界面顺序见 <see cref="GetOrderedNumericItems"/>。</summary>
     public IReadOnlyList<RightWiperNumericItemSetting> GetNumericItems() =>
     [
         LoadSpeed,
@@ -155,30 +155,10 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     };
 
     /// <summary>显示顺序：档案顺序在前，缺失/非法键按默认顺序补足，保证恰好 8 项。</summary>
-    public IReadOnlyList<string> GetNumericItemOrder()
-    {
-        NumericItemOrder ??= [];
-        List<string> order = [];
-        foreach (string key in NumericItemOrder)
-        {
-            if (NumericItemKeys.Contains(key) && !order.Contains(key))
-            {
-                order.Add(key);
-            }
-        }
+    public IReadOnlyList<string> GetNumericItemOrder() =>
+        RightWiperNumericOrder.Resolve(NumericItemOrder, NumericItemKeys);
 
-        foreach (string key in NumericItemKeys)
-        {
-            if (!order.Contains(key))
-            {
-                order.Add(key);
-            }
-        }
-
-        return order;
-    }
-
-    /// <summary>主页展示顺序的数值测试项（固定格式文件仍用 <see cref="GetNumericItems"/>）。</summary>
+    /// <summary>档案显示顺序的数值测试项，主页与结果持久化保持一致。</summary>
     public IReadOnlyList<RightWiperNumericItemSetting> GetOrderedNumericItems() =>
         [.. GetNumericItemOrder().Select(GetNumericItem)];
 

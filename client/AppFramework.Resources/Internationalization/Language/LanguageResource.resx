@@ -10645,12 +10645,10 @@
   <data name="RW_RateNonNegative" xml:space="preserve"><value>ADB 命令最小间隔不能为负数</value></data>
   <data name="RW_PlcTimeoutPositive" xml:space="preserve"><value>PLC 超时时间必须大于 0</value></data>
   <data name="RW_PlcSettings" xml:space="preserve"><value>PLC 设置</value></data>
-  <data name="RW_FileSwitchesHint" xml:space="preserve"><value>可分别控制单件文件、每日汇总和工位汇总是否保存；全部关闭时不生成固定格式文件。</value></data>
   <data name="RW_EnableSingleItem" xml:space="preserve"><value>保存单件文件</value></data>
   <data name="RW_EnableDailySummary" xml:space="preserve"><value>保存每日汇总</value></data>
   <data name="RW_EnableStationSummary" xml:space="preserve"><value>保存工位汇总</value></data>
   <data name="RW_SummaryRoot" xml:space="preserve"><value>汇总文件保存根目录</value></data>
-  <data name="RW_SummaryRootHint" xml:space="preserve"><value>留空时使用通用设置中的数据保存路径；支持 %APPROOT% 占位符。</value></data>
   <data name="RW_TemplateVersion" xml:space="preserve"><value>文件模板版本目录</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>伺服压机</value>
@@ -12513,7 +12511,6 @@
   <data name="RW_TestItem" xml:space="preserve"><value>测试项</value></data>
   <data name="RW_Log" xml:space="preserve"><value>运行日志</value></data>
   <data name="RW_ClearLog" xml:space="preserve"><value>清空日志</value></data>
-  <data name="RW_DetectionAutoHint" xml:space="preserve"><value>检测方式按需求自动选择：负载转速走外部传感器，其余项目走陪测核心板接口，无需手动切换。</value></data>
   <data name="RW_TargetVoltage" xml:space="preserve"><value>目标电压（mV）</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>采样次数</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>采样间隔（ms）</value></data>

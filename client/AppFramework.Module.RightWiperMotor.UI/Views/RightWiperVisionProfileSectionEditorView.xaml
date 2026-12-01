@@ -17,9 +17,6 @@
             <Setter Property="LabelPlacement" Value="Top"/>
             <Setter Property="Margin" Value="0,6,14,6"/>
         </Style>
-        <Style x:Key="FieldHint" TargetType="TextBlock" BasedOn="{StaticResource SettingCardHintStyle}">
-            <Setter Property="Margin" Value="0,4,0,0"/>
-        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -43,14 +40,21 @@
                                     <DataTemplate><TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,3,8,3" Text="{Binding TestName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Width="2*" MinWidth="170">
+                            <DataGridTemplateColumn Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Width="2*" MinWidth="210">
                                 <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,3,8,3" Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" MinWidth="92">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><Button Margin="0,3,8,3" Style="{StaticResource ButtonDefault}" Command="{Binding EditRangeCommand}" Content="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"/></DataTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,3,8,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <controls:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;" VerticalAlignment="Center"
+                                                                        Command="{Binding EditRangeCommand}" MinWidth="0" Height="32" FontSize="14" Padding="6,0" Margin="6,0,0,0"
+                                                                        ToolTip="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                        Style="{StaticResource SettingButtonStyle}"/>
+                                        </Grid>
+                                    </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="{Binding [RW_Unit], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" MinWidth="66">
@@ -66,6 +70,20 @@
                             <DataGridTemplateColumn Header="{Binding [RW_CoefficientB], Source={x:Static lang:LanguageManager.Instance}}" Width="*" MinWidth="90">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><hc:NumericUpDown Margin="0,3,8,3" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Value="{Binding CoefficientB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_SortOrder], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" MinWidth="116">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,8,3">
+                                            <Button Width="48" Margin="0,0,4,0" Style="{StaticResource ButtonDefault}"
+                                                    Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                                                    Content="{Binding [RW_MoveUp], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <Button Width="48" Style="{StaticResource ButtonDefault}"
+                                                    Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                                                    Content="{Binding [RW_MoveDown], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
@@ -118,7 +136,6 @@
             <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [RW_GroupUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <TextBlock Style="{StaticResource FieldHint}" Text="{Binding [RW_FileSwitchesHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
@@ -139,8 +156,7 @@
                         <controls:LabeledField Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}">
                             <TextBox x:Name="DriveLetterBox" Style="{StaticResource SettingTextBoxStyle}"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SummaryRoot], Source={x:Static lang:LanguageManager.Instance}}"
-                                               Detail="{Binding [RW_SummaryRootHint], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SummaryRoot], Source={x:Static lang:LanguageManager.Instance}}">
                             <TextBox x:Name="SummaryRootBox" Style="{StaticResource SettingTextBoxStyle}"/>
                         </controls:LabeledField>
                         <controls:LabeledField Grid.Row="4" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationId], Source={x:Static lang:LanguageManager.Instance}}">
