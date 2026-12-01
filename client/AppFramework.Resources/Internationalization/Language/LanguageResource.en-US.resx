@@ -128,11 +128,11 @@
     <comment>Connection settings tab title</comment>
   </data>
   <data name="CSV_TabUploadApi" xml:space="preserve">
-    <value>Upload APIs</value>
+    <value>HTTP APIs</value>
     <comment>Connection settings tab title</comment>
   </data>
   <data name="CSV_TabMqttUpload" xml:space="preserve">
-    <value>Mqtt Upload</value>
+    <value>MQTT APIs</value>
     <comment>Connection settings tab title</comment>
   </data>
   <data name="CSV_TabDataProviderApi" xml:space="preserve">
@@ -140,7 +140,7 @@
     <comment>Connection settings tab title</comment>
   </data>
   <data name="CSV_TabServerConnection" xml:space="preserve">
-    <value>Server Connection</value>
+    <value>Service Platform</value>
     <comment>Connection settings tab title</comment>
   </data>
   <data name="CSV_GeneralSettings" xml:space="preserve">
@@ -2726,8 +2726,104 @@
     <comment>Hardware Settings View - Device port</comment>
   </data>
   <data name="HSW_PlcSettings" xml:space="preserve">
-    <value>PLC Connection Settings</value>
+    <value>PLC</value>
     <comment>Hardware Settings View - PLC connections section</comment>
+  </data>
+  <data name="HSW_ScannerSettings" xml:space="preserve">
+    <value>Scanner</value>
+    <comment>Hardware Settings View - Scanner section</comment>
+  </data>
+  <data name="HSW_AndroidDeviceSettings" xml:space="preserve">
+    <value>Android Device</value>
+    <comment>Hardware Settings View - Android devices section</comment>
+  </data>
+  <data name="HSW_PluginAdbAndroid" xml:space="preserve">
+    <value>ADB Android Device</value>
+    <comment>Hardware Settings View - ADB Android device type</comment>
+  </data>
+  <data name="HSW_AndroidName" xml:space="preserve">
+    <value>Device Name</value>
+    <comment>Hardware Settings View - Android instance name</comment>
+  </data>
+  <data name="HSW_AndroidType" xml:space="preserve">
+    <value>Device Type</value>
+    <comment>Hardware Settings View - Android instance type</comment>
+  </data>
+  <data name="HSW_StationAndroidDevice" xml:space="preserve">
+    <value>Android Device Binding</value>
+    <comment>Hardware Settings View - Station Android binding label</comment>
+  </data>
+  <data name="HSW_RemoveAndroid" xml:space="preserve">
+    <value>Remove</value>
+    <comment>Hardware Settings View - Remove Android device</comment>
+  </data>
+  <data name="HSW_AddAndroid" xml:space="preserve">
+    <value>Add Android Device</value>
+    <comment>Hardware Settings View - Add Android device</comment>
+  </data>
+  <data name="HSW_AndroidDefaultNamePrefix" xml:space="preserve">
+    <value>Android</value>
+    <comment>Hardware Settings View - Android default name prefix</comment>
+  </data>
+  <data name="HSW_ValidationAndroidPluginMissing" xml:space="preserve">
+    <value>No Android device plugin is available in the current branch</value>
+    <comment>Hardware Settings View - Android plugin missing validation</comment>
+  </data>
+  <data name="HSW_ValidationAndroidSerialRequired" xml:space="preserve">
+    <value>A serial number is required to identify each Android device</value>
+    <comment>Hardware Settings View - Android serial required validation</comment>
+  </data>
+  <data name="HSW_ValidationAndroidBindingInvalid" xml:space="preserve">
+    <value>Android binding "{1}" for station {0} is missing or uses an unsupported type</value>
+    <comment>Hardware Settings View - Invalid Android station binding</comment>
+  </data>
+  <data name="HSW_AdbSerialNumber" xml:space="preserve">
+    <value>Device Serial Number</value>
+    <comment>Hardware Settings View - ADB serial number</comment>
+  </data>
+  <data name="HSW_AdbPath" xml:space="preserve">
+    <value>ADB Path</value>
+    <comment>Hardware Settings View - ADB executable path</comment>
+  </data>
+  <data name="HSW_AdbBrowse" xml:space="preserve">
+    <value>Browse</value>
+    <comment>Hardware Settings View - Browse ADB executable</comment>
+  </data>
+  <data name="HSW_AdbDetect" xml:space="preserve">
+    <value>Detect</value>
+    <comment>Hardware Settings View - Detect ADB executable</comment>
+  </data>
+  <data name="HSW_AdbDetecting" xml:space="preserve">
+    <value>Detecting ADB…</value>
+    <comment>Hardware Settings View - ADB detection running</comment>
+  </data>
+  <data name="HSW_AdbDetected" xml:space="preserve">
+    <value>ADB found and verified.</value>
+    <comment>Hardware Settings View - ADB detection succeeded</comment>
+  </data>
+  <data name="HSW_AdbNotFound" xml:space="preserve">
+    <value>No usable ADB was found. Select adb.exe manually.</value>
+    <comment>Hardware Settings View - ADB detection failed</comment>
+  </data>
+  <data name="HSW_AdbCommandTimeout" xml:space="preserve">
+    <value>Command Timeout (ms)</value>
+    <comment>Hardware Settings View - ADB command timeout</comment>
+  </data>
+  <data name="HSW_AdbDefaultInterval" xml:space="preserve">
+    <value>Minimum Interval (ms)</value>
+    <comment>Hardware Settings View - ADB minimum command interval</comment>
+  </data>
+  <data name="HSW_AdbReadInterval" xml:space="preserve">
+    <value>Read Interval (ms)</value>
+    <comment>Hardware Settings View - ADB read interval</comment>
+  </data>
+  <data name="HSW_AdbWriteInterval" xml:space="preserve">
+    <value>Write Interval (ms)</value>
+    <comment>Hardware Settings View - ADB write interval</comment>
+  </data>
+  <data name="HSW_AdbSpecialInterval" xml:space="preserve">
+    <value>Special Command Interval (ms)</value>
+    <comment>Hardware Settings View - ADB special command interval</comment>
   </data>
   <data name="HSW_PlcStation" xml:space="preserve">
     <value>PLC Station No.</value>
@@ -8359,6 +8455,10 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>Profile import failed; see the diagnostics below.</value>
     <comment>GCW - import failure banner</comment>
   </data>
+  <data name="GCW_ParametersImported" xml:space="preserve">
+    <value>Legacy test parameters were copied to the Test Parameters tab; save the profile to apply them.</value>
+    <comment>GCW - legacy test parameters imported banner</comment>
+  </data>
   <data name="GCW_TabTestItems" xml:space="preserve">
     <value>Test items</value>
     <comment>GCW - test items tab</comment>
@@ -9977,7 +10077,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <comment>PRV - batch export: no chart spec note</comment>
   </data>
   <data name="MOD_RightWiperMotor" xml:space="preserve">
-    <value>Right Wiper Motor Test</value>
+    <value>Right Side Brush Test</value>
   </data>
   <data name="RW_GroupRanges" xml:space="preserve"><value>Judgement Ranges and Compensation</value></data>
   <data name="RW_GroupProcess" xml:space="preserve"><value>Test Process</value></data>
@@ -9989,6 +10089,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_CoefficientK" xml:space="preserve"><value>Compensation K</value></data>
   <data name="RW_CoefficientB" xml:space="preserve"><value>Compensation B</value></data>
   <data name="RW_EditRange" xml:space="preserve"><value>Edit Range</value></data>
+  <data name="RW_SortOrder" xml:space="preserve"><value>Display Order</value></data>
+  <data name="RW_MoveUp" xml:space="preserve"><value>Up</value></data>
+  <data name="RW_MoveDown" xml:space="preserve"><value>Down</value></data>
   <data name="RW_FirstSpeed" xml:space="preserve"><value>Closed-Loop Speed</value></data>
   <data name="RW_SecondSpeed" xml:space="preserve"><value>Open-Loop Speed</value></data>
   <data name="RW_ReadTimes" xml:space="preserve"><value>Closed-Loop Current Read Count</value></data>
@@ -10007,8 +10110,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_OperatorId" xml:space="preserve"><value>Default Operator</value></data>
   <data name="RW_SoftwareRevision" xml:space="preserve"><value>Test Software Revision</value></data>
   <data name="RW_PcName" xml:space="preserve"><value>Reported Computer Name</value></data>
-  <data name="RW_AdbPath" xml:space="preserve"><value>ADB Path (blank = adb under app folder)</value></data>
-  <data name="RW_AdbDeviceId" xml:space="preserve"><value>ADB Device ID (blank = first device)</value></data>
   <data name="RW_AdbTimeout" xml:space="preserve"><value>ADB Command Timeout (ms)</value></data>
   <data name="RW_AdbRate" xml:space="preserve"><value>ADB Minimum Command Interval (ms)</value></data>
   <data name="RW_PlcTimeout" xml:space="preserve"><value>PLC Command Timeout (ms)</value></data>
@@ -10018,6 +10119,15 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_AggregationAverage" xml:space="preserve"><value>Average</value></data>
   <data name="RW_TimeoutPositive" xml:space="preserve"><value>ADB and PLC timeouts must be greater than zero</value></data>
   <data name="RW_RateNonNegative" xml:space="preserve"><value>ADB minimum command interval cannot be negative</value></data>
+  <data name="RW_PlcTimeoutPositive" xml:space="preserve"><value>PLC timeouts must be greater than zero</value></data>
+  <data name="RW_PlcSettings" xml:space="preserve"><value>PLC Settings</value></data>
+  <data name="RW_FileSwitchesHint" xml:space="preserve"><value>Control single-item, daily summary and station summary files independently. No fixed-format files are created when all are disabled.</value></data>
+  <data name="RW_EnableSingleItem" xml:space="preserve"><value>Save single-item file</value></data>
+  <data name="RW_EnableDailySummary" xml:space="preserve"><value>Save daily summary</value></data>
+  <data name="RW_EnableStationSummary" xml:space="preserve"><value>Save station summary</value></data>
+  <data name="RW_SummaryRoot" xml:space="preserve"><value>Summary File Root</value></data>
+  <data name="RW_SummaryRootHint" xml:space="preserve"><value>Blank uses the data path from General Settings. The %APPROOT% token is supported.</value></data>
+  <data name="RW_TemplateVersion" xml:space="preserve"><value>File Template Version Directory</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>Servo Press</value>
   </data>
@@ -11857,4 +11967,159 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="MESR_TypeEndpoint_SaveValidationFailed" xml:space="preserve">
     <value>The MES data-reporting configuration for {0} is invalid. Check the service base URL.</value>
   </data>
+  <data name="RW_StateWait" xml:space="preserve"><value>Idle</value></data>
+  <data name="RW_StateRunning" xml:space="preserve"><value>Testing</value></data>
+  <data name="RW_StateCompleted" xml:space="preserve"><value>Completed</value></data>
+  <data name="RW_StateFault" xml:space="preserve"><value>State machine fault</value></data>
+  <data name="RW_NotBound" xml:space="preserve"><value>Not bound</value></data>
+  <data name="RW_Pass" xml:space="preserve"><value>PASS</value></data>
+  <data name="RW_Fail" xml:space="preserve"><value>FAIL</value></data>
+  <data name="RW_TotalCount" xml:space="preserve"><value>Total</value></data>
+  <data name="RW_PassCount" xml:space="preserve"><value>PASS</value></data>
+  <data name="RW_FailCount" xml:space="preserve"><value>FAIL</value></data>
+  <data name="RW_Yield" xml:space="preserve"><value>Yield</value></data>
+  <data name="RW_ResetStatistics" xml:space="preserve"><value>Reset Stats</value></data>
+  <data name="RW_Elapsed" xml:space="preserve"><value>Elapsed</value></data>
+  <data name="RW_PlcStatus" xml:space="preserve"><value>PLC</value></data>
+  <data name="RW_AndroidStatus" xml:space="preserve"><value>Android</value></data>
+  <data name="RW_Reconnect" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="RW_RotationDirection" xml:space="preserve"><value>Rotation Direction</value></data>
+  <data name="RW_TakebackHall" xml:space="preserve"><value>Hall</value></data>
+  <data name="RW_BooleanRange" xml:space="preserve"><value>Boolean</value></data>
+  <data name="RW_TestItem" xml:space="preserve"><value>Test Item</value></data>
+  <data name="RW_Log" xml:space="preserve"><value>Runtime Log</value></data>
+  <data name="RW_ClearLog" xml:space="preserve"><value>Clear Log</value></data>
+  <data name="RW_DetectionMode" xml:space="preserve"><value>Detection mode</value></data>
+  <data name="RW_DetectionExternal" xml:space="preserve"><value>External sensor detection</value></data>
+  <data name="RW_DetectionCompanion" xml:space="preserve"><value>Companion board interface detection</value></data>
+  <data name="RW_TargetVoltage" xml:space="preserve"><value>Target voltage (mV)</value></data>
+  <data name="RW_SampleTimes" xml:space="preserve"><value>Sample count</value></data>
+  <data name="RW_SampleInterval" xml:space="preserve"><value>Sample interval (ms)</value></data>
+  <data name="RW_HeightForward" xml:space="preserve"><value>Height forward rotation (s)</value></data>
+  <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse rotation (s)</value></data>
+  <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>Target voltage must be greater than 0</value></data>
+  <data name="RW_Validation_SampleTimes" xml:space="preserve"><value>Sample count must be at least 3</value></data>
+  <data name="RW_Validation_SampleInterval" xml:space="preserve"><value>Sample interval must be greater than 0</value></data>
+  <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>Wait and height durations cannot be negative</value></data>
+  <data name="RW_Validation_DriveLetter" xml:space="preserve"><value>Single-item file root directory cannot be empty</value></data>
+  <data name="RW_Validation_RangeFormat" xml:space="preserve"><value>Invalid range format for {0}</value></data>
+  <data name="RW_Error_StationRange" xml:space="preserve"><value>Right side brush test supports stations 1-4 only</value></data>
+  <data name="RW_Error_TestCancelled" xml:space="preserve"><value>Test cancelled</value></data>
+  <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC alarm, test aborted</value></data>
+  <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>Timed out waiting for PLC ready signal ({0}ms)</value></data>
+  <data name="RW_Error_CommandTimeout" xml:space="preserve"><value>Communication command timed out ({0}ms)</value></data>
+  <data name="RW_Error_Unfinished" xml:space="preserve"><value>Unfinished</value></data>
+  <data name="RW_Error_BoardBusyDebug" xml:space="preserve"><value>Board busy: a test or another debug command is running, please retry later</value></data>
+  <data name="RW_Error_TestRunningDebug" xml:space="preserve"><value>Station test in progress; board debug commands are not allowed</value></data>
+  <data name="RW_Error_BoardBusyTest" xml:space="preserve"><value>Board busy: wait for the debug command to finish before starting a test</value></data>
+  <data name="RW_Error_NoProfile" xml:space="preserve"><value>Station has no right side brush test profile bound</value></data>
+  <data name="RW_Error_NoSerial" xml:space="preserve"><value>Serial number missing, test aborted</value></data>
+  <data name="RW_Error_AndroidNotBound" xml:space="preserve"><value>Station {0} has no Android device bound</value></data>
+  <data name="RW_Error_AndroidMissing" xml:space="preserve"><value>Android device {1} bound to station {0} does not exist or is unsupported</value></data>
+  <data name="RW_Log_WriteStart" xml:space="preserve"><value>Writing PLC start signal</value></data>
+  <data name="RW_Log_WaitBoard" xml:space="preserve"><value>Waiting for mainboard boot (about 10-30 s after power-up)</value></data>
+  <data name="RW_Log_BoardReady" xml:space="preserve"><value>Mainboard ready</value></data>
+  <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed and no-load current</value></data>
+  <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>
+  <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>Reading static current</value></data>
+  <data name="RW_Log_SwingOut" xml:space="preserve"><value>Swinging out and waiting for position</value></data>
+  <data name="RW_Log_SwingIn" xml:space="preserve"><value>Swinging in and sampling retract current</value></data>
+  <data name="RW_Log_HeightForward" xml:space="preserve"><value>Height: forward extension</value></data>
+  <data name="RW_Log_HeightExtendSignal" xml:space="preserve"><value>Height: sending extended-position signal</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Height: reverse retraction</value></data>
+  <data name="RW_Log_HeightRetractSignal" xml:space="preserve"><value>Height: sending retracted-position signal</value></data>
+  <data name="RW_Log_FinishedOk" xml:space="preserve"><value>Test finished: OK</value></data>
+  <data name="RW_Log_FinishedNg" xml:space="preserve"><value>Test finished: NG</value></data>
+  <data name="RW_Log_Incomplete" xml:space="preserve"><value>Test incomplete</value></data>
+  <data name="RW_Log_SaveUploadFailed" xml:space="preserve"><value>Station {0} result save/upload failed: {1}</value></data>
+  <data name="RW_Log_CsvSaveFailed" xml:space="preserve"><value>Station {0} fixed-format CSV save failed: {1}</value></data>
+  <data name="RW_DbSaveFailedSpool" xml:space="preserve"><value>Database save failed; data written to spool for automatic retry (SN={0})</value></data>
+  <data name="RW_None" xml:space="preserve"><value>N/A</value></data>
+  <data name="ADB_NoAndroidDevice" xml:space="preserve"><value>No Android device bound</value></data>
+  <data name="ADB_ResponseEmpty" xml:space="preserve"><value>ADB returned no data</value></data>
+  <data name="ADB_CommandFailed" xml:space="preserve"><value>ADB command failed</value></data>
+  <data name="ADB_MissingResp" xml:space="preserve"><value>ADB response missing Resp message</value></data>
+  <data name="ADB_MissingData" xml:space="preserve"><value>ADB response missing data section</value></data>
+  <data name="ADB_DataTooShort" xml:space="preserve"><value>ADB response has fewer than 4 data bytes</value></data>
+  <data name="ADB_InvalidHex" xml:space="preserve"><value>ADB response contains invalid hex byte {0}</value></data>
+  <data name="ADB_RawResponse" xml:space="preserve"><value>Raw response: {0}</value></data>
+  <data name="RW_Debug_NotRead" xml:space="preserve"><value>Not read</value></data>
+  <data name="RW_Debug_NotConnected" xml:space="preserve"><value>Not connected</value></data>
+  <data name="RW_Debug_Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="RW_Debug_ConnectFailed" xml:space="preserve"><value>Connection failed</value></data>
+  <data name="RW_Debug_DeviceError" xml:space="preserve"><value>Device error</value></data>
+  <data name="RW_Debug_ReadFailed" xml:space="preserve"><value>Read failed</value></data>
+  <data name="RW_Debug_WriteOnly" xml:space="preserve"><value>Write-only</value></data>
+  <data name="RW_Debug_ConnectSuccess" xml:space="preserve"><value>Connected successfully</value></data>
+  <data name="RW_Debug_DeviceNotConnected" xml:space="preserve"><value>Device reports not connected</value></data>
+  <data name="RW_Debug_AndroidConnectFailed" xml:space="preserve"><value>Android connection failed</value></data>
+  <data name="RW_Debug_PlcTimerError" xml:space="preserve"><value>! PLC periodic read error: {0}</value></data>
+  <data name="RW_Debug_PlcReadError" xml:space="preserve"><value>! PLC read failed: {0}</value></data>
+  <data name="RW_Debug_PlcAddressTimeout" xml:space="preserve"><value>PLC address {0} read timed out</value></data>
+  <data name="RW_Debug_WriteResult" xml:space="preserve"><value>{0} write={1}, echo={2}</value></data>
+  <data name="RW_Debug_Blocked" xml:space="preserve"><value>! Blocked "{0}": no permission, test running, board busy, or command cooldown</value></data>
+  <data name="RW_Debug_CommandTimeout" xml:space="preserve"><value>! {0}: command timed out ({1:0}s)</value></data>
+  <data name="RW_Debug_AdbFailure" xml:space="preserve"><value>ADB command failed (ExitCode={0})</value></data>
+  <data name="RW_Debug_PlcData" xml:space="preserve"><value>PLC data</value></data>
+  <data name="RW_Debug_AutoRefresh" xml:space="preserve"><value>Auto refresh (1s)</value></data>
+  <data name="RW_Debug_AndroidData" xml:space="preserve"><value>Android data</value></data>
+  <data name="RW_Debug_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="RW_Debug_ManualControl" xml:space="preserve"><value>Android manual control</value></data>
+  <data name="RW_Debug_CmdConnectDevice" xml:space="preserve"><value>Connect device</value></data>
+  <data name="RW_Debug_CmdConnectAndroid" xml:space="preserve"><value>Connect Android</value></data>
+  <data name="RW_Debug_CmdStopMotor" xml:space="preserve"><value>Stop motor</value></data>
+  <data name="RW_Debug_CmdSwingOut" xml:space="preserve"><value>Swing out</value></data>
+  <data name="RW_Debug_CmdSwingIn" xml:space="preserve"><value>Swing in</value></data>
+  <data name="RW_Debug_CmdSetVoltage" xml:space="preserve"><value>Set voltage</value></data>
+  <data name="RW_Debug_CmdReadAll" xml:space="preserve"><value>Read all Android registers</value></data>
+  <data name="RW_Debug_VoltagePlaceholder" xml:space="preserve"><value>Rotation motor voltage setpoint (mV)</value></data>
+  <data name="RW_Debug_Response" xml:space="preserve"><value>Command response / errors</value></data>
+  <data name="RW_Debug_LastRead" xml:space="preserve"><value>Last read: {0}</value></data>
+  <data name="RW_Debug_PlcStart" xml:space="preserve"><value>Start signal</value></data>
+  <data name="RW_Debug_PlcCylinderControl" xml:space="preserve"><value>Cylinder control</value></data>
+  <data name="RW_Debug_PlcCylinderReady" xml:space="preserve"><value>Cylinder ready</value></data>
+  <data name="RW_Debug_PlcLoadControl" xml:space="preserve"><value>Load control</value></data>
+  <data name="RW_Debug_PlcLoadReady" xml:space="preserve"><value>Load ready</value></data>
+  <data name="RW_Debug_PlcPhotoControl" xml:space="preserve"><value>Photo control</value></data>
+  <data name="RW_Debug_PlcPhotoReady" xml:space="preserve"><value>Photo ready</value></data>
+  <data name="RW_Debug_PlcAlarm" xml:space="preserve"><value>Alarm</value></data>
+  <data name="RW_Debug_PlcHeightTrigger" xml:space="preserve"><value>Height trigger</value></data>
+  <data name="RW_Debug_PlcHeightValue" xml:space="preserve"><value>Height value</value></data>
+  <data name="RW_Debug_PlcHeightReady" xml:space="preserve"><value>Height ready</value></data>
+  <data name="RW_Debug_PlcRotationalSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="RW_Debug_AdbCurrent" xml:space="preserve"><value>Motor current</value></data>
+  <data name="RW_Debug_AdbSpeed" xml:space="preserve"><value>Output speed</value></data>
+  <data name="RW_Debug_AdbPotentiometer" xml:space="preserve"><value>Potentiometer voltage</value></data>
+  <data name="RW_Debug_AdbSteppingCurrent" xml:space="preserve"><value>Stepping motor swing current</value></data>
+  <data name="RW_Debug_AdbLayoutControl" xml:space="preserve"><value>Product layout control</value></data>
+  <data name="RW_Debug_AdbVoltageControl" xml:space="preserve"><value>Motor voltage control</value></data>
+  <data name="RW_Log_DebugPlcReadFailed" xml:space="preserve"><value>[{0}] device debug PLC read failed: {1}</value></data>
+  <data name="RW_Log_DebugCommandFailed" xml:space="preserve"><value>[{0}] Android debug command "{1}" failed: {2}</value></data>
+  <data name="ADB_ArgsLabel" xml:space="preserve"><value>ADB arguments (without adb, -s and serial number; quote shell payloads containing spaces)</value></data>
+  <data name="ADB_CommandKind" xml:space="preserve"><value>Command type:</value></data>
+  <data name="ADB_Send" xml:space="preserve"><value>Send</value></data>
+  <data name="ADB_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ADB_ClearResult" xml:space="preserve"><value>Clear results</value></data>
+  <data name="ADB_StdOutput" xml:space="preserve"><value>Raw standard output</value></data>
+  <data name="ADB_StdError" xml:space="preserve"><value>Raw standard error</value></data>
+  <data name="ADB_ExampleHint" xml:space="preserve"><value>Example: shell "getprop ro.product.model"; the device always applies -s SerialNumber, serialization and rate limiting.</value></data>
+  <data name="ADB_SerialNumber" xml:space="preserve"><value>Serial number: {0}</value></data>
+  <data name="ADB_KindRead" xml:space="preserve"><value>Read</value></data>
+  <data name="ADB_KindWrite" xml:space="preserve"><value>Write</value></data>
+  <data name="ADB_KindSpecial" xml:space="preserve"><value>Special</value></data>
+  <data name="ADB_StatusReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="ADB_StatusNotConnected" xml:space="preserve"><value>Device not connected</value></data>
+  <data name="ADB_StatusArgError" xml:space="preserve"><value>Invalid arguments</value></data>
+  <data name="ADB_BoardBusy" xml:space="preserve"><value>Board busy: a RightWiper test or debug command is running, please retry later.</value></data>
+  <data name="ADB_StatusBlockedBoardBusy" xml:space="preserve"><value>Blocked: board busy</value></data>
+  <data name="ADB_StatusExecuting" xml:space="preserve"><value>Running (board operations are exclusive; the device layer serializes and rate-limits commands)...</value></data>
+  <data name="ADB_StatusSuccess" xml:space="preserve"><value>Succeeded</value></data>
+  <data name="ADB_StatusCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ADB_StatusCancelling" xml:space="preserve"><value>Cancelling...</value></data>
+  <data name="ADB_StatusFailedCode" xml:space="preserve"><value>Failed (exit code {0}): {1}</value></data>
+  <data name="ADB_StatusFailed" xml:space="preserve"><value>Failed: {0}</value></data>
+  <data name="ADB_ArgsEmpty" xml:space="preserve"><value>ADB arguments cannot be empty.</value></data>
+  <data name="ADB_UnclosedQuote" xml:space="preserve"><value>ADB arguments contain an unclosed double quote.</value></data>
+  <data name="ADB_EmptyArgument" xml:space="preserve"><value>ADB arguments cannot contain an empty argument.</value></data>
+  <data name="ADB_NoSerialArgument" xml:space="preserve"><value>The -s argument is not allowed; the target device is fixed by the current device instance.</value></data>
 </root>
