@@ -4,6 +4,7 @@ namespace AppFramework.Module
     /// 模块硬件能力约束（需求4：硬件屏蔽；需求5：通道声明）。
     /// 各 <c>AllowedXxxTypeIds</c> 为 null 表示不限制；非 null 时工位设置页只允许选择集合内的硬件实现。
     /// 空集 = 本模块不使用该类硬件，工位设置页不显示对应选择项。
+    /// Android 设备为例外：必须显式声明非空白名单，null/空集均不显示、不自动绑定。
     /// </summary>
     public sealed class ModuleCapabilities
     {
@@ -18,6 +19,12 @@ namespace AppFramework.Module
 
         /// <summary>允许的仪器类型标识集合（null = 不限制；空集 = 不使用仪器，隐藏选择项）</summary>
         public IReadOnlySet<string>? AllowedInstrumentTypeIds { get; init; }
+
+        /// <summary>
+        /// 允许的 Android 设备类型标识集合。与仪器的 null/空集语义不同：只有非空白名单才使用 Android 设备；
+        /// null/空集均不显示绑定项，也不会自动绑定或回退首台。
+        /// </summary>
+        public IReadOnlyList<string>? AllowedAndroidDeviceTypeIds { get; init; }
 
         /// <summary>
         /// 允许的伺服压机类型标识集合（null = 不限制；空集 = 不使用伺服压机，隐藏选择项）。
@@ -40,6 +47,18 @@ namespace AppFramework.Module
 
         /// <summary>本模块是否使用仪器（允许类型为空集时 = false）</summary>
         public bool UsesInstrument => AllowedInstrumentTypeIds is not { Count: 0 };
+
+        /// <summary>
+        /// 本模块是否显示 Android 设备绑定项。Android 为显式 opt-in：null、空集或仅空白标识均不显示，
+        /// 不得沿用其它硬件的「null = 不限制」语义。
+        /// </summary>
+        public bool ShowsAndroidDevice => AllowedAndroidDeviceTypeIds is { Count: > 0 }
+            && AllowedAndroidDeviceTypeIds.Any(typeId => !string.IsNullOrWhiteSpace(typeId));
+
+        /// <summary>Android 设备类型是否被当前模块显式允许（比较忽略大小写）。</summary>
+        public bool IsAndroidDeviceTypeAllowed(string typeId)
+            => ShowsAndroidDevice && AllowedAndroidDeviceTypeIds!.Any(
+                allowed => string.Equals(allowed, typeId, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>模块是否允许指定具体仪表类型（比较忽略大小写；null = 不限制）。</summary>
         public bool IsInstrumentTypeAllowed(string typeId)

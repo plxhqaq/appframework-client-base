@@ -1,6 +1,6 @@
 // ============================================================================
 //  文件：HardwarePlugins.cs
-//  说明：硬件插件集中清单（采集器/PLC/扫码枪/仪器/伺服压机五类），组合根职责，故置于宿主。
+//  说明：硬件插件集中清单（采集器/PLC/扫码枪/仪器/伺服压机/安卓设备六类），组合根职责，故置于宿主。
 //        新增硬件类型时在对应数组追加一项即可；DI 注册、硬件引导服务与设置页
 //        共用本清单，替代分散在各调用点的内联插件数组。
 //  依赖：引用具体硬件插件项目（FY072/Modbus/Scan.*/TH9110）——仅宿主（组合根）
@@ -18,6 +18,9 @@ using AppFramework.Hardware.PLC.Modbus.Plugins;
 #endif
 #if BRANCH_FULL || BRANCH_HIPOT
 using AppFramework.Hardware.Instrument.TH9110;
+#endif
+#if BRANCH_FULL || BRANCH_MOTOR
+using AppFramework.Hardware.Android;
 #endif
 #if BRANCH_FULL || BRANCH_RESISTANCE
 using AppFramework.Hardware.Instrument.Keithley2602;
@@ -86,6 +89,14 @@ namespace AppFramework.Composition
             Keithley2602Plugin.Instance,
             Th2690Plugin.Instance,
             LcrSerialPlugin.Instance
+#endif
+        ];
+
+        /// <summary>安卓设备插件清单（full/motor 分支启用）</summary>
+        public static IReadOnlyList<IAndroidDevicePluginDescriptor> AndroidDevicePlugins { get; } =
+        [
+#if BRANCH_FULL || BRANCH_MOTOR
+            AdbAndroidPlugin.Instance
 #endif
         ];
 

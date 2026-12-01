@@ -41,5 +41,8 @@ namespace AppFramework.Core.Config.Model.Configuration
 
         /// <summary>伺服压机实例列表（连接参数与设备参数键由插件描述符/模块声明，存放于 Settings 与 ParametersJson）</summary>
         public List<ServoPressInstanceConfig> ServoPresses { get; set; } = [];
+
+        /// <summary>ADB 安卓设备实例列表</summary>
+        public List<AndroidDeviceInstanceConfig> AndroidDevices { get; set; } = [];
     }
 }

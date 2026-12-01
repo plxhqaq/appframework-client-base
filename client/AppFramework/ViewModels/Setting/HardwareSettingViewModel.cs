@@ -9,6 +9,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Entity.SysUserManage.Base;
 using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.PLC.Plugins;
@@ -42,6 +43,7 @@ namespace AppFramework.ViewModels.Setting
         private readonly IReadOnlyList<IScanPluginDescriptor> _scanPlugins;
         private readonly IReadOnlyList<IInstrumentPluginDescriptor> _instrumentPlugins;
         private readonly IReadOnlyList<IServoPressPluginDescriptor> _servoPressPlugins;
+        private readonly IReadOnlyList<IAndroidDevicePluginDescriptor> _androidDevicePlugins;
         private readonly ITestModuleRegistry? _moduleRegistry;
         private readonly IServiceProvider? _services;
 
@@ -56,6 +58,7 @@ namespace AppFramework.ViewModels.Setting
         private readonly ServoPressSectionViewModel _servoPressSection;
         private readonly ScanSectionViewModel _scanSection;
         private readonly InstrumentSectionViewModel _instrumentSection;
+        private readonly AndroidDeviceSectionViewModel _androidDeviceSection;
         private readonly StationSectionViewModel _stationSection;
 
         /// <summary>加载/初始化期间抑制编辑联动（名称同步、通道重建等）</summary>
@@ -180,6 +183,14 @@ namespace AppFramework.ViewModels.Setting
 
         #endregion
 
+        #region 安卓设备设置
+
+        public ObservableCollection<AndroidDeviceSettingItemViewModel> AndroidDevices => _androidDeviceSection.Items;
+        public IReadOnlyList<PluginTypeOption> AndroidDeviceTypeOptions => _androidDeviceSection.TypeOptions;
+        public bool ShowsAndroidDeviceSettings => _androidDevicePlugins.Count > 0;
+
+        #endregion
+
         #region 命令与按钮状态
 
         public ReactiveCommand<RxVoid, RxVoid> SaveCommand { get; }
@@ -195,6 +206,8 @@ namespace AppFramework.ViewModels.Setting
         public ReactiveCommand<ScanSettingItemViewModel, RxVoid> RemoveScannerCommand { get; }
         public ReactiveCommand<RxVoid, RxVoid> AddInstrumentCommand { get; }
         public ReactiveCommand<InstrumentSettingItemViewModel, RxVoid> RemoveInstrumentCommand { get; }
+        public ReactiveCommand<RxVoid, RxVoid> AddAndroidDeviceCommand { get; }
+        public ReactiveCommand<AndroidDeviceSettingItemViewModel, RxVoid> RemoveAndroidDeviceCommand { get; }
 
         // 保存/重置按钮权限（响应式，随登录状态自动更新）
         private readonly ObservableAsPropertyHelper<bool> _canSave;
@@ -233,6 +246,7 @@ namespace AppFramework.ViewModels.Setting
             IEnumerable<IScanPluginDescriptor> scanPlugins,
             IEnumerable<IInstrumentPluginDescriptor> instrumentPlugins,
             IEnumerable<IServoPressPluginDescriptor> servoPressPlugins,
+            IEnumerable<IAndroidDevicePluginDescriptor> androidDevicePlugins,
             ITestModuleRegistry? moduleRegistry = null,
             IServiceProvider? services = null)
         {
@@ -245,6 +259,7 @@ namespace AppFramework.ViewModels.Setting
             _scanPlugins = scanPlugins.ToList();
             _instrumentPlugins = instrumentPlugins.ToList();
             _servoPressPlugins = servoPressPlugins.ToList();
+            _androidDevicePlugins = androidDevicePlugins.ToList();
             _moduleRegistry = moduleRegistry;
             _services = services;
             _collectorSection = new CollectorSectionViewModel(this, _collectorPlugins);
@@ -252,6 +267,7 @@ namespace AppFramework.ViewModels.Setting
             _servoPressSection = new ServoPressSectionViewModel(this, _servoPressPlugins);
             _scanSection = new ScanSectionViewModel(this, _scanPlugins);
             _instrumentSection = new InstrumentSectionViewModel(this, _instrumentPlugins);
+            _androidDeviceSection = new AndroidDeviceSectionViewModel(this, _androidDevicePlugins);
             _stationSection = new StationSectionViewModel(this, moduleRegistry?.Modules ?? []);
             LoadSettings();
 
@@ -269,6 +285,8 @@ namespace AppFramework.ViewModels.Setting
             RemoveScannerCommand = ReactiveCommand.Create<ScanSettingItemViewModel>(_scanSection.Remove);
             AddInstrumentCommand = ReactiveCommand.Create(_instrumentSection.Add);
             RemoveInstrumentCommand = ReactiveCommand.Create<InstrumentSettingItemViewModel>(_instrumentSection.Remove);
+            AddAndroidDeviceCommand = ReactiveCommand.Create(_androidDeviceSection.Add);
+            RemoveAndroidDeviceCommand = ReactiveCommand.Create<AndroidDeviceSettingItemViewModel>(_androidDeviceSection.Remove);
 
             // 按钮权限（响应式，随登录状态自动更新）
             _canSave = permissionService.ObservePermission(PermissionType.SaveButton)
@@ -307,6 +325,7 @@ namespace AppFramework.ViewModels.Setting
                 _servoPressSection.Load(_hardwareSettings.ServoPresses);
                 _scanSection.Load(_hardwareSettings.Scanners);
                 _instrumentSection.Load(_hardwareSettings.Instruments);
+                _androidDeviceSection.Load(_hardwareSettings.AndroidDevices);
 
                 // 名称下拉（工位行的引用回退依赖以上集合，须先重建）
                 _collectorSection.RebuildNames();
@@ -400,6 +419,7 @@ namespace AppFramework.ViewModels.Setting
                     await _configManager.UpdateAsync<ServoPressSettings>(s => s.ServoPresses = _servoPressSection.ToConfigs());
                     await _configManager.UpdateAsync<ScanSettings>(s => s.Scanners = _scanSection.ToConfigs());
                     await _configManager.UpdateAsync<InstrumentSettings>(s => s.Instruments = _instrumentSection.ToConfigs());
+                    await _configManager.UpdateAsync<AndroidDeviceSettings>(s => s.AndroidDevices = _androidDeviceSection.ToConfigs());
 
                     // 通道显示单位（独立文件）：先清空再按当前采集器全量回写（改名/删实例不留残键；空单位不落盘=回退默认）
                     await _configManager.UpdateAsync<ChannelDisplayUnitSettings>(u =>
@@ -435,6 +455,7 @@ namespace AppFramework.ViewModels.Setting
                         ServoPresses = _servoPressSection.ToConfigs(),
                         Scanners = _scanSection.ToConfigs(),
                         Instruments = _instrumentSection.ToConfigs(),
+                        AndroidDevices = _androidDeviceSection.ToConfigs(),
                         Stations = _stationSection.ToConfigs(_hardwareSettings.Stations ?? []),
                     };
                 }
@@ -552,6 +573,19 @@ namespace AppFramework.ViewModels.Setting
                 return false;
             }
 
+            if (!ValidateDeviceItems(
+                    AndroidDevices.Select(a => (a.Name, (IReadOnlyList<ConnectionPropertyEditorViewModel>)a.SettingsEditors)),
+                    out message))
+            {
+                return false;
+            }
+
+            if (AndroidDevices.Any(a => string.IsNullOrWhiteSpace(a.SettingsEditors.FirstOrDefault(e => e.Key == "SerialNumber")?.Value)))
+            {
+                message = LanguageManager.Instance["HSW_ValidationAndroidSerialRequired"];
+                return false;
+            }
+
             // 扫码枪类型约束：USB 扫码枪底层为全局键盘钩子，全工程仅允许创建一个实例
             if (Scanners.Count(s => string.Equals(s.TypeId, HardwareDeviceTypes.ScanUsb, StringComparison.Ordinal)) > 1)
             {
@@ -618,6 +652,21 @@ namespace AppFramework.ViewModels.Setting
                     message = string.Format(
                         LanguageManager.Instance["HSW_ValidationBindingMissing"], station.StationName, station.ServoPressName);
                     return false;
+                }
+
+                if (station.ShowsAndroidDevice)
+                {
+                    ModuleCapabilities? androidCaps = ResolveStationModule(station.ModuleId)?.Capabilities;
+                    AndroidDeviceSettingItemViewModel? boundAndroid = AndroidDevices.FirstOrDefault(a =>
+                        string.Equals(a.Name, station.AndroidDeviceName, StringComparison.OrdinalIgnoreCase));
+                    if (boundAndroid is null
+                        || (androidCaps is not null && !androidCaps.IsAndroidDeviceTypeAllowed(boundAndroid.TypeId)))
+                    {
+                        message = string.Format(
+                            LanguageManager.Instance["HSW_ValidationAndroidBindingInvalid"],
+                            station.StationName, station.AndroidDeviceName);
+                        return false;
+                    }
                 }
 
                 // 数据通道：按工位模块 Capabilities.Channels 声明的必需角色数量校验（缺必需角色 → 阻止保存）
@@ -861,6 +910,28 @@ namespace AppFramework.ViewModels.Setting
             return item;
         }
 
+        internal AndroidDeviceSettingItemViewModel CreateAndroidDeviceItem(AndroidDeviceInstanceConfig config)
+        {
+            IAndroidDevicePluginDescriptor? descriptor = ResolveAndroidDeviceDescriptor(config.TypeId);
+            AndroidDeviceSettingItemViewModel item = new(this, descriptor?.TypeId ?? config.TypeId, config.Name)
+            {
+                AutoStart = config.AutoStart,
+                AutoReconnect = config.AutoReconnect,
+                ReconnectIntervalSeconds = config.ReconnectIntervalSeconds,
+            };
+            if (descriptor is not null)
+            {
+                item.RebuildEditors(descriptor.ConnectionProperties);
+                item.LoadValues(config.Settings);
+            }
+            return item;
+        }
+
+        internal IAndroidDevicePluginDescriptor? ResolveAndroidDeviceDescriptor(string? typeId)
+            => string.IsNullOrWhiteSpace(typeId)
+                ? null
+                : _androidDevicePlugins.FirstOrDefault(x => string.Equals(x.TypeId, typeId, StringComparison.OrdinalIgnoreCase));
+
         /// <summary>按类型标识查找采集器插件描述符（忽略大小写；未匹配返回 null）</summary>
         internal ICollectorPluginDescriptor? ResolveCollectorDescriptor(string? typeId)
             => string.IsNullOrWhiteSpace(typeId)
@@ -996,6 +1067,18 @@ namespace AppFramework.ViewModels.Setting
                 ? string.Empty
                 : Scanners.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))?.Name
                   ?? string.Empty;
+
+        internal string ResolveStationAndroidDeviceName(StationSettingItemViewModel station, string? name)
+        {
+            ModuleCapabilities? caps = ResolveStationModule(station.ModuleId)?.Capabilities;
+            if (caps?.AllowedAndroidDeviceTypeIds is not { Count: > 0 })
+            {
+                return string.Empty;
+            }
+            return AndroidDevices.FirstOrDefault(a =>
+                string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)
+                && caps.IsAndroidDeviceTypeAllowed(a.TypeId))?.Name ?? string.Empty;
+        }
 
         internal string GetInstrumentTypeDisplay(string? instrumentName)
         {
@@ -1137,6 +1220,17 @@ namespace AppFramework.ViewModels.Setting
                 if (string.Equals(station.InstrumentName, removedName, StringComparison.OrdinalIgnoreCase))
                 {
                     station.SetInstrumentNameCore(ResolveStationInstrumentName(station, null));
+                }
+            }
+        }
+
+        internal void FallBackStationsAndroidDevice(string removedName)
+        {
+            foreach (StationSettingItemViewModel station in Stations)
+            {
+                if (string.Equals(station.AndroidDeviceName, removedName, StringComparison.OrdinalIgnoreCase))
+                {
+                    station.SetAndroidDeviceNameCore(string.Empty);
                 }
             }
         }
@@ -1444,6 +1538,43 @@ namespace AppFramework.ViewModels.Setting
             }
         }
 
+        internal void OnAndroidDeviceNameChanged(string oldName, string newName)
+        {
+            RefreshAllStationDeviceOptions();
+            if (_suppressLinkage) return;
+            foreach (StationSettingItemViewModel station in Stations)
+            {
+                if (string.Equals(station.AndroidDeviceName, oldName, StringComparison.Ordinal))
+                {
+                    station.SetAndroidDeviceNameCore(newName);
+                }
+            }
+        }
+
+        internal void OnAndroidDeviceTypeChanged(AndroidDeviceSettingItemViewModel androidDevice)
+        {
+            RefreshAllStationDeviceOptions();
+            if (_suppressLinkage) return;
+            bool anyCleared = false;
+            foreach (StationSettingItemViewModel station in Stations)
+            {
+                if (!string.Equals(station.AndroidDeviceName, androidDevice.Name, StringComparison.OrdinalIgnoreCase)
+                    || !IsAndroidBindingAllowed(station.AndroidDeviceName,
+                        AndroidDevices.Select(a => (a.Name, a.TypeId)),
+                        ResolveStationModule(station.ModuleId)?.Capabilities))
+                {
+                    continue;
+                }
+                station.SetAndroidDeviceNameCore(string.Empty);
+                anyCleared = true;
+            }
+            if (anyCleared)
+            {
+                _notification.Warning(string.Format(
+                    LanguageManager.Instance["HSW_ModuleBindingCleared"], LanguageManager.Instance["HSW_StationAndroidDevice"]));
+            }
+        }
+
         /// <summary>工位更换采集器：按其描述符重建通道勾选（有效选择保留，否则回退默认通道）</summary>
         internal void OnStationCollectorChanged(StationSettingItemViewModel station)
         {
@@ -1521,6 +1652,12 @@ namespace AppFramework.ViewModels.Setting
                 clearedLabels.Add(LanguageManager.Instance["HSW_StationServoPress"]);
             }
 
+            if (!IsAndroidBindingAllowed(station.AndroidDeviceName, AndroidDevices.Select(a => (a.Name, a.TypeId)), caps))
+            {
+                station.SetAndroidDeviceNameCore(string.Empty);
+                clearedLabels.Add(LanguageManager.Instance["HSW_StationAndroidDevice"]);
+            }
+
             return clearedLabels;
         }
 
@@ -1541,6 +1678,10 @@ namespace AppFramework.ViewModels.Setting
                 Plcs.Where(p => IsTypeAllowed(p.TypeId, caps?.AllowedPlcTypeIds)).Select(p => p.Name));
             ReplaceOptions(station.AvailableServoPresses,
                 ServoPresses.Where(p => IsTypeAllowed(p.TypeId, caps?.AllowedServoPressTypeIds)).Select(p => p.Name));
+            ReplaceOptions(station.AvailableAndroidDevices,
+                caps?.AllowedAndroidDeviceTypeIds is { Count: > 0 }
+                    ? AndroidDevices.Where(a => caps.IsAndroidDeviceTypeAllowed(a.TypeId)).Select(a => a.Name)
+                    : []);
 
             // 扫码枪保留首项空串（未绑定）语义
             ReplaceOptions(station.AvailableScanners,
@@ -1558,7 +1699,7 @@ namespace AppFramework.ViewModels.Setting
             => allowed is null || allowed.Contains(typeId, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>已绑定实例是否仍允许（空绑定或实例已不在集合内 → 视为可，交由名称回退机制处理）</summary>
-        private static bool IsBindingAllowed(string boundName, IEnumerable<(string Name, string TypeId)> items, IReadOnlySet<string>? allowed)
+        private static bool IsBindingAllowed(string boundName, IEnumerable<(string Name, string TypeId)> items, IReadOnlyCollection<string>? allowed)
         {
             if (string.IsNullOrEmpty(boundName) || allowed is null)
             {
@@ -1569,11 +1710,36 @@ namespace AppFramework.ViewModels.Setting
             {
                 if (string.Equals(name, boundName, StringComparison.OrdinalIgnoreCase))
                 {
-                    return IsTypeAllowed(typeId, allowed);
+                    return allowed.Any(allowedType => string.Equals(allowedType, typeId, StringComparison.OrdinalIgnoreCase));
                 }
             }
 
             return true;
+        }
+
+        private static bool IsAndroidBindingAllowed(
+            string boundName,
+            IEnumerable<(string Name, string TypeId)> items,
+            ModuleCapabilities? capabilities)
+        {
+            if (string.IsNullOrEmpty(boundName))
+            {
+                return true;
+            }
+            if (capabilities?.ShowsAndroidDevice != true)
+            {
+                return false;
+            }
+
+            foreach ((string name, string typeId) in items)
+            {
+                if (string.Equals(name, boundName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return capabilities.IsAndroidDeviceTypeAllowed(typeId);
+                }
+            }
+
+            return false;
         }
 
         /// <summary>差异刷下拉选项：仅移除失效项与追加新增项，绝不触碰当前选中项（避免 TwoWay 回写清空绑定）。</summary>

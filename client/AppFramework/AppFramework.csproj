@@ -52,6 +52,12 @@
     <AssemblyMetadata Include="ProductIdentity" Value="$(ProductIdentity)" Condition="'$(ProductIdentity)' != ''" />
   </ItemGroup>
 
+  <!-- Android 命令页仅在 full/motor 编译；XAML 不支持 #if，需在其余分支物理排除。 -->
+  <ItemGroup Condition="'$(BranchFamily)' != 'full' and '$(BranchFamily)' != 'motor'">
+    <Page Remove="AndroidDeviceFunctionResourceDictionary.xaml" />
+    <Page Remove="View\Device\AndroidDeviceFunctionView.xaml" />
+  </ItemGroup>
+
   <!-- 裁掉授权：整目录排除（目录内文件不写 #if，只在开关打开时参与编译）。
        任何漏改的接线点会直接编译失败（找不到类型），这是刻意的护栏。 -->
   <ItemGroup Condition="'$(LicenseGuard)' == 'false'">
@@ -166,6 +172,7 @@
 
   <!-- 电机综合测试家族（full + motor）：右摆臂电机模块与其配置页 -->
   <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'motor'">
+    <ProjectReference Include="..\AppFramework.Hardware.Android\AppFramework.Hardware.Android.csproj" />
     <ProjectReference Include="..\AppFramework.Module.RightWiperMotor.UI\AppFramework.Module.RightWiperMotor.UI.csproj" />
   </ItemGroup>
 

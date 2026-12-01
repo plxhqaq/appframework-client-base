@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Scan\AppFramework.Hardware.Scan.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Android\AppFramework.Hardware.Android.csproj" />
   </ItemGroup>
 
   <ItemGroup>

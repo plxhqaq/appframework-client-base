@@ -115,6 +115,28 @@ namespace AppFramework.Orchestration.Stations
                     config.InstrumentName = instruments.FirstOrDefault()?.Name ?? string.Empty;
                 }
             }
+
+            // Android 设备引用显式解析：未声明非空白名单、空名、无效名或类型不符均清空，绝不回退首台。
+            config.AndroidDeviceName = ResolveAndroidDeviceName(config, hardware.AndroidDevices, capabilities);
+        }
+
+        /// <summary>
+        /// 解析工位显式绑定的 Android 设备名称：仅当模块声明非空类型白名单时按名称解析允许实例；
+        /// 空引用、无效引用、类型变化或名单为空均返回空串，不自动选择首台。
+        /// </summary>
+        internal static string ResolveAndroidDeviceName(
+            StationHardwareConfig config,
+            List<AndroidDeviceInstanceConfig> androidDevices,
+            ModuleCapabilities? capabilities)
+        {
+            if (capabilities?.ShowsAndroidDevice != true || string.IsNullOrWhiteSpace(config.AndroidDeviceName))
+            {
+                return string.Empty;
+            }
+
+            return androidDevices.FirstOrDefault(device =>
+                string.Equals(device.Name, config.AndroidDeviceName, StringComparison.OrdinalIgnoreCase)
+                && capabilities.IsAndroidDeviceTypeAllowed(device.TypeId))?.Name ?? string.Empty;
         }
 
         /// <summary>解析工位名（与现有命名规则一致，供 Initialize/Apply 共用）</summary>

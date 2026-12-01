@@ -14,7 +14,7 @@
       "label": "扭矩·虚位",
       "productName": "扭矩虚位测试",
       "moduleIds": [ "TorqueTest", "VirtualPosition" ],
-      "hardwareIds": [ "C2A4", "FY072", "ModbusTcp", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "hardwareIds": [ "C2A4", "FY072", "ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
       "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner" ]
     },
     {
@@ -46,7 +46,7 @@
       "label": "电机综合测试",
       "productName": "电机综合测试",
       "moduleIds": [ "RightWiperMotor" ],
-      "hardwareIds": [ "ModbusTcp", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "hardwareIds": [ "ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
       "recommendedComponents": [ "drv_scanner" ]
     },
     {

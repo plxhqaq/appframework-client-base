@@ -33,5 +33,8 @@ public enum HardwareCategory
     /// <summary>
     /// 其他硬件（控制卡等）
     /// </summary>
-    Other
+    Other,
+
+    /// <summary>ADB 安卓设备</summary>
+    AndroidDevice
 }

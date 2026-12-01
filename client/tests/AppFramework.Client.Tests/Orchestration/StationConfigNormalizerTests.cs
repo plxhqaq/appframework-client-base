@@ -81,6 +81,124 @@ public sealed class StationConfigNormalizerTests
     public void ResolveInstrumentName_NoInstrumentsReturnsEmpty()
         => Assert.Equal(string.Empty, StationConfigNormalizer.ResolveInstrumentName(new StationHardwareConfig { InstrumentName = "X" }, []));
 
+    // ---- ResolveAndroidDeviceName ----
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void ShowsAndroidDevice_RequiresNonBlankExplicitWhitelist(string? typeId)
+    {
+        IReadOnlyList<string>? allowedTypeIds = typeId switch
+        {
+            null => null,
+            "" => Array.Empty<string>(),
+            _ => [typeId],
+        };
+        ModuleCapabilities capabilities = new() { AllowedAndroidDeviceTypeIds = allowedTypeIds };
+
+        Assert.False(capabilities.ShowsAndroidDevice);
+        Assert.Equal(string.Empty, StationConfigNormalizer.ResolveAndroidDeviceName(
+            new StationHardwareConfig { AndroidDeviceName = "Android-1" },
+            [new() { Name = "Android-1" }],
+            capabilities));
+    }
+
+    [Fact]
+    public void ResolveAndroidDeviceName_MatchesExplicitNameAndAllowedTypeIgnoringCase()
+    {
+        List<AndroidDeviceInstanceConfig> devices =
+            [new() { Name = "Android-1" }, new() { Name = "Android-2" }];
+
+        Assert.Equal("Android-2", StationConfigNormalizer.ResolveAndroidDeviceName(
+            new StationHardwareConfig { AndroidDeviceName = "android-2" }, devices, AndroidModule()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("NotExist")]
+    public void ResolveAndroidDeviceName_EmptyOrUnknownNeverFallsBackToFirst(string configuredName)
+    {
+        List<AndroidDeviceInstanceConfig> devices =
+            [new() { Name = "Android-1" }, new() { Name = "Android-2" }];
+
+        Assert.Equal(string.Empty, StationConfigNormalizer.ResolveAndroidDeviceName(
+            new StationHardwareConfig { AndroidDeviceName = configuredName }, devices, AndroidModule()));
+    }
+
+    [Fact]
+    public void ResolveAndroidDeviceName_TypeNotAllowedReturnsEmptyInsteadOfAnotherDevice()
+    {
+        List<AndroidDeviceInstanceConfig> devices =
+        [
+            new() { Name = "Other-1", TypeId = "OtherAndroid" },
+            new() { Name = "Android-1", TypeId = HardwareDeviceTypes.AdbAndroid },
+        ];
+
+        Assert.Equal(string.Empty, StationConfigNormalizer.ResolveAndroidDeviceName(
+            new StationHardwareConfig { AndroidDeviceName = "Other-1" }, devices, AndroidModule()));
+    }
+
+    [Fact]
+    public void NormalizeStationConfigs_KeepsExplicitAndroidReference()
+    {
+        var normalizer = new StationConfigNormalizer([], moduleId =>
+            moduleId == "RightWiper" ? AndroidModule() : null);
+        HardwareSettings hardware = new()
+        {
+            AndroidDevices = [new() { Name = "Android-1" }, new() { Name = "Android-2" }],
+            Stations = [new() { ModuleId = "RightWiper", AndroidDeviceName = "Android-2" }],
+        };
+
+        List<StationHardwareConfig> result = normalizer.NormalizeStationConfigs(hardware, 1);
+
+        Assert.Equal("Android-2", result[0].AndroidDeviceName);
+    }
+
+    [Theory]
+    [InlineData("Renamed-1")]
+    [InlineData("Deleted-1")]
+    [InlineData("ChangedType-1")]
+    public void NormalizeStationConfigs_InvalidAndroidReferenceAfterRenameDeleteOrTypeChangeClearsBinding(string deviceName)
+    {
+        var normalizer = new StationConfigNormalizer([], moduleId =>
+            moduleId == "RightWiper" ? AndroidModule() : null);
+        HardwareSettings hardware = new()
+        {
+            AndroidDevices =
+            [
+                new() { Name = deviceName, TypeId = deviceName == "ChangedType-1" ? "OtherAndroid" : HardwareDeviceTypes.AdbAndroid },
+                new() { Name = "Android-2" },
+            ],
+            Stations = [new() { ModuleId = "RightWiper", AndroidDeviceName = "Android-1" }],
+        };
+
+        List<StationHardwareConfig> result = normalizer.NormalizeStationConfigs(hardware, 1);
+
+        Assert.Equal(string.Empty, result[0].AndroidDeviceName);
+    }
+
+    [Fact]
+    public void NormalizeStationConfigs_OrdinaryModuleClearsResidualAndroidReference()
+    {
+        var normalizer = new StationConfigNormalizer([], moduleId =>
+            moduleId == "RightWiper" ? AndroidModule() : null);
+        HardwareSettings hardware = new()
+        {
+            AndroidDevices = [new() { Name = "Android-1" }],
+            Stations = [new() { ModuleId = "Torque", AndroidDeviceName = "Android-1" }],
+        };
+
+        List<StationHardwareConfig> result = normalizer.NormalizeStationConfigs(hardware, 1);
+
+        Assert.Equal(string.Empty, result[0].AndroidDeviceName);
+    }
+
+    private static ModuleCapabilities AndroidModule() => new()
+    {
+        AllowedAndroidDeviceTypeIds = [HardwareDeviceTypes.AdbAndroid],
+    };
+
     // ---- ResolveChannels ----
 
     [Fact]

@@ -1,0 +1,8 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:AppFramework.ViewModels.Device"
+                    xmlns:views="clr-namespace:AppFramework.View.Device">
+    <DataTemplate DataType="{x:Type vm:AndroidDeviceFunctionViewModel}">
+        <views:AndroidDeviceFunctionView/>
+    </DataTemplate>
+</ResourceDictionary>

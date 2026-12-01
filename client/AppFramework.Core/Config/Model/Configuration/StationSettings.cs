@@ -6,8 +6,8 @@ namespace AppFramework.Core.Config.Model.Configuration
     /// 工位硬件配置（独立保存为 StationSettings.json）。
     /// 原为 <see cref="HardwareSettings"/> 的 StationCount + Stations 两段，G2-2 阶段 C（§3.3-3）按「一类一文件」拆出；
     /// 二者必须同文件：工位数量决定工位列表的生效长度，拆开会互相错配。
-    /// 工位仅存对采集器/PLC/扫码枪/伺服压机/仪器的「名称引用」与通道选择，实例本体见 <see cref="CollectorSettings"/>、
-    /// <see cref="PlcSettings"/>、<see cref="ScanSettings"/>、<see cref="ServoPressSettings"/>。
+    /// 工位仅存对采集器/PLC/扫码枪/伺服压机/仪器/Android 设备的「名称引用」与通道选择，实例本体见 <see cref="CollectorSettings"/>、
+    /// <see cref="PlcSettings"/>、<see cref="ScanSettings"/>、<see cref="ServoPressSettings"/>、<see cref="AndroidDeviceSettings"/>。
     /// </summary>
     [ConfigFile("StationSettings")]
     public class StationSettings : IConfigItem
@@ -73,6 +73,12 @@ namespace AppFramework.Core.Config.Model.Configuration
         /// 模块能力声明不使用仪器时不回退，保持空）
         /// </summary>
         public string InstrumentName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 工位显式绑定的 Android 设备实例名（空 = 未绑定；名称不存在或类型不被模块允许时清空，
+        /// 绝不自动选择首台 Android 设备）。
+        /// </summary>
+        public string AndroidDeviceName { get; set; } = string.Empty;
 
         /// <summary>PLC 地址工位号（TorqueTestPlcAddresses 的地址偏移基准；0 = 跟随界面工位序号）</summary>
         [ConfigRange(0, 255, DecimalPlaces = 0, Increment = 1)]

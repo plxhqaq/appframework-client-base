@@ -51,5 +51,8 @@ namespace AppFramework.Core.Config.Model.Configuration
 
         /// <summary>通用串口 SCPI/命令式 LCR（型号命令由测试档案配置）</summary>
         public const string LcrSerial = "LcrSerial";
+
+        /// <summary>ADB 安卓设备</summary>
+        public const string AdbAndroid = "AdbAndroid";
     }
 }

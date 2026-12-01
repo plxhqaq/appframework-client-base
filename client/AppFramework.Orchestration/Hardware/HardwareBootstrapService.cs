@@ -13,6 +13,7 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
@@ -80,6 +81,7 @@ namespace AppFramework.Orchestration.Hardware
         private readonly IEnumerable<IScanPluginDescriptor> _scanPlugins;
         private readonly IEnumerable<IInstrumentPluginDescriptor> _instrumentPlugins;
         private readonly IEnumerable<IServoPressPluginDescriptor> _servoPressPlugins;
+        private readonly IEnumerable<IAndroidDevicePluginDescriptor> _androidPlugins;
         private readonly IEnumerable<ICollectorBusCoordinator> _busCoordinators;
         private readonly IServiceProvider _services;
 
@@ -96,6 +98,7 @@ namespace AppFramework.Orchestration.Hardware
         /// <param name="scanPlugins">扫码枪插件描述符集合</param>
         /// <param name="instrumentPlugins">仪器插件描述符集合</param>
         /// <param name="servoPressPlugins">伺服压机插件描述符集合</param>
+        /// <param name="androidPlugins">安卓设备插件描述符集合</param>
         /// <param name="busCoordinators">采集器跨卡总线协调器集合（走总线、须统一启动/重启的采集卡类别）</param>
         /// <param name="services">服务提供者（插件工厂解析基础设施用）</param>
         public HardwareBootstrapService(
@@ -108,6 +111,7 @@ namespace AppFramework.Orchestration.Hardware
             IEnumerable<IScanPluginDescriptor> scanPlugins,
             IEnumerable<IInstrumentPluginDescriptor> instrumentPlugins,
             IEnumerable<IServoPressPluginDescriptor> servoPressPlugins,
+            IEnumerable<IAndroidDevicePluginDescriptor> androidPlugins,
             IEnumerable<ICollectorBusCoordinator> busCoordinators,
             IServiceProvider services)
         {
@@ -120,6 +124,7 @@ namespace AppFramework.Orchestration.Hardware
             _scanPlugins = scanPlugins ?? throw new ArgumentNullException(nameof(scanPlugins));
             _instrumentPlugins = instrumentPlugins ?? throw new ArgumentNullException(nameof(instrumentPlugins));
             _servoPressPlugins = servoPressPlugins ?? throw new ArgumentNullException(nameof(servoPressPlugins));
+            _androidPlugins = androidPlugins ?? throw new ArgumentNullException(nameof(androidPlugins));
             _busCoordinators = busCoordinators ?? throw new ArgumentNullException(nameof(busCoordinators));
             _services = services ?? throw new ArgumentNullException(nameof(services));
         }
@@ -161,7 +166,8 @@ namespace AppFramework.Orchestration.Hardware
                 HardwareCategory.Plc,
                 HardwareCategory.ServoPress,
                 HardwareCategory.Scanner,
-                HardwareCategory.Instrument
+                HardwareCategory.Instrument,
+                HardwareCategory.AndroidDevice
             ];
 
             IReadOnlyList<IHardwareDevice> devices = _registry.Devices;
@@ -413,6 +419,7 @@ namespace AppFramework.Orchestration.Hardware
                 ScanInstanceConfig scanner => CreateScannerDevice(scanner),
                 InstrumentInstanceConfig instrument => CreateInstrumentDevice(instrument),
                 ServoPressInstanceConfig servoPress => CreateServoPressDevice(servoPress),
+                AndroidDeviceInstanceConfig android => CreateAndroidDevice(android),
                 _ => throw new InvalidOperationException($"不支持的硬件配置类型：{spec.Config.GetType().Name}")
             };
 
@@ -565,6 +572,27 @@ namespace AppFramework.Orchestration.Hardware
             return device;
         }
 
+        private IAndroidDevice CreateAndroidDevice(AndroidDeviceInstanceConfig config)
+        {
+            IAndroidDevicePluginDescriptor descriptor = FindAndroidDescriptor(config.TypeId)
+                ?? throw new InvalidOperationException($"安卓设备类型 {config.TypeId} 未挂接插件描述符");
+
+            IAndroidDevice device = descriptor.CreateAndroidDevice(_services, config);
+            device.AutoStart = config.AutoStart;
+            device.AutoReconnect = config.AutoReconnect;
+            device.ReconnectIntervalSeconds = config.ReconnectIntervalSeconds;
+            try
+            {
+                _registry.Register(device);
+            }
+            catch
+            {
+                device.Dispose();
+                throw;
+            }
+            return device;
+        }
+
         /// <summary>
         /// 枚举配置中的全部设备规格（含类型/参数指纹，供差异比对）。
         /// 当前分支未装配插件描述符的类型（配置残留/其它 family 安装包留下的实例）直接跳过：
@@ -690,6 +718,29 @@ namespace AppFramework.Orchestration.Hardware
                     config));
             }
 
+            foreach (AndroidDeviceInstanceConfig config in hardware.AndroidDevices)
+            {
+                if (string.IsNullOrWhiteSpace(config.Name))
+                {
+                    AppLogger.Warn("存在名称为空的安卓设备配置，已跳过", "Hardware", category: LogCategory.Config);
+                    continue;
+                }
+                if (!IsTypeIdAvailable(HardwareCategory.AndroidDevice, config.TypeId))
+                {
+                    LogUnavailableOnce(skipped, HardwareCategory.AndroidDevice, config.TypeId);
+                    continue;
+                }
+                specs.Add(new DeviceSpec(
+                    HardwareCategory.AndroidDevice,
+                    config.Name,
+                    config.TypeId,
+                    BuildSettingsFingerprint(config.TypeId, config.Settings),
+                    config.AutoStart,
+                    config.AutoReconnect,
+                    config.ReconnectIntervalSeconds,
+                    config));
+            }
+
             return specs;
         }
 
@@ -705,6 +756,7 @@ namespace AppFramework.Orchestration.Hardware
             HardwareCategory.Scanner => FindScanDescriptor(typeId) is not null,
             HardwareCategory.Instrument => FindInstrumentDescriptor(typeId) is not null,
             HardwareCategory.ServoPress => FindServoPressDescriptor(typeId) is not null,
+            HardwareCategory.AndroidDevice => FindAndroidDescriptor(typeId) is not null,
             _ => false,
         };
 
@@ -755,6 +807,11 @@ namespace AppFramework.Orchestration.Hardware
         /// <summary>按类型标识查找伺服压机插件描述符（忽略大小写）</summary>
         private IServoPressPluginDescriptor? FindServoPressDescriptor(string typeId)
             => _servoPressPlugins.FirstOrDefault(p =>
+                string.Equals(p.TypeId, typeId, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>按类型标识查找安卓设备插件描述符（忽略大小写）</summary>
+        private IAndroidDevicePluginDescriptor? FindAndroidDescriptor(string typeId)
+            => _androidPlugins.FirstOrDefault(p =>
                 string.Equals(p.TypeId, typeId, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>设备规格（配置项投影：类别/名称/类型/指纹/自启动/自动重连 + 原始配置引用）</summary>

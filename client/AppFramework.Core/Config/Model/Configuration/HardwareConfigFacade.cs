@@ -3,8 +3,8 @@ using AppFramework.Core.Config.Service;
 namespace AppFramework.Core.Config.Model.Configuration
 {
     /// <summary>
-    /// 硬件配置聚合门面：把拆开的六个配置文件（CollectorSettings / PlcSettings / ScanSettings / InstrumentSettings /
-    /// ServoPressSettings / StationSettings）
+    /// 硬件配置聚合门面：把拆开的七个配置文件（CollectorSettings / PlcSettings / ScanSettings / InstrumentSettings /
+    /// ServoPressSettings / AndroidDeviceSettings / StationSettings）
     /// 组合成 <see cref="HardwareSettings"/> 聚合读模型，供读密集消费者一次取全。
     ///
     /// 【为什么是扩展方法而不是注入的 IHardwareConfigFacade】全部硬件配置消费者本就持有
@@ -23,7 +23,7 @@ namespace AppFramework.Core.Config.Model.Configuration
     public static class HardwareConfigFacadeExtensions
     {
         /// <summary>
-        /// 读取硬件配置聚合快照（六段各取其文件，文件缺失时由 ConfigManager 建默认）。
+        /// 读取硬件配置聚合快照（七段各取其文件，文件缺失时由 ConfigManager 建默认）。
         /// 返回的是<b>新装配</b>的对象：调用方可以就地规范化/补齐（如工位默认值回退），
         /// 但改动不会写盘、也不会影响下一次读取 —— 拆分前 Get&lt;HardwareSettings&gt;() 返回的是共享缓存实例，
         /// 就地改动会泄漏到后续读取，现已无此副作用。
@@ -41,17 +41,18 @@ namespace AppFramework.Core.Config.Model.Configuration
                 Scanners = configManager.Get<ScanSettings>().Scanners ?? [],
                 Instruments = configManager.Get<InstrumentSettings>().Instruments ?? [],
                 ServoPresses = configManager.Get<ServoPressSettings>().ServoPresses ?? [],
+                AndroidDevices = configManager.Get<AndroidDeviceSettings>().AndroidDevices ?? [],
                 Stations = stationSection.Stations ?? [],
             };
 
-            // 安装期分支裁剪：五段设备实例按 EnabledHardwareIds 过滤（空集合 = 不裁剪）。
+            // 安装期分支裁剪：六段设备实例按 EnabledHardwareIds 过滤（空集合 = 不裁剪）。
             // 在本唯一出口过滤，硬件引导/工位编排/设置页等所有消费者看到的集合天然一致（见 VersionBranchHardwareFilter）。
             return VersionBranchHardwareFilter.Apply(hardware, configManager.Get<VersionBranchSettings>());
         }
 
         /// <summary>
-        /// 把六个硬件段全部恢复为默认值并落盘，返回恢复后的聚合快照。
-        /// 「恢复默认」必须六段一起重置：漏一段就会留下半新半旧的硬件配置（工位引用可能指向已被重置的设备名）。
+        /// 把七个硬件段全部恢复为默认值并落盘，返回恢复后的聚合快照。
+        /// 「恢复默认」必须七段一起重置：漏一段就会留下半新半旧的硬件配置（工位引用可能指向已被重置的设备名）。
         /// </summary>
         public static HardwareSettings ResetHardware(this IConfigManager configManager)
         {
@@ -62,11 +63,12 @@ namespace AppFramework.Core.Config.Model.Configuration
             configManager.Reset<ScanSettings>();
             configManager.Reset<InstrumentSettings>();
             configManager.Reset<ServoPressSettings>();
+            configManager.Reset<AndroidDeviceSettings>();
             configManager.Reset<StationSettings>();
 
             // 裁剪分支下出厂默认含一台 FY072 采集器与一台 ModbusTcp PLC：若原样落盘，
             // 被裁掉的硬件会以幽灵配置留在文件里（读取虽已过滤，但切回全量分支时会突然出现）。
-            // 故恢复默认后同样按分支过滤再写回五段；工位段保留（引用由规范化器回退为空）。
+            // 故恢复默认后同样按分支过滤再写回六段；工位段保留（引用由规范化器回退为空）。
             VersionBranchSettings branch = configManager.Get<VersionBranchSettings>();
             if (branch.HasHardwareFilter)
             {
@@ -76,6 +78,7 @@ namespace AppFramework.Core.Config.Model.Configuration
                 configManager.Update<ScanSettings>(section => section.Scanners = defaults.Scanners);
                 configManager.Update<InstrumentSettings>(section => section.Instruments = defaults.Instruments);
                 configManager.Update<ServoPressSettings>(section => section.ServoPresses = defaults.ServoPresses);
+                configManager.Update<AndroidDeviceSettings>(section => section.AndroidDevices = defaults.AndroidDevices);
             }
 
             return configManager.ReadHardware();

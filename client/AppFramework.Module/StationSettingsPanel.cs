@@ -70,6 +70,9 @@ namespace AppFramework.Module
         /// <summary>工位绑定的仪器实例名（空/无效 = 回退第一个允许的仪器实例）</summary>
         string InstrumentName { get; set; }
 
+        /// <summary>工位显式绑定的 Android 设备实例名（空 = 未绑定；无效引用清空，不自动选择首台）</summary>
+        string AndroidDeviceName { get; set; }
+
         /// <summary>
         /// 工位绑定的伺服压机实例名（空 = 未绑定，运行时回退 <see cref="PlcName"/> 指向的 RTU 客户端，
         /// 保证改造前只填了 PLC 的旧配置升级后仍可运行）。
@@ -88,6 +91,9 @@ namespace AppFramework.Module
         /// <summary>可选的仪器名称列表（按本工位模块能力过滤）</summary>
         IReadOnlyList<string> AvailableInstruments { get; }
 
+        /// <summary>可选的 Android 设备名称列表（仅 Android 模块显示；按模块显式类型白名单过滤）</summary>
+        IReadOnlyList<string> AvailableAndroidDevices { get; }
+
         /// <summary>可选的伺服压机名称列表（按本工位模块能力过滤）</summary>
         IReadOnlyList<string> AvailableServoPresses { get; }
 
@@ -105,6 +111,9 @@ namespace AppFramework.Module
 
         /// <summary>是否显示仪器绑定行</summary>
         bool ShowsInstrument { get; }
+
+        /// <summary>是否显示 Android 设备绑定行（仅模块显式声明非空类型白名单时显示）</summary>
+        bool ShowsAndroidDevice { get; }
 
         /// <summary>是否显示伺服压机选择行（模块能力声明驱动）</summary>
         bool ShowsServoPress { get; }

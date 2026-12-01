@@ -13,6 +13,7 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Extensions;
+using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.PLC.Plugins;
@@ -48,6 +49,9 @@ namespace AppFramework.Composition
 
         /// <summary>分支裁剪后的仪器插件清单（空启用集合 = 全量）。</summary>
         public static IReadOnlyList<IInstrumentPluginDescriptor> InstrumentPlugins => Filter(HardwarePlugins.InstrumentPlugins, Load().HasHardwareFilter, Load().EnabledHardwareIds, p => p.TypeId, "仪器插件");
+
+        /// <summary>分支裁剪后的安卓设备插件清单（空启用集合 = 全量）。</summary>
+        public static IReadOnlyList<IAndroidDevicePluginDescriptor> AndroidDevicePlugins => Filter(HardwarePlugins.AndroidDevicePlugins, Load().HasHardwareFilter, Load().EnabledHardwareIds, p => p.TypeId, "安卓设备插件");
 
         /// <summary>分支裁剪后的伺服压机插件清单（空启用集合 = 全量）。</summary>
         public static IReadOnlyList<IServoPressPluginDescriptor> ServoPressPlugins => Filter(HardwarePlugins.ServoPressPlugins, Load().HasHardwareFilter, Load().EnabledHardwareIds, p => p.TypeId, "伺服压机插件");

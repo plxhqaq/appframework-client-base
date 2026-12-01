@@ -21,6 +21,7 @@
     <AssemblyName>AppFramework.Client.Tests</AssemblyName>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <DefineConstants Condition="'$(BranchFamily)' == '' or '$(BranchFamily)' == 'full'">$(DefineConstants);BRANCH_FULL</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

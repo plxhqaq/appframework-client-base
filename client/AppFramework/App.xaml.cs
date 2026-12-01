@@ -27,6 +27,9 @@ using AppFramework.Data.Service.History;
 using AppFramework.Entity;
 using AppFramework.Extensions;
 using AppFramework.Hardware.Abstractions;
+#if BRANCH_FULL || BRANCH_MOTOR
+using AppFramework.Hardware.Android;
+#endif
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.DeviceUi;
 using AppFramework.Hardware.Instrument;
@@ -665,6 +668,12 @@ namespace AppFramework
                 services.AddSingleton(servoPressPlugin);
                 servoPressPlugin.RegisterInfrastructure(services);
             }
+#if BRANCH_FULL || BRANCH_MOTOR
+            foreach (IAndroidDevicePluginDescriptor androidDevicePlugin in BranchComposition.AndroidDevicePlugins)
+            {
+                services.AddSingleton(androidDevicePlugin);
+            }
+#endif
 
             // 测试模块清单（经版本分支裁剪，与硬件同构）：
             // 逐个 RegisterServices（模块 DI + 档案段登记），并构造模块注册表供编排/主页/导航/档案页消费

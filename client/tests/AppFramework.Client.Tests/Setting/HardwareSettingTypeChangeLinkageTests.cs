@@ -17,6 +17,7 @@ namespace AppFramework.Client.Tests.Setting;
 public sealed class HardwareSettingTypeChangeLinkageTests
 {
     private const string HostRelativePath = @"client\AppFramework\ViewModels\Setting\HardwareSettingViewModel.cs";
+    private const string ViewRelativePath = @"client\AppFramework\View\Setting\HardwareSettingView.xaml.cs";
     private const string SettingFolderRelativePath = @"client\AppFramework\ViewModels\Setting";
 
     /// <summary>三类硬件实例行的类型 setter 都必须回调宿主（缺一即工位下拉不刷新）。</summary>
@@ -57,10 +58,141 @@ public sealed class HardwareSettingTypeChangeLinkageTests
         Assert.Contains("ResolveStationPlcName", method, StringComparison.Ordinal);
     }
 
+    /// <summary>宿主 Android 解析只按显式名称与类型白名单命中，不能回退首台。</summary>
+    [Fact]
+    public void Host_ResolveStationAndroidDeviceName_RequiresExplicitAllowedMatch()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "ResolveStationAndroidDeviceName");
+
+        Assert.Contains("AllowedAndroidDeviceTypeIds", method, StringComparison.Ordinal);
+        Assert.Contains("IsAndroidDeviceTypeAllowed", method, StringComparison.Ordinal);
+        Assert.Contains("?.Name ?? string.Empty", method, StringComparison.Ordinal);
+        Assert.DoesNotContain("?? AndroidDevices.FirstOrDefault", method, StringComparison.Ordinal);
+    }
+
+    /// <summary>Android 改名必须刷新候选并经无联动 setter 同步工位引用。</summary>
+    [Fact]
+    public void Host_OnAndroidDeviceNameChanged_RefreshesOptionsAndUpdatesReference()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "OnAndroidDeviceNameChanged");
+
+        Assert.Contains("RefreshAllStationDeviceOptions()", method, StringComparison.Ordinal);
+        Assert.Contains("SetAndroidDeviceNameCore(newName)", method, StringComparison.Ordinal);
+    }
+
+    /// <summary>Android 删除只清空被删设备引用，不能改绑到另一台设备。</summary>
+    [Fact]
+    public void Host_FallBackStationsAndroidDevice_ClearsOnlyRemovedReference()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "FallBackStationsAndroidDevice");
+
+        Assert.Contains("SetAndroidDeviceNameCore(string.Empty)", method, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResolveStationAndroidDeviceName", method, StringComparison.Ordinal);
+    }
+
+    /// <summary>Android 类型变化后按新类型重新过滤；引用不再允许时清空。</summary>
+    [Fact]
+    public void Host_OnAndroidDeviceTypeChanged_RebuildsOptionsAndClearsDisallowedReference()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "OnAndroidDeviceTypeChanged");
+
+        Assert.Contains("RefreshAllStationDeviceOptions()", method, StringComparison.Ordinal);
+        Assert.Contains("IsAndroidBindingAllowed", method, StringComparison.Ordinal);
+        Assert.Contains("SetAndroidDeviceNameCore(string.Empty)", method, StringComparison.Ordinal);
+    }
+
+    /// <summary>普通模块候选必须为空；Android 模块候选按显式类型白名单过滤。</summary>
+    [Fact]
+    public void Host_RefreshStationDeviceOptions_FiltersAndroidCandidatesByExplicitWhitelist()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "RefreshStationDeviceOptions");
+
+        Assert.Contains("station.AvailableAndroidDevices", method, StringComparison.Ordinal);
+        Assert.Contains("caps?.AllowedAndroidDeviceTypeIds is { Count: > 0 }", method, StringComparison.Ordinal);
+        Assert.Contains("caps.IsAndroidDeviceTypeAllowed(a.TypeId)", method, StringComparison.Ordinal);
+        Assert.Contains("station.ApplyVisibility", method, StringComparison.Ordinal);
+    }
+
+    /// <summary>工位分区加载与保存必须走显式名称解析/Core setter，不得自动补首台。</summary>
+    [Fact]
+    public void StationSection_AndroidLoadAndSave_UseExplicitBindingPath()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            RepoRoot(), SettingFolderRelativePath, "StationSectionViewModel.cs"));
+
+        Assert.Contains("_p.ResolveStationAndroidDeviceName(item, configuredAndroidDevice)", source, StringComparison.Ordinal);
+        Assert.Contains("item.SetAndroidDeviceNameCore(androidDeviceName)", source, StringComparison.Ordinal);
+        Assert.Contains("station.SetAndroidDeviceNameCore(caps?.ShowsAndroidDevice == true", source, StringComparison.Ordinal);
+        Assert.Contains("AndroidDeviceName = station.AndroidDeviceName", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>Android 绑定行必须由模块显式 opt-in；普通模块保持隐藏。</summary>
+    [Fact]
+    public void StationItem_AndroidVisibility_RequiresExplicitModuleOptIn()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            RepoRoot(), SettingFolderRelativePath, "StationSettingItemViewModel.cs"));
+
+        Assert.Contains("ShowsAndroidDevice = capabilities?.ShowsAndroidDevice == true", source, StringComparison.Ordinal);
+        Assert.Contains("IStationHardwareBinding.AvailableAndroidDevices => AvailableAndroidDevices", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Host_ClearStationBindings_AndroidRequiresExplicitOptIn()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "ClearStationBindingsNotAllowed");
+
+        Assert.Contains("!IsAndroidBindingAllowed(station.AndroidDeviceName", method, StringComparison.Ordinal);
+        Assert.Contains("capabilities?.ShowsAndroidDevice != true", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>Android 页必须同时接好实例集合与添加命令，否则空状态按钮可见但不可用。</summary>
+    [Fact]
+    public void View_AndroidSettings_BindsItemsAndAddCommand()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), ViewRelativePath));
+
+        Assert.Contains("vm.AndroidDevices, view => view.AndroidDevicesItemsControl.ItemsSource", source, StringComparison.Ordinal);
+        Assert.Contains("vm.AddAndroidDeviceCommand, view => view.AddAndroidDeviceButton", source, StringComparison.Ordinal);
+        Assert.Contains("vm.CanAdd, view => view.AddAndroidDeviceButton.IsEnabled", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>Android 白名单必须是集合类型；绑定守卫还要求显式 opt-in、实例存在且类型被允许。</summary>
+    [Fact]
+    public void Host_AndroidBindingGuard_RequiresOptInExistingDeviceAndAllowedType()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), HostRelativePath));
+        string method = ExtractMethodBody(source, "IsAndroidBindingAllowed");
+        string genericGuard = ExtractMethodBody(source, "IsBindingAllowed");
+
+        Assert.Contains("IReadOnlyCollection<string>? allowed", genericGuard, StringComparison.Ordinal);
+        Assert.Contains("capabilities?.ShowsAndroidDevice != true", method, StringComparison.Ordinal);
+        Assert.Contains("capabilities.IsAndroidDeviceTypeAllowed(typeId)", method, StringComparison.Ordinal);
+        Assert.Contains("return false;", method, StringComparison.Ordinal);
+    }
+
     /// <summary>取方法签名到下一个成员文档注释之间的片段（足以覆盖方法体）。</summary>
     private static string ExtractMethodBody(string source, string methodName)
     {
         int start = source.IndexOf($"void {methodName}(", StringComparison.Ordinal);
+        if (start < 0)
+        {
+            start = source.IndexOf($"string {methodName}(", StringComparison.Ordinal);
+        }
+        if (start < 0)
+        {
+            start = source.IndexOf($"bool {methodName}(", StringComparison.Ordinal);
+        }
+        if (start < 0)
+        {
+            start = source.IndexOf($"List<string> {methodName}(", StringComparison.Ordinal);
+        }
         Assert.True(start >= 0, $"{methodName} 未在宿主 VM 中定义");
 
         int end = source.IndexOf("/// <summary>", start, StringComparison.Ordinal);

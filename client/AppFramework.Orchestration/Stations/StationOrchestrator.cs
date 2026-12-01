@@ -158,6 +158,8 @@ namespace AppFramework.Orchestration.Stations
                         plcName = string.Empty;
                     }
                     string instrumentName = StationConfigNormalizer.ResolveInstrumentName(stationConfig, hardware.Instruments, capabilities);
+                    // Android 设备只认显式名称；空/无效/类型不符均保持未绑定，绝不自动选首台。
+                    string androidDeviceName = StationConfigNormalizer.ResolveAndroidDeviceName(stationConfig, hardware.AndroidDevices, capabilities);
                     // 伺服压机绑定：只认本工位声明的实例名（空 = 未绑定，模块运行时回退 PLC 路径）
                     string servoPressName = stationConfig.ServoPressName ?? string.Empty;
                     int plcStationNumber = stationConfig.PlcStationNumber > 0 ? stationConfig.PlcStationNumber : index;
@@ -177,7 +179,8 @@ namespace AppFramework.Orchestration.Stations
                         binding,
                         plcName,
                         instrumentName,
-                        servoPressName.Length > 0 ? servoPressName : null)
+                        servoPressName.Length > 0 ? servoPressName : null,
+                        androidDeviceName.Length > 0 ? androidDeviceName : null)
                     {
                         RootServices = stationScope.ServiceProvider,
                         // 模块专属工位段原样带入，供上下文解析子站地址/重测次数等

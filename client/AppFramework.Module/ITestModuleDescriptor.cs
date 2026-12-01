@@ -12,7 +12,7 @@ namespace AppFramework.Module
     //  G6-6/G6-7 契约分层（阶段 A）+ 阶段 2 持久化扩展 + 需求2 上传编排扩展 + 老档案导入映射下沉
     //  —— 原 18 成员的 `ITestModuleDescriptor` 按角色拆为七面，marker 只做聚合、自身声明 0 成员：
     //    · IModuleIdentity                      4 成员：纯元数据（Id/显示名键/能力/档案段类型）
-    //    · IModuleUiContribution               12 成员：主页 VM 类型/自有页面/档案段编辑器/资源字典/设备调试卡/工位设置面板/主页通道读数卡/硬件参数面板
+    //    · IModuleUiContribution               13 成员：主页 VM 类型/主页每行工位列数声明/自有页面/档案段编辑器/资源字典/设备调试卡/工位设置面板/主页通道读数卡/硬件参数面板
     //    · IModuleRuntimeFactory                4 成员：工位运行时工厂/数据链源/PLC 地址表工厂（A2 后不含 IServiceCollection）
     //    · IModuleServiceRegistrar              2 成员：声明式服务贡献（返回 ServiceDescriptor 清单，模块不再直操容器）
     //    · IModulePersistenceContributionProvider 1 成员：持久化贡献声明（返回 null = 框架默认全量行为）
@@ -60,6 +60,18 @@ namespace AppFramework.Module
 
         /// <summary>自定义主页 VM 类型；null = 用宿主共享默认主页（常规模块）</summary>
         Type? StationViewModelType { get; }
+
+        /// <summary>
+        /// 主页与设备调试页「一行最多几个工位」的声明值（默认 4）。
+        /// 同一测试类型占满整页时按本值排布；混合测试类型的调试页统一按 4 封顶。
+        /// </summary>
+        int HomeStationColumns => 4;
+
+        /// <summary>
+        /// 设备调试页「一行最多几个工位」（默认跟随 <see cref="HomeStationColumns"/>）。
+        /// 调试卡片内容比主页结果列表稠密，内容重的模块可单独声明更少的列数换取横向空间。
+        /// </summary>
+        int DeviceDebugColumns => HomeStationColumns;
 
         /// <summary>创建自定义主页 VM；返回 null → 宿主构造共享默认 StationViewModel。
         /// 两层契约（C4/G5-3）：只接受 <see cref="IStationRuntime"/>，不再泄露 Station 实体。</summary>
@@ -259,6 +271,7 @@ namespace AppFramework.Module
     /// <param name="PlcClientName">PLC 客户端逻辑名（可空：无 PLC 工位）</param>
     /// <param name="InstrumentName">工位绑定的仪器实例名（可空：无仪器工位/未绑定；模块据此按名解析本工位仪器）</param>
     /// <param name="ServoPressName">工位绑定的伺服压机实例名（可空：无压机工位/未绑定；模块据此从硬件注册表取压机设备）</param>
+    /// <param name="AndroidDeviceName">工位显式绑定的 Android 设备实例名（可空：未绑定；模块只按此名称解析，不自动选首台）</param>
     public sealed record StationRuntimeRequest(
         string StationName,
         int StationNumber,
@@ -266,7 +279,8 @@ namespace AppFramework.Module
         StationCollectorBinding? CollectorBinding,
         string? PlcClientName,
         string? InstrumentName,
-        string? ServoPressName = null)
+        string? ServoPressName = null,
+        string? AndroidDeviceName = null)
     {
         /// <summary>
         /// 本工位根服务源（从根容器派生的工位 scope 的 provider）：根单例（各工厂/管理器）统一由此解析。
@@ -339,6 +353,22 @@ namespace AppFramework.Module
 
         /// <summary>编辑结果档案段实例（宿主写回 <c>profile.ModuleSection</c>）</summary>
         IModuleProfileSection? Section { get; }
+
+        /// <summary>
+        /// 把老档案里支持的测试参数同步进当前段（向导导入老档案时由宿主调用）。
+        /// 默认不实现：未声明该能力的模块导入老档案时只建数据链、不动测试参数。
+        /// </summary>
+        /// <param name="parameters">已解析的老档案测试参数（扭力/虚位两工程同名字段）</param>
+        /// <returns>true = 至少写入了本模块支持的字段；false = 本模块不支持/未写入</returns>
+        bool ImportLegacyTestParameters(LegacyArchiveTestParameters parameters) => false;
+
+        /// <summary>
+        /// 宿主在 <see cref="Load"/> 后注入只读运行时环境（当前登录用户名、程序版本），
+        /// 供档案内需要自动填充的展示字段使用。默认不实现。
+        /// </summary>
+        /// <param name="operatorName">当前登录用户名（未登录为空串）</param>
+        /// <param name="softwareVersion">当前程序版本</param>
+        void ApplyRuntimeContext(string operatorName, string softwareVersion) { }
     }
 
     /// <summary>

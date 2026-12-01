@@ -1,0 +1,138 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+
+namespace AppFramework.Hardware.Android;
+
+/// <summary>使用 <see cref="Process"/> 和 <see cref="ProcessStartInfo.ArgumentList"/> 执行 ADB。</summary>
+public sealed class ProcessAdbCommandTransport : IAdbCommandTransport
+{
+    private static readonly TimeSpan ProcessCleanupTimeout = TimeSpan.FromSeconds(2);
+    private readonly string _adbPath;
+    private int _disposed;
+
+    /// <summary>创建进程传输。</summary>
+    /// <param name="adbPath">ADB 可执行文件路径或 PATH 命令名。</param>
+    public ProcessAdbCommandTransport(string adbPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(adbPath);
+        _adbPath = adbPath;
+    }
+
+    /// <inheritdoc />
+    public async Task<AdbCommandResult> ExecuteAsync(
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateArguments(arguments);
+        if (timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout));
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+
+        ProcessStartInfo startInfo = new()
+        {
+            FileName = _adbPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        foreach (string argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using Process process = new() { StartInfo = startInfo };
+        Task<string>? standardOutputTask = null;
+        Task<string>? standardErrorTask = null;
+        bool exitedNormally = false;
+        try
+        {
+            if (!process.Start())
+            {
+                throw new InvalidOperationException("ADB 进程未能启动。");
+            }
+
+            // 两个管道必须同时异步排空，避免 stderr/stdout 写满导致进程互锁。
+            standardOutputTask = process.StandardOutput.ReadToEndAsync();
+            standardErrorTask = process.StandardError.ReadToEndAsync();
+
+            using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(timeout);
+            Task exitTask = process.WaitForExitAsync(timeoutCts.Token);
+            Task completionTask = Task.WhenAll(exitTask, standardOutputTask, standardErrorTask);
+            await completionTask.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+            exitedNormally = true;
+
+            return new AdbCommandResult(
+                process.ExitCode,
+                await standardOutputTask.ConfigureAwait(false),
+                await standardErrorTask.ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"ADB 命令超时（{timeout.TotalMilliseconds:0}ms）。");
+        }
+        finally
+        {
+            if (!exitedNormally && standardOutputTask is not null && standardErrorTask is not null)
+            {
+                await TerminateProcessTreeAsync(process).ConfigureAwait(false);
+                try
+                {
+                    await Task.WhenAll(standardOutputTask, standardErrorTask).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // 清理阶段的读管道异常不应掩盖原始超时、取消或启动错误。
+                }
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Interlocked.Exchange(ref _disposed, 1);
+    }
+
+    private static void ValidateArguments(IReadOnlyList<string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (arguments.Count == 0) throw new ArgumentException("ADB 参数不能为空。", nameof(arguments));
+        foreach (string argument in arguments)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(argument);
+        }
+    }
+
+    private static async Task TerminateProcessTreeAsync(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (InvalidOperationException) when (process.HasExited)
+        {
+            // 进程在检查与 Kill 之间已退出。
+        }
+        catch (Win32Exception)
+        {
+            // 尽力终止；下面的有界等待避免清理路径无限挂起。
+        }
+
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(ProcessCleanupTimeout).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Dispose 前已尽力 Kill(entireProcessTree)。
+        }
+    }
+}

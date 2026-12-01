@@ -42,6 +42,10 @@ namespace AppFramework.Composition
         public static IReadOnlyList<IDeviceFunctionWindowDescriptor> All { get; } =
         [
             ScanDeviceWindowDescriptor.Instance,
+#if BRANCH_FULL || BRANCH_MOTOR
+            // Android 设备 ADB 命令页：使用卡片对应的设备实例，由设备层限定序列号并串行执行。
+            AndroidDeviceFunctionWindowDescriptor.Instance,
+#endif
 #if BRANCH_FULL || BRANCH_TORQUE
             CollectorDeviceWindowDescriptor.Instance,
             // 按 TypeId 精确覆盖：FY072 采集盒自定义页（优先于采集器默认页）

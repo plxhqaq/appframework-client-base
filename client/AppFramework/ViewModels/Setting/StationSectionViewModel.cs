@@ -130,6 +130,18 @@ namespace AppFramework.ViewModels.Setting
 
             item.PlcStationNumber = config?.PlcStationNumber ?? 0;
 
+            // Android 显式绑定：仅接受配置写明且类型允许的名称；空/无效均保持未绑定。
+            string? configuredAndroidDevice = config?.AndroidDeviceName;
+            string androidDeviceName = _p.ResolveStationAndroidDeviceName(item, configuredAndroidDevice);
+            item.SetAndroidDeviceNameCore(androidDeviceName);
+            if (configuredAndroidDevice is { Length: > 0 }
+                && !string.Equals(configuredAndroidDevice, androidDeviceName, StringComparison.Ordinal))
+            {
+                AppLogger.Warn(
+                    $"工位 {item.StationName} 绑定的 Android 设备 {configuredAndroidDevice} 不存在或不被允许，已回退为未绑定",
+                    "Setting", category: LogCategory.Config);
+            }
+
             // 图表外观（7 项）
             item.ChartTitle = config?.ChartTitle ?? string.Empty;
             item.ChartXAxisTitle = config?.ChartXAxisTitle ?? string.Empty;
@@ -160,6 +172,10 @@ namespace AppFramework.ViewModels.Setting
             {
                 ModuleCapabilities? caps = _p.ResolveStationModule(station.ModuleId)?.Capabilities;
                 _p.ClearStationBindingsNotAllowed(station, caps);
+                // Android 为显式 opt-in：普通模块即使残留旧引用也须清空；Android 模块保存前再次按名称/类型校验。
+                station.SetAndroidDeviceNameCore(caps?.ShowsAndroidDevice == true
+                    ? _p.ResolveStationAndroidDeviceName(station, station.AndroidDeviceName)
+                    : string.Empty);
 
                 // 模块不使用采集通道（或未绑定采集器）时不写通道：避免回退规则把旧通道“复活”
                 bool hasCollector = (caps is null || caps.UsesCollectorChannels) && station.CollectorName.Length > 0;
@@ -178,6 +194,7 @@ namespace AppFramework.ViewModels.Setting
                     ServoPressName = station.ServoPressName,
                     ScannerName = station.ScannerName,
                     InstrumentName = station.InstrumentName,
+                    AndroidDeviceName = station.AndroidDeviceName,
                     PlcStationNumber = station.PlcStationNumber,
                     ChartTitle = station.ChartTitle,
                     ChartXAxisTitle = station.ChartXAxisTitle,

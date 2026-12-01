@@ -32,13 +32,13 @@ public class InstallFamiliesTests
     }
 
     [Fact]
-    public void Families_ContainMotor_WithRightWiperAndModbusTcp()
+    public void Families_ContainMotor_WithRightWiperAdbAndroidAndModbusTcp()
     {
         FamilyDef motor = Manifest.Families.Single(f => f.Id == "motor");
         Assert.Equal("电机综合测试", motor.ProductName);
         Assert.Equal(["RightWiperMotor"], motor.ModuleIds);
         Assert.Equal(
-            ["ModbusTcp", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"],
+            ["ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"],
             motor.HardwareIds);
         Assert.Contains("drv_scanner", motor.RecommendedComponents);
     }

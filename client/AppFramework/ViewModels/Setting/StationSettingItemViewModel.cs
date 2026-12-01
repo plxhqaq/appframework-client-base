@@ -20,6 +20,7 @@ namespace AppFramework.ViewModels.Setting
         private string _moduleId = string.Empty;
         private string _collectorName = string.Empty;
         private string _instrumentName = string.Empty;
+        private string _androidDeviceName = string.Empty;
         private List<string> _selectedChannels = [];
         private string _plcName = string.Empty;
         private string _servoPressName = string.Empty;
@@ -31,6 +32,7 @@ namespace AppFramework.ViewModels.Setting
         private bool _showsServoPress = true;
         private bool _showsScanner = true;
         private bool _showsInstrument = true;
+        private bool _showsAndroidDevice;
         private bool _showsChart = true;
 
         public StationSettingItemViewModel(HardwareSettingViewModel host)
@@ -143,6 +145,17 @@ namespace AppFramework.ViewModels.Setting
         internal void RefreshInstrumentTypeDisplay()
             => this.RaisePropertyChanged(nameof(InstrumentTypeDisplay));
 
+        /// <summary>工位显式绑定的 Android 设备名称（空 = 未绑定；不触发其它硬件联动）。</summary>
+        public string AndroidDeviceName
+        {
+            get => _androidDeviceName;
+            set => SetAndroidDeviceNameCore(value);
+        }
+
+        /// <summary>设置 Android 设备绑定（无联动；加载、改名、删除和类型变化回退共用）。</summary>
+        internal void SetAndroidDeviceNameCore(string? name)
+            => this.RaiseAndSetIfChanged(ref _androidDeviceName, name ?? string.Empty, nameof(AndroidDeviceName));
+
         /// <summary>可选的采集器名称列表（按本工位模块能力过滤；宿主于能力/设备集变更时重建）</summary>
         public ObservableCollection<string> AvailableCollectors { get; } = [];
 
@@ -157,6 +170,9 @@ namespace AppFramework.ViewModels.Setting
 
         /// <summary>可选的仪器名称列表（按本工位模块能力过滤；宿主于能力/设备集变更时重建）</summary>
         public ObservableCollection<string> AvailableInstruments { get; } = [];
+
+        /// <summary>可选的 Android 设备名称列表（普通模块为空；Android 模块按显式类型白名单过滤）</summary>
+        public ObservableCollection<string> AvailableAndroidDevices { get; } = [];
 
         /// <summary>本工位归属模块 ID（写入 StationHardwareConfig.ModuleId；变更时触发能力过滤）</summary>
         public string ModuleId
@@ -322,6 +338,13 @@ namespace AppFramework.ViewModels.Setting
             private set => this.RaiseAndSetIfChanged(ref _showsInstrument, value);
         }
 
+        /// <summary>是否显示 Android 设备绑定行（仅模块显式声明非空类型白名单时显示）</summary>
+        public bool ShowsAndroidDevice
+        {
+            get => _showsAndroidDevice;
+            private set => this.RaiseAndSetIfChanged(ref _showsAndroidDevice, value);
+        }
+
         /// <summary>是否显示图表外观配置区（模块无数据源时不显示）</summary>
         public bool ShowsChart
         {
@@ -345,6 +368,7 @@ namespace AppFramework.ViewModels.Setting
             ShowsServoPress = capabilities?.AllowedServoPressTypeIds is { Count: > 0 };
             ShowsScanner = capabilities?.AllowedScanTypeIds is null or { Count: > 0 };
             ShowsInstrument = capabilities?.AllowedInstrumentTypeIds is null or { Count: > 0 };
+            ShowsAndroidDevice = capabilities?.ShowsAndroidDevice == true;
             ShowsChart = capabilities is null || supportsChart;
         }
 
@@ -371,6 +395,8 @@ namespace AppFramework.ViewModels.Setting
         IReadOnlyList<string> IStationHardwareBinding.AvailableScanners => AvailableScanners;
 
         IReadOnlyList<string> IStationHardwareBinding.AvailableInstruments => AvailableInstruments;
+
+        IReadOnlyList<string> IStationHardwareBinding.AvailableAndroidDevices => AvailableAndroidDevices;
 
         #endregion
     }

@@ -70,6 +70,9 @@
                                                     <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Scanner}">
                                                         <Setter Property="Background" Value="{DynamicResource NodeOutputBrush}"/>
                                                     </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.AndroidDevice}">
+                                                        <Setter Property="Background" Value="{DynamicResource NodeOutputBrush}"/>
+                                                    </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
