@@ -1,5 +1,3 @@
-using AppFramework.Module.RightWiperMotor.Models;
-
 namespace AppFramework.Module.RightWiperMotor.Models;
 
 public sealed record RightWiperTestSnapshot(
@@ -14,10 +12,6 @@ public sealed record RightWiperTestSnapshot(
     bool OverallOk,
     string? Error,
     IReadOnlyList<RightWiperNumericTestResult> NumericResults,
-    bool? RotationDirectionPassed,
-    int? RotationDirectionRaw,
-    bool? TakebackHallPassed,
-    IReadOnlyList<int> TakebackHallSequence,
     IReadOnlyList<string> Messages)
 {
     public static RightWiperTestSnapshot Empty(
@@ -34,10 +28,6 @@ public sealed record RightWiperTestSnapshot(
             now,
             false,
             false,
-            null,
-            [],
-            null,
-            null,
             null,
             [],
             []);

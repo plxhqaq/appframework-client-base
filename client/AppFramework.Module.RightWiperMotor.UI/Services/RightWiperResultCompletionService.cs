@@ -11,6 +11,7 @@ using AppFramework.Core.Utils;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
+using AppFramework.Module.RightWiperMotor.Services;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Upload;
 using AppFramework.UI.Notifications;
@@ -26,6 +27,7 @@ public sealed class RightWiperResultCompletionService
     private readonly ResultUploadPayloadAssembler? _uploadAssembler;
     private readonly ResultUploadDispatcher? _uploadDispatcher;
     private readonly UploadPlanProvider? _uploadPlanProvider;
+    private readonly RightWiperStatisticsService _statistics;
     private readonly RightWiperCsvWriter _csvWriter = new();
 
     public RightWiperResultCompletionService(
@@ -35,7 +37,8 @@ public sealed class RightWiperResultCompletionService
         INotificationService notification,
         ResultUploadPayloadAssembler? uploadAssembler,
         ResultUploadDispatcher? uploadDispatcher,
-        UploadPlanProvider? uploadPlanProvider)
+        UploadPlanProvider? uploadPlanProvider,
+        RightWiperStatisticsService statistics)
     {
         _persistenceService = persistenceService;
         _configManager = configManager;
@@ -44,6 +47,7 @@ public sealed class RightWiperResultCompletionService
         _uploadAssembler = uploadAssembler;
         _uploadDispatcher = uploadDispatcher;
         _uploadPlanProvider = uploadPlanProvider;
+        _statistics = statistics;
     }
 
     public async Task<PersistenceSaveResult> SaveAndUploadAsync(RightWiperContext context, RightWiperTestSnapshot snapshot)
@@ -55,7 +59,11 @@ public sealed class RightWiperResultCompletionService
         catch (Exception ex)
         {
             FileSaveFailureKind kind = FileSaveExceptionClassifier.Classify(ex);
-            AppLogger.Error($"工位 {snapshot.StationName} 结果保存上传失败：{ex.Message}", ex, "Upload", category: LogCategory.Data);
+            AppLogger.Error(
+                string.Format(LanguageManager.Instance["RW_Log_SaveUploadFailed"], snapshot.StationName, ex.Message),
+                ex,
+                "Upload",
+                category: LogCategory.Data);
             _notification.RaiseCard(
                 $"SAVE|{snapshot.StationName}|{snapshot.SerialNumber}",
                 AppMessageLevel.Error,
@@ -77,8 +85,13 @@ public sealed class RightWiperResultCompletionService
 
     private async Task<PersistenceSaveResult> SaveAndUploadCoreAsync(RightWiperContext context, RightWiperTestSnapshot snapshot)
     {
+        if (snapshot.Completed)
+        {
+            _statistics.RecordResult(snapshot.StationName, snapshot.OverallOk);
+        }
+
         RightWiperProfileSection profile = context.ProfileSection
-            ?? throw new InvalidOperationException("工位未绑定右边刷测试档案");
+            ?? throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]);
         GraphExecutionResult result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
         TestResultPersistenceContext persistenceContext = new()
         {
@@ -95,24 +108,34 @@ public sealed class RightWiperResultCompletionService
         };
 
         PersistenceSaveResult saveResult = await Task.Run(() => _persistenceService.SaveAsync(persistenceContext)).ConfigureAwait(false);
-        try
+        if (profile.EnableSingleItemFile || profile.EnableDailySummaryFile || profile.EnableStationSummaryFile)
         {
-            string root = AppPathPlaceholder.Resolve(_configManager.Get<SoftwareSettings>().SaveFilePath);
-            _csvWriter.Write(snapshot, profile, root, persistenceContext.OperatorName);
-        }
-        catch (Exception ex)
-        {
-            FileSaveFailureKind kind = FileSaveExceptionClassifier.Classify(ex);
-            AppLogger.Error($"工位 {snapshot.StationName} 固定格式 CSV 保存失败：{ex.Message}", ex, "Upload", category: LogCategory.Data);
-            saveResult = new PersistenceSaveResult
+            try
             {
-                Skipped = saveResult.Skipped,
-                DatabaseSaved = saveResult.DatabaseSaved,
-                FileWriteOk = false,
-                FileFailure = kind,
-                FileMessage = FileSaveExceptionClassifier.LocalizedMessage(kind),
-                SerialNumber = saveResult.SerialNumber,
-            };
+                string configuredRoot = string.IsNullOrWhiteSpace(profile.SummaryRoot)
+                    ? _configManager.Get<SoftwareSettings>().SaveFilePath
+                    : profile.SummaryRoot;
+                string root = AppPathPlaceholder.Resolve(configuredRoot);
+                _csvWriter.Write(snapshot, profile, root, persistenceContext.OperatorName);
+            }
+            catch (Exception ex)
+            {
+                FileSaveFailureKind kind = FileSaveExceptionClassifier.Classify(ex);
+                AppLogger.Error(
+                    string.Format(LanguageManager.Instance["RW_Log_CsvSaveFailed"], snapshot.StationName, ex.Message),
+                    ex,
+                    "Upload",
+                    category: LogCategory.Data);
+                saveResult = new PersistenceSaveResult
+                {
+                    Skipped = saveResult.Skipped,
+                    DatabaseSaved = saveResult.DatabaseSaved,
+                    FileWriteOk = false,
+                    FileFailure = kind,
+                    FileMessage = FileSaveExceptionClassifier.LocalizedMessage(kind),
+                    SerialNumber = saveResult.SerialNumber,
+                };
+            }
         }
 
         if (saveResult.FileFailure is { } failure)
@@ -133,7 +156,9 @@ public sealed class RightWiperResultCompletionService
                 $"DB_SAVE|{snapshot.StationName}|{saveResult.SerialNumber}",
                 AppMessageLevel.Error,
                 snapshot.StationName,
-                $"入库失败，数据已写入 Spool 等待自动补传 (SN={saveResult.SerialNumber ?? "无"})",
+                string.Format(
+                    LanguageManager.Instance["RW_DbSaveFailedSpool"],
+                    saveResult.SerialNumber ?? LanguageManager.Instance["RW_None"]),
                 ack: true,
                 sticky: true);
         }

@@ -1,0 +1,183 @@
+<UserControl x:Class="AppFramework.Module.RightWiperMotor.UI.Views.RightWiperDebugPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="620"
+             d:DataContext="{d:DesignInstance Type=vm:RightWiperDebugPanelViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <Style x:Key="DebugLabel" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DebugValue" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Border BorderThickness="1" CornerRadius="8" Padding="10" Margin="4"
+            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+        <!-- 不套外层 ScrollViewer：数据区与返回值各占星号行，卡片多高就用多高，消除底部空白；
+             长列表在各自卡片内部滚动（PLC 12 项 / Android 6 项）。 -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="1.7*" MinHeight="120"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="1*" MinHeight="96"/>
+            </Grid.RowDefinitions>
+
+            <!-- 状态条：宿主 200ms 仅更新本地状态；PLC 由卡片私有 1s 定时器读取。 -->
+            <Grid Grid.Row="0" Margin="0,0,0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="StationNameText" FontWeight="Bold" VerticalAlignment="Center"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <TextBlock x:Name="StationStateText" Margin="8,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
+                <TextBlock x:Name="PlcStateText" Grid.Column="1" VerticalAlignment="Center"
+                           HorizontalAlignment="Center" Style="{StaticResource DebugValue}"/>
+                <TextBlock x:Name="AndroidStateText" Grid.Column="2" VerticalAlignment="Center"
+                           HorizontalAlignment="Right" Style="{StaticResource DebugValue}"/>
+            </Grid>
+
+            <!-- PLC 地址和 Android 寄存器均直接显示，便于核对映射。
+                 PLC 为自动刷新（卡片私有 1s），手动刷新只针对 Android，放在 Android 卡片头部。 -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="0.85*"/>
+                </Grid.ColumnDefinitions>
+                <Border CornerRadius="6" Padding="7" BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
+                        Background="{DynamicResource SecondaryRegionBrush}">
+                    <DockPanel>
+                        <DockPanel Dock="Top" LastChildFill="False" Margin="0,0,0,4">
+                            <TextBlock Text="{Binding [RW_Debug_PlcData], Source={x:Static lang:LanguageManager.Instance}}"
+                                       FontWeight="Bold" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding [RW_Debug_AutoRefresh], Source={x:Static lang:LanguageManager.Instance}}"
+                                       FontSize="10" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="LastPlcReadText" DockPanel.Dock="Bottom"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="PlcItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="42"/>
+                                                <ColumnDefinition Width="58"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource DebugLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Address}" FontFamily="Consolas" FontSize="10"
+                                                       VerticalAlignment="Center" Style="{StaticResource DebugLabel}"
+                                                       ToolTip="{Binding Address}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Value}" Style="{StaticResource DebugValue}"
+                                                       ToolTip="{Binding Value}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" CornerRadius="6" Padding="7" BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
+                        Background="{DynamicResource SecondaryRegionBrush}">
+                    <DockPanel>
+                        <DockPanel Dock="Top" LastChildFill="False" Margin="0,0,0,4">
+                            <TextBlock Text="{Binding [RW_Debug_AndroidData], Source={x:Static lang:LanguageManager.Instance}}"
+                                       FontWeight="Bold" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                            <controls:IconButtonControl x:Name="RefreshAndroidButton" DockPanel.Dock="Right" MinWidth="52" Height="24" Padding="4,0"
+                                    Content="{Binding [RW_Debug_Refresh], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Style="{StaticResource SettingButtonStyle}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="LastAndroidReadText" DockPanel.Dock="Bottom"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="AndroidItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="48"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}" Style="{StaticResource DebugLabel}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Address}" FontFamily="Consolas" FontSize="9"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Address}"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource DebugValue}"
+                                                       ToolTip="{Binding Value}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 所有 Android 操作均为手动命令；无宿主权限、测试/命令执行/冷却时统一禁用。 -->
+            <StackPanel x:Name="ManualControlsPanel" Grid.Row="2" Margin="0,6,0,0">
+                <hc:Divider Style="{StaticResource SettingDividingStyle}"
+                            Content="{Binding [RW_Debug_ManualControl], Source={x:Static lang:LanguageManager.Instance}}"/>
+                <UniformGrid Columns="4" Margin="0,0,0,4">
+                    <Button x:Name="ConnectAndroidButton" Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                            Content="{Binding [RW_Debug_CmdConnectDevice], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                    <Button x:Name="StopMotorButton" Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                            Content="{Binding [RW_Debug_CmdStopMotor], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                    <Button x:Name="SwingOutButton" Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                            Content="{Binding [RW_Debug_CmdSwingOut], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                    <Button x:Name="SwingInButton" HorizontalAlignment="Stretch"
+                            Content="{Binding [RW_Debug_CmdSwingIn], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </UniformGrid>
+                <DockPanel LastChildFill="True">
+                    <controls:IconButtonControl x:Name="SetVoltageButton" DockPanel.Dock="Right" MinWidth="86" Margin="5,0,0,0"
+                            Content="{Binding [RW_Debug_CmdSetVoltage], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource ButtonPrimary}"/>
+                    <hc:NumericUpDown x:Name="VoltageUpDown" Minimum="0" Maximum="24000" Increment="100"
+                                      Style="{StaticResource SettingNumberUpDownStyle}"
+                                      hc:InfoElement.Placeholder="{Binding [RW_Debug_VoltagePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </DockPanel>
+            </StackPanel>
+
+            <TextBlock Grid.Row="3" Margin="0,5,0,3"
+                       Text="{Binding [RW_Debug_Response], Source={x:Static lang:LanguageManager.Instance}}"
+                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                       Style="{StaticResource AntTextBlockBaseStyle}"/>
+            <Border Grid.Row="4" Padding="6" CornerRadius="4" BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <TextBox x:Name="ResponseBox" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                         AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                         TextChanged="OnResponseTextChanged"/>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

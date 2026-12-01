@@ -8,4 +8,11 @@
     <DataTemplate DataType="{x:Type vm:RightWiperStationSettingsPanelViewModel}">
         <views:RightWiperStationSettingsPanelView/>
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RightWiperStationViewModel}">
+        <views:RightWiperStationView/>
+    </DataTemplate>
+    <!-- 设备调试：PLC 数据 + Android 手动读取/控制 + 命令结果 -->
+    <DataTemplate DataType="{x:Type vm:RightWiperDebugPanelViewModel}">
+        <views:RightWiperDebugPanelView/>
+    </DataTemplate>
 </ResourceDictionary>

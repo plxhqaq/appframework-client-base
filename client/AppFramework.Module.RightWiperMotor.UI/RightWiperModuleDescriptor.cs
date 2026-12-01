@@ -1,19 +1,29 @@
 using System.Text.Json;
 using AppFramework.Communication.Upload;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
+using AppFramework.Core.Internationalization;
+using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
+using AppFramework.Hardware.Android;
+using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Hardware.Manager;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
+using AppFramework.Module.RightWiperMotor.Runtime;
+using AppFramework.Module.RightWiperMotor.Services;
 using AppFramework.Module.RightWiperMotor.UI.Services;
 using AppFramework.Module.RightWiperMotor.UI.ViewModels;
 using AppFramework.Module.RightWiperMotor.UI.Views;
 using AppFramework.Module.RightWiperMotor.Upload;
+using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;
+using AppFramework.UI.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AppFramework.Module.RightWiperMotor.UI;
@@ -33,6 +43,7 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
         AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.ModbusTcp },
         AllowedScanTypeIds = null,
         AllowedInstrumentTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        AllowedAndroidDeviceTypeIds = [HardwareDeviceTypes.AdbAndroid],
         Channels = [],
     };
 
@@ -47,6 +58,8 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
     public IEnumerable<ServiceDescriptor> ContributeServices()
     {
         ServiceCollection services = new();
+        services.AddSingleton<AndroidBoardCommandCoordinator>();
+        services.AddSingleton<RightWiperStatisticsService>();
         services.AddSingleton<RightWiperResultCompletionService>();
         return services;
     }
@@ -61,19 +74,37 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
             : root.GetRequiredService<IProfileManager>().GetProfile(profileName);
         RightWiperProfileSection? profileSection = profile?.ModuleSection as RightWiperProfileSection;
         RightWiperStationSection stationSection = ParseStationSection(request.ModuleSectionJson);
-        stationSection.AdbCommandTimeoutMs ??= profileSection?.AdbCommandTimeoutMs;
-        stationSection.AdbRateLimitMs ??= profileSection?.AdbRateLimitMs;
         string plcName = string.IsNullOrWhiteSpace(request.PlcClientName) ? "ModbusTcpPlc" : request.PlcClientName;
         IPlcClient plc = root.GetRequiredService<IPlcManager>().Get(plcName);
-        AdbDjiBoardClient board = new(
-            FirstNonEmpty(stationSection.AdbPath, profileSection?.AdbPath),
-            FirstNonEmpty(stationSection.AdbDeviceId, profileSection?.AdbDeviceId),
-            stationSection.AdbCommandTimeoutMs ?? 5000,
-            stationSection.AdbRateLimitMs ?? 800);
-        RightWiperContext context = new(request.StationNumber, request.StationName, profileName, plc, board, stationSection)
+        if (string.IsNullOrWhiteSpace(request.AndroidDeviceName))
+        {
+            throw new InvalidOperationException(string.Format(
+                LanguageManager.Instance["RW_Error_AndroidNotBound"],
+                request.StationName));
+        }
+
+        IHardwareDevice? registeredAndroid = root.GetRequiredService<IHardwareRegistry>().Get(
+            HardwareCategory.AndroidDevice,
+            request.AndroidDeviceName);
+        IAndroidBoardDevice android = registeredAndroid as IAndroidBoardDevice
+            ?? throw new InvalidOperationException(string.Format(
+                LanguageManager.Instance["RW_Error_AndroidMissing"],
+                request.StationName,
+                request.AndroidDeviceName));
+        AdbDjiBoardClient board = new(android);
+        AndroidBoardCommandGate boardCommandGate = root.GetRequiredService<AndroidBoardCommandCoordinator>().GetGate(android);
+        RightWiperContext context = new(
+            request.StationNumber,
+            request.StationName,
+            profileName,
+            plc,
+            board,
+            stationSection,
+            boardCommandGate)
         {
             Profile = profile,
             AddressTable = RightWiperPlcAddressTable.Create(request.StationNumber),
+            AndroidDevice = android,
         };
 
         ServiceCollection stationServices = new();
@@ -91,11 +122,46 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
         return context;
     }
 
-    public Type? StationViewModelType => null;
+    public Type? StationViewModelType => typeof(RightWiperStationViewModel);
 
-    public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services) => null;
+    /// <inheritdoc />
+    public int HomeStationColumns => 4;
+
+    /// <summary>调试卡片含 PLC/Android 两段长地址表，两列排布换取横向可读性。</summary>
+    public int DeviceDebugColumns => 2;
+
+    public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(services);
+        if (runtime is not RightWiperContext context)
+        {
+            return null;
+        }
+
+        return new RightWiperStationViewModel(
+            context,
+            services.GetRequiredService<IProfileManager>(),
+            services.GetRequiredService<IConfigManager>(),
+            services.GetRequiredService<IScanManager>(),
+            services.GetRequiredService<INotificationService>(),
+            services.GetRequiredService<RightWiperStatisticsService>());
+    }
 
     public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
+
+    /// <inheritdoc />
+    public bool SupportsDeviceDebug => true;
+
+    /// <inheritdoc />
+    public IDeviceDebugStationPanel? CreateDeviceDebugPanel(IStationRuntime runtime, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(services);
+        return runtime is RightWiperContext context
+            ? new RightWiperDebugPanelViewModel(context, services.GetRequiredService<IPermissionService>())
+            : null;
+    }
 
     public ProfileSectionEditorDescriptor? ProfileSectionEditor => new(
         typeof(RightWiperProfileSectionEditorView),
@@ -132,6 +198,4 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
         }
     }
 
-    private static string? FirstNonEmpty(params string?[] values) =>
-        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 }

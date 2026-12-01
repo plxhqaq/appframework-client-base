@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
@@ -11,154 +12,184 @@
              xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-             d:DesignHeight="760" d:DesignWidth="1100"
+             d:DesignHeight="900" d:DesignWidth="1100"
              d:DataContext="{d:DesignInstance vm:RightWiperProfileSectionEditorViewModel}">
     <UserControl.Resources>
-        <DataTemplate DataType="{x:Type vm:RightWiperNumericItemViewModel}">
-            <Grid Margin="0,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="260"/>
-                    <ColumnDefinition Width="220"/>
-                    <ColumnDefinition Width="100"/>
-                    <ColumnDefinition Width="70"/>
-                    <ColumnDefinition Width="90"/>
-                    <ColumnDefinition Width="90"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0" Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"
-                         Text="{Binding TestName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <TextBox Grid.Column="1" Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"
-                         Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <Button Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource ButtonDefault}"
-                        Content="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
-                        Command="{Binding EditRangeCommand}"/>
-                <TextBox Grid.Column="3" Style="{StaticResource SettingTextBoxStyle}" Margin="0,0,8,0"
-                         Text="{Binding Unit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <hc:NumericUpDown Grid.Column="4" Margin="0,0,8,0" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
-                                  Value="{Binding CoefficientK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <hc:NumericUpDown Grid.Column="5" Margin="0,0,8,0" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
-                                  Value="{Binding CoefficientB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </Grid>
-        </DataTemplate>
+        <Style x:Key="ProfileField" TargetType="controls:LabeledField" BasedOn="{StaticResource {x:Type controls:LabeledField}}">
+            <Setter Property="LabelPlacement" Value="Top"/>
+            <Setter Property="Margin" Value="0,6,14,6"/>
+        </Style>
+        <Style x:Key="FieldHint" TargetType="TextBlock" BasedOn="{StaticResource SettingCardHintStyle}">
+            <Setter Property="Margin" Value="0,4,0,0"/>
+        </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="10,12,10,12">
-            <Border Style="{StaticResource SettingCardStyle}">
+            <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                Text="{Binding [RW_GroupRanges], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="260"/><ColumnDefinition Width="220"/><ColumnDefinition Width="100"/>
-                            <ColumnDefinition Width="70"/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding [RW_ItemName], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <TextBlock Grid.Column="3" Text="{Binding [RW_Unit], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <TextBlock Grid.Column="4" Text="{Binding [RW_CoefficientK], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <TextBlock Grid.Column="5" Text="{Binding [RW_CoefficientB], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding NumericItems}"/>
+                    <DataGrid x:Name="RangesGrid" AutoGenerateColumns="False"
+                              CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single"
+                              HeadersVisibility="All" RowHeaderWidth="40" HorizontalScrollBarVisibility="Auto"
+                              hc:DataGridAttach.ShowRowNumber="True">
+                        <!-- 全局行头样式 Padding=20,0 会吃掉 40px，窄行头里序号被压没；
+                             本表行头改为零内边距并留足 40px 宽度。 -->
+                        <DataGrid.RowHeaderStyle>
+                            <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </DataGrid.RowHeaderStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{Binding [RW_ItemName], Source={x:Static lang:LanguageManager.Instance}}" Width="2*" MinWidth="180">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,3,8,3" Text="{Binding TestName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Width="2*" MinWidth="170">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,3,8,3" Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" MinWidth="92">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><Button Margin="0,3,8,3" Style="{StaticResource ButtonDefault}" Command="{Binding EditRangeCommand}" Content="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_SortOrder], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" MinWidth="116">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,8,3">
+                                            <Button Width="48" Margin="0,0,4,0" Style="{StaticResource ButtonDefault}"
+                                                    Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                                                    Content="{Binding [RW_MoveUp], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <Button Width="48" Style="{StaticResource ButtonDefault}"
+                                                    Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                                                    Content="{Binding [RW_MoveDown], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_Unit], Source={x:Static lang:LanguageManager.Instance}}" Width="Auto" MinWidth="66">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,3,8,3" Text="{Binding Unit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_CoefficientK], Source={x:Static lang:LanguageManager.Instance}}" Width="*" MinWidth="90">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><hc:NumericUpDown Margin="0,3,8,3" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Value="{Binding CoefficientK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{Binding [RW_CoefficientB], Source={x:Static lang:LanguageManager.Instance}}" Width="*" MinWidth="90">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><hc:NumericUpDown Margin="0,3,8,3" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Value="{Binding CoefficientB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
                 </StackPanel>
-            </Border>
+            </controls:CollapsibleSettingCard>
 
-            <Border Style="{StaticResource SettingCardStyle}">
+            <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
-                               Text="{Binding [RW_GroupProcess], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [RW_GroupProcess], Source={x:Static lang:LanguageManager.Instance}}"/>
                     <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RW_FirstSpeed], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
-                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=FirstSpeed, Field=Minimum}"
-                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=FirstSpeed, Field=Maximum}"
-                                          Value="{Binding FirstSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_SecondSpeed], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
-                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SecondSpeed, Field=Minimum}"
-                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SecondSpeed, Field=Maximum}"
-                                          Value="{Binding SecondSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_ReadTimes], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
-                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=ClosedLoopReadTimes, Field=Minimum}"
-                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=ClosedLoopReadTimes, Field=Maximum}"
-                                          Value="{Binding ClosedLoopReadTimes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_ReadInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
-                                          Value="{Binding ClosedLoopReadIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_UnloadSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
-                                          Value="{Binding PlcUnloadReadSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_LoadSeconds], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
-                                          Value="{Binding PlcLoadReadSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_LayoutPause], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
-                                          Value="{Binding LayoutPauseSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_TakebackPause], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingDecimalNumberUpDownStyle}" Margin="0,5"
-                                          Value="{Binding TakebackPauseSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:ComboBox Margin="0,5" Style="{StaticResource SettingComboBoxStyle}"
-                                     ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label"
-                                     SelectedValuePath="Value" SelectedValue="{Binding SelectedAggregation, Mode=TwoWay}"/>
-                        <Label Content="{Binding [RW_ExpectedDirection], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5" Minimum="0" Maximum="65535"
-                                          Value="{Binding ExpectedRotationDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_DetectionMode], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding DetectionModes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedDetectionMode, Mode=TwoWay}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_TargetVoltage], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="TargetVoltageUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=TargetVoltageMv, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=TargetVoltageMv, Field=Maximum}" Increment="100"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SampleTimes], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="SampleTimesUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SampleTimes, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SampleTimes, Field=Maximum}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_SampleInterval], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="SampleIntervalUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="10" Maximum="60000"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_LayoutPause], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="LayoutPauseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="1" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_TakebackPause], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="TakebackPauseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedAggregation, Mode=TwoWay}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="2" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightForward], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="HeightForwardUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="2" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightReverse], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="HeightReverseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
+                        </controls:LabeledField>
                     </Grid>
                 </StackPanel>
-            </Border>
+            </controls:CollapsibleSettingCard>
 
-            <Border Style="{StaticResource SettingCardStyle}">
+            <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
-                               Text="{Binding [RW_GroupUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [RW_GroupUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Style="{StaticResource FieldHint}" Text="{Binding [RW_FileSwitchesHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                     <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding DriveLetter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_StationId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding StationId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_StationName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding StationName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_TestSite], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding TestSite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_ProjectName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding ProjectName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_OperatorId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding OperatorId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_SoftwareRevision], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding TestSoftwareRevision, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_PcName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding PcName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableSingleItem], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="EnableSingleItemSwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableDailySummary], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="EnableDailySummarySwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableStationSummary], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="EnableStationSummarySwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_TemplateVersion], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="TemplateVersionBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="DriveLetterBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SummaryRoot], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Detail="{Binding [RW_SummaryRootHint], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="SummaryRootBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationId], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="StationIdBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationName], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="StationNameBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                    </Grid>
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_TestSite], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="TestSiteBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_ProjectName], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="ProjectNameBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_OperatorId], Source={x:Static lang:LanguageManager.Instance}}">
+                            <!-- 自动取当前登录用户名，档案内只读展示 -->
+                            <TextBox x:Name="OperatorIdBox" Style="{StaticResource SettingTextBoxStyle}" IsReadOnly="True"/>
+                        </controls:LabeledField>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_SoftwareRevision], Source={x:Static lang:LanguageManager.Instance}}">
+                            <!-- 自动取当前程序版本，档案内只读展示 -->
+                            <TextBox x:Name="SoftwareRevisionBox" Style="{StaticResource SettingTextBoxStyle}" IsReadOnly="True"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_PcName], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBox x:Name="PcNameBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                        </controls:LabeledField>
                     </Grid>
                 </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource SettingCardStyle}">
-                <StackPanel>
-                    <TextBlock Style="{StaticResource SettingCardTitleStyle}"
-                               Text="{Binding [RW_GroupAdb], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RW_AdbPath], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding AdbPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_AdbDeviceId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0,5" Text="{Binding AdbDeviceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_AdbTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
-                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbCommandTimeoutMs, Field=Minimum}"
-                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbCommandTimeoutMs, Field=Maximum}"
-                                          Value="{Binding AdbCommandTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Label Content="{Binding [RW_AdbRate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0,5"
-                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbRateLimitMs, Field=Minimum}"
-                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=AdbRateLimitMs, Field=Maximum}"
-                                          Value="{Binding AdbRateLimitMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                </StackPanel>
-            </Border>
+            </controls:CollapsibleSettingCard>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -1,4 +1,5 @@
 using System.Text;
+using AppFramework.Core.AppInfo;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
 
@@ -22,19 +23,64 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         Assert.False(singleBytes.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }));
         string[] singleLines = File.ReadAllLines(paths.SingleItemPath);
         Assert.Equal("\"BR,1910\",,,,,,,,,,", singleLines[0]);
-        Assert.Equal(16, singleLines.Length);
+        Assert.Equal(13, singleLines.Length);
         Assert.StartsWith("StationID,StationName,SerialNumber", singleLines[1]);
         Assert.Contains("\"SN,001\"", singleLines[2]);
-        Assert.Contains("TR155,SW-1,2026/11/27 08:00:01,PC-1,PASS", singleLines[2]);
-        Assert.Equal(11, singleLines.Length - 5);
-        Assert.Contains("边刷停位霍尔功能是否正常检测", singleLines[12]);
-        Assert.Contains("true", singleLines[12]);
+        Assert.Contains($"{profile.ProjectName},{AppInfoStore.Current.Version},2026/11/27 08:00:01,PC-1,PASS", singleLines[2]);
+        Assert.Equal(8, singleLines.Length - 5);
+        Assert.Contains("测高", singleLines[12]);
+        Assert.Contains("2.1", singleLines[12]);
 
         string summary = File.ReadAllText(paths.SummaryPath);
-        Assert.Equal(39, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
-        Assert.Contains("true/false", summary);
+        Assert.Equal(30, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
         Assert.Contains("[-10:10]", summary);
         Assert.DoesNotContain("N/A", summary);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void Write_FileSwitchesControlEachOutputIndependently(
+        bool singleItem, bool dailySummary, bool stationSummary)
+    {
+        RightWiperProfileSection profile = CreateProfile();
+        profile.EnableSingleItemFile = singleItem;
+        profile.EnableDailySummaryFile = dailySummary;
+        profile.EnableStationSummaryFile = stationSummary;
+        RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-SWITCH");
+
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
+            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+
+        Assert.Equal(singleItem, File.Exists(paths.SingleItemPath));
+        Assert.Equal(dailySummary, File.Exists(paths.SummaryPath));
+        Assert.Equal(stationSummary, File.Exists(paths.StationSummaryPath));
+        Assert.Equal(singleItem ? 1 : 0, Directory.Exists(profile.DriveLetter)
+            ? Directory.GetFiles(profile.DriveLetter, "*.csv", SearchOption.AllDirectories).Length
+            : 0);
+        Assert.Equal((dailySummary ? 1 : 0) + (stationSummary ? 1 : 0), Directory.Exists(Path.Combine(_root, "summary"))
+            ? Directory.GetFiles(Path.Combine(_root, "summary"), "*.csv", SearchOption.AllDirectories).Length
+            : 0);
+    }
+
+    [Fact]
+    public void Write_TemplateVersionSegregatesEveryFileType()
+    {
+        RightWiperProfileSection profile = CreateProfile();
+        profile.TemplateVersion = "v2";
+        RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-VERSION");
+
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
+            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+
+        Assert.All(new[] { paths.SingleItemPath, paths.SummaryPath, paths.StationSummaryPath },
+            path => Assert.Contains($"{Path.DirectorySeparatorChar}v2{Path.DirectorySeparatorChar}", path));
     }
 
     [Fact]
@@ -105,8 +151,6 @@ public sealed class RightWiperCsvWriterTests : IDisposable
             Completed = true,
             OverallOk = true,
             NumericResults = numeric,
-            RotationDirectionPassed = true,
-            TakebackHallPassed = true,
         };
     }
 }

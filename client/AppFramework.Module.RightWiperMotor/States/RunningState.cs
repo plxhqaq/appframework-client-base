@@ -1,3 +1,4 @@
+using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;
@@ -24,13 +25,12 @@ public sealed class RunningState : RightWiperStateBase
     {
         if (string.IsNullOrWhiteSpace(Context.SerialNumber))
         {
-            Context.ErrorMessage = "未提供序列号，测试中止";
+            Context.ErrorMessage = LanguageManager.Instance["RW_Error_NoSerial"];
             await Context.FireEventAsync(RightWiperEvents.Completed, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        RightWiperTestEngine engine = Context.CreateEngine();
-        RightWiperTestSnapshot snapshot = await engine.RunAsync(Context.SerialNumber, cancellationToken).ConfigureAwait(false);
+        RightWiperTestSnapshot snapshot = await Context.RunTestAsync(Context.SerialNumber, cancellationToken).ConfigureAwait(false);
         Context.CompleteTest(snapshot);
 
         if (Context.ResultCompletedHandler is { } handler)
@@ -51,7 +51,11 @@ public sealed class RunningState : RightWiperStateBase
         }
         catch (Exception ex)
         {
-            AppLogger.Error($"工位 {snapshot.StationName} 结果保存上传失败：{ex.Message}", ex, "RightWiperMotor", category: LogCategory.Data);
+            AppLogger.Error(
+                string.Format(LanguageManager.Instance["RW_Log_SaveUploadFailed"], snapshot.StationName, ex.Message),
+                ex,
+                "RightWiperMotor",
+                category: LogCategory.Data);
         }
     }
 }

@@ -1,11 +1,12 @@
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Addressing;
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.RightWiperMotor.Hardware;
 
 namespace AppFramework.Module.RightWiperMotor.Tests;
 
-internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTransport
+internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTransport, IPlcClient
 {
     private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _readyAddresses = new(StringComparer.Ordinal);
@@ -49,6 +50,33 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
         return Task.CompletedTask;
     }
 
+    public Task<bool[]> ReadBitsAsync(string address, int count, CancellationToken cancellationToken = default)
+        => Task.FromResult(new bool[count]);
+
+    public Task WriteBitAsync(string address, bool value, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task StartJogAsync(string speedAddress, string directionAddress, float speed, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task StopJogAsync(string directionAddress, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task SetAxisResetAsync(string resetAddress, bool active, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task ResetAlarmAsync(string alarmAddress, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<ushort> ToggleAutoManualAsync(string autoSwitchAddress, CancellationToken cancellationToken = default)
+        => Task.FromResult((ushort)0);
+
+    public Task<ushort> ToggleShieldingAsync(string shieldingAddress, CancellationToken cancellationToken = default)
+        => Task.FromResult((ushort)0);
+
+    public Task SetZeroPointAsync(string nowPositionAddress, string zeroPointSetAddress, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
     public Task<IReadOnlyDictionary<string, object>> ReadManyAsync(IEnumerable<string> addresses, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -81,6 +109,8 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
 
     public List<(AdbDjiRegister Register, int Value)> Writes { get; } = [];
 
+    public List<AdbDjiRegister> Reads { get; } = [];
+
     public bool ConnectResult { get; set; } = true;
 
     public bool ThrowOnEmptyRead { get; set; }
@@ -99,6 +129,7 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
     public Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Reads.Add(register);
         if (_reads[register].Count == 0)
         {
             if (ThrowOnEmptyRead)

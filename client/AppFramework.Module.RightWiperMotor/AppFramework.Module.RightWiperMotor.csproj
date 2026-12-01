@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
     <ProjectReference Include="..\AppFramework.Data.Processing\AppFramework.Data.Processing.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Android\AppFramework.Hardware.Android.csproj" />
   </ItemGroup>
 
   <ItemGroup>

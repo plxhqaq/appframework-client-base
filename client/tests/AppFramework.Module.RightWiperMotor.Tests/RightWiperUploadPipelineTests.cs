@@ -19,12 +19,13 @@ public sealed class RightWiperUploadPipelineTests : IDisposable
     [Fact]
     public void Assembler_CarriesExclusionsAndOmitsIncompleteItemsFromEveryChannel()
     {
+        RightWiperProfileSection profile = new();
         RightWiperTestSnapshot snapshot = RightWiperTestSnapshot.Empty(1, "工位1", "档案", DateTime.Now) with
         {
             SerialNumber = "SN-UPLOAD",
-            RotationDirectionPassed = false,
+            NumericResults = [profile.LoadSpeed.Judge(100)],
         };
-        GraphExecutionResult result = RightWiperResultProjection.ToExecutionResult(snapshot, new RightWiperProfileSection());
+        GraphExecutionResult result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
         TestResultPersistenceContext context = new() { ExecutionResult = result, SerialNumber = "SN-UPLOAD" };
         UploadPlan plan = RightWiperUploadContribution.Instance.BuildPlan(new(
             "RightWiperMotor", 1, "工位1", "SN-UPLOAD", "档案", DateTime.Now, result))!;
@@ -36,9 +37,9 @@ public sealed class RightWiperUploadPipelineTests : IDisposable
         Assert.All(payload.ChannelViews.Values, view =>
         {
             UploadTestItem item = Assert.Single(view.Items);
-            Assert.Equal(RightWiperResultProjection.RotationDirectionItemName, item.ItemName);
-            Assert.Equal("false", item.StringValue);
-            Assert.Null(item.Value);
+            Assert.Equal(profile.LoadSpeed.TestName, item.ItemName);
+            Assert.Equal("100", item.StringValue);
+            Assert.Equal(100, item.Value);
             Assert.False(view.OverallOk);
         });
     }

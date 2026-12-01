@@ -1,0 +1,254 @@
+<UserControl x:Class="AppFramework.Module.RightWiperMotor.UI.Views.RightWiperStationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="460"
+             d:DataContext="{d:DesignInstance Type=vm:RightWiperStationViewModel, IsDesignTimeCreatable=False}"
+             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
+    <UserControl.Resources>
+        <Style x:Key="InfoLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style x:Key="InfoValueStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+        <Style x:Key="ResultTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsOk}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOk}" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 四列主页按钮沿用应用标准按钮尺寸；仅收紧外边距，间距由调用处统一为 4。 -->
+        <Style x:Key="StationButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingButtonStyle}">
+            <Setter Property="MinWidth" Value="64"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="StationPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingPrimaryButtonStyle}">
+            <Setter Property="MinWidth" Value="64"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="CompactDataGridCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource AntDataGridCellStyle}">
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CompactDataGridRowHeaderStyle" TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style x:Key="CompactDataGridColumnHeaderStyle" TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style x:Key="CompactDataGridStyle" TargetType="DataGrid" BasedOn="{StaticResource AntDataGridBaseStyle}">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="RowHeight" Value="24"/>
+            <Setter Property="ColumnHeaderHeight" Value="26"/>
+            <Setter Property="RowHeaderWidth" Value="36"/>
+            <Setter Property="CellStyle" Value="{StaticResource CompactDataGridCellStyle}"/>
+            <Setter Property="RowHeaderStyle" Value="{StaticResource CompactDataGridRowHeaderStyle}"/>
+            <Setter Property="ColumnHeaderStyle" Value="{StaticResource CompactDataGridColumnHeaderStyle}"/>
+        </Style>
+        <Style x:Key="CompactGridTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CompactLogItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+            <Setter Property="MinHeight" Value="18"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Border BorderThickness="1" CornerRadius="6" Padding="6" Margin="2"
+            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="180"/>
+                <RowDefinition Height="Auto" MinHeight="64"/>
+            </Grid.RowDefinitions>
+
+            <!-- 工位、档案与手动条码：三行紧凑布局，保留全部现有绑定。 -->
+            <Grid Grid.Row="0" Margin="0,0,0,4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,2">
+                    <TextBlock x:Name="StationNameText" DockPanel.Dock="Left" FontSize="15" FontWeight="Bold"
+                               VerticalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <ContentControl x:Name="StateBadge" DockPanel.Dock="Right"
+                                    VerticalAlignment="Center" Style="{StaticResource StateBadgeStyle}"/>
+                </DockPanel>
+                <hc:ComboBox x:Name="ProfileCombo" Grid.Row="1" Margin="0,0,0,2" VerticalAlignment="Center"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             ToolTip="{Binding [STV_Profile], Source={x:Static lang:LanguageManager.Instance}}">
+                    <hc:ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
+                                        <Setter Property="Text" Value="{Binding}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding}" Value="">
+                                                <Setter Property="Text" Value="{Binding [STV_NoProfile], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DataTemplate>
+                    </hc:ComboBox.ItemTemplate>
+                </hc:ComboBox>
+                <DockPanel Grid.Row="2" LastChildFill="True" VerticalAlignment="Center">
+                    <controls:IconButtonControl x:Name="ClearBarcodeButton" DockPanel.Dock="Right" Margin="4,0,0,0"
+                            IconGlyph="&#xe685;" VerticalAlignment="Center"
+                            Content="{Binding [STV_ClearBarcode], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource StationButtonStyle}"/>
+                    <controls:IconButtonControl x:Name="ConfirmBarcodeButton" DockPanel.Dock="Right" Margin="4,0,0,0"
+                            IconGlyph="&#xe689;" VerticalAlignment="Center"
+                            Content="{Binding [STV_Confirm], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource StationPrimaryButtonStyle}"/>
+                    <hc:TextBox x:Name="ManualBarcodeBox" VerticalAlignment="Center"
+                                hc:InfoElement.Placeholder="{Binding [STV_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </DockPanel>
+            </Grid>
+
+            <!-- 四项统计为 2×2，第三行为重置计数；连接状态统一由应用底部状态灯展示。 -->
+            <Border Grid.Row="1" Margin="0,0,0,4" Padding="4" CornerRadius="4"
+                    Background="{DynamicResource SecondaryRegionBrush}"
+                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <UniformGrid Grid.Row="0" Rows="2" Columns="2">
+                        <StackPanel Margin="0,0,4,2">
+                            <TextBlock Text="{Binding [RW_TotalCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource InfoLabelStyle}"/>
+                            <TextBlock x:Name="TotalValueText" Style="{StaticResource InfoValueStyle}"/>
+                        </StackPanel>
+                        <StackPanel Margin="4,0,0,2">
+                            <TextBlock Text="{Binding [RW_PassCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource InfoLabelStyle}"/>
+                            <TextBlock x:Name="PassValueText" Style="{StaticResource InfoValueStyle}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,2,4,0">
+                            <TextBlock Text="{Binding [RW_Yield], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource InfoLabelStyle}"/>
+                            <TextBlock x:Name="YieldValueText" Style="{StaticResource InfoValueStyle}"/>
+                        </StackPanel>
+                        <StackPanel Margin="4,2,0,0">
+                            <TextBlock Text="{Binding [RW_FailCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource InfoLabelStyle}"/>
+                            <TextBlock x:Name="FailValueText" Style="{StaticResource InfoValueStyle}"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <controls:IconButtonControl x:Name="ResetStatisticsButton" Grid.Row="1" HorizontalAlignment="Left" MinWidth="88" Margin="0,3,0,0"
+                            Content="{Binding [RW_ResetStatistics], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource StationButtonStyle}"/>
+                </Grid>
+            </Border>
+
+            <!-- 序列号单独一行；运行时间与总结果同一行 -->
+            <Grid Grid.Row="2" Margin="0,0,0,4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Margin="0,0,0,2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource InfoLabelStyle}"/>
+                    <TextBlock x:Name="CurrentSerialValueText" Style="{StaticResource InfoValueStyle}"/>
+                </StackPanel>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding [RW_Elapsed], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource InfoLabelStyle}"/>
+                        <TextBlock x:Name="ElapsedValueText" Style="{StaticResource InfoValueStyle}"/>
+                    </StackPanel>
+                    <Border x:Name="OverallResultBorder" Grid.Column="1" Width="88" MinHeight="42" CornerRadius="4" BorderThickness="1"
+                            BorderBrush="{DynamicResource SplitBrush}">
+                        <TextBlock x:Name="OverallResultTextBlock" FontSize="16" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 固定 8 行结果表：显式紧凑行高、表头高、Padding 与字号，避免四列主页纵向溢出。 -->
+            <Border Grid.Row="3" Margin="0,0,0,4" CornerRadius="4" ClipToBounds="True"
+                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                <DataGrid x:Name="ResultGrid" Style="{StaticResource CompactDataGridStyle}"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          CanUserSortColumns="False" CanUserReorderColumns="False"
+                          HeadersVisibility="All" SelectionMode="Single"
+                          hc:DataGridAttach.ShowRowNumber="True" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Width="1.5*" MinWidth="72" Header="{Binding [RW_TestItem], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ItemName}">
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Width="*" MinWidth="55" Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RangeText}">
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Width="*" MinWidth="48" Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ValueText}">
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Width="Auto" MinWidth="44" Header="{Binding [STV_Result], Source={x:Static lang:LanguageManager.Instance}}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding ResultText}" Style="{StaticResource ResultTextStyle}"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- 最近 500 条进度日志，新消息在前 -->
+            <Border Grid.Row="4" CornerRadius="4" BorderThickness="1"
+                    BorderBrush="{DynamicResource SplitBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                <DockPanel>
+                    <DockPanel Dock="Top" LastChildFill="False" Margin="4,2">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding [RW_Log], Source={x:Static lang:LanguageManager.Instance}}"
+                                   FontWeight="Bold" VerticalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        <controls:IconButtonControl x:Name="ClearLogButton" DockPanel.Dock="Right" MinWidth="64"
+                                Content="{Binding [RW_ClearLog], Source={x:Static lang:LanguageManager.Instance}}"
+                                Style="{StaticResource StationButtonStyle}"/>
+                    </DockPanel>
+                    <ListBox x:Name="LogListBox" Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource CompactLogItemStyle}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding DisplayText}" Margin="2,0"
+                                           TextTrimming="CharacterEllipsis" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

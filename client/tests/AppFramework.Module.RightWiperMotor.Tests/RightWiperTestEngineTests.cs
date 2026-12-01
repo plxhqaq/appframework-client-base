@@ -1,50 +1,95 @@
 using System.Reflection;
+using AppFramework.Core.Internationalization;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
 using AppFramework.Module.RightWiperMotor.States;
+using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.RightWiperMotor.Tests;
 
 public sealed class RightWiperTestEngineTests
 {
     [Fact]
-    public async Task RunAsync_AllItemsPass_ReturnsBooleanTrueAndNineNumericResults()
+    public async Task RunAsync_ExternalSensor_AllItemsPass_ReturnsEightNumericResults()
     {
         FakePlcTransport plc = CreatePlc();
         FakeBoardClient board = CreateBoard();
         RightWiperProfileSection profile = CreateProfile();
-        RightWiperTestEngine engine = CreateEngine(plc, board, profile);
+        List<TimeSpan> delays = [];
+        RightWiperTestEngine engine = CreateEngine(plc, board, profile, delays);
 
         RightWiperTestSnapshot result = await engine.RunAsync("SN-001");
 
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
         Assert.True(result.OverallOk);
-        Assert.Equal(9, result.NumericResults.Count);
+        Assert.Null(result.Error);
+        Assert.Equal(8, result.NumericResults.Count);
         Assert.All(result.NumericResults, item => Assert.True(item.IsOk));
-        Assert.True(result.RotationDirectionPassed);
-        Assert.True(result.TakebackHallPassed);
-        Assert.Equal(new[] { 1, 1, 0, 1 }, result.TakebackHallSequence);
-        Assert.Contains(plc.Writes, write => write.Value is ushort value && value == 2);
-        Assert.Contains(board.Writes, write => write.Register == AdbDjiRegister.OutputTerminalRotationalSpeedControl && write.Value == 0);
+        Assert.Equal(135, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value);
+        Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
+        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).Start && write.Value is ushort value && value == 2);
+        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
+        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
+        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
+        Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
+        Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
+        Assert.Contains(delays, delay => delay == TimeSpan.FromMilliseconds(profile.SampleIntervalMs));
     }
 
     [Fact]
-    public async Task RunAsync_WrongDirectionAndHall_ReturnsFalseWithoutNumericProxy()
+    public async Task RunAsync_CompanionBoard_ReadsSpeedFromAdb()
     {
-        FakePlcTransport plc = CreatePlc(direction: 0);
-        FakeBoardClient board = CreateBoard(hallLoad: [1, 1, 1], hallTakeback: [0, 0, 0]);
-        RightWiperTestEngine engine = CreateEngine(plc, board, CreateProfile());
+        FakePlcTransport plc = CreatePlc(speed: 0f);
+        FakeBoardClient board = CreateBoard(companionSpeed: 135);
+        RightWiperProfileSection profile = CreateProfile();
+        profile.DetectionMode = RightWiperDetectionMode.CompanionBoard;
+        RightWiperTestEngine engine = CreateEngine(plc, board, profile);
 
         RightWiperTestSnapshot result = await engine.RunAsync("SN-002");
 
+        Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        Assert.True(result.OverallOk);
+        Assert.Equal(profile.SampleTimes, board.Reads.Count(register => register == AdbDjiRegister.OutputTerminalRotationalSpeed));
+        Assert.Equal(135, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value);
+    }
+
+    [Fact]
+    public async Task RunAsync_Height_UsesTriggerReadyAndValueAddressesForBothPhases()
+    {
+        FakePlcTransport plc = CreatePlc();
+        FakeBoardClient board = CreateBoard();
+        RightWiperProfileSection profile = CreateProfile();
+        RightWiperTestEngine engine = CreateEngine(plc, board, profile);
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-HEIGHT");
+
+        Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 1));
+        Assert.Contains(plc.Writes, write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0);
+        Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
+    }
+
+    [Fact]
+    public async Task RunAsync_OutOfRangeValues_CompletesWithFailedResults()
+    {
+        FakePlcTransport plc = CreatePlc(speed: 2000f, height: 1.0d);
+        FakeBoardClient board = CreateBoard(
+            forwardCurrent: 100,
+            reverseCurrent: 100,
+            staticCurrent: 50,
+            layoutVoltage: 1000,
+            takebackCurrent: 1000,
+            takebackVoltage: 1000);
+        RightWiperTestEngine engine = CreateEngine(plc, board, CreateProfile());
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-003");
+
         Assert.True(result.Completed);
         Assert.False(result.OverallOk);
-        Assert.False(result.RotationDirectionPassed);
-        Assert.False(result.TakebackHallPassed);
-        Assert.Equal(0, result.RotationDirectionRaw);
-        Assert.DoesNotContain(result.NumericResults, item => item.TestName.Contains("旋向") || item.TestName.Contains("霍尔"));
+        Assert.All(result.NumericResults, item => Assert.False(item.IsOk));
     }
 
     [Fact]
@@ -53,21 +98,20 @@ public sealed class RightWiperTestEngineTests
         FakePlcTransport plc = CreatePlc();
         RightWiperPlcAddresses plcAddresses = RightWiperPlcAddresses.CreateForStation(1);
         FakeBoardClient board = new();
-        board.EnqueueRead(AdbDjiRegister.RotatingMotorCurrent, 10, 11);
         board.ThrowOnEmptyRead = true;
         RightWiperTestEngine engine = CreateEngine(plc, board, CreateProfile());
 
-        RightWiperTestSnapshot result = await engine.RunAsync("SN-003");
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-004");
 
         Assert.False(result.Completed);
         Assert.False(result.OverallOk);
         Assert.NotNull(result.Error);
-        Assert.Contains(result.NumericResults, item => item.Value is null && item.IsOk is null);
-        Assert.Null(result.RotationDirectionPassed);
-        Assert.Null(result.TakebackHallPassed);
-        Assert.Contains(plc.Writes, write => write.Address == plcAddresses.CameraReady && write.Value is ushort cameraReady && cameraReady == 0);
-        Assert.Contains(board.Writes, write => write.Register == AdbDjiRegister.OutputTerminalRotationalSpeedControl && write.Value == 0);
-        Assert.Contains(plc.Writes, write => write.Value is ushort value && value == 0);
+        Assert.Equal(8, result.NumericResults.Count);
+        Assert.All(result.NumericResults, item => Assert.Null(item.Value));
+        Assert.Contains(plc.Writes, write => write.Address == plcAddresses.HeightReady && write.Value is ushort ready && ready == 0);
+        Assert.Contains(board.Writes, write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == 0);
+        Assert.Contains(board.Writes, write => write.Register == AdbDjiRegister.ProductLayoutControl && write.Value == 0);
+        Assert.Contains(plc.Writes, write => write.Address == plcAddresses.Start && write.Value is ushort value && value == 0);
     }
 
     [Fact]
@@ -79,12 +123,55 @@ public sealed class RightWiperTestEngineTests
         using CancellationTokenSource cts = new();
         cts.Cancel();
 
-        RightWiperTestSnapshot result = await engine.RunAsync("SN-004", cts.Token);
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-005", cts.Token);
 
         Assert.False(result.Completed);
-        Assert.Equal("测试已取消", result.Error);
-        Assert.Null(result.RotationDirectionPassed);
-        Assert.Null(result.TakebackHallPassed);
+        Assert.Equal(LanguageManager.Instance["RW_Error_TestCancelled"], result.Error);
+        Assert.All(result.NumericResults, item => Assert.Null(item.IsOk));
+    }
+
+    [Fact]
+    public async Task ContextEngine_ForwardsProgressToSubscribers()
+    {
+        RightWiperContext context = new(
+            1,
+            "工位1",
+            "测试档案",
+            CreatePlc(),
+            CreateBoard(),
+            new RightWiperStationSection
+            {
+                PlcCommandTimeoutMs = 1000,
+                PlcReadyTimeoutMs = 1000,
+            })
+        {
+            Profile = new TestProfile
+            {
+                ProfileName = "测试档案",
+                ModuleId = RightWiperContext.ModuleIdValue,
+                ModuleSection = CreateProfile(),
+            },
+        };
+        TaskCompletionSource firstProgress = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<string> messages = [];
+        context.ProgressReported += (_, e) =>
+        {
+            messages.Add(e.Message);
+            firstProgress.TrySetResult();
+        };
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            await context.SubmitSerialNumberAsync("SN-PROGRESS");
+            await firstProgress.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.NotEmpty(messages);
+            Assert.All(messages, message => Assert.False(string.IsNullOrWhiteSpace(message)));
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
     }
 
     [Fact]
@@ -156,8 +243,12 @@ public sealed class RightWiperTestEngineTests
 
         Assert.Equal("500", first.Start);
         Assert.Equal("503", fourth.Start);
-        Assert.Equal("600", first.ZeroAngle);
-        Assert.Equal("606", fourth.ZeroAngle);
+        Assert.Equal("590", first.HeightTrigger);
+        Assert.Equal("593", fourth.HeightTrigger);
+        Assert.Equal("600", first.HeightValue);
+        Assert.Equal("606", fourth.HeightValue);
+        Assert.Equal("620", first.HeightReady);
+        Assert.Equal("626", fourth.HeightReady);
         Assert.Equal("210", first.RotationalSpeed);
         Assert.Equal("216", fourth.RotationalSpeed);
     }
@@ -186,14 +277,14 @@ public sealed class RightWiperTestEngineTests
     private static RightWiperTestEngine CreateEngine(
         FakePlcTransport plc,
         FakeBoardClient board,
-        RightWiperProfileSection profile)
+        RightWiperProfileSection profile,
+        List<TimeSpan>? delays = null)
         => new(
             plc,
             board,
             profile,
             new RightWiperStationSection
             {
-                AdbCommandTimeoutMs = 1000,
                 PlcCommandTimeoutMs = 1000,
                 PlcReadyTimeoutMs = 1000,
             },
@@ -201,26 +292,24 @@ public sealed class RightWiperTestEngineTests
             1,
             "工位1",
             "测试档案",
-            delay: (_, _) => Task.CompletedTask,
+            delay: (delay, _) =>
+            {
+                delays?.Add(delay);
+                return Task.CompletedTask;
+            },
             clock: () => new DateTime(2026, 11, 27, 8, 0, 0));
 
-    private static RightWiperProfileSection CreateProfile()
+    private static RightWiperProfileSection CreateProfile() => new()
     {
-        RightWiperProfileSection profile = new()
-        {
-            FirstSpeed = 135,
-            SecondSpeed = 115,
-            ClosedLoopReadTimes = 10,
-            ClosedLoopReadIntervalMs = 1,
-            PlcUnloadReadSeconds = 0,
-            PlcLoadReadSeconds = 0.01,
-            LayoutPauseSeconds = 0,
-            TakebackPauseSeconds = 0,
-        };
-        return profile;
-    }
+        SampleTimes = 3,
+        SampleIntervalMs = 1,
+        LayoutPauseSeconds = 0,
+        TakebackPauseSeconds = 0,
+        HeightForwardSeconds = 0,
+        HeightReverseSeconds = 0,
+    };
 
-    private static FakePlcTransport CreatePlc(ushort direction = 1)
+    private static FakePlcTransport CreatePlc(float speed = 1125f, double height = 2.5d)
     {
         FakePlcTransport plc = new();
         RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
@@ -228,24 +317,31 @@ public sealed class RightWiperTestEngineTests
         plc.SetReady(addresses.CylinderReady);
         plc.SetReady(addresses.LoadReady);
         plc.SetReady(addresses.PhotoReady);
-        plc.SetReady(addresses.CameraReady);
-        plc.Set(addresses.RotationDirection, direction);
-        plc.Set(addresses.RotationalSpeed, 1000f);
-        plc.Set(addresses.ZeroAngle, 0d);
+        plc.SetReady(addresses.HeightReady);
+        plc.Set(addresses.RotationalSpeed, speed);
+        plc.Set(addresses.HeightValue, height);
         return plc;
     }
 
     private static FakeBoardClient CreateBoard(
-        int[]? hallLoad = null,
-        int[]? hallTakeback = null)
+        int forwardCurrent = 40,
+        int reverseCurrent = 20,
+        int staticCurrent = 5,
+        int layoutVoltage = 1350,
+        int takebackCurrent = 100,
+        int takebackVoltage = 1800,
+        int? companionSpeed = null,
+        int samples = 3)
     {
         FakeBoardClient board = new();
-        board.EnqueueRead(AdbDjiRegister.RotatingMotorCurrent, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 50, 0);
-        board.EnqueueRead(AdbDjiRegister.OutputTerminalRotationalSpeed, 135);
-        board.EnqueueRead(AdbDjiRegister.PotentiometerVoltage, 1350, 1800);
-        board.EnqueueRead(AdbDjiRegister.SteppingMotorSwingsOutCurrent, 100);
-        board.EnqueueRead(AdbDjiRegister.ZeroHallState, hallLoad ?? [1, 1, 0]);
-        board.EnqueueRead(AdbDjiRegister.ZeroHallState, hallTakeback ?? [1, 1, 1]);
+        board.EnqueueRead(AdbDjiRegister.RotatingMotorCurrent, [.. Enumerable.Repeat(forwardCurrent, samples), .. Enumerable.Repeat(reverseCurrent, samples), staticCurrent]);
+        board.EnqueueRead(AdbDjiRegister.PotentiometerVoltage, layoutVoltage, takebackVoltage);
+        board.EnqueueRead(AdbDjiRegister.SteppingMotorSwingsOutCurrent, takebackCurrent);
+        if (companionSpeed is int speed)
+        {
+            board.EnqueueRead(AdbDjiRegister.OutputTerminalRotationalSpeed, [.. Enumerable.Repeat(speed, samples)]);
+        }
+
         return board;
     }
 

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using AppFramework.Core.AppInfo;
+using AppFramework.Core.Utils;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module.RightWiperMotor.Models;
 
@@ -23,29 +24,49 @@ public sealed class RightWiperCsvWriter
         ArgumentNullException.ThrowIfNull(profile);
 
         DateTime finished = snapshot.FinishedAt;
-        string singleDirectory = Path.Combine(
-            profile.DriveLetter,
-            SanitizeSegment($"{profile.StationId} {profile.StationName}", "Station"),
-            finished.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        string singlePath = UniquePath(Path.Combine(
-            singleDirectory,
-            $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd HHmmss}.csv"));
-        string summaryDirectory = Path.Combine(
-            summaryRoot,
-            SanitizeSegment(snapshot.ProfileName, "Archive"),
-            finished.ToString("yyyy", CultureInfo.InvariantCulture),
-            finished.ToString("MM", CultureInfo.InvariantCulture),
-            finished.ToString("dd", CultureInfo.InvariantCulture));
-        string summaryPath = Path.Combine(summaryDirectory, $"{finished:yyyy-MM-dd}_汇总.csv");
-        string stationSummaryPath = Path.Combine(
-            summaryDirectory,
-            $"{snapshot.StationNumber}#工位",
-            $"{finished:yyyy-MM-dd}_{snapshot.StationNumber}#工位汇总.csv");
+        string templateDirectory = SanitizeSegment(profile.TemplateVersion, "v1");
+        string singlePath = string.Empty;
+        string summaryPath = string.Empty;
+        string stationSummaryPath = string.Empty;
+        if (profile.EnableSingleItemFile)
+        {
+            string singleDirectory = Path.Combine(
+                AppPathPlaceholder.Resolve(profile.DriveLetter),
+                templateDirectory,
+                SanitizeSegment($"{profile.StationId} {profile.StationName}", "Station"),
+                finished.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            singlePath = UniquePath(Path.Combine(
+                singleDirectory,
+                $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd HHmmss}.csv"));
+            WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName));
+        }
 
-        string singleContent = BuildSingleItem(snapshot, profile, operatorName);
-        WriteAllText(singlePath, singleContent);
-        AppendSummary(summaryPath, BuildSummary(snapshot, profile, operatorName));
-        AppendSummary(stationSummaryPath, BuildSummary(snapshot, profile, operatorName));
+        if (profile.EnableDailySummaryFile || profile.EnableStationSummaryFile)
+        {
+            string summaryDirectory = Path.Combine(
+                AppPathPlaceholder.Resolve(summaryRoot),
+                templateDirectory,
+                SanitizeSegment(snapshot.ProfileName, "Archive"),
+                finished.ToString("yyyy", CultureInfo.InvariantCulture),
+                finished.ToString("MM", CultureInfo.InvariantCulture),
+                finished.ToString("dd", CultureInfo.InvariantCulture));
+            string summaryContent = BuildSummary(snapshot, profile, operatorName);
+            if (profile.EnableDailySummaryFile)
+            {
+                summaryPath = Path.Combine(summaryDirectory, $"{finished:yyyy-MM-dd}_汇总.csv");
+                AppendSummary(summaryPath, summaryContent);
+            }
+
+            if (profile.EnableStationSummaryFile)
+            {
+                stationSummaryPath = Path.Combine(
+                    summaryDirectory,
+                    $"{snapshot.StationNumber}#工位",
+                    $"{finished:yyyy-MM-dd}_{snapshot.StationNumber}#工位汇总.csv");
+                AppendSummary(stationSummaryPath, summaryContent);
+            }
+        }
+
         return new RightWiperCsvWriteResult(singlePath, summaryPath, stationSummaryPath);
     }
 
@@ -65,7 +86,8 @@ public sealed class RightWiperCsvWriter
             profile.TestSite,
             string.IsNullOrWhiteSpace(operatorName) ? (string.IsNullOrWhiteSpace(profile.OperatorId) ? "default" : profile.OperatorId) : operatorName,
             profile.ProjectName,
-            string.IsNullOrWhiteSpace(profile.TestSoftwareRevision) ? AppInfoStore.Current.Version : profile.TestSoftwareRevision,
+            // 测试软件版本恒取当前程序版本（档案不再维护该字段）
+            AppInfoStore.Current.Version,
             snapshot.FinishedAt.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture),
             string.IsNullOrWhiteSpace(profile.PcName) ? Environment.MachineName : profile.PcName,
             Status(snapshot.OverallOk),
@@ -73,17 +95,15 @@ public sealed class RightWiperCsvWriter
         content.Append(Row([.. new string[11]])).Append("\r\n");
         content.Append(Row(["TestDescription", "TestItemName", "Unit", "USL", "LSL", "ResultValue", "Status", "Detail", "", "", ""])).Append("\r\n");
 
-        AppendDetail(content, "空载转速（有速度闭环）", "rpm", Numeric(snapshot, profile.ClosedLoopSpeed));
-        AppendDetail(content, "空载电流（有速度闭环）", "mA", Numeric(snapshot, profile.ClosedLoopCurrent));
-        AppendDetail(content, "边刷停位置角度", "°", Numeric(snapshot, profile.ZeroLocationAngle));
+        // 固定格式文件的明细顺序与 DTAMS 上传协议一致，不随主页显示顺序变化。
+        AppendDetail(content, "正转-负载转速", "rpm", Numeric(snapshot, profile.LoadSpeed));
+        AppendDetail(content, "正转-空载电流", "mA", Numeric(snapshot, profile.ForwardNoLoadCurrent));
+        AppendDetail(content, "反转-空载电流", "mA", Numeric(snapshot, profile.ReverseNoLoadCurrent));
         AppendDetail(content, "静态电流", "mA", Numeric(snapshot, profile.StaticCurrent));
         AppendDetail(content, "右边刷外摆到位电位器电压", "mV", Numeric(snapshot, profile.LayoutVoltage));
         AppendDetail(content, "右边刷收回到位电位器电压", "mV", Numeric(snapshot, profile.TakebackVoltage));
         AppendDetail(content, "右边刷收回过程电流", "mA", Numeric(snapshot, profile.TakebackCurrent));
-        AppendDetail(content, "边刷停位霍尔功能是否正常检测", "", Boolean(snapshot.TakebackHallPassed));
-        AppendDetail(content, "负载转速（无速度闭环）", "rpm", Numeric(snapshot, profile.LoadSpeed));
-        AppendDetail(content, "负载电流（无速度闭环）", "mA", Numeric(snapshot, profile.LoadCurrent));
-        AppendDetail(content, "旋向检测", "", Boolean(snapshot.RotationDirectionPassed));
+        AppendDetail(content, "测高", "mm", Numeric(snapshot, profile.HeightDiff));
         return content.ToString();
     }
 
@@ -97,34 +117,9 @@ public sealed class RightWiperCsvWriter
         RightWiperProfileSection profile,
         string operatorName)
     {
-        List<CsvValue> values =
-        [
-            Numeric(snapshot, profile.StaticCurrent),
-            Numeric(snapshot, profile.ClosedLoopSpeed),
-            Numeric(snapshot, profile.ClosedLoopCurrent),
-            Boolean(snapshot.TakebackHallPassed),
-            Boolean(snapshot.RotationDirectionPassed),
-            Numeric(snapshot, profile.LoadSpeed),
-            Numeric(snapshot, profile.LoadCurrent),
-            Numeric(snapshot, profile.LayoutVoltage),
-            Numeric(snapshot, profile.TakebackCurrent),
-            Numeric(snapshot, profile.TakebackVoltage),
-            Numeric(snapshot, profile.ZeroLocationAngle),
-        ];
-        List<string> names =
-        [
-            profile.StaticCurrent.TestName,
-            profile.ClosedLoopSpeed.TestName,
-            profile.ClosedLoopCurrent.TestName,
-            "边刷停位霍尔功能是否正常检测",
-            "旋向检测",
-            profile.LoadSpeed.TestName,
-            profile.LoadCurrent.TestName,
-            profile.LayoutVoltage.TestName,
-            profile.TakebackCurrent.TestName,
-            profile.TakebackVoltage.TestName,
-            profile.ZeroLocationAngle.TestName,
-        ];
+        IReadOnlyList<RightWiperNumericItemSetting> settings = profile.GetNumericItems();
+        List<CsvValue> values = [.. settings.Select(setting => Numeric(snapshot, setting))];
+        List<string> names = [.. settings.Select(setting => setting.TestName)];
 
         List<string> header = ["测试时间", "工位", "运行时间", "测试用户", "序列号", "总结果"];
         foreach (string name in names)
@@ -169,10 +164,6 @@ public sealed class RightWiperCsvWriter
             segment is null ? "" : segment.Low.ToString("G", CultureInfo.InvariantCulture),
             segment is null ? result.RangeText.Replace(',', ':') : $"[{segment.Low.ToString("G", CultureInfo.InvariantCulture)}:{segment.High.ToString("G", CultureInfo.InvariantCulture)}]");
     }
-
-    private static CsvValue Boolean(bool? value) => value is bool passed
-        ? new CsvValue(passed ? "true" : "false", passed ? "true" : "false", Status(passed), "", "", "true/false")
-        : new CsvValue("N/A", "N/A", "N/A", "", "", "N/A");
 
     private static void AppendSummary(string path, string content)
     {

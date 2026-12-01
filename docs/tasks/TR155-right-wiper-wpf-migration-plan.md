@@ -485,3 +485,42 @@ AdbDjiBoardClient
 - 未启动 WPF 做人工界面验收；范围编辑窗口回写、主题/分辨率适配和现场操作流程仍需在桌面环境确认。
 - 服务端家族目录另有既存 `servopress`/`resistance` 与安装器清单不一致问题，不属于本模块迁移范围，验证时单独标注。
 - 第二转速默认值、负载转速统计口径和 `PLCUnloadRotationalSpeed` 是否恢复判定，仍需现场工艺确认。
+
+## 15. 2026-12-01 界面优化、绑定口径与桌面验收
+
+### 15.1 本轮落地
+
+- `CollapsibleSettingCard`：标题栏右侧箭头改用侧栏一级菜单同款字体 chevron（`\ue61d`、`SideBarIconFont`、展开 90°），展开/折叠统一走 `MotionManager` 通用动画；默认展开，仅连接设置等卡片较多的页面按卡片显式 `IsExpanded=False`。
+- LabeledField 全局统一为连接设置的“标签左缘与输入框左缘对齐、无侧边空隙、垂直间距一致”；修复“启用磁盘缓存”复选框文字位于框前的问题，CheckBox 文案一律在框后。
+- 设备调试页卡片列数跟随测试类型声明：`IModuleUiContribution.HomeStationColumns`（默认 4），RightWiper 声明 4，混排最多 4 列。
+- RightWiper 主页仅结果列表缩小字号，其余保持正文尺寸。
+- 安卓设备功能页改为随窗口拉伸：修掉第二个输出框缺少 `Grid.Column="1"` 导致两框叠在左列、右侧整列留白的问题；小窗与大窗下标准/错误输出两栏均并排填满。
+- 右摆臂档案编辑器“判定范围与补偿”DataGrid 行头改为零内边距并留足宽度，序号列恢复显示（1–9 实测）。
+- 新增/改动的页面绑定口径：RightWiper 工位/调试/设置/档案编辑器与安卓设备功能页的根级 VM 绑定全部改为 ReactiveUI（`WhenActivated` + `Bind/OneWayBind/BindCommand` + 数值 double↔int 转换），仅语言资源、DataTemplate 项级绑定、`Style.Triggers` 与枚举 `SelectedValue` 下拉保留 XAML，口径同连接设置/硬件设置。
+
+### 15.2 验收记录
+
+- `AppFramework.sln` Debug 构建通过（0 错误，仅既有可空性警告）。
+- 桌面实测（150% DPI，2880×1800）：主页 4 工位一行、结果列表小字号；设备调试 4 卡一行；连接设置四页签默认折叠、箭头与侧栏一致、点击可展开；MQTT Broker 卡展开后 LabeledField 对齐、磁盘缓存复选框在文案前；安卓功能窗小/大尺寸两栏输出自适应；档案编辑器序号列 1–9 可见。
+- 安卓设备设置文件验收后已按备份恢复并核验 SHA-256 一致。
+- repo hygiene 仍为红项：11 个既有非本轮文件带 BOM，计数器因本轮之前已批准的迁移批次而增长；本轮未新增 BOM/编码问题。
+- 未连接真实 PLC/主板/ADB 设备，未做硬件动作验收；按既定约束未提交、未推送。
+
+## 16. 2026-12-01 补充轮次：种子用户、档案参数导入与界面细节
+
+### 16.1 本轮落地
+
+- 种子数据：`SysUserSeeder.EnsureAnonymousUserAsync` 自愈空白用户名占位用户，角色统一为“工程师”（启动实测由普通用户改为工程师）。
+- 档案数据链向导：加载老档案时同步导入其支持的测试参数。`LegacyArchiveTestParameters` 经 `IProfileSectionEditor.ImportLegacyTestParameters`（默认实现）逐段落回填，扭力与虚位档案编辑器实现该接口，向导导入后提示 `GCW_ParametersImported`。
+- 硬件设置页间距：连接参数行的 `Detail` 由空字符串改为 `null`，不再为每行渲染一条空白 Detail 文本行；六个硬件页签输入框间距恢复紧凑一致。
+- 数据管理页：配置信息、临时数据页签改用 `ScrollViewer + StackPanel` 承载 `CollapsibleSettingCard`，卡片高度随内容自适应，折叠后外边框收缩到标题行；文件列表限高 240 内部滚动。
+- 右摆臂主页：序列号“设置/清空”按钮自适应宽度；统计清零移至左侧；统计顺序为总数/良率、PASS/FAIL；序列号单独一行，运行时间与总结果同一行。
+- ADB 路径探测：`AdbExecutableLocator.GetCandidates` 先查应用根目录 `adb\adb.exe` 与根目录 `adb.exe`，再查上一层目录 `adb.exe` 与 `adb\adb.exe`，其后才是 SDK/PATH；新增 `AdbExecutableLocatorTests` 固化候选顺序契约。
+
+### 16.2 验收记录
+
+- `AppFramework.sln` Debug 全量测试通过：14 个测试工程共 2401 项，0 失败（含新增 ADB 候选顺序用例）。
+- 桌面实测（150% DPI）：硬件设置连接参数与 ADB 行间距紧凑；数据管理两页签卡片折叠后边框随标题行收缩；右摆臂主页按钮文字完整、统计与序列号排版符合要求。
+- 界面验收后 `full/Config` 已按备份恢复，`AndroidDeviceSettings.json` SHA-256 与备份一致（`bc9b365a…8afbb`）。
+- 未连接真实 PLC/主板/ADB 设备，未做硬件动作验收；按既定约束未提交、未推送。
+

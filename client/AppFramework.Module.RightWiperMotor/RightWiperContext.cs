@@ -1,6 +1,8 @@
+using AppFramework.Core.Internationalization;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Configuration;
+using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.RightWiperMotor.Hardware;
@@ -16,6 +18,9 @@ public sealed class RightWiperContext : IStationRuntime
     public const string ModuleIdValue = "RightWiperMotor";
 
     private readonly IBoardCommunicationClient _board;
+    // 自动化测试、设备调试与同设备的通用 ADB 页共用主板命令闸；只抢闸、不排队。
+    private readonly AndroidBoardCommandGate _boardGate;
+    private int _debugBoardCommandActive;
     private RightWiperStationSection _stationSection;
     private IPlcClient _plcClient;
     private IPlcAddressTable? _addressTable;
@@ -29,13 +34,15 @@ public sealed class RightWiperContext : IStationRuntime
         string profileName,
         IPlcClient plcClient,
         IBoardCommunicationClient board,
-        RightWiperStationSection? stationSection = null)
+        RightWiperStationSection? stationSection = null,
+        AndroidBoardCommandGate? boardCommandGate = null)
     {
         StationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName;
         _plcClient = plcClient ?? throw new ArgumentNullException(nameof(plcClient));
         _board = board ?? throw new ArgumentNullException(nameof(board));
+        _boardGate = boardCommandGate ?? new AndroidBoardCommandGate();
         _stationSection = stationSection ?? new RightWiperStationSection();
         Addresses = RightWiperPlcAddresses.CreateForStation(stationNumber);
         StateMachine = StateMachineBuilder.Create(stationName)
@@ -87,6 +94,9 @@ public sealed class RightWiperContext : IStationRuntime
 
     public IPlcClient PlcClient => _plcClient;
 
+    /// <summary>当前安卓板卡；未绑定时为空。</summary>
+    public IAndroidBoardDevice? AndroidDevice { get; set; }
+
     public IStateMachine StateMachine { get; }
 
     public bool IsIdle => StateMachine.Status == MachineStatus.Running
@@ -94,13 +104,19 @@ public sealed class RightWiperContext : IStationRuntime
 
     public bool IsTesting => StateMachine.CurrentState == RightWiperStates.Running;
 
+    /// <summary>调试或同设备通用 ADB 命令是否正占用主板（不含命令结束后的界面冷却）。</summary>
+    public bool IsBoardBusy => Volatile.Read(ref _debugBoardCommandActive) != 0 || _boardGate.IsBusy;
+
+    /// <summary>是否允许手动调试命令；测试与调试主板操作互斥且均不排队。</summary>
+    public bool CanRunBoardDebug => !IsTesting && !IsBoardBusy;
+
     public string StationCode => SerialNumber;
 
     public string CurrentStateDisplayName => StateMachine.CurrentState switch
     {
-        RightWiperStates.Wait => "待机",
-        RightWiperStates.Running => "测试中",
-        RightWiperStates.Completed => "已完成",
+        RightWiperStates.Wait => LanguageManager.Instance["RW_StateWait"],
+        RightWiperStates.Running => LanguageManager.Instance["RW_StateRunning"],
+        RightWiperStates.Completed => LanguageManager.Instance["RW_StateCompleted"],
         _ => StateMachine.CurrentState,
     };
 
@@ -154,7 +170,19 @@ public sealed class RightWiperContext : IStationRuntime
 
     public event EventHandler? SerialNumberChanged;
 
+    public event EventHandler<RightWiperProgressEventArgs>? ProgressReported;
+
     public event EventHandler<StationErrorEventArgs>? ErrorReported;
+
+    public void ReportProgress(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        ProgressReported?.Invoke(this, new RightWiperProgressEventArgs(message, DateTime.Now));
+    }
 
     public RuntimePhase GetPhase(string stateName) => stateName switch
     {
@@ -295,6 +323,68 @@ public sealed class RightWiperContext : IStationRuntime
             : new PlcAccessGuard(plc ?? throw new ArgumentNullException(nameof(plc)), _addressTable);
     }
 
+    /// <summary>
+    /// 手动调试主板操作的安全入口。零等待抢闸，测试中、已有调试命令或测试已抢闸时立即拒绝；
+    /// 不向调用方暴露可变板卡引用，并与整个测试流程共用 <see cref="_boardGate"/>。
+    /// </summary>
+    public async Task<T> ExecuteBoardDebugAsync<T>(
+        Func<IBoardCommunicationClient, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsTesting || IsBoardBusy || !_boardGate.TryEnter())
+        {
+            throw new InvalidOperationException(LanguageManager.Instance["RW_Error_BoardBusyDebug"]);
+        }
+
+        try
+        {
+            // 抢闸后再次检查，堵住测试恰好在本方法检查之后进入 Running 的竞态。
+            if (IsTesting)
+            {
+                throw new InvalidOperationException(LanguageManager.Instance["RW_Error_TestRunningDebug"]);
+            }
+
+            Volatile.Write(ref _debugBoardCommandActive, 1);
+            return await operation(_board, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Volatile.Write(ref _debugBoardCommandActive, 0);
+            _boardGate.Release();
+        }
+    }
+
+    /// <summary>无返回值调试命令的安全重载。</summary>
+    public Task ExecuteBoardDebugAsync(
+        Func<IBoardCommunicationClient, CancellationToken, Task> operation,
+        CancellationToken cancellationToken = default)
+        => ExecuteBoardDebugAsync(async (board, token) =>
+        {
+            await operation(board, token).ConfigureAwait(false);
+            return true;
+        }, cancellationToken);
+
+    internal async Task<RightWiperTestSnapshot> RunTestAsync(string serialNumber, CancellationToken cancellationToken)
+    {
+        // 不等待调试命令结束，避免测试排队后突然抢占；拒绝由状态机按测试失败收尾。
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_boardGate.TryEnter())
+        {
+            throw new InvalidOperationException(LanguageManager.Instance["RW_Error_BoardBusyTest"]);
+        }
+
+        try
+        {
+            return await CreateEngine().RunAsync(serialNumber, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _boardGate.Release();
+        }
+    }
+
     internal void BeginTest()
     {
         ErrorMessage = null;
@@ -326,7 +416,7 @@ public sealed class RightWiperContext : IStationRuntime
     internal RightWiperTestEngine CreateEngine()
     {
         RightWiperProfileSection profile = ProfileSection
-            ?? throw new InvalidOperationException("工位未绑定右边刷测试档案");
+            ?? throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]);
         return new RightWiperTestEngine(
             _plcClient,
             _board,
@@ -335,7 +425,8 @@ public sealed class RightWiperContext : IStationRuntime
             Addresses,
             StationNumber,
             StationName,
-            ProfileName);
+            ProfileName,
+            progress: ReportProgress);
     }
 
     internal Task FireEventAsync(string eventName, CancellationToken cancellationToken = default)
