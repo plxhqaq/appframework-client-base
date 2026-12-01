@@ -197,6 +197,17 @@ public class CollapsibleSettingCard : Border
         return null;
     }
 
+    private static bool IsVisualDescendant(DependencyObject source, DependencyObject ancestor)
+    {
+        while (source != null)
+        {
+            if (ReferenceEquals(source, ancestor))
+                return true;
+            source = VisualTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
     private static bool ContainsEntry(DependencyObject root)
     {
         // A ToggleButton/CheckBox in the title row is the card's enable switch and stays
@@ -283,6 +294,11 @@ public class CollapsibleSettingCard : Border
             return;
 
         var source = e.OriginalSource as DependencyObject;
+        // ComboBox 等弹出层是独立视觉树，点击选项时事件经捕获冒泡到卡片，
+        // 但来源不在卡片内；若继续按标题点击处理会把整张卡片折叠。
+        if (source is not Visual || !IsVisualDescendant(source, _layout))
+            return;
+
         bool toggleExpansion = false;
         while (source != null && source != _layout)
         {
