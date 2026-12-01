@@ -358,6 +358,41 @@ else {
 }
 
 # ---------------------------------------------------------------------------
+# 7. Literal XAML resource keys used by the four resistance/capacitance modules
+# ---------------------------------------------------------------------------
+Write-Host ''
+Write-Host '--- 7. resistance module XAML resource keys ---'
+$resistanceModuleRoots = @(
+    'client\AppFramework.Module.ResistanceTest.UI',
+    'client\AppFramework.Module.InternalResistance.UI',
+    'client\AppFramework.Module.Capacitance.UI',
+    'client\AppFramework.Module.InsulationResistance.UI',
+    'client\AppFramework.Module.EcgResistance.UI'
+)
+$resourceRefPattern = '\[([A-Za-z0-9_]+)\]'
+$resourceRefs = 0
+$resourceRefIssues = 0
+$enKeys = Get-ResxKeys 'LanguageResource.en-US.resx'
+foreach ($moduleRoot in $resistanceModuleRoots) {
+    $absoluteModuleRoot = Join-Path $repoRoot $moduleRoot
+    if (-not (Test-Path $absoluteModuleRoot)) { continue }
+    foreach ($f in (Get-ChildItem -Path $absoluteModuleRoot -Recurse -File -Filter '*.xaml' | Where-Object { $_.FullName -notmatch $excludePattern })) {
+        $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+        foreach ($m in [regex]::Matches($text, $resourceRefPattern)) {
+            $key = $m.Groups[1].Value
+            $resourceRefs++
+            if ($null -eq $zhKeys -or $null -eq $enKeys -or -not $zhKeys.ContainsKey($key) -or -not $enKeys.ContainsKey($key)) {
+                $resourceRefIssues++
+                Report 'module-xaml-resource' ("missing bilingual resource key " + $key + " in " + $f.FullName.Substring($repoRoot.Length + 1))
+            }
+        }
+    }
+}
+if ($resourceRefIssues -eq 0) {
+    Report 'module-xaml-resource' ("all " + $resourceRefs + " literal XAML resource references resolve in zh and en-US") $false
+}
+
+# ---------------------------------------------------------------------------
 Write-Host ''
 Write-Host ("=== violations: " + $violations + " ===")
 if ($Fail -and $violations -gt 0) { exit 1 }
