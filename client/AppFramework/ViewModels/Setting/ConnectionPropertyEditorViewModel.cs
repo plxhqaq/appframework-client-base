@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.IO;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
+using AppFramework.Hardware;
 using AppFramework.Hardware.Abstractions;
 using ReactiveUI;
+using ReactiveUI.Primitives;
 
 namespace AppFramework.ViewModels.Setting
 {
@@ -16,6 +19,8 @@ namespace AppFramework.ViewModels.Setting
         private readonly IReadOnlySet<string>? _visibleWhenValues;
         private string _value;
         private bool _isVisible = true;
+        private bool _isDetectingAdb;
+        private string? _adbDetectStatus;
 
         public ConnectionPropertyEditorViewModel(ConnectionPropertyDescriptor descriptor)
         {
@@ -41,6 +46,13 @@ namespace AppFramework.ViewModels.Setting
                     Options = Array.Empty<ChoiceOption>();
                 }
             }
+
+            BrowseAdbPathCommand = ReactiveCommand.Create(
+                BrowseAdbPath,
+                this.WhenAnyValue(x => x.IsDetectingAdb).Select(detecting => !detecting));
+            DetectAdbPathCommand = ReactiveCommand.CreateFromTask(
+                DetectAdbPathAsync,
+                this.WhenAnyValue(x => x.IsDetectingAdb).Select(detecting => !detecting));
         }
 
         /// <summary>参数键（Settings 字典键）</summary>
@@ -63,6 +75,24 @@ namespace AppFramework.ViewModels.Setting
 
         /// <summary>Choice 候选项快照（非 Choice 时为空列表；下拉展示经每项 LocalizedDisplay 本地化）</summary>
         public IReadOnlyList<ChoiceOption> Options { get; } = Array.Empty<ChoiceOption>();
+
+        public bool IsAdbPath => string.Equals(Key, "AdbPath", StringComparison.OrdinalIgnoreCase);
+        public ReactiveCommand<RxVoid, RxVoid> BrowseAdbPathCommand { get; }
+        public ReactiveCommand<RxVoid, RxVoid> DetectAdbPathCommand { get; }
+        public bool IsDetectingAdb
+        {
+            get => _isDetectingAdb;
+            private set => this.RaiseAndSetIfChanged(ref _isDetectingAdb, value);
+        }
+
+        /// <summary>
+        /// ADB 探测提示；空闲时为 null 而非空串——空串会让 Detail 行渲染一个空文本行，白占一行高度。
+        /// </summary>
+        public string? AdbDetectStatus
+        {
+            get => _adbDetectStatus;
+            private set => this.RaiseAndSetIfChanged(ref _adbDetectStatus, value);
+        }
 
         /// <summary>条件可见性依赖的参数键（null = 始终可见）</summary>
         public string? VisibleWhenKey => _visibleWhenKey;
@@ -121,6 +151,50 @@ namespace AppFramework.ViewModels.Setting
         {
             get => Options.FirstOrDefault(o => o.Value == Value);
             set => Value = value?.Value ?? string.Empty;
+        }
+
+        private void BrowseAdbPath()
+        {
+            Microsoft.Win32.OpenFileDialog dialog = new()
+            {
+                Title = LanguageManager.Instance["HSW_AdbBrowse"],
+                Filter = "ADB executable|adb.exe|Executable files|*.exe",
+                CheckFileExists = true,
+                Multiselect = false,
+            };
+            if (!string.IsNullOrWhiteSpace(Value) && File.Exists(Value))
+            {
+                dialog.InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(Value));
+            }
+
+            if (dialog.ShowDialog() == true)
+            {
+                Value = dialog.FileName;
+                AdbDetectStatus = null;
+            }
+        }
+
+        private async Task DetectAdbPathAsync()
+        {
+            IsDetectingAdb = true;
+            AdbDetectStatus = LanguageManager.Instance["HSW_AdbDetecting"];
+            try
+            {
+                string? detected = await AdbExecutableLocator.DetectAsync();
+                if (detected is not null)
+                {
+                    Value = detected;
+                    AdbDetectStatus = LanguageManager.Instance["HSW_AdbDetected"];
+                }
+                else
+                {
+                    AdbDetectStatus = LanguageManager.Instance["HSW_AdbNotFound"];
+                }
+            }
+            finally
+            {
+                IsDetectingAdb = false;
+            }
         }
 
         /// <summary>校验当前值（Integer：可解析为整数且在 Min/Max 范围内；Text/Choice 恒通过）</summary>

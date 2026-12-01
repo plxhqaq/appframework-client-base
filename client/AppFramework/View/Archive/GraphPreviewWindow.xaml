@@ -1281,7 +1281,17 @@
                                     <DataTemplate>
                                         <!-- 一条结果一张卡：左 3px 状态色条 + 内容列 + 右侧「打开文件夹」。
                                              色条比圆点在一屏多行时更容易扫读；错误/警告用 2px 竖条 + 原色文字，不引入新颜色键。 -->
-                                        <Border Style="{StaticResource BatchResultCardStyle}">
+                                        <controls:CollapsibleSettingCard Style="{StaticResource BatchResultCardStyle}">
+                                            <controls:CollapsibleSettingCard.Header>
+                                                <DockPanel LastChildFill="True">
+                                                    <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                               Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
+                                                               Style="{StaticResource SettingCardHintStyle}"/>
+                                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                               FontWeight="Bold" Text="{Binding SerialNumber}"
+                                                               Style="{StaticResource SettingTextBlockStyle}"/>
+                                                </DockPanel>
+                                            </controls:CollapsibleSettingCard.Header>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -1293,15 +1303,6 @@
                                                         Background="{Binding StatusBrush}"/>
 
                                                 <StackPanel Grid.Column="1">
-                                                    <DockPanel LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                                   Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
-                                                                   Style="{StaticResource SettingCardHintStyle}"/>
-                                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                                   FontWeight="Bold" Text="{Binding SerialNumber}"
-                                                                   Style="{StaticResource SettingTextBlockStyle}"/>
-                                                    </DockPanel>
-
                                                     <TextBlock Margin="0,2,0,0" Text="{Binding RecordTimeText}"
                                                                Style="{StaticResource SettingCardHintStyle}"/>
                                                     <TextBlock Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
@@ -1332,7 +1333,7 @@
                                                                             Content="{Binding [PRV_OpenFolder], Source={x:Static lang:LanguageManager.Instance}}"
                                                                             Visibility="{Binding CanOpenFolder, Converter={StaticResource Boolean2VisibilityConverter}}"/>
                                             </Grid>
-                                        </Border>
+                                        </controls:CollapsibleSettingCard>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

@@ -56,7 +56,7 @@
     <!-- ============ 共用参数区（结构化目录驱动 + 未登记工具键值兜底） ============ -->
     <DataTemplate x:Key="ParameterItemsBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
         <!-- 参数区整段是一张卡：标题走 SettingCardTitleStyle，正文（参数项 / 空态提示 / 未登记工具键值兜底）全在卡体内 -->
-        <Border Style="{StaticResource SettingCardStyle}">
+        <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                            Text="{Binding [ARC_Parameters], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -148,7 +148,7 @@
                             HorizontalAlignment="Left" MinWidth="110" Margin="0,6,0,0"/>
                 </StackPanel>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
     </DataTemplate>
 
     <!-- ============ 判定范围行（标签 + 清洗输入框 + 双击/按钮入口 + 段摘要 chips + 错误提示） ============
@@ -156,7 +156,7 @@
          与它们所说明的输入框同一 seam 左对齐（旧的定宽 110 缩进已废） -->
     <DataTemplate x:Key="NodeJudgeRangeBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
         <!-- 判定范围整段是一张卡（X / Y 两行同卡）：标题走 SettingCardTitleStyle，不再用分隔线分段 -->
-        <Border Style="{StaticResource SettingCardStyle}">
+        <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                            Text="{Binding [ARC_JudgeRange], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -228,13 +228,13 @@
                     </controls:LabeledField.Detail>
                 </controls:LabeledField>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
     </DataTemplate>
 
     <!-- ============ 分级规则区（表格 + 每行范围的清洗与可视化编辑入口） ============ -->
     <DataTemplate x:Key="NodeLevelsBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
         <!-- 分级规则整段是一张卡：标题走 SettingCardTitleStyle，说明 / 基准轴 / 等级表 / 添加按钮全在卡体内 -->
-        <Border Style="{StaticResource SettingCardStyle}">
+        <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                            Text="{Binding [ARC_Levels], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -365,7 +365,7 @@
                         Style="{StaticResource SettingButtonStyle}"
                         HorizontalAlignment="Left" MinWidth="110" Margin="0,6,0,10"/>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
     </DataTemplate>
 
     <!-- ============ 输出项字段区（输出定义 / 判定设置；分级与判定范围另有共用模板） ============ -->
@@ -414,7 +414,7 @@
     <!-- ============ 图表标注区（仅点类型输出；工位图表标注由档案预先决定，运行时不可更改） ============ -->
     <DataTemplate x:Key="NodeMarkerBodyTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
         <!-- 图表标注整段是一张卡；非点类型上游时整卡隐藏（Visibility 从内层 StackPanel 提到外层 Border） -->
-        <Border Style="{StaticResource SettingCardStyle}" Visibility="{Binding UpstreamIsPoints, Converter={StaticResource Boolean2VisibilityConverter}}">
+        <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding UpstreamIsPoints, Converter={StaticResource Boolean2VisibilityConverter}}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                            Text="{Binding [ARC_GraphMarkerGroup], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -474,13 +474,13 @@
                     </ComboBox>
                 </controls:LabeledField>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
     </DataTemplate>
 
     <!-- ============ 校正公式说明（方式语义一次讲清，参数区随方式显隐联动） ============ -->
     <DataTemplate x:Key="CorrectionFormulaBlockTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
         <!-- 校正公式说明是一张独立小卡（公式 + 自动校正提示） -->
-        <Border Style="{StaticResource SettingCardStyle}">
+        <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                            Text="{Binding [ARC_CorrectionFormulaGroup], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -489,14 +489,14 @@
                 <TextBlock Text="{Binding [ARC_CorrectionAutoHint], Source={x:Static lang:LanguageManager.Instance}}"
                            Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,4"/>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
     </DataTemplate>
 
     <!-- ==================== 各节点的编辑页 ==================== -->
 
     <!-- 数据源节点：输入曲线键 -->
     <DataTemplate x:Key="NEV_SourceTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
-        <Border Style="{StaticResource SettingCardStyle}">
+        <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                            Text="{Binding [ARC_GraphZoneSource], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -508,20 +508,20 @@
                               SelectedValue="{Binding InputKey, Mode=TwoWay}"/>
                 </controls:LabeledField>
             </StackPanel>
-        </Border>
+        </controls:CollapsibleSettingCard>
     </DataTemplate>
 
     <!-- 输出项（测试项）节点：输出定义 / 图表标注 / 判定 / 分级 -->
     <DataTemplate x:Key="NEV_OutputTemplate" DataType="{x:Type viewmodels:GraphNodeViewModel}">
         <StackPanel>
             <!-- 输出定义字段自成一张卡（标题仍是 ARC_GraphOutputItem），标注/判定/分级各自已是卡，平铺不嵌套 -->
-            <Border Style="{StaticResource SettingCardStyle}">
+            <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                Text="{Binding [ARC_GraphOutputItem], Source={x:Static lang:LanguageManager.Instance}}"/>
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeOutputDefineBodyTemplate}"/>
                 </StackPanel>
-            </Border>
+            </controls:CollapsibleSettingCard>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeMarkerBodyTemplate}"/>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeJudgeRangeBodyTemplate}"/>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NodeLevelsBodyTemplate}"/>
@@ -574,7 +574,7 @@
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ParameterItemsBodyTemplate}"/>
             <StackPanel Visibility="{Binding ShowStandardCurveBlock, Converter={StaticResource Boolean2VisibilityConverter}}">
                 <!-- 标样生成与包络预览自成一张小卡（参数体之上，不嵌套） -->
-                <Border Style="{StaticResource SettingCardStyle}">
+                <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [ENV_GenerateEnvelope], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -586,7 +586,7 @@
                         <TextBlock Text="{Binding [PRV_EnvelopeInPreviewHint], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,0,0,4"/>
                     </StackPanel>
-                </Border>
+                </controls:CollapsibleSettingCard>
             </StackPanel>
         </StackPanel>
     </DataTemplate>

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.Abstractions;
@@ -13,7 +14,7 @@ namespace AppFramework.ViewModels.Setting
     /// 单个扫码枪实例配置行（硬件设置页扫码枪列表项）：
     /// 名称/类型/自启动/取码方式可编辑，连接参数按插件描述符构建动态表单；修改时触发宿主联动。
     /// </summary>
-    public class ScanSettingItemViewModel : ViewModelBase
+    public class ScanSettingItemViewModel : ViewModelBase, IHardwareConnectionSettingItem
     {
         private readonly HardwareSettingViewModel _host;
         private string _name = string.Empty;
@@ -118,6 +119,12 @@ namespace AppFramework.ViewModels.Setting
             get => _reconnectIntervalSeconds;
             set => this.RaiseAndSetIfChanged(ref _reconnectIntervalSeconds, value);
         }
+
+        public double ReconnectIntervalMinimum
+            => ConfigRangeResolver.FindAttribute(typeof(ScanInstanceConfig), nameof(ScanInstanceConfig.ReconnectIntervalSeconds))?.Minimum ?? double.MinValue;
+
+        public double ReconnectIntervalMaximum
+            => ConfigRangeResolver.FindAttribute(typeof(ScanInstanceConfig), nameof(ScanInstanceConfig.ReconnectIntervalSeconds))?.Maximum ?? double.MaxValue;
 
         /// <summary>当前插件是否声明支持自动扫码（false 时隐藏自动扫码设置块）</summary>
         public bool SupportsAutoScan

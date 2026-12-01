@@ -53,7 +53,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="10 0">
                     <!-- ======== 卡片一：基本信息（所有节点一致；本卡是本窗主语，底色走 SettingCardAccentStyle 与下方各段卡区分） ======== -->
-                    <Border Style="{StaticResource SettingCardAccentStyle}">
+                    <controls:CollapsibleSettingCard Style="{StaticResource SettingCardAccentStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                        Text="{Binding [ARC_NodeBasic], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -103,12 +103,12 @@
                                 </controls:LabeledField.Detail>
                             </controls:LabeledField>
                         </StackPanel>
-                    </Border>
+                    </controls:CollapsibleSettingCard>
 
                     <!-- ======== 卡片二：校正状态（仅校正节点可见） ======== -->
                     <!-- 校正节点：校正状态（日期/自动校正结果/过期与错误提示）——每状态一行 LabeledField，
                          错误/过期无标签行也走 LabeledField 以对齐到控件列同一 seam -->
-                    <Border Style="{StaticResource SettingCardStyle}"
+                    <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}"
                             Visibility="{Binding IsCorrectionNode, Converter={StaticResource Boolean2VisibilityConverter}}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingCardTitleStyle}"
@@ -126,7 +126,7 @@
                                 <TextBlock Text="{Binding CorrectionExpiredText}" Style="{StaticResource SettingErrorTextBlockStyle}" Margin="0,2,0,0"/>
                             </controls:LabeledField>
                         </StackPanel>
-                    </Border>
+                    </controls:CollapsibleSettingCard>
 
                     <!-- ======== 本页编辑区（按 ToolId / 节点类型选择模板） ========
                          不额外加顶部间距：上方基本卡自带 12 下间距，与卡与卡之间的间距保持一致 -->

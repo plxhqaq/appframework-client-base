@@ -113,7 +113,7 @@
                     <StackPanel Margin="30,12,30,0">
 
                         <!-- 卡片一：当前状态（待机状态 + 统一的上传成功/失败信息；上传中由按钮自转，不在此显字） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Header="{Binding [BK_IdleState], Source={x:Static lang:LanguageManager.Instance}}">
                             <StackPanel>
                                 <DockPanel Style="{StaticResource InfoRowStyle}">
                                     <TextBlock Style="{StaticResource InfoLabelStyle}" Text="{Binding [BK_IdleState], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -124,10 +124,10 @@
                                 <!-- 统一的上传结果提示（成功/失败文案自带语义，空时不显字） -->
                                 <TextBlock x:Name="UploadStatusTextBlock" Margin="0,10,0,0" FontSize="15" TextWrapping="Wrap"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 卡片二：配置上传 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [BK_SectionConfig], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -142,7 +142,7 @@
                                 <TextBlock Margin="0,8,0,0" Style="{StaticResource SettingCardHintStyle}"
                                            Text="{Binding [BK_UploadConfigHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 卡片三：档案上传（DataGrid 多选，行内展示档案信息）。
                              勾选列用模板列而非 DataGridCheckBoxColumn：模板列不走 DataGrid 编辑事务体系，
@@ -150,7 +150,7 @@
                              “在 AddNew 或 EditItem 事务过程中不允许 Sorting”崩溃（日志 15:44:08 实病）；
                              勾选仍直写 IsSelected（TwoWay+PropertyChanged），驱动 UploadProfiles 门禁的逻辑不变。
                              同时禁用列头排序/拖列：排序也会改 SortDescriptions，属同族风暴源，本表固定按名序 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [BK_SectionProfile], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -187,7 +187,7 @@
                                 <TextBlock Margin="0,8,0,0" Style="{StaticResource SettingCardHintStyle}"
                                            Text="{Binding [BK_UploadProfileHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -211,7 +211,7 @@
                                    Text="{Binding [BK_RestoreHint], Source={x:Static lang:LanguageManager.Instance}}"/>
 
                         <!-- 卡片一：本设备上传的备份（历史上 ListAsync 默认行为，仅名字变了） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [BK_SectionMyBackups], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -222,10 +222,10 @@
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          MaxHeight="360"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 卡片二：同分支同版本其他设备上传的备份（跨设备同环境共享） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [BK_SectionPeerBackups], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -236,7 +236,7 @@
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          MaxHeight="360"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

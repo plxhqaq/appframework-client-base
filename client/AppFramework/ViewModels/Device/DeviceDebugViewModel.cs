@@ -64,7 +64,7 @@ namespace AppFramework.ViewModels.Device
         /// <summary>工位调试卡片集合（按站号升序，1# 工位在左上角；跨模块工位各渲染所属模块卡片）</summary>
         public ObservableCollection<IDeviceDebugStationPanel> Panels { get; } = [];
 
-        /// <summary>调试卡片网格列数（每行最多 3 个工位）</summary>
+        /// <summary>调试卡片网格列数（同类型工位跟该类型主页一行工位数，混合类型最多 4 个）</summary>
         public int StationColumns
         {
             get => _stationColumns;
@@ -99,8 +99,16 @@ namespace AppFramework.ViewModels.Device
         /// </summary>
         private void BuildPanels()
         {
+            foreach (IDeviceDebugStationPanel panel in Panels)
+            {
+                if (panel is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
+            }
             Panels.Clear();
             // 按站号升序排布（1# 工位始终在左上角）
+            var panelModules = new List<ITestModuleDescriptor>(Panels.Count);
             foreach (IStationRuntime runtime in _provider.Runtimes.OrderBy(r => r.StationNumber))
             {
                 ITestModuleDescriptor? module = _registry.Get(runtime.ModuleId);
@@ -113,11 +121,20 @@ namespace AppFramework.ViewModels.Device
                 if (panel is not null)
                 {
                     Panels.Add(panel);
+                    panelModules.Add(module);
                     _ = panel.InitializeAsync();
                 }
             }
 
-            StationColumns = Math.Clamp(Panels.Count, 1, 3);
+            // 同一种测试类型：跟随该类型声明的调试页一行工位数；混合类型按 4 封顶。
+            int columnsLimit = 4;
+            if (panelModules.Count > 0
+                && panelModules.All(m => m.ModuleId == panelModules[0].ModuleId))
+            {
+                columnsLimit = Math.Max(1, panelModules[0].DeviceDebugColumns);
+            }
+
+            StationColumns = Math.Clamp(Panels.Count, 1, columnsLimit);
         }
 
         /// <summary>装配完成事件（后台线程触发）：切回 UI 线程重建卡片</summary>

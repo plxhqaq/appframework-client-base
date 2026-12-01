@@ -36,7 +36,7 @@
                     <StackPanel Margin="20,12,20,0" Grid.IsSharedSizeScope="True">
 
                         <!-- 卡片一：历史数据（右上勾选决定是否纳入统一清理；卡体为容量统计 + 清理条件 + 压缩数据库） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -123,10 +123,10 @@
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 卡片二：测试数据文件（右上勾选决定是否纳入统一清理） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -184,10 +184,10 @@
                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                            Foreground="{DynamicResource DangerBrush}"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 卡片三：日志文件（右上勾选决定是否纳入统一清理） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -245,7 +245,7 @@
                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                            Foreground="{DynamicResource DangerBrush}"/>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -288,12 +288,16 @@
             <Grid Margin="0,5,0,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
-                    <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
+                <!-- 卡片改由 StackPanel 纵向排列：折叠时外边框随卡体一起收拢（与数据清理页一致），
+                     不再因 * 行拉伸而留下空边框 -->
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20,12,20,0">
+
                 <!-- 配置文件卡：路径 + 表头 + 列表 -->
-                <Border Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="20,0,20,12">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Margin="0,0,0,12">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -338,6 +342,7 @@
                             </Grid>
                             <!-- 配置文件列表 -->
                             <ListBox x:Name="ConfigFilesListBox" Grid.Row="1" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
+                                     MaxHeight="240"
                                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type viewmodels:ConfigFileItem}">
@@ -359,10 +364,10 @@
                             </ListBox>
                         </Grid>
                     </Grid>
-                </Border>
+                </customControls:CollapsibleSettingCard>
 
                 <!-- 档案信息卡：路径 + 表头 + 列表 -->
-                <Border Grid.Row="1" Style="{StaticResource SettingCardStyle}" Margin="20,0,20,12">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Margin="0,0,0,12">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -407,6 +412,7 @@
                             </Grid>
                             <!-- 档案文件列表 -->
                             <ListBox x:Name="ProfileFilesListBox" Grid.Row="1" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
+                                     MaxHeight="240"
                                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type viewmodels:ConfigFileItem}">
@@ -428,10 +434,12 @@
                             </ListBox>
                         </Grid>
                     </Grid>
-                </Border>
+                </customControls:CollapsibleSettingCard>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- 底部功能栏：导出配置/档案备份 + 异步刷新（加载圈），与数据清理页同一版式 -->
-                <Border Grid.Row="2" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+                <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,15,20,20" MinHeight="40">
                         <customControls:IconButtonControl x:Name="ExportConfigButton" IconGlyph="&#xe66c;"
                                 Content="{Binding [DM_ExportConfigButton], Source={x:Static lang:LanguageManager.Instance}}"
@@ -456,8 +464,12 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
+                <!-- 临时数据卡同样走 StackPanel：折叠时外边框跟随卡体收拢 -->
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20,12,20,0">
+
                 <!-- 临时分类列表卡：无标题行，表头 + 列表 + 合计 -->
-                <Border Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="20,0,20,12">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Margin="0,0,0,12" Header="{Binding [DM_TabTempData], Source={x:Static lang:LanguageManager.Instance}}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -480,7 +492,7 @@
                                        FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                         </Grid>
                         <!-- 临时分类列表（每行一个勾选框） -->
-                        <ListBox x:Name="TempListBox" Grid.Row="1" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
+                        <ListBox x:Name="TempListBox" Grid.Row="1" MaxHeight="240" Style="{StaticResource AppListBoxStyle}" BorderThickness="0"
                                  HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type viewmodels:TempCategoryRow}">
@@ -511,7 +523,9 @@
                                    Style="{StaticResource SettingTextBlockStyle}"
                                    FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                     </Grid>
-                </Border>
+                </customControls:CollapsibleSettingCard>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- 底部功能栏：刷新 + 清理选中，与数据清理/配置页同一版式 -->
                 <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">

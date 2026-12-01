@@ -589,6 +589,13 @@ namespace AppFramework.ViewModels.Archive
         /// </summary>
         public LegacyTestTypeMapping? LegacyImportMapping { get; }
 
+        /// <summary>
+        /// 导入老档案时把其测试参数同步进当前档案的「测试参数」段（宿主编排注入；
+        /// 无模块段编辑器或模块未实现导入能力时为 null，向导只建数据链、不动测试参数）。
+        /// 返回 true 表示已写入本模块支持的字段。
+        /// </summary>
+        public Func<LegacyArchiveTestParameters, bool>? ImportLegacyTestParameters { get; set; }
+
         /// <summary>输入适配器分区工具（滤波等）</summary>
         public IReadOnlyList<ToolOptionViewModel> InputAdapterTools { get; }
 

@@ -133,7 +133,7 @@
 
                     <!-- 卡片一：同步与状态（ST-11 门禁）：同步/刷新清单的可用性由 ServerFeatureGate.OnlineDocs
                          驱动，离线自动禁用；本页签不留底部功能栏——三个动作都在本卡内，再开一栏只会重复承载同一组命令 -->
-                    <Border Style="{StaticResource SettingCardStyle}">
+                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                        Text="{Binding [DO_SyncSection], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -167,10 +167,10 @@
                             <TextBlock Margin="0,8,0,0" Style="{StaticResource SettingCardHintStyle}"
                                        Text="{Binding [DO_ReaderHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                         </StackPanel>
-                    </Border>
+                    </customControls:CollapsibleSettingCard>
 
                     <!-- 卡片二：本地副本清单（含内置种子；条行按钮即“查看”，在阅读窗渲染） -->
-                    <Border Style="{StaticResource SettingCardStyle}">
+                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                        Text="{Binding [DO_ListSection], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -211,7 +211,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </StackPanel>
-                    </Border>
+                    </customControls:CollapsibleSettingCard>
                 </StackPanel>
             </ScrollViewer>
         </TabItem>
@@ -225,7 +225,7 @@
                          本页签被选中时用户刚点的多半就是刷新，故这里的复述是有用的）；
                          标题右侧挂服务器在线状态：原先放在页面底部功能栏，整行读作“服务器连接：服务器：在线”，
                          既绕口又与卡片主题脱节，而那一栏只为复述状态而存在，故整栏删除、状态就近上移 -->
-                    <Border Style="{StaticResource SettingCardStyle}">
+                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                         <StackPanel>
                             <DockPanel>
                                 <!-- 门禁规则当前就是“网关在线”（ServerFeatureGate.Rule），故状态直接复用 CanSync，
@@ -266,10 +266,10 @@
                             </StackPanel>
                             <TextBlock x:Name="ManifestStatusTextBlock" Margin="0,10,0,0" TextWrapping="Wrap" Opacity="0.85"/>
                         </StackPanel>
-                    </Border>
+                    </customControls:CollapsibleSettingCard>
 
                     <!-- 卡片二：服务端清单（在线查看入口在条行按钮上，受门禁：CanView 随 ServerFeatureGate 翻转） -->
-                    <Border Style="{StaticResource SettingCardStyle}">
+                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                        Text="{Binding [DO_ListSection], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -307,7 +307,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </StackPanel>
-                    </Border>
+                    </customControls:CollapsibleSettingCard>
                 </StackPanel>
             </ScrollViewer>
         </TabItem>

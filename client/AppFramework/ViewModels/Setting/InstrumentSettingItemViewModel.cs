@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
@@ -14,7 +15,7 @@ namespace AppFramework.ViewModels.Setting
     /// 修改名称/类型时触发宿主联动（同步工位引用与可用仪器集合）。
     /// 连接参数支持条件可见（Com/Tcp 参数组按传输模式切换显隐）。
     /// </summary>
-    public class InstrumentSettingItemViewModel : ViewModelBase
+    public class InstrumentSettingItemViewModel : ViewModelBase, IHardwareConnectionSettingItem
     {
         private readonly HardwareSettingViewModel _host;
         private string _name = string.Empty;
@@ -99,6 +100,12 @@ namespace AppFramework.ViewModels.Setting
             get => _reconnectIntervalSeconds;
             set => this.RaiseAndSetIfChanged(ref _reconnectIntervalSeconds, value);
         }
+
+        public double ReconnectIntervalMinimum
+            => ConfigRangeResolver.FindAttribute(typeof(InstrumentInstanceConfig), nameof(InstrumentInstanceConfig.ReconnectIntervalSeconds))?.Minimum ?? double.MinValue;
+
+        public double ReconnectIntervalMaximum
+            => ConfigRangeResolver.FindAttribute(typeof(InstrumentInstanceConfig), nameof(InstrumentInstanceConfig.ReconnectIntervalSeconds))?.Maximum ?? double.MaxValue;
 
         /// <summary>插件类型下拉选项（TypeId + 本地化显示名）</summary>
         public IReadOnlyList<PluginTypeOption> AvailableTypes => _host.InstrumentTypeOptions;

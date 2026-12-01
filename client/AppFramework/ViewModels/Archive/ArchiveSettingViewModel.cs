@@ -3,12 +3,14 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Data;
+using AppFramework.Core.AppInfo;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Share.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Data.Processing.Abstractions;
+using AppFramework.Data.Processing.Legacy;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Entity.SysUserManage.Base;
 using AppFramework.Module;
@@ -37,6 +39,7 @@ namespace AppFramework.ViewModels.Archive
         private readonly IDataProcessingToolRegistry _toolRegistry;
         private readonly ITestModuleRegistry? _moduleRegistry;
         private readonly INotificationService _notification;
+        private readonly SysSharedResources? _sharedResources;
 
         /// <summary>进入编辑的档案副本（深拷贝，保存时整体落盘）</summary>
         private TestProfile _editingProfile = new();
@@ -425,9 +428,19 @@ namespace AppFramework.ViewModels.Archive
             // 段缺失（遗留档案补段）时先以编辑器默认段承接，保证装载的即最终值
             IModuleProfileSection? section = profile.ModuleSection ?? editor.Section;
             editor.Load(section, MarkDirty);
+            editor.ApplyRuntimeContext(
+                _sharedResources?.NowLoginUser?.UserName ?? string.Empty,
+                AppInfoStore.Current.Version);
             profile.ModuleSection = editor.Section;
             return editor;
         }
+
+        /// <summary>
+        /// 向导导入老档案时把其测试参数同步进当前档案段（写段实例并标脏，保存时随档案整体落盘）。
+        /// 无段编辑器（模块未提供「测试参数」页）时返回 false，向导只建数据链。
+        /// </summary>
+        private bool ImportLegacyTestParameters(LegacyArchiveTestParameters parameters)
+            => _sectionEditor?.ImportLegacyTestParameters(parameters) == true;
 
         #endregion
 
@@ -519,12 +532,14 @@ namespace AppFramework.ViewModels.Archive
         /// <param name="toolRegistry">数据处理工具注册表（数据链编辑器工具候选）</param>
         /// <param name="moduleRegistry">测试模块注册表（数据链数据源清单按档案归属模块解析）</param>
         public ArchiveSettingViewModel(IProfileManager profileManager, IPermissionService permissionService,
-            IDataProcessingToolRegistry toolRegistry, ITestModuleRegistry moduleRegistry, INotificationService notification)
+            IDataProcessingToolRegistry toolRegistry, ITestModuleRegistry moduleRegistry, INotificationService notification,
+            SysSharedResources? sharedResources = null)
         {
             _profileManager = profileManager;
             _toolRegistry = toolRegistry;
             _moduleRegistry = moduleRegistry;
             _notification = notification;
+            _sharedResources = sharedResources;
 
             RefreshCommand = ReactiveCommand.Create(ReloadProfiles);
             NewCommand = ReactiveCommand.Create(CreateNewProfile);
@@ -574,7 +589,10 @@ namespace AppFramework.ViewModels.Archive
             // 初始空编辑器（未选档案时数据链 Tab 可用；数据源候选取默认模块声明）
             _graphEditor = new GraphEditorViewModel(
                 _editingProfile.DataGraph, _toolRegistry, NotifyPipelineModified, DefaultModule?.DataSources,
-                _editingProfile.ProfileName, DefaultModule?.LegacyImportMapping);
+                _editingProfile.ProfileName, DefaultModule?.LegacyImportMapping)
+            {
+                ImportLegacyTestParameters = ImportLegacyTestParameters
+            };
 
             ReloadProfiles();
         }
@@ -1218,7 +1236,10 @@ namespace AppFramework.ViewModels.Archive
                 GraphEditor = new GraphEditorViewModel(
                     profile.DataGraph, _toolRegistry, NotifyPipelineModified,
                     ResolveModule(profile)?.DataSources, profile.ProfileName,
-                    ResolveModule(profile)?.LegacyImportMapping);
+                    ResolveModule(profile)?.LegacyImportMapping)
+                {
+                    ImportLegacyTestParameters = ImportLegacyTestParameters
+                };
 
                 // 基本信息
                 ProfileName = profile.ProfileName;
@@ -1230,6 +1251,7 @@ namespace AppFramework.ViewModels.Archive
 
                 // 模块档案段编辑器：按归属模块描述符反射创建并载入现有段（编辑器直读写段实例；
                 // 采集设置等曾通用的字段现由段承载，遗留值在创建段时迁移吸收）
+                (_sectionEditor as IDisposable)?.Dispose();
                 _sectionEditor = CreateSectionEditor(profile);
             }
             finally

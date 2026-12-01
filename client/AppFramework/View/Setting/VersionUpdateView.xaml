@@ -70,9 +70,8 @@
             <StackPanel Margin="30,12,30,0">
 
                 <!-- 应用信息卡片 -->
-                <Border Style="{StaticResource SettingCardStyle}">
-                    <StackPanel>
-                        <!-- 卡片头部：产品名 + 右侧版本徽章 -->
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
+                    <customControls:CollapsibleSettingCard.Header>
                         <DockPanel>
                             <TextBlock x:Name="ProductNameTextBlock" DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="Bold" FontSize="22"
                                        TextTrimming="CharacterEllipsis"/>
@@ -82,6 +81,8 @@
                                 <TextBlock x:Name="VersionBadgeTextBlock" Foreground="{DynamicResource OnPrimaryTextBrush}" FontSize="14" FontWeight="SemiBold"/>
                             </Border>
                         </DockPanel>
+                    </customControls:CollapsibleSettingCard.Header>
+                    <StackPanel>
 
                         <Border Height="1" Background="{DynamicResource SplitBrush}" Margin="0,14"/>
 
@@ -117,7 +118,7 @@
                             <TextBlock x:Name="ServerStateTextBlock" Style="{StaticResource InfoValueStyle}"/>
                         </DockPanel>
                     </StackPanel>
-                </Border>
+                </customControls:CollapsibleSettingCard>
 
                 <!-- 授权信息卡片挂载点（仅授权版显示）：控件类型位于被裁剪目录，
                      XAML 不支持条件编译，因此这里只留空宿主、由 code-behind 在 #if LICENSE_GUARD 下挂载；
@@ -125,7 +126,7 @@
                 <ContentControl x:Name="LicenseInfoHost" Visibility="Collapsed"/>
 
                 <!-- 检查更新卡片：按钮 + 状态文字；有更新时在其下展开详情与下载入口 -->
-                <Border Style="{StaticResource SettingCardStyle}">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [VU_UpdateCheckSection], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -221,7 +222,7 @@
                                        Text="{Binding [VU_DownloadHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                         </StackPanel>
                     </StackPanel>
-                </Border>
+                </customControls:CollapsibleSettingCard>
             </StackPanel>
         </ScrollViewer>
     </Grid>

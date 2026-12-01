@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.Plugins;
@@ -11,7 +12,7 @@ namespace AppFramework.ViewModels.Setting
     /// 单个 PLC 连接实例配置行（硬件设置页 PLC 列表项）：
     /// 名称/类型可编辑，连接参数按插件描述符构建动态表单；修改时触发宿主联动。
     /// </summary>
-    public class PlcSettingItemViewModel : ViewModelBase
+    public class PlcSettingItemViewModel : ViewModelBase, IHardwareConnectionSettingItem
     {
         private readonly HardwareSettingViewModel _host;
         private string _name = string.Empty;
@@ -99,6 +100,12 @@ namespace AppFramework.ViewModels.Setting
             get => _reconnectIntervalSeconds;
             set => this.RaiseAndSetIfChanged(ref _reconnectIntervalSeconds, value);
         }
+
+        public double ReconnectIntervalMinimum
+            => ConfigRangeResolver.FindAttribute(typeof(PlcConnectionConfig), nameof(PlcConnectionConfig.ReconnectIntervalSeconds))?.Minimum ?? double.MinValue;
+
+        public double ReconnectIntervalMaximum
+            => ConfigRangeResolver.FindAttribute(typeof(PlcConnectionConfig), nameof(PlcConnectionConfig.ReconnectIntervalSeconds))?.Maximum ?? double.MaxValue;
 
         /// <summary>插件类型下拉选项（TypeId + 本地化显示名）</summary>
         public IReadOnlyList<PluginTypeOption> AvailableTypes => _host.PlcTypeOptions;

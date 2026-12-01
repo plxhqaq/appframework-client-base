@@ -1,6 +1,7 @@
 <UserControl x:Class="AppFramework.View.Licensing.LicenseInfoCard"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
@@ -11,7 +12,7 @@
          （打开 LicenseActivationWindow 的设置模式）。
          版式沿用设置页约定：SettingCardStyle 外层 + SettingCardTitleStyle 标题 + 三列行（Auto/*/Auto）。 -->
     <!-- 根容器单独命名：非授权版本（Unmanaged）时整卡不占位，见 code-behind Render。 -->
-    <Border x:Name="Root" Style="{StaticResource SettingCardStyle}">
+    <ui:CollapsibleSettingCard x:Name="Root" Style="{StaticResource SettingCardStyle}">
         <StackPanel Grid.IsSharedSizeScope="True">
             <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                        Text="{Binding [LIC_Info_Title], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -87,5 +88,5 @@
                         Content="{Binding [LIC_Info_Settings], Source={x:Static lang:LanguageManager.Instance}}"/>
             </StackPanel>
         </StackPanel>
-    </Border>
+    </ui:CollapsibleSettingCard>
 </UserControl>

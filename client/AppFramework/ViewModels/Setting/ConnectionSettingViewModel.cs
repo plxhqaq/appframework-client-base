@@ -767,7 +767,7 @@ namespace AppFramework.ViewModels.Setting
             set => this.RaiseAndSetIfChanged(ref _mqttStandardRetained, value);
         }
 
-        private bool _mqttDongliEnabled = true;
+        private bool _mqttDongliEnabled;
         public bool MqttDongliEnabled
         {
             get => _mqttDongliEnabled;

@@ -37,7 +37,7 @@
             <StackPanel x:Name="SettingsHost" Margin="10,12,10,0" Grid.IsSharedSizeScope="True">
 
                 <!-- 默认用户：自动登录开关在卡头，默认用户下拉在卡体 -->
-                <Border Style="{StaticResource SettingCardStyle}">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -63,10 +63,10 @@
                             <ComboBox x:Name="DefaultUserCombo" Grid.Column="1" Grid.ColumnSpan="2" SelectedItem="{Binding LoginSetting.DefaultUser}" DisplayMemberPath="UserName" Style="{StaticResource SettingComboBoxStyle}"/>
                         </Grid>
                     </StackPanel>
-                </Border>
+                </customControls:CollapsibleSettingCard>
 
                 <!-- 自动退出：开关在卡头，关闭时整块卡体收起（不保留变暗或可编辑的死字段） -->
-                <Border Style="{StaticResource SettingCardStyle}">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -104,10 +104,10 @@
                             </Grid>
                         </StackPanel>
                     </StackPanel>
-                </Border>
+                </customControls:CollapsibleSettingCard>
 
                 <!-- 用户记忆：记忆天数在上，当前记忆用户为只读回显（卡内子面板）在下 -->
-                <Border Style="{StaticResource SettingCardStyle}">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [LSV_UserMemorySectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -131,11 +131,11 @@
                             <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Margin="8 0 8 0" Text="{Binding LoginSetting.RememberUser.UserName}" VerticalAlignment="Center" HorizontalAlignment="Left" FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                         </Grid>
                     </StackPanel>
-                </Border>
+                </customControls:CollapsibleSettingCard>
 
                 <!-- 登录选项：空用户名/空密码两个开关相互独立——可只禁空用户名（改用单次密钥登录），
                      仍保留操作员等无密码账户的空密码登录 -->
-                <Border Style="{StaticResource SettingCardStyle}">
+                <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [LSV_LoginOptionsSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -160,7 +160,7 @@
                                           IsChecked="{Binding LoginSetting.IsAllowEmptyPassword, Mode=TwoWay}"/>
                         </Grid>
                     </StackPanel>
-                </Border>
+                </customControls:CollapsibleSettingCard>
             </StackPanel>
         </ScrollViewer>
 

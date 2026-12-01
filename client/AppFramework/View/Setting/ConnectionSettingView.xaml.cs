@@ -21,7 +21,6 @@ namespace AppFramework.View.Setting
         {
             InitializeComponent();
             ViewModel = viewModel;
-
             // G8-5：本位为“只迁安全子集、风险项就地保留”页——整页为纯平铺 TwoWay 表单（无嵌套子对象路径）。
             // 已迁：底部功能栏（命令/可用性/按钮态）+ 全部输入控件内容绑定（CheckBox/TextBox/NumericUpDown/Slider/ToggleButton）。
             // 有意保留 XAML：① 3× ComboBox（ItemsSource 绑 static AvailableDatabaseTypes/AvailableQosLevels、SelectedItem↔enum/int 的 object DP 装箱 null 风险，同 DataManagement 只用 SelectedIndex 的规避）；
@@ -128,5 +127,6 @@ namespace AppFramework.View.Setting
                 this.Bind(ViewModel, vm => vm.ServerReconnectSeconds, view => view.ServerReconnectSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
             });
         }
+
     }
 }

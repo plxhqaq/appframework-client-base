@@ -41,7 +41,7 @@
                              卡名取本页签同名键，页内不再多一张零碎的同级卡。
                              提示方式 ConverterParameter 是 AppMessageChannelKind 的整型值（Growl=0、TopToast=1），
                              与界面排列顺序无关：顶部提示排第一个但参数是 1，不要为了“看着顺手”去改枚举顺序。 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CommonTab], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -86,10 +86,10 @@
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 操作解锁：两个解锁弹窗开关在上，免弹宽限秒数在下 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardUnlock], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -129,10 +129,10 @@
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 文件与存储：实时存盘开关在上；保存目录与历史库目录在下（改库目录需重启完全生效） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardStorage], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -176,7 +176,7 @@
                                             Style="{StaticResource SettingButtonStyle}"/>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -187,7 +187,7 @@
                     <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
 
                         <!-- 主题：卡片标题即行标签，下面直接给下拉与可视化选择区 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardTheme], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -225,10 +225,10 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 界面语言 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardLanguage], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -265,11 +265,11 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 字体与动效：动画开关在上，字号滑块在下（关＝各过渡时长归零、界面直接呈现终态，供低配机型提流畅度；
                              加载圈/进度等功能指示不受影响） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardFontMotion], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -307,7 +307,7 @@
                                     </Grid>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -318,7 +318,7 @@
                     <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
 
                         <!-- 工程参数：Python 解释器路径（拐点阈值分离 GMM 算子；为空走 Otsu）/ 校正有效期 / 待机轮询间隔 -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_EngineeringTab], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -372,10 +372,10 @@
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 日志与磁盘：系统日志条目数 / 磁盘剩余告警阈值（MB，0 = 不监控） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardLogDisk], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -405,10 +405,10 @@
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
 
                         <!-- 数据保留与清理：自动清理开关 + 清理模式在上，两类保留天数在下（0 = 永不自动删除） -->
-                        <Border Style="{StaticResource SettingCardStyle}">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_RetentionTab], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -467,7 +467,7 @@
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

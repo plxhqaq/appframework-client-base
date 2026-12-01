@@ -395,6 +395,13 @@ namespace AppFramework.ViewModels.Archive
 
                 FilterSummary = DescribeFilter(archive.Filter);
                 AppendDiagnostics(_table.Diagnostics);
+
+                // 导入数据链的同时同步老档案测试参数：具备段编辑器的模块（扭力/虚位）直接写入「测试参数」页，
+                // 保存档案时一起落盘；模块不支持时只建数据链，不提示。
+                if (_owner.ImportLegacyTestParameters is { } import && import(archive.TestParameters))
+                {
+                    NoticeText = LanguageManager.Instance["GCW_ParametersImported"];
+                }
             }
             finally
             {

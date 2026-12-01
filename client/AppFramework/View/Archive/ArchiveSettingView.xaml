@@ -210,7 +210,7 @@
                              卡片区域到上下分界线的间距才一致（旧版上 5 / 下 5+12，下面明显更空） -->
                         <StackPanel Margin="10,12,10,0" Grid.IsSharedSizeScope="True">
                             <!-- 卡片一：基本信息（名称 / 浮点精度 / 描述） -->
-                            <Border Style="{StaticResource SettingCardStyle}">
+                            <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                                Text="{Binding [ARC_TabBasic], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -251,10 +251,10 @@
                                                  hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
                                     </Grid>
                                 </StackPanel>
-                            </Border>
+                            </customControls:CollapsibleSettingCard>
 
                             <!-- 卡片二：只读信息（创建/修改时间 + 测试模块，均不可改） -->
-                            <Border Style="{StaticResource SettingCardStyle}">
+                            <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                                Text="{Binding [ARC_ReadOnlyInfo], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -281,7 +281,7 @@
                                         <TextBlock x:Name="ModuleDisplayNameTextBlock" Grid.Column="1" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
                                     </Grid>
                                 </StackPanel>
-                            </Border>
+                            </customControls:CollapsibleSettingCard>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

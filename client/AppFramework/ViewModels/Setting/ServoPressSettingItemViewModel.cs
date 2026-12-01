@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
@@ -14,7 +15,7 @@ namespace AppFramework.ViewModels.Setting
     /// <see cref="IHardwareParametersPanel"/> 提供（宿主不引用模块类型）。
     /// 与 PLC 行同构：改名/改型触发宿主联动（工位引用同步、下拉重建）。
     /// </summary>
-    public class ServoPressSettingItemViewModel : ViewModelBase
+    public class ServoPressSettingItemViewModel : ViewModelBase, IHardwareConnectionSettingItem
     {
         private readonly HardwareSettingViewModel _host;
         private string _name = string.Empty;
@@ -103,6 +104,12 @@ namespace AppFramework.ViewModels.Setting
             get => _reconnectIntervalSeconds;
             set => this.RaiseAndSetIfChanged(ref _reconnectIntervalSeconds, value);
         }
+
+        public double ReconnectIntervalMinimum
+            => ConfigRangeResolver.FindAttribute(typeof(ServoPressInstanceConfig), nameof(ServoPressInstanceConfig.ReconnectIntervalSeconds))?.Minimum ?? double.MinValue;
+
+        public double ReconnectIntervalMaximum
+            => ConfigRangeResolver.FindAttribute(typeof(ServoPressInstanceConfig), nameof(ServoPressInstanceConfig.ReconnectIntervalSeconds))?.Maximum ?? double.MaxValue;
 
         /// <summary>插件类型下拉选项（TypeId + 本地化显示名）</summary>
         public IReadOnlyList<PluginTypeOption> AvailableTypes => _host.ServoPressTypeOptions;
