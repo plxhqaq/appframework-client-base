@@ -124,6 +124,14 @@
       "component": "drv_scanner",
       "source": { "kind": "vendor", "hint": "扫码枪 IDMVS 上位机/驱动 STD 4.1.0（厂商随设备提供）" },
       "artifactPath": "drivers/scanner/IDMVS_STD_4.1.0_240124.exe"
+    },
+    {
+      "path": "ADB/platform-tools.zip",
+      "size": 7714489,
+      "sha256": "0753e0361a91261a0ecb3001410b4a9d1fcd76e6bea7df0c682e4d41904b8701",
+      "component": "drv_adb",
+      "source": { "kind": "upstream", "hint": "Android SDK Platform-Tools 36.0.2（官方 adb/fastboot 工具包，zip 内顶层为 platform-tools/）", "uri": "https://developer.android.com/tools/releases/platform-tools" },
+      "artifactPath": "drivers/adb/platform-tools.zip"
     }
   ]
 }

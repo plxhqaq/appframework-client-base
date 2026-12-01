@@ -153,13 +153,14 @@ Setup-default-1.0.1.exe /LOADINF="af.ini" /VERYSILENT
 # 站点级服务器连接（AppKey/ApiKey/端点；文件需 ACL 保护，切不可入库/入包）
 Setup-default-1.0.1.exe /VERYSILENT /SERVERCONFIG="D:\secure\ServerProvisioning.json"
 ```
-组件名：`app`、`drv_c2a4`、`drv_usb485`、`drv_scanner`、`py`、`tool_wps`。
+组件名：`app`、`drv_c2a4`、`drv_usb485`、`drv_scanner`、`drv_adb`、`py`、`tool_wps`。
 不带 `/COMPONENTS` 时按向导选择；升级未显式指定时 Inno 依同 `AppId` 继承上次组件集合。
 `/SERVERCONFIG` 缺省读 Setup 同目录 `ServerProvisioning.json`；只合并显式字段到当前 Windows 用户的
 `%LocalAppData%\AppFramework\{productKey}\Config\ServerConnection.json`（AppKey/ApiKey 必须成对）。
 
 > ⚠ **驱动与额外安装包默认人工安装**（见 README 第 5 节）：Mini Bus、npcap、CH341、IDMVS、WPS 都是拉起厂商
-> 向导等人点完（npcap 必须在 Mini Bus 装完之后）。因此上面的 `/VERYSILENT` 示例只在驱动**已装**（已装检测会跳过）
+> 向导等人点完（npcap 必须在 Mini Bus 装完之后）。**ADB 例外**：`drv_adb` 的 `ExtractZip` 步骤自动解压
+> `platform-tools.zip` 到 `{app}\adb`，无向导、可静默完成。因此上面的 `/VERYSILENT` 示例只在驱动**已装**（已装检测会跳过）
 > 或故意无人值守时真正静默：勾选了未装的驱动组件时，即使 `/VERYSILENT` 仍会弹向导并阻塞等待。
 > 要真正的无人值守，用 `/COMPONENTS="app"` 只装应用，驱动事后人工装（或先用交互模式装一轮驱动）。
 

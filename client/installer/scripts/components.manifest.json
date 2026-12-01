@@ -5,6 +5,7 @@
     { "id": "drv_c2a4", "label": "C2A4 采集卡驱动（Mini Bus + npcap）", "inFull": true },
     { "id": "drv_usb485", "label": "USB 转 485 驱动（CH341）", "inFull": true },
     { "id": "drv_scanner", "label": "扫码枪驱动（IDMVS）", "inFull": true },
+    { "id": "drv_adb", "label": "ADB 驱动（安卓调试桥）", "inFull": true },
     { "id": "py", "label": "Python 运行环境 + 离线包", "inFull": true },
     { "id": "tool_wps", "label": "WPS 文档工具（可选，体积较大）", "inFull": false, "customOnly": true }
   ],
@@ -15,7 +16,7 @@
       "productName": "扭矩虚位测试",
       "moduleIds": [ "TorqueTest", "VirtualPosition" ],
       "hardwareIds": [ "C2A4", "FY072", "ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
-      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner" ]
+      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner", "drv_adb" ]
     },
     {
       "id": "hipot",
@@ -47,7 +48,7 @@
       "productName": "电机综合测试",
       "moduleIds": [ "RightWiperMotor", "RightWiperVision" ],
       "hardwareIds": [ "ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
-      "recommendedComponents": [ "drv_scanner" ]
+      "recommendedComponents": [ "drv_scanner", "drv_adb" ]
     },
     {
       "id": "full",
@@ -56,7 +57,7 @@
       "default": true,
       "moduleIds": [],
       "hardwareIds": [],
-      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner", "py" ]
+      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner", "drv_adb", "py" ]
     }
   ],
   "steps": [
@@ -127,6 +128,16 @@
       "manual": true,
       "successExitCodes": [0, 3010],
       "detection": { "type": "UninstallEntry", "pattern": "IDMVS" }
+    },
+    {
+      "id": "extract_adb",
+      "type": "ExtractZip",
+      "component": "drv_adb",
+      "displayName": "正在解压 ADB 驱动…",
+      "source": "media/ADB/platform-tools.zip",
+      "target": "{app}\\adb",
+      "stripFirstDirectory": true,
+      "_comment": "ADB 为绿色工具（免安装、无卸载键），zip 解压到 {app}\\adb 供应用 AdbExecutableLocator 直接探测；stripFirstDirectory 去掉包内 platform-tools/ 顶层，使 adb.exe 恰在 adb 根目录"
     },
     {
       "id": "python_runtime",

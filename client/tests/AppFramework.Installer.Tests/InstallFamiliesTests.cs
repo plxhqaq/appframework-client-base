@@ -41,6 +41,7 @@ public class InstallFamiliesTests
             ["ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"],
             motor.HardwareIds);
         Assert.Contains("drv_scanner", motor.RecommendedComponents);
+        Assert.Contains("drv_adb", motor.RecommendedComponents);
     }
 
     [Fact]
@@ -84,6 +85,26 @@ public class InstallFamiliesTests
         Assert.Contains("drv_c2a4", torque.RecommendedComponents);
         Assert.Contains("drv_usb485", torque.RecommendedComponents);
         Assert.Contains("drv_scanner", torque.RecommendedComponents);
+    }
+
+    [Fact]
+    public void Families_AdbHardware_RecommendAdbDriver()
+    {
+        // 含 AdbAndroid 硬件的家族（扭矩/电机）默认勾选 ADB 驱动，避免现场装完还要手工补 adb
+        Assert.Contains("drv_adb", Manifest.Families.Single(f => f.Id == "torque").RecommendedComponents);
+        Assert.Contains("drv_adb", Manifest.Families.Single(f => f.Id == "motor").RecommendedComponents);
+    }
+
+    [Fact]
+    public void Steps_ContainSingleExtractAdb_ToAppAdbRoot()
+    {
+        StepDef step = Assert.Single(Manifest.Steps, s => s.Id == "extract_adb");
+        Assert.Equal("ExtractZip", step.Type);
+        Assert.Equal("drv_adb", step.Component);
+        Assert.Equal("media/ADB/platform-tools.zip", step.Source);
+        Assert.Equal("{app}\\adb", step.Target);
+        Assert.True(step.StripFirstDirectory, "ADB zip 顶层为 platform-tools/，必须摊平到 {app}\\adb 根");
+        Assert.True(Manifest.Components.Any(c => c.Id == "drv_adb"), "组件目录缺少 drv_adb");
     }
 
     [Fact]

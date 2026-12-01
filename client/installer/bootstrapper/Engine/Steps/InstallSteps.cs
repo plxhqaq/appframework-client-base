@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using AppFramework.Installer.Model;
 using AppFramework.Installer.Models;
 
@@ -101,6 +102,81 @@ public sealed class CopyFileStep : IInstallStep
         string backup = Path.Combine(Path.GetTempPath(), "AppFramework-install-backup");
         FileOps.CopySingle(ctx, source, target, backup, relOverride: null, ctx.InstalledFiles);
         ctx.Logger.Info($"{step.DisplayName}：{Path.GetFileName(source)} → {target}");
+    }
+}
+
+/// <summary>
+/// ExtractZip：把媒体里的绿色工具 zip 解压到目标目录（如 ADB 解压到 {app}\adb，免安装、无卸载键）。
+/// 目标必须位于安装目录内且不能是安装根本身（防止清单误配把 {app} 清空/覆盖）；
+/// stripFirstDirectory 去掉包内统一顶层（platform-tools/），解压出的文件逐条记入已装清单供卸载清理。
+/// </summary>
+public sealed class ExtractZipStep : IInstallStep
+{
+    public string HandlesType => "ExtractZip";
+
+    public void Execute(InstallContext ctx, StepDef step)
+    {
+        string source = PathResolver.ResolveRelativeSource(ctx, step.Source ?? string.Empty);
+        string target = PathResolver.ResolveToken(ctx, step.Target ?? "{app}");
+
+        if (!File.Exists(source))
+            throw new InstallStepException($"待解压的媒体压缩包不存在：{source}");
+
+        string installRoot = Path.GetFullPath(ctx.InstallDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string targetRoot = Path.GetFullPath(target)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(targetRoot, installRoot, StringComparison.OrdinalIgnoreCase)
+            || !targetRoot.StartsWith(installRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InstallStepException($"解压目标必须位于安装目录内的子目录：{target}");
+        }
+
+        using var archive = ZipFile.OpenRead(source);
+        List<ZipArchiveEntry> entries = archive.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToList();
+        int total = entries.Count;
+        int batch = Math.Max(1, total / 100);
+        int done = 0;
+
+        Directory.CreateDirectory(targetRoot);
+        foreach (ZipArchiveEntry entry in entries)
+        {
+            string rel = entry.FullName.Replace('\\', '/');
+            if (step.StripFirstDirectory)
+            {
+                int slash = rel.IndexOf('/');
+                if (slash < 0) continue; // 顶层散文件（如 README.txt）不属于工具本体
+                rel = rel[(slash + 1)..];
+            }
+
+            string[] segments = rel.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length == 0 || segments.Any(s => s is "." or ".."))
+                throw new InstallStepException($"压缩包条目路径非法（疑似 zip-slip）：{entry.FullName}");
+
+            string destPath = Path.GetFullPath(Path.Combine(targetRoot, Path.Combine(segments)));
+            if (!destPath.StartsWith(targetRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InstallStepException($"压缩包条目路径越界（疑似 zip-slip）：{entry.FullName}");
+
+            string? destDir = Path.GetDirectoryName(destPath);
+            if (!string.IsNullOrEmpty(destDir))
+                Directory.CreateDirectory(destDir);
+
+            using (Stream src = entry.Open())
+            using (Stream dst = File.Create(destPath))
+            {
+                src.CopyTo(dst);
+            }
+
+            string relInstalled = Path.GetRelativePath(ctx.InstallDirectory, destPath).Replace('\\', '/');
+            if (!ctx.InstalledFiles.Contains(relInstalled))
+                ctx.InstalledFiles.Add(relInstalled);
+
+            done++;
+            if (done == total || done % batch == 0)
+                ctx.StepSubProgress?.Invoke((double)done / total);
+        }
+
+        ctx.Logger.Info($"{step.DisplayName}：{source} → {targetRoot}（{done} 个文件）");
     }
 }
 

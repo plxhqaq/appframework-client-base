@@ -27,7 +27,7 @@ public sealed class InstallEngine
     {
         IInstallStep[] impls =
         [
-            new CopyFilesStep(), new CopyFileStep(), new RunExeStep(),
+            new CopyFilesStep(), new CopyFileStep(), new ExtractZipStep(), new RunExeStep(),
             new PythonPackagesStep(), new WriteRegistryStep(),
             new WriteDataLocationsJsonStep(), new WriteVersionBranchJsonStep(),
             new CreateShortcutStep(), new CreateDirectoryShortcutStep(), new GrantDirectoryWriteStep(),
@@ -127,7 +127,7 @@ public sealed class InstallEngine
     }
 
     private static bool RequiresMedia(StepDef step) =>
-        step.Type is "RunExe" or "PythonPackages"
+        step.Type is "RunExe" or "PythonPackages" or "ExtractZip"
         || (step.Type == "CopyFile" && (step.Source ?? "").StartsWith("media/", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>

@@ -70,7 +70,7 @@ public sealed class DetectionDef
 public sealed class StepDef
 {
     [JsonPropertyName("id")] public string Id { get; set; } = string.Empty;
-    /// <summary>CopyFiles | CopyFile | RunExe | PythonPackages | WriteRegistry | CreateShortcut</summary>
+    /// <summary>CopyFiles | CopyFile | ExtractZip | RunExe | PythonPackages | WriteRegistry | CreateShortcut</summary>
     [JsonPropertyName("type")] public string Type { get; set; } = string.Empty;
     /// <summary>所属组件；null/空 表示无条件执行（如解压、写注册表前置）。</summary>
     [JsonPropertyName("component")] public string? Component { get; set; }
@@ -81,6 +81,11 @@ public sealed class StepDef
     [JsonPropertyName("source")] public string? Source { get; set; }        // 相对 media/ 或 payload 工作目录
     [JsonPropertyName("target")] public string? Target { get; set; }        // {app} 占位
     [JsonPropertyName("recursive")] public bool Recursive { get; set; }
+    /// <summary>
+    /// ExtractZip 专用：去掉压缩包内第一层目录（如 platform-tools/adb.exe → adb.exe）。
+    /// 用于把官方风格的分层 zip 摊平到目标目录，避免 {app}\adb\platform-tools\adb.exe 这种多套一层。
+    /// </summary>
+    [JsonPropertyName("stripFirstDirectory")] public bool StripFirstDirectory { get; set; }
 
     // —— RunExe 类 ——
     [JsonPropertyName("exe")] public string? Exe { get; set; }              // 相对 media/
