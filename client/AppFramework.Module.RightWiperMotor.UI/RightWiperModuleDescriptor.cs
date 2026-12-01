@@ -34,7 +34,6 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
     public string ModuleId => RightWiperContext.ModuleIdValue;
 
     public string DisplayNameKey => "MOD_RightWiperMotor";
-
     public Type ProfileSectionType => typeof(RightWiperProfileSection);
 
     public ModuleCapabilities Capabilities { get; } = new()

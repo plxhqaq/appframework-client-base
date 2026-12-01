@@ -8,7 +8,33 @@ public static class RightWiperResultProjection
 {
     public static GraphExecutionResult ToExecutionResult(
         RightWiperTestSnapshot snapshot,
+        RightWiperVisionProfileSection profile)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        GraphExecutionResult result = ToExecutionResult(snapshot, (IRightWiperProfileSection)profile);
+        List<TestItemResult> items = [.. result.ItemResults];
+        int sortNumber = items.Count + 1;
+        items.Add(BooleanItem(LanguageManager.Instance["RW_RotationDirection"], snapshot.RotationDirectionPassed, sortNumber++));
+        items.Add(BooleanItem(LanguageManager.Instance["RW_TakebackHall"], snapshot.TakebackHallPassed, sortNumber));
+
+        return new GraphExecutionResult
+        {
+            ItemResults = items,
+            OverallOk = snapshot.OverallOk,
+            IsEmptyCurve = false,
+        };
+    }
+
+    public static GraphExecutionResult ToExecutionResult(
+        RightWiperTestSnapshot snapshot,
         RightWiperProfileSection profile)
+        => ToExecutionResult(snapshot, (IRightWiperProfileSection)profile);
+
+    private static GraphExecutionResult ToExecutionResult(
+        RightWiperTestSnapshot snapshot,
+        IRightWiperProfileSection profile)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(profile);
@@ -53,4 +79,18 @@ public static class RightWiperResultProjection
             IsEmptyCurve = false,
         };
     }
+
+    private static TestItemResult BooleanItem(string name, bool? value, int sortNumber) => new()
+    {
+        ItemName = name,
+        IsSuccess = value == true,
+        Error = value is null ? LanguageManager.Instance["RW_Error_Unfinished"] : null,
+        Value = null,
+        StringValue = value?.ToString().ToLowerInvariant(),
+        IsOk = value ?? true,
+        IsJudged = value.HasValue,
+        SortNumber = sortNumber,
+        NodeId = $"right-wiper-{sortNumber}",
+        ShouldPersist = true,
+    };
 }

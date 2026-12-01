@@ -30,6 +30,8 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
     private static readonly TimeSpan CommandCooldown = TimeSpan.FromMilliseconds(800);
 
     private readonly RightWiperContext _context;
+    private readonly AdbDjiRegister[] _androidRegisters;
+    private readonly AdbDjiRegister _speedControlRegister;
     private readonly DispatcherTimer _plcTimer;
     private readonly ObservableAsPropertyHelper<bool> _canDebugOperate;
     private readonly object _lifetimeLock = new();
@@ -52,6 +54,30 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         ArgumentNullException.ThrowIfNull(permissionService);
+        bool isVision = context.ModuleId == RightWiperContext.VisionModuleIdValue;
+        _speedControlRegister = isVision
+            ? AdbDjiRegister.OutputTerminalRotationalSpeedControl
+            : AdbDjiRegister.RotationalVoltageControl;
+        _androidRegisters = isVision
+            ?
+            [
+                AdbDjiRegister.RotatingMotorCurrent,
+                AdbDjiRegister.OutputTerminalRotationalSpeed,
+                AdbDjiRegister.OutputTerminalRotationalSpeedControl,
+                AdbDjiRegister.PotentiometerVoltage,
+                AdbDjiRegister.SteppingMotorSwingsOutCurrent,
+                AdbDjiRegister.ProductLayoutControl,
+                AdbDjiRegister.ZeroHallState,
+            ]
+            :
+            [
+                AdbDjiRegister.RotatingMotorCurrent,
+                AdbDjiRegister.OutputTerminalRotationalSpeed,
+                AdbDjiRegister.PotentiometerVoltage,
+                AdbDjiRegister.SteppingMotorSwingsOutCurrent,
+                AdbDjiRegister.ProductLayoutControl,
+                AdbDjiRegister.RotationalVoltageControl,
+            ];
         _canDebugOperate = permissionService.ObservePermission(PermissionType.DeviceDebugOperate)
             .ToProperty(this, x => x.CanDebugOperate);
         this.PropertyChanged += OnCanDebugOperateChanged;
@@ -66,13 +92,13 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
             T("RW_Debug_CmdConnectAndroid"), (board, token, version) => ConnectAndDescribeAsync(board, token, version)), canOperate);
         RefreshAndroidCommand = ReactiveCommand.CreateFromTask(RefreshAndroidAsync, canOperate);
         StopMotorCommand = ReactiveCommand.CreateFromTask(() => WriteAndroidAsync(
-            T("RW_Debug_CmdStopMotor"), AdbDjiRegister.RotationalVoltageControl, 0), canOperate);
+            T("RW_Debug_CmdStopMotor"), _speedControlRegister, 0), canOperate);
         SwingOutCommand = ReactiveCommand.CreateFromTask(() => WriteAndroidAsync(
             T("RW_Debug_CmdSwingOut"), AdbDjiRegister.ProductLayoutControl, 1), canOperate);
         SwingInCommand = ReactiveCommand.CreateFromTask(() => WriteAndroidAsync(
             T("RW_Debug_CmdSwingIn"), AdbDjiRegister.ProductLayoutControl, 0), canOperate);
         SetVoltageCommand = ReactiveCommand.CreateFromTask(() => WriteAndroidAsync(
-            $"{T("RW_Debug_CmdSetVoltage")} {VoltageValue}", AdbDjiRegister.RotationalVoltageControl, VoltageValue), canOperate);
+            $"{T(isVision ? "RW_Debug_CmdSetSpeed" : "RW_Debug_CmdSetVoltage")} {VoltageValue}", _speedControlRegister, VoltageValue), canOperate);
 
         // 这是卡片私有 PLC 定时器，不是宿主实时刷新，也不会触发任何 Android 调用。
         _plcTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher.CurrentDispatcher)
@@ -371,16 +397,31 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
             ushort loadReady = await ReadPlcAsync<ushort>(a.LoadReady, token).ConfigureAwait(true);
             ushort photoReady = await ReadPlcAsync<ushort>(a.PhotoReady, token).ConfigureAwait(true);
             ushort alarm = await ReadPlcAsync<ushort>(a.Alarm, token).ConfigureAwait(true);
-            ushort heightReady = await ReadPlcAsync<ushort>(a.HeightReady, token).ConfigureAwait(true);
-            double height = await ReadPlcAsync<double>(a.HeightValue, token).ConfigureAwait(true);
-            float speed = await ReadPlcAsync<float>(a.RotationalSpeed, token).ConfigureAwait(true);
+            string[] values;
+            if (_context.ModuleId == RightWiperContext.VisionModuleIdValue)
+            {
+                double zeroAngle = await ReadPlcAsync<double>(a.ZeroAngle, token).ConfigureAwait(true);
+                ushort cameraReady = await ReadPlcAsync<ushort>(a.CameraReady, token).ConfigureAwait(true);
+                ushort direction = await ReadPlcAsync<ushort>(a.RotationDirection, token).ConfigureAwait(true);
+                float speed = await ReadPlcAsync<float>(a.RotationalSpeed, token).ConfigureAwait(true);
+                values =
+                [
+                    Format(start), Format(cylinderReady), Format(loadReady), Format(photoReady),
+                    Format(alarm), Format(zeroAngle), Format(cameraReady), Format(direction), Format(speed)
+                ];
+            }
+            else
+            {
+                double height = await ReadPlcAsync<double>(a.HeightValue, token).ConfigureAwait(true);
+                ushort heightReady = await ReadPlcAsync<ushort>(a.HeightReady, token).ConfigureAwait(true);
+                float speed = await ReadPlcAsync<float>(a.RotationalSpeed, token).ConfigureAwait(true);
+                values =
+                [
+                    Format(start), Format(cylinderReady), Format(loadReady), Format(photoReady),
+                    Format(alarm), Format(height), Format(heightReady), Format(speed)
+                ];
+            }
             EnsureActivation(version, lifetimeToken);
-
-            string[] values =
-            [
-                Format(start), Format(cylinderReady), Format(loadReady), Format(photoReady),
-                Format(alarm), Format(heightReady), Format(height), Format(speed)
-            ];
             int valueIndex = 0;
             for (int i = 0; i < PlcItems.Count; i++)
             {
@@ -452,7 +493,7 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
             string[] values = new string[AndroidItems.Count];
             for (int i = 0; i < AndroidItems.Count; i++)
             {
-                AdbDjiRegister register = AndroidRegisters[i];
+                AdbDjiRegister register = _androidRegisters[i];
                 values[i] = Format(await board.ReadInt32Async(register, AndroidCommandKind.Read, token).ConfigureAwait(true));
                 EnsureActivation(version, token);
             }
@@ -593,16 +634,6 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
            + $"stdout:{Environment.NewLine}{ex.StandardOutput}{Environment.NewLine}"
            + $"stderr:{Environment.NewLine}{ex.StandardError}";
 
-    private static readonly AdbDjiRegister[] AndroidRegisters =
-    [
-        AdbDjiRegister.RotatingMotorCurrent,
-        AdbDjiRegister.OutputTerminalRotationalSpeed,
-        AdbDjiRegister.PotentiometerVoltage,
-        AdbDjiRegister.SteppingMotorSwingsOutCurrent,
-        AdbDjiRegister.ProductLayoutControl,
-        AdbDjiRegister.RotationalVoltageControl,
-    ];
-
     #endregion
 
     private void BuildPlcItems()
@@ -616,9 +647,20 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
         AddPlc("RW_Debug_PlcPhotoControl", a.PhotoControl, "W");
         AddPlc("RW_Debug_PlcPhotoReady", a.PhotoReady, "RW");
         AddPlc("RW_Debug_PlcAlarm", a.Alarm, "R");
-        AddPlc("RW_Debug_PlcHeightTrigger", a.HeightTrigger, "W");
-        AddPlc("RW_Debug_PlcHeightValue", a.HeightValue, "R");
-        AddPlc("RW_Debug_PlcHeightReady", a.HeightReady, "RW");
+        if (_context.ModuleId == RightWiperContext.VisionModuleIdValue)
+        {
+            AddPlc("RW_Debug_PlcCameraTrigger", a.CameraTrigger, "W");
+            AddPlc("RW_Debug_PlcZeroAngle", a.ZeroAngle, "R");
+            AddPlc("RW_Debug_PlcCameraReady", a.CameraReady, "RW");
+            AddPlc("RW_Debug_PlcRotationDirection", a.RotationDirection, "R");
+        }
+        else
+        {
+            AddPlc("RW_Debug_PlcHeightTrigger", a.HeightTrigger, "W");
+            AddPlc("RW_Debug_PlcHeightValue", a.HeightValue, "R");
+            AddPlc("RW_Debug_PlcHeightReady", a.HeightReady, "RW");
+        }
+
         AddPlc("RW_Debug_PlcRotationalSpeed", a.RotationalSpeed, "R");
     }
 
@@ -627,18 +669,29 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
 
     private void BuildAndroidItems()
     {
-        string[] labelKeys =
-        [
-            "RW_Debug_AdbCurrent",
-            "RW_Debug_AdbSpeed",
-            "RW_Debug_AdbPotentiometer",
-            "RW_Debug_AdbSteppingCurrent",
-            "RW_Debug_AdbLayoutControl",
-            "RW_Debug_AdbVoltageControl",
-        ];
-        for (int i = 0; i < AndroidRegisters.Length; i++)
+        (string LabelKey, AdbDjiRegister Register, string Format)[] items = _context.ModuleId == RightWiperContext.VisionModuleIdValue
+            ?
+            [
+                ("RW_Debug_AdbCurrent", AdbDjiRegister.RotatingMotorCurrent, "S32"),
+                ("RW_Debug_AdbSpeed", AdbDjiRegister.OutputTerminalRotationalSpeed, "S32"),
+                ("RW_Debug_AdbSpeedControl", AdbDjiRegister.OutputTerminalRotationalSpeedControl, "S32"),
+                ("RW_Debug_AdbPotentiometer", AdbDjiRegister.PotentiometerVoltage, "S32"),
+                ("RW_Debug_AdbSteppingCurrent", AdbDjiRegister.SteppingMotorSwingsOutCurrent, "S32"),
+                ("RW_Debug_AdbLayoutControl", AdbDjiRegister.ProductLayoutControl, "S32"),
+                ("RW_Debug_AdbZeroHall", AdbDjiRegister.ZeroHallState, "S32"),
+            ]
+            :
+            [
+                ("RW_Debug_AdbCurrent", AdbDjiRegister.RotatingMotorCurrent, "S32"),
+                ("RW_Debug_AdbSpeed", AdbDjiRegister.OutputTerminalRotationalSpeed, "S32"),
+                ("RW_Debug_AdbPotentiometer", AdbDjiRegister.PotentiometerVoltage, "S32"),
+                ("RW_Debug_AdbSteppingCurrent", AdbDjiRegister.SteppingMotorSwingsOutCurrent, "S32"),
+                ("RW_Debug_AdbLayoutControl", AdbDjiRegister.ProductLayoutControl, "S32"),
+                ("RW_Debug_AdbVoltageControl", AdbDjiRegister.RotationalVoltageControl, "S32"),
+            ];
+        foreach ((string labelKey, AdbDjiRegister register, string format) in items)
         {
-            AndroidItems.Add(new DebugDataItemViewModel(labelKeys[i], AndroidRegisters[i].ToString(), "R", "S32"));
+            AndroidItems.Add(new DebugDataItemViewModel(labelKey, register.ToString(), "R", format));
         }
     }
 

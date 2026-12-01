@@ -36,7 +36,7 @@ public class InstallFamiliesTests
     {
         FamilyDef motor = Manifest.Families.Single(f => f.Id == "motor");
         Assert.Equal("电机综合测试", motor.ProductName);
-        Assert.Equal(["RightWiperMotor"], motor.ModuleIds);
+        Assert.Equal(["RightWiperMotor", "RightWiperVision"], motor.ModuleIds);
         Assert.Equal(
             ["ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"],
             motor.HardwareIds);

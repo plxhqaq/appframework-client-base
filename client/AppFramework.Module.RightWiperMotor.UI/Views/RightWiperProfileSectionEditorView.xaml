@@ -94,36 +94,34 @@
             <controls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="{Binding [RW_GroupProcess], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Style="{StaticResource FieldHint}" Text="{Binding [RW_DetectionAutoHint], Source={x:Static lang:LanguageManager.Instance}}"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_DetectionMode], Source={x:Static lang:LanguageManager.Instance}}">
-                            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding DetectionModes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedDetectionMode, Mode=TwoWay}"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_TargetVoltage], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_TargetVoltage], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="TargetVoltageUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=TargetVoltageMv, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=TargetVoltageMv, Field=Maximum}" Increment="100"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SampleTimes], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_SampleTimes], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="SampleTimesUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SampleTimes, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=SampleTimes, Field=Maximum}"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_SampleInterval], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SampleInterval], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="SampleIntervalUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="10" Maximum="60000"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_LayoutPause], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_LayoutPause], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="LayoutPauseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="1" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_TakebackPause], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_TakebackPause], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="TakebackPauseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="1" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedAggregation, Mode=TwoWay}"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightForward], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightForward], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="HeightForwardUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightReverse], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="2" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightReverse], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="HeightReverseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
                         </controls:LabeledField>
                     </Grid>

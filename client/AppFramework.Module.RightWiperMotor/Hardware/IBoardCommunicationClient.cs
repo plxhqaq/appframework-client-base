@@ -12,6 +12,12 @@ public enum AdbDjiRegister
 
     /// <summary>右边刷旋转电机电压控制（mV），TR194 参数表 `TW@side_brush_vol_ctrl_r`。</summary>
     RotationalVoltageControl,
+
+    /// <summary>视觉检测：输出端转速控制（TR155 闭环空载）。</summary>
+    OutputTerminalRotationalSpeedControl,
+
+    /// <summary>视觉检测：零位霍尔状态。</summary>
+    ZeroHallState,
 }
 
 public interface IBoardCommunicationClient

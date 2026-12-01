@@ -5,7 +5,7 @@ using AppFramework.Module.RightWiperMotor.Models;
 
 namespace AppFramework.Module.RightWiperMotor.Runtime;
 
-public sealed class RightWiperTestEngine
+public sealed class RightWiperTestEngine : IRightWiperTestEngine
 {
     private const int PollIntervalMs = 100;
 
@@ -202,7 +202,7 @@ public sealed class RightWiperTestEngine
         }
 
         return new RightWiperTestSnapshot(
-            RightWiperContext.ModuleIdValue,
+            _profile.ModuleId,
             _stationNumber,
             _stationName,
             serialNumber,
@@ -218,11 +218,6 @@ public sealed class RightWiperTestEngine
 
     private async Task<double> ReadLoadSpeedAsync(CancellationToken cancellationToken)
     {
-        if (_profile.DetectionMode == RightWiperDetectionMode.CompanionBoard)
-        {
-            return await ReadBoardAsync(AdbDjiRegister.OutputTerminalRotationalSpeed, cancellationToken).ConfigureAwait(false);
-        }
-
         float speed = await ReadPlcAsync<float>(_addresses.RotationalSpeed, cancellationToken).ConfigureAwait(false);
         return Math.Abs(speed) / 500.0 * 60.0;
     }

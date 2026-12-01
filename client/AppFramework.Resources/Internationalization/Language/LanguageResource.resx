@@ -10596,7 +10596,11 @@
     <comment>PRV - 批量导出：模块无图表规格时的范围说明</comment>
   </data>
   <data name="MOD_RightWiperMotor" xml:space="preserve">
-    <value>右边刷测试</value>
+    <value>右边刷高度检测</value>
+    <comment>模块显示名</comment>
+  </data>
+  <data name="MOD_RightWiperVision" xml:space="preserve">
+    <value>右边刷视觉检测</value>
     <comment>模块显示名</comment>
   </data>
   <data name="RW_GroupRanges" xml:space="preserve"><value>判定范围与补偿</value></data>
@@ -12509,9 +12513,7 @@
   <data name="RW_TestItem" xml:space="preserve"><value>测试项</value></data>
   <data name="RW_Log" xml:space="preserve"><value>运行日志</value></data>
   <data name="RW_ClearLog" xml:space="preserve"><value>清空日志</value></data>
-  <data name="RW_DetectionMode" xml:space="preserve"><value>检测方式</value></data>
-  <data name="RW_DetectionExternal" xml:space="preserve"><value>外部传感器检测</value></data>
-  <data name="RW_DetectionCompanion" xml:space="preserve"><value>陪测核心板接口检测</value></data>
+  <data name="RW_DetectionAutoHint" xml:space="preserve"><value>检测方式按需求自动选择：负载转速走外部传感器，其余项目走陪测核心板接口，无需手动切换。</value></data>
   <data name="RW_TargetVoltage" xml:space="preserve"><value>目标电压（mV）</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>采样次数</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>采样间隔（ms）</value></data>
@@ -12523,9 +12525,13 @@
   <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>等待与测高时长不能为负数</value></data>
   <data name="RW_Validation_DriveLetter" xml:space="preserve"><value>单件文件保存根目录不能为空</value></data>
   <data name="RW_Validation_RangeFormat" xml:space="preserve"><value>{0} 的范围格式无效</value></data>
+  <data name="RW_Validation_ClosedLoopReadTimes" xml:space="preserve"><value>闭环空载读取次数至少为 3</value></data>
+  <data name="RW_Validation_ClosedLoopReadInterval" xml:space="preserve"><value>闭环空载读取间隔必须大于 0</value></data>
+  <data name="RW_Validation_PlcReadSeconds" xml:space="preserve"><value>PLC 读取时间不能为负数</value></data>
   <data name="RW_Error_StationRange" xml:space="preserve"><value>右边刷测试仅支持 1–4 工位</value></data>
   <data name="RW_Error_TestCancelled" xml:space="preserve"><value>测试已取消</value></data>
   <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC 报警，测试中止</value></data>
+  <data name="RW_Error_BoardNotFound" xml:space="preserve"><value>未找到可用的 ADB 主板设备</value></data>
   <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>等待 PLC 就绪信号超时（{0}ms）</value></data>
   <data name="RW_Error_CommandTimeout" xml:space="preserve"><value>通讯命令超时（{0}ms）</value></data>
   <data name="RW_Error_Unfinished" xml:space="preserve"><value>未完成</value></data>
@@ -12541,6 +12547,13 @@
   <data name="RW_Log_BoardReady" xml:space="preserve"><value>主板启动完成</value></data>
   <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>正转电压 {0} mV，采样负载转速与空载电流</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>反转电压 {0} mV，采样空载电流</value></data>
+  <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>设置第一转速 {0} 并采集闭环空载</value></data>
+  <data name="RW_Log_VisionSecondSpeed" xml:space="preserve"><value>设置第二转速 {0} 并等待 PLC 空载读取</value></data>
+  <data name="RW_Log_VisionLoad" xml:space="preserve"><value>切换气缸并加载</value></data>
+  <data name="RW_Log_VisionSampleLoad" xml:space="preserve"><value>采集负载转速、旋向、电流和霍尔序列</value></data>
+  <data name="RW_Log_VisionStopUnload" xml:space="preserve"><value>停止电机并卸载</value></data>
+  <data name="RW_Log_VisionHall" xml:space="preserve"><value>采集收回霍尔序列</value></data>
+  <data name="RW_Log_VisionCamera" xml:space="preserve"><value>触发拍照并读取零位角</value></data>
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>读取静态电流</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>执行外摆并等待到位</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>执行收回并采样过程电流</value></data>
@@ -12591,6 +12604,7 @@
   <data name="RW_Debug_CmdSwingOut" xml:space="preserve"><value>产品外摆</value></data>
   <data name="RW_Debug_CmdSwingIn" xml:space="preserve"><value>产品收回</value></data>
   <data name="RW_Debug_CmdSetVoltage" xml:space="preserve"><value>设置电压</value></data>
+  <data name="RW_Debug_CmdSetSpeed" xml:space="preserve"><value>设置转速</value></data>
   <data name="RW_Debug_CmdReadAll" xml:space="preserve"><value>读取 Android 全部寄存器</value></data>
   <data name="RW_Debug_VoltagePlaceholder" xml:space="preserve"><value>旋转电机电压设定值（mV）</value></data>
   <data name="RW_Debug_Response" xml:space="preserve"><value>命令返回 / 错误记录</value></data>
@@ -12606,6 +12620,10 @@
   <data name="RW_Debug_PlcHeightTrigger" xml:space="preserve"><value>测高触发</value></data>
   <data name="RW_Debug_PlcHeightValue" xml:space="preserve"><value>测高结果</value></data>
   <data name="RW_Debug_PlcHeightReady" xml:space="preserve"><value>测高完成</value></data>
+  <data name="RW_Debug_PlcCameraTrigger" xml:space="preserve"><value>拍照触发</value></data>
+  <data name="RW_Debug_PlcZeroAngle" xml:space="preserve"><value>零位角结果</value></data>
+  <data name="RW_Debug_PlcCameraReady" xml:space="preserve"><value>拍照完成</value></data>
+  <data name="RW_Debug_PlcRotationDirection" xml:space="preserve"><value>旋向</value></data>
   <data name="RW_Debug_PlcRotationalSpeed" xml:space="preserve"><value>转速</value></data>
   <data name="RW_Debug_AdbCurrent" xml:space="preserve"><value>旋转电机电流</value></data>
   <data name="RW_Debug_AdbSpeed" xml:space="preserve"><value>输出端转速</value></data>
@@ -12613,6 +12631,8 @@
   <data name="RW_Debug_AdbSteppingCurrent" xml:space="preserve"><value>步进电机外摆电流</value></data>
   <data name="RW_Debug_AdbLayoutControl" xml:space="preserve"><value>产品布局控制</value></data>
   <data name="RW_Debug_AdbVoltageControl" xml:space="preserve"><value>旋转电机电压控制</value></data>
+  <data name="RW_Debug_AdbSpeedControl" xml:space="preserve"><value>输出端转速控制</value></data>
+  <data name="RW_Debug_AdbZeroHall" xml:space="preserve"><value>零位霍尔状态</value></data>
   <data name="RW_Log_DebugPlcReadFailed" xml:space="preserve"><value>[{0}] 设备调试 PLC 读取失败：{1}</value></data>
   <data name="RW_Log_DebugCommandFailed" xml:space="preserve"><value>[{0}] Android 调试命令「{1}」失败：{2}</value></data>
   <data name="ADB_ArgsLabel" xml:space="preserve"><value>ADB 参数（不含 adb、-s 和序列号；shell 载荷含空格时用双引号）</value></data>

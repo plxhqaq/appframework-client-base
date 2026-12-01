@@ -10077,7 +10077,10 @@ License settings: System &amp; Help → About → License Information → Licens
     <comment>PRV - batch export: no chart spec note</comment>
   </data>
   <data name="MOD_RightWiperMotor" xml:space="preserve">
-    <value>Right Side Brush Test</value>
+    <value>Right Side Brush Height Test</value>
+  </data>
+  <data name="MOD_RightWiperVision" xml:space="preserve">
+    <value>Right Side Brush Vision Test</value>
   </data>
   <data name="RW_GroupRanges" xml:space="preserve"><value>Judgement Ranges and Compensation</value></data>
   <data name="RW_GroupProcess" xml:space="preserve"><value>Test Process</value></data>
@@ -11989,9 +11992,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_TestItem" xml:space="preserve"><value>Test Item</value></data>
   <data name="RW_Log" xml:space="preserve"><value>Runtime Log</value></data>
   <data name="RW_ClearLog" xml:space="preserve"><value>Clear Log</value></data>
-  <data name="RW_DetectionMode" xml:space="preserve"><value>Detection mode</value></data>
-  <data name="RW_DetectionExternal" xml:space="preserve"><value>External sensor detection</value></data>
-  <data name="RW_DetectionCompanion" xml:space="preserve"><value>Companion board interface detection</value></data>
+  <data name="RW_DetectionAutoHint" xml:space="preserve"><value>Detection method is selected automatically per requirement: load speed uses the external sensor, all other items use the companion board interface.</value></data>
   <data name="RW_TargetVoltage" xml:space="preserve"><value>Target voltage (mV)</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>Sample count</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>Sample interval (ms)</value></data>
@@ -12003,9 +12004,13 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>Wait and height durations cannot be negative</value></data>
   <data name="RW_Validation_DriveLetter" xml:space="preserve"><value>Single-item file root directory cannot be empty</value></data>
   <data name="RW_Validation_RangeFormat" xml:space="preserve"><value>Invalid range format for {0}</value></data>
+  <data name="RW_Validation_ClosedLoopReadTimes" xml:space="preserve"><value>Closed-loop read count must be at least 3</value></data>
+  <data name="RW_Validation_ClosedLoopReadInterval" xml:space="preserve"><value>Closed-loop read interval must be greater than 0</value></data>
+  <data name="RW_Validation_PlcReadSeconds" xml:space="preserve"><value>PLC read duration cannot be negative</value></data>
   <data name="RW_Error_StationRange" xml:space="preserve"><value>Right side brush test supports stations 1-4 only</value></data>
   <data name="RW_Error_TestCancelled" xml:space="preserve"><value>Test cancelled</value></data>
   <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC alarm, test aborted</value></data>
+  <data name="RW_Error_BoardNotFound" xml:space="preserve"><value>No available ADB mainboard device found</value></data>
   <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>Timed out waiting for PLC ready signal ({0}ms)</value></data>
   <data name="RW_Error_CommandTimeout" xml:space="preserve"><value>Communication command timed out ({0}ms)</value></data>
   <data name="RW_Error_Unfinished" xml:space="preserve"><value>Unfinished</value></data>
@@ -12021,6 +12026,13 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_BoardReady" xml:space="preserve"><value>Mainboard ready</value></data>
   <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed and no-load current</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>
+  <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>Setting first speed {0} and sampling closed-loop no-load</value></data>
+  <data name="RW_Log_VisionSecondSpeed" xml:space="preserve"><value>Setting second speed {0} and waiting for PLC no-load read</value></data>
+  <data name="RW_Log_VisionLoad" xml:space="preserve"><value>Switching cylinder and loading</value></data>
+  <data name="RW_Log_VisionSampleLoad" xml:space="preserve"><value>Sampling load speed, direction, current and hall sequence</value></data>
+  <data name="RW_Log_VisionStopUnload" xml:space="preserve"><value>Stopping motor and unloading</value></data>
+  <data name="RW_Log_VisionHall" xml:space="preserve"><value>Sampling retract hall sequence</value></data>
+  <data name="RW_Log_VisionCamera" xml:space="preserve"><value>Triggering camera and reading zero angle</value></data>
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>Reading static current</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>Swinging out and waiting for position</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>Swinging in and sampling retract current</value></data>
@@ -12071,6 +12083,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Debug_CmdSwingOut" xml:space="preserve"><value>Swing out</value></data>
   <data name="RW_Debug_CmdSwingIn" xml:space="preserve"><value>Swing in</value></data>
   <data name="RW_Debug_CmdSetVoltage" xml:space="preserve"><value>Set voltage</value></data>
+  <data name="RW_Debug_CmdSetSpeed" xml:space="preserve"><value>Set speed</value></data>
   <data name="RW_Debug_CmdReadAll" xml:space="preserve"><value>Read all Android registers</value></data>
   <data name="RW_Debug_VoltagePlaceholder" xml:space="preserve"><value>Rotation motor voltage setpoint (mV)</value></data>
   <data name="RW_Debug_Response" xml:space="preserve"><value>Command response / errors</value></data>
@@ -12086,6 +12099,10 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Debug_PlcHeightTrigger" xml:space="preserve"><value>Height trigger</value></data>
   <data name="RW_Debug_PlcHeightValue" xml:space="preserve"><value>Height value</value></data>
   <data name="RW_Debug_PlcHeightReady" xml:space="preserve"><value>Height ready</value></data>
+  <data name="RW_Debug_PlcCameraTrigger" xml:space="preserve"><value>Camera trigger</value></data>
+  <data name="RW_Debug_PlcZeroAngle" xml:space="preserve"><value>Zero angle result</value></data>
+  <data name="RW_Debug_PlcCameraReady" xml:space="preserve"><value>Camera ready</value></data>
+  <data name="RW_Debug_PlcRotationDirection" xml:space="preserve"><value>Direction</value></data>
   <data name="RW_Debug_PlcRotationalSpeed" xml:space="preserve"><value>Speed</value></data>
   <data name="RW_Debug_AdbCurrent" xml:space="preserve"><value>Motor current</value></data>
   <data name="RW_Debug_AdbSpeed" xml:space="preserve"><value>Output speed</value></data>
@@ -12093,6 +12110,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Debug_AdbSteppingCurrent" xml:space="preserve"><value>Stepping motor swing current</value></data>
   <data name="RW_Debug_AdbLayoutControl" xml:space="preserve"><value>Product layout control</value></data>
   <data name="RW_Debug_AdbVoltageControl" xml:space="preserve"><value>Motor voltage control</value></data>
+  <data name="RW_Debug_AdbSpeedControl" xml:space="preserve"><value>Output speed control</value></data>
+  <data name="RW_Debug_AdbZeroHall" xml:space="preserve"><value>Zero hall state</value></data>
   <data name="RW_Log_DebugPlcReadFailed" xml:space="preserve"><value>[{0}] device debug PLC read failed: {1}</value></data>
   <data name="RW_Log_DebugCommandFailed" xml:space="preserve"><value>[{0}] Android debug command "{1}" failed: {2}</value></data>
   <data name="ADB_ArgsLabel" xml:space="preserve"><value>ADB arguments (without adb, -s and serial number; quote shell payloads containing spaces)</value></data>

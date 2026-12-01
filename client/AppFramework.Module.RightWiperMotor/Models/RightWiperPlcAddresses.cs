@@ -25,6 +25,18 @@ public sealed class RightWiperPlcAddresses
     /// <summary>外部传感器检测方式下的转速地址；陪测核心板方式不使用。</summary>
     public string RotationalSpeed { get; set; } = string.Empty;
 
+    /// <summary>视觉检测：相机拍照触发，与测高触发共用地址。</summary>
+    public string CameraTrigger { get; set; } = string.Empty;
+
+    /// <summary>视觉检测：零位角结果，与测高结果共用地址。</summary>
+    public string ZeroAngle { get; set; } = string.Empty;
+
+    /// <summary>视觉检测：拍照完成反馈，与测高完成反馈共用地址。</summary>
+    public string CameraReady { get; set; } = string.Empty;
+
+    /// <summary>视觉检测：电机旋向。</summary>
+    public string RotationDirection { get; set; } = string.Empty;
+
     public static RightWiperPlcAddresses CreateForStation(int stationNumber)
     {
         if (stationNumber is < 1 or > 4)
@@ -49,6 +61,10 @@ public sealed class RightWiperPlcAddresses
             HeightValue = (600 + offset * 2).ToString(),
             HeightReady = (620 + offset * 2).ToString(),
             RotationalSpeed = (210 + offset * 2).ToString(),
+            CameraTrigger = (590 + offset).ToString(),
+            ZeroAngle = (600 + offset * 2).ToString(),
+            CameraReady = (620 + offset * 2).ToString(),
+            RotationDirection = (200 + offset).ToString(),
         };
     }
 }

@@ -12,7 +12,11 @@ public sealed record RightWiperTestSnapshot(
     bool OverallOk,
     string? Error,
     IReadOnlyList<RightWiperNumericTestResult> NumericResults,
-    IReadOnlyList<string> Messages)
+    IReadOnlyList<string> Messages,
+    bool? RotationDirectionPassed = null,
+    int? RotationDirectionRaw = null,
+    bool? TakebackHallPassed = null,
+    IReadOnlyList<int>? TakebackHallSequence = null)
 {
     public static RightWiperTestSnapshot Empty(
         int stationNumber,

@@ -5,6 +5,9 @@
     <DataTemplate DataType="{x:Type vm:RightWiperProfileSectionEditorViewModel}">
         <views:RightWiperProfileSectionEditorView/>
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RightWiperVisionProfileSectionEditorViewModel}">
+        <views:RightWiperVisionProfileSectionEditorView/>
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:RightWiperStationSettingsPanelViewModel}">
         <views:RightWiperStationSettingsPanelView/>
     </DataTemplate>

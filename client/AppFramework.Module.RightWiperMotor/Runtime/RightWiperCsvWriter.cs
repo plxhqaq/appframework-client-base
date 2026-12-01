@@ -16,7 +16,7 @@ public sealed class RightWiperCsvWriter
 
     public RightWiperCsvWriteResult Write(
         RightWiperTestSnapshot snapshot,
-        RightWiperProfileSection profile,
+        IRightWiperProfileSection profile,
         string summaryRoot,
         string operatorName)
     {
@@ -72,7 +72,7 @@ public sealed class RightWiperCsvWriter
 
     private static string BuildSingleItem(
         RightWiperTestSnapshot snapshot,
-        RightWiperProfileSection profile,
+        IRightWiperProfileSection profile,
         string operatorName)
     {
         StringBuilder content = new();
@@ -96,14 +96,31 @@ public sealed class RightWiperCsvWriter
         content.Append(Row(["TestDescription", "TestItemName", "Unit", "USL", "LSL", "ResultValue", "Status", "Detail", "", "", ""])).Append("\r\n");
 
         // 固定格式文件的明细顺序与 DTAMS 上传协议一致，不随主页显示顺序变化。
-        AppendDetail(content, "正转-负载转速", "rpm", Numeric(snapshot, profile.LoadSpeed));
-        AppendDetail(content, "正转-空载电流", "mA", Numeric(snapshot, profile.ForwardNoLoadCurrent));
-        AppendDetail(content, "反转-空载电流", "mA", Numeric(snapshot, profile.ReverseNoLoadCurrent));
-        AppendDetail(content, "静态电流", "mA", Numeric(snapshot, profile.StaticCurrent));
-        AppendDetail(content, "右边刷外摆到位电位器电压", "mV", Numeric(snapshot, profile.LayoutVoltage));
-        AppendDetail(content, "右边刷收回到位电位器电压", "mV", Numeric(snapshot, profile.TakebackVoltage));
-        AppendDetail(content, "右边刷收回过程电流", "mA", Numeric(snapshot, profile.TakebackCurrent));
-        AppendDetail(content, "测高", "mm", Numeric(snapshot, profile.HeightDiff));
+        if (profile is RightWiperVisionProfileSection vision)
+        {
+            AppendDetail(content, "空载转速（有速度闭环）", "rpm", Numeric(snapshot, vision.ClosedLoopSpeed));
+            AppendDetail(content, "空载电流（有速度闭环）", "mA", Numeric(snapshot, vision.ClosedLoopCurrent));
+            AppendDetail(content, "边刷停位置角度", "°", Numeric(snapshot, vision.ZeroLocationAngle));
+            AppendDetail(content, "静态电流", "mA", Numeric(snapshot, vision.StaticCurrent));
+            AppendDetail(content, "右边刷外摆到位电位器电压", "mV", Numeric(snapshot, vision.LayoutVoltage));
+            AppendDetail(content, "右边刷收回到位电位器电压", "mV", Numeric(snapshot, vision.TakebackVoltage));
+            AppendDetail(content, "右边刷收回过程电流", "mA", Numeric(snapshot, vision.TakebackCurrent));
+            AppendDetail(content, "边刷停位霍尔功能是否正常检测", "", Boolean(snapshot.TakebackHallPassed));
+            AppendDetail(content, "负载转速（无速度闭环）", "rpm", Numeric(snapshot, vision.LoadSpeed));
+            AppendDetail(content, "负载电流（无速度闭环）", "mA", Numeric(snapshot, vision.LoadCurrent));
+            AppendDetail(content, "旋向检测", "", Boolean(snapshot.RotationDirectionPassed));
+            return content.ToString();
+        }
+
+        RightWiperProfileSection height = (RightWiperProfileSection)profile;
+        AppendDetail(content, "正转-负载转速", "rpm", Numeric(snapshot, height.LoadSpeed));
+        AppendDetail(content, "正转-空载电流", "mA", Numeric(snapshot, height.ForwardNoLoadCurrent));
+        AppendDetail(content, "反转-空载电流", "mA", Numeric(snapshot, height.ReverseNoLoadCurrent));
+        AppendDetail(content, "静态电流", "mA", Numeric(snapshot, height.StaticCurrent));
+        AppendDetail(content, "右边刷外摆到位电位器电压", "mV", Numeric(snapshot, height.LayoutVoltage));
+        AppendDetail(content, "右边刷收回到位电位器电压", "mV", Numeric(snapshot, height.TakebackVoltage));
+        AppendDetail(content, "右边刷收回过程电流", "mA", Numeric(snapshot, height.TakebackCurrent));
+        AppendDetail(content, "测高", "mm", Numeric(snapshot, height.HeightDiff));
         return content.ToString();
     }
 
@@ -114,12 +131,48 @@ public sealed class RightWiperCsvWriter
 
     private static string BuildSummary(
         RightWiperTestSnapshot snapshot,
-        RightWiperProfileSection profile,
+        IRightWiperProfileSection profile,
         string operatorName)
     {
-        IReadOnlyList<RightWiperNumericItemSetting> settings = profile.GetNumericItems();
-        List<CsvValue> values = [.. settings.Select(setting => Numeric(snapshot, setting))];
-        List<string> names = [.. settings.Select(setting => setting.TestName)];
+        List<CsvValue> values;
+        List<string> names;
+        if (profile is RightWiperVisionProfileSection vision)
+        {
+            values =
+            [
+                Numeric(snapshot, vision.StaticCurrent),
+                Numeric(snapshot, vision.ClosedLoopSpeed),
+                Numeric(snapshot, vision.ClosedLoopCurrent),
+                Boolean(snapshot.TakebackHallPassed),
+                Boolean(snapshot.RotationDirectionPassed),
+                Numeric(snapshot, vision.LoadSpeed),
+                Numeric(snapshot, vision.LoadCurrent),
+                Numeric(snapshot, vision.LayoutVoltage),
+                Numeric(snapshot, vision.TakebackCurrent),
+                Numeric(snapshot, vision.TakebackVoltage),
+                Numeric(snapshot, vision.ZeroLocationAngle),
+            ];
+            names =
+            [
+                vision.StaticCurrent.TestName,
+                vision.ClosedLoopSpeed.TestName,
+                vision.ClosedLoopCurrent.TestName,
+                "边刷停位霍尔功能是否正常检测",
+                "旋向检测",
+                vision.LoadSpeed.TestName,
+                vision.LoadCurrent.TestName,
+                vision.LayoutVoltage.TestName,
+                vision.TakebackCurrent.TestName,
+                vision.TakebackVoltage.TestName,
+                vision.ZeroLocationAngle.TestName,
+            ];
+        }
+        else
+        {
+            IReadOnlyList<RightWiperNumericItemSetting> settings = profile.GetNumericItems();
+            values = [.. settings.Select(setting => Numeric(snapshot, setting))];
+            names = [.. settings.Select(setting => setting.TestName)];
+        }
 
         List<string> header = ["测试时间", "工位", "运行时间", "测试用户", "序列号", "总结果"];
         foreach (string name in names)
@@ -164,6 +217,10 @@ public sealed class RightWiperCsvWriter
             segment is null ? "" : segment.Low.ToString("G", CultureInfo.InvariantCulture),
             segment is null ? result.RangeText.Replace(',', ':') : $"[{segment.Low.ToString("G", CultureInfo.InvariantCulture)}:{segment.High.ToString("G", CultureInfo.InvariantCulture)}]");
     }
+
+    private static CsvValue Boolean(bool? value) => value is bool passed
+        ? new CsvValue(passed ? "true" : "false", passed ? "true" : "false", Status(passed), "", "", "true/false")
+        : new CsvValue("N/A", "N/A", "N/A", "", "", "N/A");
 
     private static void AppendSummary(string path, string content)
     {

@@ -16,7 +16,9 @@ namespace AppFramework.Module.RightWiperMotor;
 public sealed class RightWiperContext : IStationRuntime
 {
     public const string ModuleIdValue = "RightWiperMotor";
+    public const string VisionModuleIdValue = "RightWiperVision";
 
+    private readonly string _moduleId;
     private readonly IBoardCommunicationClient _board;
     // 自动化测试、设备调试与同设备的通用 ADB 页共用主板命令闸；只抢闸、不排队。
     private readonly AndroidBoardCommandGate _boardGate;
@@ -35,8 +37,10 @@ public sealed class RightWiperContext : IStationRuntime
         IPlcClient plcClient,
         IBoardCommunicationClient board,
         RightWiperStationSection? stationSection = null,
-        AndroidBoardCommandGate? boardCommandGate = null)
+        AndroidBoardCommandGate? boardCommandGate = null,
+        string? moduleId = null)
     {
+        _moduleId = string.IsNullOrWhiteSpace(moduleId) ? ModuleIdValue : moduleId;
         StationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName;
@@ -55,7 +59,7 @@ public sealed class RightWiperContext : IStationRuntime
             .Build();
     }
 
-    public string ModuleId => ModuleIdValue;
+    public string ModuleId => _moduleId;
 
     public string StationName { get; }
 
@@ -67,7 +71,7 @@ public sealed class RightWiperContext : IStationRuntime
 
     public object? ModuleProfileSection => Profile?.ModuleSection;
 
-    public RightWiperProfileSection? ProfileSection => Profile?.ModuleSection as RightWiperProfileSection;
+    public IRightWiperProfileSection? ProfileSection => Profile?.ModuleSection as IRightWiperProfileSection;
 
     public RightWiperStationSection StationSection
     {
@@ -397,7 +401,12 @@ public sealed class RightWiperContext : IStationRuntime
         CurrentSnapshot = snapshot;
         if (ProfileSection is { } profile)
         {
-            CurrentResult = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
+            CurrentResult = profile switch
+            {
+                RightWiperVisionProfileSection vision => RightWiperResultProjection.ToExecutionResult(snapshot, vision),
+                RightWiperProfileSection height => RightWiperResultProjection.ToExecutionResult(snapshot, height),
+                _ => null,
+            };
         }
 
         TestFinishedAt = snapshot.FinishedAt;
@@ -413,20 +422,34 @@ public sealed class RightWiperContext : IStationRuntime
         ErrorMessage = null;
     }
 
-    internal RightWiperTestEngine CreateEngine()
+    internal IRightWiperTestEngine CreateEngine()
     {
-        RightWiperProfileSection profile = ProfileSection
+        IRightWiperProfileSection section = ProfileSection
             ?? throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]);
-        return new RightWiperTestEngine(
-            _plcClient,
-            _board,
-            profile,
-            _stationSection,
-            Addresses,
-            StationNumber,
-            StationName,
-            ProfileName,
-            progress: ReportProgress);
+        return section switch
+        {
+            RightWiperVisionProfileSection vision => new RightWiperVisionTestEngine(
+                _plcClient,
+                _board,
+                vision,
+                _stationSection,
+                Addresses,
+                StationNumber,
+                StationName,
+                ProfileName,
+                progress: ReportProgress),
+            RightWiperProfileSection height => new RightWiperTestEngine(
+                _plcClient,
+                _board,
+                height,
+                _stationSection,
+                Addresses,
+                StationNumber,
+                StationName,
+                ProfileName,
+                progress: ReportProgress),
+            _ => throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]),
+        };
     }
 
     internal Task FireEventAsync(string eventName, CancellationToken cancellationToken = default)

@@ -15,6 +15,8 @@ public sealed class AdbDjiBoardClient(IAndroidDevice androidDevice) : IBoardComm
             [AdbDjiRegister.SteppingMotorSwingsOutCurrent] = "1810ba4a",
             [AdbDjiRegister.ProductLayoutControl] = "82fe565b",
             [AdbDjiRegister.RotationalVoltageControl] = "8dc4c8a0",
+            [AdbDjiRegister.OutputTerminalRotationalSpeedControl] = "a65ab9b0",
+            [AdbDjiRegister.ZeroHallState] = "33cdc849",
         };
 
     public Task<bool> ConnectAsync(CancellationToken cancellationToken = default)

@@ -1,0 +1,195 @@
+using System.Text.Json;
+using AppFramework.Communication.Upload;
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
+using AppFramework.Core.Internationalization;
+using AppFramework.Core.Share.Model;
+using AppFramework.Data.Processing.Models;
+using AppFramework.FiniteStateMachine.Abstractions;
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Android;
+using AppFramework.Hardware.DataAcquisition.Abstractions;
+using AppFramework.Hardware.DataAcquisition.Plugins;
+using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Hardware.Manager;
+using AppFramework.Module.RightWiperMotor.Hardware;
+using AppFramework.Module.RightWiperMotor.Models;
+using AppFramework.Module.RightWiperMotor.Services;
+using AppFramework.Module.RightWiperMotor.UI.Services;
+using AppFramework.Module.RightWiperMotor.UI.ViewModels;
+using AppFramework.Module.RightWiperMotor.UI.Views;
+using AppFramework.Module.RightWiperMotor.Upload;
+using AppFramework.Orchestration.Stations;
+using AppFramework.Service.Profile.Manager;
+using AppFramework.Service.Profile.Models;
+using AppFramework.UI.Notifications;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AppFramework.Module.RightWiperMotor.UI;
+
+[TestModule(RightWiperContext.VisionModuleIdValue, Order = 8)]
+public sealed class RightWiperVisionModuleDescriptor : ITestModuleDescriptor
+{
+    public string ModuleId => RightWiperContext.VisionModuleIdValue;
+
+    public string DisplayNameKey => "MOD_RightWiperVision";
+
+    public Type ProfileSectionType => typeof(RightWiperVisionProfileSection);
+
+    public ModuleCapabilities Capabilities { get; } = new()
+    {
+        AllowedCollectorTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.ModbusTcp },
+        AllowedScanTypeIds = null,
+        AllowedInstrumentTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        AllowedAndroidDeviceTypeIds = [HardwareDeviceTypes.AdbAndroid],
+        Channels = [],
+    };
+
+    public Func<int, IPlcAddressTable>? AddressTableFactory => RightWiperPlcAddressTable.CreateVision;
+
+    public IModuleUploadContribution? UploadContribution => RightWiperUploadContribution.Instance;
+
+    public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
+
+    public ProcessingGraphDefinition CreateDefaultGraph() => new();
+
+    public IEnumerable<ServiceDescriptor> ContributeServices()
+    {
+        ServiceCollection services = new();
+        services.AddSingleton<AndroidBoardCommandCoordinator>();
+        services.AddSingleton<RightWiperStatisticsService>();
+        services.AddSingleton<RightWiperResultCompletionService>();
+        return services;
+    }
+
+    public IEnumerable<ServiceDescriptor> ContributeStationServices(StationRuntimeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        IServiceProvider root = request.RootServices;
+        string profileName = request.ProfileName ?? string.Empty;
+        TestProfile? profile = string.IsNullOrWhiteSpace(profileName)
+            ? null
+            : root.GetRequiredService<IProfileManager>().GetProfile(profileName);
+        RightWiperStationSection stationSection = ParseStationSection(request.ModuleSectionJson);
+        string plcName = string.IsNullOrWhiteSpace(request.PlcClientName) ? "ModbusTcpPlc" : request.PlcClientName;
+        IPlcClient plc = root.GetRequiredService<IPlcManager>().Get(plcName);
+        if (string.IsNullOrWhiteSpace(request.AndroidDeviceName))
+        {
+            throw new InvalidOperationException(string.Format(
+                LanguageManager.Instance["RW_Error_AndroidNotBound"],
+                request.StationName));
+        }
+
+        IHardwareDevice? registeredAndroid = root.GetRequiredService<IHardwareRegistry>().Get(
+            HardwareCategory.AndroidDevice,
+            request.AndroidDeviceName);
+        IAndroidBoardDevice android = registeredAndroid as IAndroidBoardDevice
+            ?? throw new InvalidOperationException(string.Format(
+                LanguageManager.Instance["RW_Error_AndroidMissing"],
+                request.StationName,
+                request.AndroidDeviceName));
+        AdbDjiBoardClient board = new(android);
+        AndroidBoardCommandGate boardCommandGate = root.GetRequiredService<AndroidBoardCommandCoordinator>().GetGate(android);
+        RightWiperContext context = new(
+            request.StationNumber,
+            request.StationName,
+            profileName,
+            plc,
+            board,
+            stationSection,
+            boardCommandGate,
+            RightWiperContext.VisionModuleIdValue)
+        {
+            Profile = profile,
+            AddressTable = RightWiperPlcAddressTable.CreateVision(request.StationNumber),
+            AndroidDevice = android,
+        };
+
+        ServiceCollection stationServices = new();
+        stationServices.AddScoped(_ => context);
+        return stationServices;
+    }
+
+    public IStationRuntime CreateStationRuntime(StationRuntimeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        RightWiperContext context = request.RequireStateServices().GetRequiredService<RightWiperContext>();
+        request.RootServices.GetRequiredService<IStateMachineManager>().Register(context.StateMachine);
+        RightWiperResultCompletionService completion = request.RootServices.GetRequiredService<RightWiperResultCompletionService>();
+        context.ResultCompletedHandler = snapshot => completion.SaveAndUploadAsync(context, snapshot);
+        return context;
+    }
+
+    public Type? StationViewModelType => typeof(RightWiperStationViewModel);
+
+    public int HomeStationColumns => 4;
+
+    public int DeviceDebugColumns => 2;
+
+    public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(services);
+        if (runtime is not RightWiperContext context)
+        {
+            return null;
+        }
+
+        return new RightWiperStationViewModel(
+            context,
+            services.GetRequiredService<IProfileManager>(),
+            services.GetRequiredService<IConfigManager>(),
+            services.GetRequiredService<IScanManager>(),
+            services.GetRequiredService<INotificationService>(),
+            services.GetRequiredService<RightWiperStatisticsService>());
+    }
+
+    public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
+
+    public bool SupportsDeviceDebug => true;
+
+    public IDeviceDebugStationPanel? CreateDeviceDebugPanel(IStationRuntime runtime, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(services);
+        return runtime is RightWiperContext context
+            ? new RightWiperDebugPanelViewModel(context, services.GetRequiredService<IPermissionService>())
+            : null;
+    }
+
+    public ProfileSectionEditorDescriptor? ProfileSectionEditor => new(
+        typeof(RightWiperVisionProfileSectionEditorView),
+        typeof(RightWiperVisionProfileSectionEditorViewModel));
+
+    public StationSettingsPanelDescriptor? StationSettingsPanel => new(
+        typeof(RightWiperStationSettingsPanelView),
+        typeof(RightWiperStationSettingsPanelViewModel));
+
+    public object? CreateStationSettingsPanel(IStationHardwareBinding hardware, IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(hardware);
+        return new RightWiperStationSettingsPanelViewModel();
+    }
+
+    public Uri? ResourceDictionaryUri => new(
+        "pack://application:,,,/AppFramework.Module.RightWiperMotor.UI;component/RightWiperMotorModuleResourceDictionary.xaml",
+        UriKind.Absolute);
+
+    private static RightWiperStationSection ParseStationSection(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return new RightWiperStationSection();
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<RightWiperStationSection>(json) ?? new RightWiperStationSection();
+        }
+        catch (JsonException)
+        {
+            return new RightWiperStationSection();
+        }
+    }
+}

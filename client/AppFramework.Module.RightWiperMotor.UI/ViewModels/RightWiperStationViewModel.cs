@@ -277,18 +277,30 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
     private void RebuildResultRows()
     {
         ResultItems.Clear();
-        RightWiperProfileSection profile = _context.ProfileSection ?? new RightWiperProfileSection();
+        IRightWiperProfileSection profile = GetProfileSection();
         foreach (RightWiperNumericItemSetting item in profile.GetOrderedNumericItems())
         {
             ResultItems.Add(new RightWiperResultRowViewModel(
                 ResultItems.Count + 1, item.TestName, item.RangeText));
+        }
+
+        if (profile is RightWiperVisionProfileSection)
+        {
+            ResultItems.Add(new RightWiperResultRowViewModel(
+                ResultItems.Count + 1,
+                LanguageManager.Instance["RW_RotationDirection"],
+                LanguageManager.Instance["RW_BooleanRange"]));
+            ResultItems.Add(new RightWiperResultRowViewModel(
+                ResultItems.Count + 1,
+                LanguageManager.Instance["RW_TakebackHall"],
+                LanguageManager.Instance["RW_BooleanRange"]));
         }
     }
 
     private void ApplyResult()
     {
         RightWiperTestSnapshot? snapshot = _context.CurrentSnapshot;
-        RightWiperProfileSection profile = _context.ProfileSection ?? new RightWiperProfileSection();
+        IRightWiperProfileSection profile = GetProfileSection();
         IReadOnlyList<RightWiperNumericItemSetting> settings = profile.GetOrderedNumericItems();
         for (int i = 0; i < ResultItems.Count && i < settings.Count; i++)
         {
@@ -301,8 +313,31 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
             row.ValueText = FormatNumeric(result?.Value, setting.Unit);
             row.IsOk = _resultReady ? result?.IsOk : null;
         }
+
+        if (profile is RightWiperVisionProfileSection && settings.Count + 2 <= ResultItems.Count)
+        {
+            ApplyBooleanResult(ResultItems[settings.Count], snapshot?.RotationDirectionPassed);
+            ApplyBooleanResult(ResultItems[settings.Count + 1], snapshot?.TakebackHallPassed);
+        }
+
         RaiseResultProperties();
     }
+
+    private void ApplyBooleanResult(RightWiperResultRowViewModel row, bool? value)
+    {
+        row.ValueText = value switch
+        {
+            true => "true",
+            false => "false",
+            _ => "—",
+        };
+        row.IsOk = _resultReady ? value : null;
+    }
+
+    private IRightWiperProfileSection GetProfileSection() => _context.ProfileSection
+        ?? (_context.ModuleId == RightWiperContext.VisionModuleIdValue
+            ? new RightWiperVisionProfileSection()
+            : new RightWiperProfileSection());
 
     private static string FormatNumeric(double? value, string unit)
         => value is null ? "—" : $"{value.Value.ToString("0.###", CultureInfo.CurrentCulture)} {unit}".TrimEnd();

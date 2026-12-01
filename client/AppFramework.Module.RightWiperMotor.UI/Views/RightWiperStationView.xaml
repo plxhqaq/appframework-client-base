@@ -198,7 +198,7 @@
                 </Grid>
             </Grid>
 
-            <!-- 固定 8 行结果表：显式紧凑行高、表头高、Padding 与字号，避免四列主页纵向溢出。 -->
+            <!-- 结果表行数随测试类型变化（高度 8 项 / 视觉 11 项）：显式紧凑行高、表头高、Padding 与字号，避免四列主页纵向溢出。 -->
             <Border Grid.Row="3" Margin="0,0,0,4" CornerRadius="4" ClipToBounds="True"
                     BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
                 <DataGrid x:Name="ResultGrid" Style="{StaticResource CompactDataGridStyle}"

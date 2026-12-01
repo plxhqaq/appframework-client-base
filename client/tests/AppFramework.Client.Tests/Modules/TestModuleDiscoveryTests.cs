@@ -31,7 +31,7 @@ public sealed class TestModuleDiscoveryTests
 
         Assert.Equal(
             ["TorqueTest", "VirtualPosition", "HipotTest", "InternalResistance",
-             "InsulationResistance", "Capacitance", "EcgResistance", "RightWiperMotor", "ServoPress"],
+             "InsulationResistance", "Capacitance", "EcgResistance", "RightWiperMotor", "RightWiperVision", "ServoPress"],
             result.Select(d => d.ModuleId));
         Assert.All(result, descriptor => Assert.Equal(typeof(object), descriptor.GetType().BaseType));
     }

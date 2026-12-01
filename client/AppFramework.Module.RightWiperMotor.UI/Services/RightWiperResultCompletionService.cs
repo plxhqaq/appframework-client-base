@@ -90,9 +90,14 @@ public sealed class RightWiperResultCompletionService
             _statistics.RecordResult(snapshot.StationName, snapshot.OverallOk);
         }
 
-        RightWiperProfileSection profile = context.ProfileSection
+        IRightWiperProfileSection profile = context.ProfileSection
             ?? throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]);
-        GraphExecutionResult result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
+        GraphExecutionResult result = profile switch
+        {
+            RightWiperVisionProfileSection vision => RightWiperResultProjection.ToExecutionResult(snapshot, vision),
+            RightWiperProfileSection height => RightWiperResultProjection.ToExecutionResult(snapshot, height),
+            _ => throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]),
+        };
         TestResultPersistenceContext persistenceContext = new()
         {
             StationNumber = snapshot.StationNumber,

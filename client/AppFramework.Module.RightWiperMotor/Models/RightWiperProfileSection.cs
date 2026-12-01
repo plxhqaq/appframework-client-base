@@ -5,7 +5,7 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.RightWiperMotor.Models;
 
-public sealed class RightWiperProfileSection : IModuleProfileSection
+public sealed class RightWiperProfileSection : IRightWiperProfileSection
 {
     public string ModuleId { get; set; } = RightWiperContext.ModuleIdValue;
 
@@ -64,8 +64,6 @@ public sealed class RightWiperProfileSection : IModuleProfileSection
         Unit = "mm",
         RangeText = "[2.1,2.9];",
     };
-
-    public RightWiperDetectionMode DetectionMode { get; set; } = RightWiperDetectionMode.ExternalSensor;
 
     [ConfigRange(0, 24000, DecimalPlaces = 0, Increment = 100)]
     public int TargetVoltageMv { get; set; } = 7500;

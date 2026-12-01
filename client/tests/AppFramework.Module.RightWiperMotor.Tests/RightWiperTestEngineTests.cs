@@ -39,23 +39,6 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
-    public async Task RunAsync_CompanionBoard_ReadsSpeedFromAdb()
-    {
-        FakePlcTransport plc = CreatePlc(speed: 0f);
-        FakeBoardClient board = CreateBoard(companionSpeed: 135);
-        RightWiperProfileSection profile = CreateProfile();
-        profile.DetectionMode = RightWiperDetectionMode.CompanionBoard;
-        RightWiperTestEngine engine = CreateEngine(plc, board, profile);
-
-        RightWiperTestSnapshot result = await engine.RunAsync("SN-002");
-
-        Assert.True(result.Completed, string.Join(" | ", result.Messages));
-        Assert.True(result.OverallOk);
-        Assert.Equal(profile.SampleTimes, board.Reads.Count(register => register == AdbDjiRegister.OutputTerminalRotationalSpeed));
-        Assert.Equal(135, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value);
-    }
-
-    [Fact]
     public async Task RunAsync_Height_UsesTriggerReadyAndValueAddressesForBothPhases()
     {
         FakePlcTransport plc = CreatePlc();
@@ -330,17 +313,12 @@ public sealed class RightWiperTestEngineTests
         int layoutVoltage = 1350,
         int takebackCurrent = 100,
         int takebackVoltage = 1800,
-        int? companionSpeed = null,
         int samples = 3)
     {
         FakeBoardClient board = new();
         board.EnqueueRead(AdbDjiRegister.RotatingMotorCurrent, [.. Enumerable.Repeat(forwardCurrent, samples), .. Enumerable.Repeat(reverseCurrent, samples), staticCurrent]);
         board.EnqueueRead(AdbDjiRegister.PotentiometerVoltage, layoutVoltage, takebackVoltage);
         board.EnqueueRead(AdbDjiRegister.SteppingMotorSwingsOutCurrent, takebackCurrent);
-        if (companionSpeed is int speed)
-        {
-            board.EnqueueRead(AdbDjiRegister.OutputTerminalRotationalSpeed, [.. Enumerable.Repeat(speed, samples)]);
-        }
 
         return board;
     }

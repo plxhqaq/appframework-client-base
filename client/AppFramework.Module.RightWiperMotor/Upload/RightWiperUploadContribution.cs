@@ -43,5 +43,5 @@ public sealed class RightWiperUploadContribution : IModuleUploadContribution
         IReadOnlyList<UploadItemProjection> items,
         UploadHeaderProjection header) => new(channelId, items, header);
 
-    private static bool IsCompleted(TestItemResult item) => item.Value.HasValue;
+    private static bool IsCompleted(TestItemResult item) => item.IsJudged;
 }

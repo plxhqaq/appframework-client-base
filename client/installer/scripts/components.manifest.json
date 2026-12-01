@@ -45,7 +45,7 @@
       "id": "motor",
       "label": "电机综合测试",
       "productName": "电机综合测试",
-      "moduleIds": [ "RightWiperMotor" ],
+      "moduleIds": [ "RightWiperMotor", "RightWiperVision" ],
       "hardwareIds": [ "ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
       "recommendedComponents": [ "drv_scanner" ]
     },

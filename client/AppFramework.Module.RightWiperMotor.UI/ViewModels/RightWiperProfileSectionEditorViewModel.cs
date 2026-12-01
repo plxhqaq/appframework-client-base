@@ -29,18 +29,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         new(RightWiperLoadSpeedAggregation.Average, "RW_AggregationAverage"),
     ];
 
-    public IReadOnlyList<RightWiperDetectionModeOption> DetectionModes { get; } =
-    [
-        new(RightWiperDetectionMode.ExternalSensor, "RW_DetectionExternal"),
-        new(RightWiperDetectionMode.CompanionBoard, "RW_DetectionCompanion"),
-    ];
-
-    public RightWiperDetectionMode SelectedDetectionMode
-    {
-        get => _section.DetectionMode;
-        set => Set(value, _section.DetectionMode, value => _section.DetectionMode = value);
-    }
-
     public RightWiperLoadSpeedAggregation SelectedAggregation
     {
         get => _section.LoadSpeedAggregation;
@@ -60,7 +48,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
 
         RefreshMoveStates();
         this.RaisePropertyChanged(nameof(NumericItems));
-        this.RaisePropertyChanged(nameof(SelectedDetectionMode));
         this.RaisePropertyChanged(nameof(SelectedAggregation));
         this.RaisePropertyChanged(nameof(TargetVoltageMv));
         this.RaisePropertyChanged(nameof(SampleTimes));
@@ -157,11 +144,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
 }
 
 public sealed record RightWiperAggregationOption(RightWiperLoadSpeedAggregation Value, string LabelKey)
-{
-    public string Label => LanguageManager.Instance[LabelKey];
-}
-
-public sealed record RightWiperDetectionModeOption(RightWiperDetectionMode Value, string LabelKey)
 {
     public string Label => LanguageManager.Instance[LabelKey];
 }
