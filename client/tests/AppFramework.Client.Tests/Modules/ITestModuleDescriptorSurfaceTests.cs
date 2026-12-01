@@ -20,6 +20,8 @@
 //        默认 null = 宿主不显示卡片），本用例同步锁死形状。
 //        需求4 参数下沉硬件实例：UI 面从 11 成员扩到 12 成员（新增
 //        CreateHardwareParametersPanel，默认 null = 宿主不显示参数区），本用例同步锁死形状。
+//        主页/调试页列数声明：UI 面从 12 成员扩到 13 成员（新增 HomeStationColumns，
+//        默认 4 = 同类型占满整页，混合类型调试页统一按 4 封顶），本用例同步锁死形状。
 //        老档案导入映射下沉模块：新增第七面 IModuleLegacyImportContribution（1 成员：
 //        LegacyImportMapping，默认 null = 框架默认表），本用例同步锁死形状。
 //        纯反射、不触碰硬件/UI，属本地确定性单测（G1-7）。
@@ -109,6 +111,8 @@ public sealed class ITestModuleDescriptorSurfaceTests
                 "CreateStationChannelReadout",
                 "CreateStationSettingsPanel",
                 "CreateStationViewModel",
+                "DeviceDebugColumns",
+                "HomeStationColumns",
                 "Pages",
                 "ProfileSectionEditor",
                 "ResourceDictionaryUri",

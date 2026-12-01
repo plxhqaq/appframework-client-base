@@ -114,7 +114,8 @@ namespace AppFramework.Data.EF.Seeding
         }
 
         /// <summary>
-        /// 匿名（空用户名）账户：使用固定初始密码，已存在时只确保启用
+        /// 匿名（空用户名）账户：使用固定初始密码并挂工程师角色（占位账户承接扫码/临时身份），
+        /// 已存在时确保启用并把历史库上挂在无权限「默认角色」下的账户改挂工程师。
         /// </summary>
         private static async Task EnsureAnonymousUserAsync(
             IRepository<SysUser> users,
@@ -123,6 +124,7 @@ namespace AppFramework.Data.EF.Seeding
             CancellationToken cancellationToken)
         {
             string userName = SysAutoCreatedManager.DefaultUserName;
+            Guid engineerRoleId = FindRoleId(roles, SysAutoCreatedManager.EngineerRoleName);
             SysUser? user = FindByName(existingUsers, userName);
 
             if (user is null)
@@ -131,7 +133,7 @@ namespace AppFramework.Data.EF.Seeding
                 await users.AddAsync(new SysUser
                 {
                     SysUserId = Guid.NewGuid(),
-                    SysRoleId = FindRoleId(roles, SysAutoCreatedManager.DefaultRoleName),
+                    SysRoleId = engineerRoleId,
                     UserName = userName,
                     Description = AutoCreatedUserDescription,
                     Password = Argon2Helper.HashPassword(AnonymousUserInitialPassword, salt),
@@ -142,6 +144,10 @@ namespace AppFramework.Data.EF.Seeding
             }
 
             user.IsEnable = true;
+            if (engineerRoleId != Guid.Empty && user.SysRoleId != engineerRoleId)
+            {
+                user.SysRoleId = engineerRoleId;
+            }
         }
 
         /// <summary>

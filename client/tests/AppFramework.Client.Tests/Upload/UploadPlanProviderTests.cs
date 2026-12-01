@@ -63,6 +63,7 @@ public sealed class UploadPlanProviderTests
         Assert.Null(provider.Build(Context("ModA"), new GraphExecutionResult()));
     }
 
+#if BRANCH_FULL
     [Fact]
     public void Build_FourResistanceFamilyModules_AllowOnlyMesRelay()
     {
@@ -81,6 +82,7 @@ public sealed class UploadPlanProviderTests
             Assert.Equal(UploadChannelIds.MesRelay, Assert.Single(plan.Channels).ChannelId);
         }
     }
+#endif
 
     [Fact]
     public void Build_RestrictedContributionThrows_KeepsFailClosedChannelPolicy()

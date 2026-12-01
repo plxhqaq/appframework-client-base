@@ -20,6 +20,71 @@ namespace AppFramework.Data.Processing.Legacy
 
         public List<LegacyCalculateParam> CalculateTestParams { get; set; } = [];
 
+        // ===== 采集相关（与模块档案段同名同义） =====
+        public double DegInterval { get; set; } = 0.1;
+
+        public bool IsIgnoreOrigin { get; set; }
+
+        public bool IsIgnoreMutationAngle { get; set; }
+
+        public double AngleMutationInterval { get; set; } = 0.2;
+
+        // ===== 测试参数（与模块档案段同名同义） =====
+        public double TestBackPauseTime { get; set; } = 1.0;
+
+        public double TestWaitTime { get; set; } = 1.0;
+
+        public double TestSpeedPos { get; set; } = 600;
+
+        public double TestSpeedNeg { get; set; } = 600;
+
+        public double TestSpaceSpeedPos { get; set; } = 1800;
+
+        public double TestSpaceSpeedNeg { get; set; } = 1800;
+
+        public double TestAngleLow { get; set; }
+
+        public double TestAngleHigh { get; set; } = 170;
+
+        public int TestSpaceTimes { get; set; } = 1;
+
+        public bool TestTorqueChecked { get; set; }
+
+        public double TestTorqueLimitLow { get; set; }
+
+        public double TestTorqueLimitHigh { get; set; }
+
+        public double TestTorqueLimitPercentLow { get; set; } = 0.9;
+
+        public double TestTorqueLimitPercentHigh { get; set; } = 0.9;
+
+        // ===== 变位参数 =====
+        public bool PositionChange_Enable_Go { get; set; }
+
+        public bool PositionChange_X_Reverse_Enable_Go { get; set; }
+
+        public double PositionChange_Torque_Go { get; set; }
+
+        public double PositionChange_Position_Go { get; set; }
+
+        public double PositionChange_X_TheoryPosition_Go { get; set; }
+
+        // ===== 启测力设置 =====
+        public bool StartCheckEnable_Zero { get; set; }
+
+        public double StartCheckTorque_Zero { get; set; }
+
+        public double StartCheckAngle_Zero { get; set; }
+
+        public bool StartCheckEnable_TestStart { get; set; }
+
+        public double StartCheckTorque_TestStart { get; set; }
+
+        // ===== 电机参数设置（老程序为 double，导入时取整） =====
+        public double ReductionratioNumerator { get; set; } = 18;
+
+        public double ReductionratioDenominator { get; set; } = 1;
+
         // ===== 档案级滤波：老程序在采集完成后统一对去程/回程曲线应用（见 StateCompleted） =====
         public int SmoothFilterType { get; set; }
 

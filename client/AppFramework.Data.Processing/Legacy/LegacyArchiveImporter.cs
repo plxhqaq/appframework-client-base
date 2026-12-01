@@ -30,6 +30,9 @@ namespace AppFramework.Data.Processing.Legacy
 
         /// <summary>档案级滤波参数（导入后必须落成滤波节点）</summary>
         public LegacyFilterSettings Filter { get; init; } = LegacyFilterSettings.None;
+
+        /// <summary>老档案测试参数（向导导入时同步到当前档案的模块档案段）</summary>
+        public LegacyArchiveTestParameters TestParameters { get; init; } = new();
     }
 
     /// <summary>档案解析结果（失败时 Archives 为空且带 Error 诊断）。</summary>
@@ -114,6 +117,39 @@ namespace AppFramework.Data.Processing.Legacy
                             WindowSize = archive.SmoothWindowSize,
                             Alpha = archive.SmoothFilterAlpha,
                             CutoffFrequency = archive.SmoothFilterCutoffFrequency
+                        },
+                        TestParameters = new LegacyArchiveTestParameters
+                        {
+                            SpeedPos = archive.TestSpeedPos,
+                            SpeedNeg = archive.TestSpeedNeg,
+                            SpaceSpeedPos = archive.TestSpaceSpeedPos,
+                            SpaceSpeedNeg = archive.TestSpaceSpeedNeg,
+                            AngleLow = archive.TestAngleLow,
+                            AngleHigh = archive.TestAngleHigh,
+                            BackPauseTime = archive.TestBackPauseTime,
+                            WaitTime = archive.TestWaitTime,
+                            SpaceTimes = archive.TestSpaceTimes,
+                            TorqueChecked = archive.TestTorqueChecked,
+                            TorqueLimitLow = archive.TestTorqueLimitLow,
+                            TorqueLimitHigh = archive.TestTorqueLimitHigh,
+                            TorqueLimitPercentLow = archive.TestTorqueLimitPercentLow,
+                            TorqueLimitPercentHigh = archive.TestTorqueLimitPercentHigh,
+                            PositionChangeEnableGo = archive.PositionChange_Enable_Go,
+                            PositionChangeXReverseEnableGo = archive.PositionChange_X_Reverse_Enable_Go,
+                            PositionChangeTorqueGo = archive.PositionChange_Torque_Go,
+                            PositionChangePositionGo = archive.PositionChange_Position_Go,
+                            PositionChangeXTheoryPositionGo = archive.PositionChange_X_TheoryPosition_Go,
+                            StartCheckEnableZero = archive.StartCheckEnable_Zero,
+                            StartCheckTorqueZero = archive.StartCheckTorque_Zero,
+                            StartCheckAngleZero = archive.StartCheckAngle_Zero,
+                            StartCheckEnableTestStart = archive.StartCheckEnable_TestStart,
+                            StartCheckTorqueTestStart = archive.StartCheckTorque_TestStart,
+                            ReductionRatioNumerator = ToReductionRatio(archive.ReductionratioNumerator),
+                            ReductionRatioDenominator = ToReductionRatio(archive.ReductionratioDenominator),
+                            DegInterval = archive.DegInterval,
+                            IsIgnoreOrigin = archive.IsIgnoreOrigin,
+                            IsIgnoreMutationAngle = archive.IsIgnoreMutationAngle,
+                            AngleMutationInterval = archive.AngleMutationInterval
                         }
                     });
                 }
@@ -141,6 +177,10 @@ namespace AppFramework.Data.Processing.Legacy
             LegacyArchive? single = JsonSerializer.Deserialize<LegacyArchive>(json, Options);
             return single is null ? [] : [single];
         }
+
+        /// <summary>老程序减速比为 double，新档案段为 int：四舍五入并收敛到 1..1000（ConfigRange 同界）。</summary>
+        private static int ToReductionRatio(double value)
+            => Math.Clamp((int)Math.Round(value), 1, 1000);
 
         private static LegacyImportResult Failed(string detail) => new()
         {

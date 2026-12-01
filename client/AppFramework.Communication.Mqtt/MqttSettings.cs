@@ -103,9 +103,9 @@ namespace AppFramework.Communication.Mqtt
         // ── 动力 MQTT 通道 ──
 
         /// <summary>
-        /// 动力 MQTT 通道是否启用
+        /// 动力 MQTT 通道是否启用（默认关闭，需现场按需开启）
         /// </summary>
-        public bool DongliEnabled { get; set; } = true;
+        public bool DongliEnabled { get; set; }
 
         /// <summary>
         /// 动力 MQTT 数据上传主题

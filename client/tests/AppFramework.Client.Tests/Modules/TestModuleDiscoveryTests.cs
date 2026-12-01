@@ -23,6 +23,7 @@ namespace AppFramework.Client.Tests.Modules;
 /// </summary>
 public sealed class TestModuleDiscoveryTests
 {
+#if BRANCH_FULL
     [Fact]
     public void Discover_RealFullBranchModules_IncludesEveryDescriptor()
     {
@@ -34,6 +35,7 @@ public sealed class TestModuleDiscoveryTests
             result.Select(d => d.ModuleId));
         Assert.All(result, descriptor => Assert.Equal(typeof(object), descriptor.GetType().BaseType));
     }
+#endif
 
     [Fact]
     public void DiscoverFromTypes_KeepsOnlyAttributedDescriptors_OrderedByOrder()
