@@ -12122,6 +12122,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>Forward voltage {0} mV; sampling no-load current</value></data>
   <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>Height: lowering cylinder to engage the external encoder</value></data>
   <data name="RW_Log_LoadOn" xml:space="preserve"><value>Loading: sending PLC load control signal</value></data>
+  <data name="RW_Log_LoadOff" xml:space="preserve"><value>Unloading: clearing PLC load control signal and waiting for confirmation</value></data>
   <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>Scan waiting timed out, returned to idle</value></data>
   <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>

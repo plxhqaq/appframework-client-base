@@ -1,9 +1,28 @@
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Android;
 using AppFramework.Module.RightWiperMotor.Hardware;
 
 namespace AppFramework.Module.RightWiperMotor.Tests;
 
 public sealed class AdbDjiBoardClientTests
 {
+    [Fact]
+    public async Task ReadWriteAsync_SerializesOverlappingCommands()
+    {
+        SerialRecordingAndroidDevice device = new();
+        AdbDjiBoardClient client = new(device);
+
+        await Task.WhenAll(
+            client.WriteInt32Async(AdbDjiRegister.RotationalVoltageControl, 1),
+            client.WriteInt32Async(AdbDjiRegister.RotationalVoltageControl, 2),
+            client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent));
+
+        // 板卡命令必须等上一条返回结果后再发下一条，不允许重叠执行。
+        Assert.Equal(1, device.MaxConcurrency);
+        Assert.Equal(3, device.Commands);
+    }
+
     [Fact]
     public void ParseResponse_SuccessWithDussInitErrorLines_ReturnsValue()
     {
@@ -64,5 +83,49 @@ public sealed class AdbDjiBoardClientTests
     public void ParseResponse_Empty_Throws()
     {
         Assert.Throws<InvalidDataException>(() => AdbDjiBoardClient.ParseResponse("  "));
+    }
+
+    private sealed class SerialRecordingAndroidDevice : HardwareDeviceBase, IAndroidDevice
+    {
+        private const string SampleResponse =
+            "Resp message, len = 9, data:\r\n  00 a0 c8 c4 8d 4c 1d 00 00 ";
+
+        private int _active;
+
+        public SerialRecordingAndroidDevice()
+            : base("FakeAndroid", HardwareDeviceTypes.AdbAndroid, "HSW_PluginAdbAndroid", HardwareCategory.AndroidDevice)
+        {
+        }
+
+        public string SerialNumber => "FAKE-SERIAL";
+
+        public int MaxConcurrency { get; private set; }
+
+        public int Commands { get; private set; }
+
+        protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
+            => Task.FromResult(true);
+
+        protected override Task OnDisconnectCoreAsync(CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public async Task<string> ExecuteAdbAsync(
+            IReadOnlyList<string> arguments,
+            AndroidCommandKind kind,
+            CancellationToken cancellationToken = default)
+        {
+            int active = Interlocked.Increment(ref _active);
+            MaxConcurrency = Math.Max(MaxConcurrency, active);
+            Commands++;
+            try
+            {
+                await Task.Delay(30, cancellationToken);
+                return SampleResponse;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _active);
+            }
+        }
     }
 }

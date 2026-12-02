@@ -173,9 +173,9 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
-            await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, false, cancellationToken).ConfigureAwait(false);
 
-            // 负载测完气缸保持下压：反转伸出与摆出/收回、静态电流并行执行，
+            // 负载信号保持到测试结束（结束前统一去负载并等 ready 确认），
+            // 负载测完气缸继续下压：反转伸出与摆出/收回、静态电流并行执行，
             // 原测高的固定伸出时间并入这些测试，过程中不再抬升气缸。
             DateTime extendStartedAt = _clock();
             Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
@@ -228,6 +228,9 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
             Record(_profile.HeightDiff, Math.Abs(extendHeight - retractHeight));
 
+            // 测试结束前先去负载：等 PLC 确认 ready 后清零，再结束本轮测试。
+            Report(T("RW_Log_LoadOff"));
+            await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, false, cancellationToken).ConfigureAwait(false);
             await WritePlcAsync(_addresses.Start, 0, cancellationToken).ConfigureAwait(false);
             completed = true;
         }
@@ -330,12 +333,10 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         bool active,
         CancellationToken cancellationToken)
     {
+        // 每个输出指令（含复位为 0）都要等 PLC ready=1 确认操作完成，再同步清零 ready，才允许下一步。
         await WritePlcAsync(control, (ushort)(active ? 1 : 0), cancellationToken).ConfigureAwait(false);
-        if (active)
-        {
-            await WaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false);
-            await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
-        }
+        await WaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false);
+        await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task WaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)

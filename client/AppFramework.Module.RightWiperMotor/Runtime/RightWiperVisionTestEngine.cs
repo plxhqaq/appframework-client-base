@@ -295,12 +295,10 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
         bool active,
         CancellationToken cancellationToken)
     {
+        // 每个输出指令（含复位为 0）都要等 PLC ready=1 确认操作完成，再同步清零 ready，才允许下一步。
         await WritePlcAsync(control, (ushort)(active ? 1 : 0), cancellationToken).ConfigureAwait(false);
-        if (active)
-        {
-            await WaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false);
-            await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
-        }
+        await WaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false);
+        await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task WaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)

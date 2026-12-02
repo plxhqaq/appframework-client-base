@@ -12643,6 +12643,7 @@
   <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>正转电压 {0} mV，采样空载电流</value></data>
   <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>测高：下降气缸，使外置编码器接触产品</value></data>
   <data name="RW_Log_LoadOn" xml:space="preserve"><value>加载：给 PLC 负载控制信号</value></data>
+  <data name="RW_Log_LoadOff" xml:space="preserve"><value>去负载：清除 PLC 负载控制信号并等待到位</value></data>
   <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>等待扫码超时，已回退待机</value></data>
   <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>正转电压 {0} mV，采样负载转速</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>反转电压 {0} mV，采样空载电流</value></data>

@@ -19,6 +19,8 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
             [AdbDjiRegister.ZeroHallState] = "33cdc849",
         };
 
+    // 板卡命令必须严格串行：上一条 dji_mb_ctrl 返回结果后才能发下一条，否则指令会被吞。
+    private readonly SemaphoreSlim _commandGate = new(1, 1);
     private IAndroidDevice? _androidDevice;
 
     public AdbDjiBoardClient(IAndroidDevice androidDevice)
@@ -74,14 +76,22 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
         AndroidCommandKind kind,
         CancellationToken cancellationToken)
     {
-        IAndroidDevice? device = Volatile.Read(ref _androidDevice)
-            ?? throw new InvalidOperationException(LanguageManager.Instance["ADB_NoAndroidDevice"]);
-        string hash = Hashes[register];
-        string payload = value is null
-            ? $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf8 -4 {hash}"
-            : $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf9 -8 {ToBigEndianHex(value.Value)}{hash}";
-        string output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
-        return ParseResponse(output);
+        await _commandGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            IAndroidDevice? device = Volatile.Read(ref _androidDevice)
+                ?? throw new InvalidOperationException(LanguageManager.Instance["ADB_NoAndroidDevice"]);
+            string hash = Hashes[register];
+            string payload = value is null
+                ? $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf8 -4 {hash}"
+                : $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf9 -8 {ToBigEndianHex(value.Value)}{hash}";
+            string output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
+            return ParseResponse(output);
+        }
+        finally
+        {
+            _commandGate.Release();
+        }
     }
 
     internal static int ParseResponse(string response)

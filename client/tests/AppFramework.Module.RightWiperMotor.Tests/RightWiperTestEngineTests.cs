@@ -22,6 +22,7 @@ public sealed class RightWiperTestEngineTests
 
         RightWiperTestSnapshot result = await engine.RunAsync("SN-001");
 
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
         Assert.True(result.OverallOk);
         Assert.Null(result.Error);
@@ -29,11 +30,22 @@ public sealed class RightWiperTestEngineTests
         Assert.All(result.NumericResults, item => Assert.True(item.IsOk));
         Assert.Equal(135, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value);
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
-        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).Start && write.Value is ushort value && value == 2);
-        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 1);
-        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 0);
-        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).LoadControl && write.Value is ushort value && value == 1);
-        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).LoadControl && write.Value is ushort value && value == 0);
+        Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 2);
+        Assert.Contains(plc.Writes, write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 1);
+        Assert.Contains(plc.Writes, write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 0);
+        Assert.Contains(plc.Writes, write => write.Address == addresses.LoadControl && write.Value is ushort value && value == 1);
+        Assert.Contains(plc.Writes, write => write.Address == addresses.LoadControl && write.Value is ushort value && value == 0);
+        // 去负载在测试结束前：负载信号保持到测高完成后，等 ready 清零，最后才结束（Start=0）。
+        int unloadIndex = plc.Writes.FindIndex(write => write.Address == addresses.LoadControl && write.Value is ushort value && value == 0);
+        int lastTriggerIndex = plc.Writes.FindLastIndex(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 1);
+        int finishIndex = plc.Writes.FindIndex(write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
+        Assert.True(unloadIndex > lastTriggerIndex);
+        Assert.True(unloadIndex < finishIndex);
+        // 输出指令（含复位）都要等 ready 并同步清零：负载 2 次（加载/去负载）、气缸 4 次、
+        // 拍照位 4 次（伸出/缩回两次测高，到位与回初始位各清零一次）。
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.LoadReady && write.Value is ushort value && value == 0));
+        Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.CylinderReady && write.Value is ushort value && value == 0));
+        Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.PhotoReady && write.Value is ushort value && value == 0));
         // 正转电压共 3 次：正转空载、加载后测负载转速（正转）、测高正转缩回；反转电压 2 次：反转空载、测高反转伸出。
         Assert.Equal(3, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
