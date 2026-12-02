@@ -101,6 +101,32 @@ public sealed class RightWiperCsvWriterTests : IDisposable
     }
 
     [Fact]
+    public void Write_HeaderChanged_RotatesLockedOldSummaryAndWritesNewHeader()
+    {
+        RightWiperProfileSection profile = CreateProfile();
+        string root = Path.Combine(_root, "summary");
+        RightWiperCsvWriter writer = new();
+        RightWiperCsvWriteResult first = writer.Write(CreateSnapshot(profile, "SN-OLD"), profile, root, "tester");
+
+        // 模拟列顺序变化（表头不同）：旧汇总必须被轮转，而不是因文件仍被打开而失败。
+        profile.NumericItemOrder =
+        [
+            nameof(RightWiperProfileSection.HeightDiff),
+            nameof(RightWiperProfileSection.LoadSpeed),
+        ];
+        RightWiperCsvWriteResult second = writer.Write(CreateSnapshot(profile, "SN-NEW"), profile, root, "tester");
+
+        Assert.Equal(first.SummaryPath, second.SummaryPath);
+        string directory = Path.GetDirectoryName(second.SummaryPath)!;
+        string[] summaries = Directory.GetFiles(directory, "*.csv");
+        Assert.Equal(2, summaries.Length);
+        Assert.Contains("SN-NEW", File.ReadAllText(second.SummaryPath));
+        Assert.DoesNotContain("SN-OLD", File.ReadAllText(second.SummaryPath));
+        Assert.Contains(summaries, file => file != second.SummaryPath
+            && File.ReadAllText(file).Contains("SN-OLD", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Write_IncompleteItems_UseNAInsteadOfFalse()
     {
         RightWiperProfileSection profile = CreateProfile();

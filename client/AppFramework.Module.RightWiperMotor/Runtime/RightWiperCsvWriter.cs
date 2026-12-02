@@ -203,14 +203,17 @@ public sealed class RightWiperCsvWriter
             string header = content[..(content.IndexOf("\r\n", StringComparison.Ordinal) + 2)];
             if (File.Exists(key))
             {
+                // 先读完并关闭读取句柄再改名：Windows 下文件仍被本进程打开时 Move 会报“另一进程正在使用”。
+                string? firstLine;
                 using (StreamReader reader = new(key, Encoding.UTF8))
                 {
-                    string? firstLine = reader.ReadLine();
-                    if (!string.Equals(firstLine, header.TrimEnd('\r', '\n'), StringComparison.Ordinal))
-                    {
-                        string rotated = Path.Combine(Path.GetDirectoryName(key)!, $"{Path.GetFileNameWithoutExtension(key)}_{DateTime.Now:yyyyMMddHHmmssfff}.csv");
-                        File.Move(key, UniquePath(rotated));
-                    }
+                    firstLine = reader.ReadLine();
+                }
+
+                if (!string.Equals(firstLine, header.TrimEnd('\r', '\n'), StringComparison.Ordinal))
+                {
+                    string rotated = Path.Combine(Path.GetDirectoryName(key)!, $"{Path.GetFileNameWithoutExtension(key)}_{DateTime.Now:yyyyMMddHHmmssfff}.csv");
+                    MoveWithRetry(key, UniquePath(rotated));
                 }
             }
 
@@ -241,6 +244,23 @@ public sealed class RightWiperCsvWriter
         finally
         {
             FileGates[key].Release();
+        }
+    }
+
+    // 轮转旧汇总时文件可能被外部程序（Excel、杀毒扫描）短暂占用，重试几次再放弃。
+    private static void MoveWithRetry(string source, string destination)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, destination);
+                return;
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 
