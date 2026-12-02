@@ -367,7 +367,7 @@ namespace AppFramework.Hardware.Scan
             {
                 try
                 {
-                    GetOrConnectTriggerSocketLocked().Send(bytes);
+                    SendWithTriggerReconnectLocked(bytes);
                     if (_triggerFailureReported)
                     {
                         _triggerFailureReported = false;
@@ -380,13 +380,60 @@ namespace AppFramework.Hardware.Scan
                     if (!_triggerFailureReported)
                     {
                         _triggerFailureReported = true;
+                        string reason = ex is SocketException socketEx
+                            ? $"{socketEx.SocketErrorCode}（{ex.Message}）"
+                            : ex.Message;
                         AppLogger.Error(
-                            $"扫码枪独立触发连接发送失败（{_triggerModel}），将按触发周期重试：{ex.Message}",
+                            $"扫码枪独立触发连接失败（{_triggerModel}），将按触发周期重连重试：{reason}",
                             ex,
                             "Scanner",
                             category: LogCategory.Device);
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// 发送并自愈：扫码枪可能在处理完指令后主动关闭触发连接，而 Socket.Connected 仍是
+        /// 上次操作的粘滞值；发前探测到对端已关闭、或发送报断链错误时，重建连接并立即重发一次。
+        /// </summary>
+        private void SendWithTriggerReconnectLocked(byte[] bytes)
+        {
+            Socket socket = GetOrConnectTriggerSocketLocked();
+            try
+            {
+                socket.Send(bytes);
+            }
+            catch (Exception ex) when (IsStaleTriggerConnection(ex))
+            {
+                CloseTriggerSocketLocked();
+                GetOrConnectTriggerSocketLocked().Send(bytes);
+            }
+        }
+
+        /// <summary>断链类错误（对端关闭/复位/中止/已关闭方向）：重建连接后重发可自愈</summary>
+        private static bool IsStaleTriggerConnection(Exception ex) => ex switch
+        {
+            ObjectDisposedException => true,
+            SocketException socketEx => socketEx.SocketErrorCode is
+                SocketError.NotConnected or
+                SocketError.ConnectionReset or
+                SocketError.ConnectionAborted or
+                SocketError.Shutdown or
+                SocketError.Disconnecting,
+            _ => false
+        };
+
+        /// <summary>探测缓存连接是否已被对端关闭（FIN 后 Poll 可读且无待收数据）</summary>
+        private static bool IsPeerClosed(Socket socket)
+        {
+            try
+            {
+                return socket.Poll(0, SelectMode.SelectRead) && socket.Available == 0;
+            }
+            catch (Exception)
+            {
+                return true;
             }
         }
 
@@ -566,7 +613,8 @@ namespace AppFramework.Hardware.Scan
         /// <summary>取缓存的触发套接字，未连接时按配置端点新建 TCP 连接（调用方须持有 _triggerLock）</summary>
         private Socket GetOrConnectTriggerSocketLocked()
         {
-            if (triggerSocket is not null && triggerSocket.Connected)
+            // Connected 是粘滞值：对端主动关闭后仍可能为 true，须再探测一次是否已断链
+            if (triggerSocket is not null && triggerSocket.Connected && !IsPeerClosed(triggerSocket))
             {
                 return triggerSocket;
             }

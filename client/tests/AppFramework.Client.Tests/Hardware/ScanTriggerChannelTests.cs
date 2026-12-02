@@ -80,6 +80,80 @@ public sealed class ScanTriggerChannelTests
     }
 
     [Fact]
+    public async Task SeparateTrigger_ClientRole_ReconnectsWhenPeerClosesTriggerConnection()
+    {
+        TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int triggerPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+        ScanUtils scanner = new(
+            new EthernetIPModel("127.0.0.1", 1, SocketConnectType.Client),
+            new EthernetIPModel("127.0.0.1", triggerPort, SocketConnectType.Client));
+        List<string> received = [];
+        TaskCompletionSource firstClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenSource serverCts = new();
+        Task server = AcceptAndCloseAfterCommandAsync(listener, received, firstClosed, reset: false, serverCts.Token);
+        try
+        {
+            scanner.Send("ONE");
+            await firstClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Delay(100); // 等对端 FIN 到达本机
+
+            // 枪处理完指令后关闭了触发连接：下次发送应自动重连并重发
+            scanner.Send("TWO");
+            await WaitUntilAsync(() => { lock (received) { return received.Count >= 2; } }, TimeSpan.FromSeconds(5));
+
+            lock (received)
+            {
+                Assert.Equal(new[] { "ONE", "TWO" }, received.Take(2));
+            }
+        }
+        finally
+        {
+            serverCts.Cancel();
+            scanner.Dispose();
+            listener.Stop();
+            await server;
+        }
+    }
+
+    [Fact]
+    public async Task SeparateTrigger_ClientRole_ResendsAfterPeerReset()
+    {
+        TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int triggerPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+        ScanUtils scanner = new(
+            new EthernetIPModel("127.0.0.1", 1, SocketConnectType.Client),
+            new EthernetIPModel("127.0.0.1", triggerPort, SocketConnectType.Client));
+        List<string> received = [];
+        TaskCompletionSource firstClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenSource serverCts = new();
+        Task server = AcceptAndCloseAfterCommandAsync(listener, received, firstClosed, reset: true, serverCts.Token);
+        try
+        {
+            scanner.Send("ONE");
+            await firstClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Delay(100); // 等对端 RST 到达本机
+
+            // 缓存连接被复位：发送报断链后应立即重建连接重发
+            scanner.Send("TWO");
+            await WaitUntilAsync(() => { lock (received) { return received.Count >= 2; } }, TimeSpan.FromSeconds(5));
+
+            lock (received)
+            {
+                Assert.Equal(new[] { "ONE", "TWO" }, received.Take(2));
+            }
+        }
+        finally
+        {
+            serverCts.Cancel();
+            scanner.Dispose();
+            listener.Stop();
+            await server;
+        }
+    }
+
+    [Fact]
     public async Task SeparateTrigger_ServerRole_BroadcastsToAllOnlineClients()
     {
         (int receivePort, int triggerPort) = ReserveFreePorts();
@@ -104,6 +178,77 @@ public sealed class ScanTriggerChannelTests
         finally
         {
             scanner.Dispose();
+        }
+    }
+
+    /// <summary>模拟扫码枪：接受触发连接、收取一条指令后按 FIN（或 RST）关闭</summary>
+    private static Task AcceptAndCloseAfterCommandAsync(
+        TcpListener listener,
+        List<string> received,
+        TaskCompletionSource firstClosed,
+        bool reset,
+        CancellationToken token)
+        => Task.Run(async () =>
+        {
+            int index = 0;
+            while (!token.IsCancellationRequested)
+            {
+                Socket accepted;
+                try
+                {
+                    accepted = await listener.AcceptSocketAsync(token);
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+
+                int order = index++;
+                _ = Task.Run(async () =>
+                {
+                    byte[] buffer = new byte[64];
+                    try
+                    {
+                        int count = await accepted.ReceiveAsync(buffer, SocketFlags.None, token);
+                        if (count > 0)
+                        {
+                            lock (received)
+                            {
+                                received.Add(Encoding.ASCII.GetString(buffer, 0, count));
+                            }
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // 断开/取消：下方统一关闭
+                    }
+                    finally
+                    {
+                        if (reset)
+                        {
+                            accepted.LingerState = new LingerOption(true, 0);
+                        }
+                        accepted.Dispose();
+                    }
+
+                    if (order == 0)
+                    {
+                        firstClosed.TrySetResult();
+                    }
+                }, token);
+            }
+        }, token);
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        DateTime deadline = DateTime.UtcNow + timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("等待条件超时");
+            }
+            await Task.Delay(20);
         }
     }
 
