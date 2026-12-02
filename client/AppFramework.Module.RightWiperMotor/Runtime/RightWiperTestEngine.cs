@@ -174,8 +174,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
 
-            // 先测缩回：负载段的正转保持不停，复用这段正转完成缩回；缩回到位后先停机停稳，
-            // 再抬升气缸进拍照位量缩回高度。负载信号保持到测试结束（结束前统一去负载并等 ready 确认）。
+            // 负载段正转复用为缩回：先转够固定缩回时间再停机停稳。
             Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
             double remainingRetractSeconds = _profile.HeightForwardSeconds - (_clock() - retractStartedAt).TotalSeconds;
             if (remainingRetractSeconds > 0)
@@ -185,19 +184,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
 
-            Report(T("RW_Log_HeightCylinderUpRetracted"));
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
-            double retractHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
-
-            // 再测伸出：气缸下降后反转伸出，摆出/收回与固定伸出时间并行；伸出到位后先停机停稳，
-            // 再抬升气缸量伸出高度。两次极限位置读值之差即测高结果。
-            Report(T("RW_Log_HeightCylinderDownRetract"));
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
-
-            DateTime extendStartedAt = _clock();
-            Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
-            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
-
+            // 外摆/收回必须在电机静止时测：这两条指令执行期间主板会暂停旋转电机、结束后再恢复之前的状态，
+            // 若与旋转并行，伸出会被推迟到指令结束（实测表现为该伸出时不转、该停止时才开始反转）。
             Report(T("RW_Log_SwingOut"));
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 1, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LayoutPauseSeconds), cancellationToken).ConfigureAwait(false);
@@ -212,12 +200,19 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackVoltage, takebackVoltage);
 
-            // 摆出/收回若早于固定伸出时间结束，补足剩余时间后再停机，保证伸出到位。
-            double remainingExtendSeconds = _profile.HeightReverseSeconds - (_clock() - extendStartedAt).TotalSeconds;
-            if (remainingExtendSeconds > 0)
-            {
-                await WaitForDurationAsync(TimeSpan.FromSeconds(remainingExtendSeconds), cancellationToken).ConfigureAwait(false);
-            }
+            // 缩回高度：缩回到位并停稳后抬升气缸进拍照位。
+            Report(T("RW_Log_HeightCylinderUpRetracted"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
+            double retractHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
+
+            // 再测伸出：气缸下降后反转，完整旋转固定时间；伸出到位后先停机停稳，再抬升气缸量伸出高度。
+            // 两次极限位置读值之差即测高结果。
+            Report(T("RW_Log_HeightCylinderDownRetract"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
+
+            Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
+            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
+            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
 

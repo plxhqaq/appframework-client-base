@@ -12140,7 +12140,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>Height: signalling measured position and waiting to arrive</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>Height: triggering camera measurement and waiting for feedback</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>Height: measured position back to home</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Reverse voltage {0} mV; extending while swinging out/in</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Reverse voltage {0} mV; extending</value></data>
   <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>Height: lifting cylinder (extension pressure)</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>Height: lowering cylinder</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>Height: lifting cylinder (retracted)</value></data>

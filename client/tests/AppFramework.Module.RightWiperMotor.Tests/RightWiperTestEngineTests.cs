@@ -130,18 +130,21 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0));
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 1));
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 0));
-        // 反转伸出与摆出/收回并行：伸出电压先于外摆写入，停机 0 写在外摆/收回之后。
+        // 外摆/收回必须在反转伸出之前完成：主板在这两条指令执行期间会暂停旋转电机。
         int extendIndex = board.Writes.FindLastIndex(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv);
         int swingOutIndex = board.Writes.FindIndex(write => write.Register == AdbDjiRegister.ProductLayoutControl);
         int swingInIndex = board.Writes.FindLastIndex(write => write.Register == AdbDjiRegister.ProductLayoutControl);
         int extendStopIndex = board.Writes.FindIndex(extendIndex, write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == 0);
-        Assert.InRange(extendIndex, 0, swingOutIndex - 1);
-        Assert.True(extendStopIndex > swingInIndex);
-        // 测高顺序：先缩回后伸出。
+        Assert.InRange(swingOutIndex, 0, extendIndex - 1);
+        Assert.True(swingInIndex < extendIndex);
+        Assert.True(extendStopIndex > extendIndex);
+        // 测高顺序：外摆/收回 → 先缩回后伸出。
         List<string> messages = [.. result.Messages];
+        int swingOutTextIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_SwingOut"]);
         int retractMeasureIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_HeightCylinderUpRetracted"]);
         int extendMeasureIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_HeightCylinderUpExtend"]);
-        Assert.True(retractMeasureIndex >= 0);
+        Assert.True(swingOutTextIndex >= 0);
+        Assert.True(retractMeasureIndex > swingOutTextIndex);
         Assert.True(extendMeasureIndex > retractMeasureIndex);
         // 两次极限位置读值差即测高结果（5.0 - 2.5 = 2.5）。
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
