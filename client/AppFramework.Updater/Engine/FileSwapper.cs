@@ -131,11 +131,11 @@ internal static class FileSwapper
 
             foreach (string rel in deleteList)
             {
-                // 受保护的安装器顶层侧载（身份/数据目录/已装清单）：即使旧客户端误写进删除清单也不软删，
-                // 否则产品身份丢 -lic 回退成家族，授权版会被就地降级成非授权外观。
-                if (IsProtectedSidecar(rel))
+                // 受保护的安装器侧载/维护目录（产品身份、数据目录、已装清单、adb/）：即使旧客户端误写进
+                // 删除清单也不软删——删侧载会把授权版降级成非授权外观，删 adb 会让设备链路整体失联。
+                if (IsProtectedDeletePath(rel))
                 {
-                    log.Info($"跳过受保护侧载（不随删除清单移除）：{rel}");
+                    log.Info($"跳过受保护侧载/安装器目录（不随删除清单移除）：{rel}");
                     fileProgress?.Invoke(++done, total);
                     continue;
                 }
@@ -181,7 +181,7 @@ internal static class FileSwapper
         }
         foreach (string rel in deleteList)
         {
-            if (IsProtectedSidecar(rel))
+            if (IsProtectedDeletePath(rel))
             {
                 continue; // 上面有意不删，就不能要求它“已消失”，否则必判“删除项仍存在”并回滚整次更新
             }
@@ -206,17 +206,30 @@ internal static class FileSwapper
         return rel.StartsWith(UpdaterConstants.UpdaterDirName + "/", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>删除项是否为受保护的安装器顶层侧载（相对路径仅为文件名且命中白名单）：绝不软删。</summary>
-    private static bool IsProtectedSidecar(string relativePath)
+    /// <summary>
+    /// 删除项是否为受保护路径：<c>{app}</c> 顶层安装器侧载文件（产品身份/数据目录/已装清单），
+    /// 或安装器维护目录（<c>adb/</c>，解压自 platform-tools.zip）下的文件。二者都不是发布载荷，绝不软删。
+    /// </summary>
+    private static bool IsProtectedDeletePath(string relativePath)
     {
         string rel = relativePath.Replace('\\', '/').TrimStart('/');
-        if (rel.IndexOf('/') >= 0)
+        int slash = rel.IndexOf('/');
+        if (slash < 0)
         {
-            return false; // 只保护顶层
+            foreach (string name in UpdaterConstants.ProtectedSidecarFileNames)
+            {
+                if (string.Equals(rel, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false; // 仅顶层文件参与侧载白名单
         }
-        foreach (string name in UpdaterConstants.ProtectedSidecarFileNames)
+
+        string root = rel[..slash];
+        foreach (string dir in UpdaterConstants.ProtectedSidecarDirNames)
         {
-            if (string.Equals(rel, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(root, dir, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

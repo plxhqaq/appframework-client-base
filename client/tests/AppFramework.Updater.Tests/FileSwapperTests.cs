@@ -7,7 +7,7 @@ namespace AppFramework.Updater.Tests;
 /// <summary>
 /// 换文件事务与路径防护测试（方案 §六：更新器单测）。覆盖：
 /// 清单预校验（缺文件/哈希不符/未变文件不必在暂存）、原子替换成功、落地校验失败回滚、
-/// 删除项软删、更新器自身目录不自替换、路径穿越拒绝、哈希判定。
+/// 删除项软删、安装器侧载与 adb 目录拒绝删除、更新器自身目录不自替换、路径穿越拒绝、哈希判定。
 /// 全部走临时目录，纯文件系统逻辑，不启动真实进程。
 /// </summary>
 public sealed class FileSwapperTests : IDisposable
@@ -191,6 +191,35 @@ public sealed class FileSwapperTests : IDisposable
         // 侧载原状保留
         Assert.Equal("lic-identity", File.ReadAllText(Path.Combine(target, "VersionBranch.json")));
         Assert.Equal("db-path", File.ReadAllText(Path.Combine(target, "DataLocations.json")));
+        Assert.False(Directory.Exists(rollback));
+    }
+
+    [Fact]
+    public void Apply_InstallerManagedAdbInDeleteList_IsNotDeleted_Succeeds()
+    {
+        // 回归：旧客户端会把 {app}\adb（安装器解压的 platform-tools，不在发布清单）误写进删除清单。
+        // 更新器必须拒绝删它，且不能因“删除项仍存在”而回滚整次更新（现场：增量更新后 adb 消失）。
+        string staged = Dir("adb-staged");
+        string target = Dir("adb-target");
+        string rollback = Dir("adb-rollback");
+
+        Write(Path.Combine(target, "a.txt"), "OLD");
+        Write(Path.Combine(target, "adb/adb.exe"), "ADB");
+        Write(Path.Combine(staged, "a.txt"), "NEW");
+
+        var manifest = new UpdateManifestInfo("full", "1.0.0.2", [Entry("a.txt", "NEW")]);
+        string[] deleteList = ["adb/adb.exe"];
+
+        SwapOutcome r;
+        using (UpdateLogger log = Logger())
+        {
+            r = FileSwapper.Apply(manifest, deleteList, staged, target, rollback, log);
+        }
+
+        Assert.True(r.Success);
+        Assert.False(r.RolledBack);
+        Assert.Equal("NEW", File.ReadAllText(Path.Combine(target, "a.txt")));
+        Assert.Equal("ADB", File.ReadAllText(Path.Combine(target, "adb/adb.exe")));
         Assert.False(Directory.Exists(rollback));
     }
 

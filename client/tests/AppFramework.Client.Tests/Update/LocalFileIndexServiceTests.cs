@@ -166,6 +166,21 @@ public sealed class LocalFileIndexServiceTests : IDisposable
     }
 
     [Fact]
+    public void InstallerManagedAdbDirectory_NeverEnterDeleteCandidates()
+    {
+        // 回归：安装器把 platform-tools.zip 解压摊平到 {app}\adb（不在发布载荷清单里）。
+        // 旧逻辑会把整个 adb 目录当“本地有/目标无”的旧文件写进删除清单，增量更新后 adb 被删、设备失联。
+        Write("a.txt", "AAA");
+        Write("adb/adb.exe", "ADB");
+        Write("adb/AdbWinApi.dll", "DLL");
+        UpdateManifestDto m = Manifest(("a.txt", "AAA"));
+
+        UpdateDiff diff = NewIndex().ComputeDiff(m);
+
+        Assert.DoesNotContain(diff.DeleteRelativePaths, p => p.StartsWith("adb/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void EmptyManifest_ProducesNoDeletes()
     {
         Write("a.txt", "AAA");

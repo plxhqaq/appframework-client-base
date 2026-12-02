@@ -15,7 +15,8 @@ namespace AppFramework.Communication.Server;
 /// 差异 = 目标清单中"本地不存在 OR size 不符 OR sha256 不符"的项 ∪（本地应用文件集内、目标无 → 需删除项）。
 /// </para>
 /// <para>
-/// 安全边界：删除候选只覆盖应用文件集，天然排除 <see cref="ProtectedDirNames"/>（Data/Temp/Updater/Uninstall 等持久或特殊目录），
+/// 安全边界：删除候选只覆盖应用文件集，天然排除 <see cref="ProtectedDirNames"/>（Data/Temp/Updater/Uninstall 等持久或特殊目录，
+/// 以及安装器解压维护的 adb/），
 /// 并显式排除 <see cref="ProtectedTopLevelFileNames"/>（安装器写的顶层侧载：产品身份/数据目录/已装清单），
 /// 绝不触碰用户运行数据与产品身份；无缓存或缓存损坏时回退全量重扫，不影响正确性只影响性能。
 /// </para>
@@ -30,9 +31,11 @@ public sealed class LocalFileIndexService
 
     /// <summary>
     /// 删除候选扫描时必须排除的顶层目录（相对 <c>{app}</c>，大小写不敏感）：
-    /// 持久数据、临时区、更新器自身、卸载信息目录。增量更新只换应用文件集。
+    /// 持久数据、临时区、更新器自身、卸载信息目录，以及安装器维护的 <c>adb</c>
+    /// （<c>platform-tools.zip</c> 解压摊平到 <c>{app}\adb</c>，不在发布载荷清单里 ——
+    /// 当旧文件删掉会让增量更新后现场 adb 不可用）。增量更新只换应用文件集。
     /// </summary>
-    private static readonly string[] ProtectedDirNames = ["Data", "Temp", "Updater", "Uninstall"];
+    private static readonly string[] ProtectedDirNames = ["Data", "Temp", "Updater", "Uninstall", "adb"];
 
     /// <summary>
     /// 删除候选扫描时必须排除的 <c>{app}</c> 顶层侧载文件（安装器写入、发布载荷清单里没有）。

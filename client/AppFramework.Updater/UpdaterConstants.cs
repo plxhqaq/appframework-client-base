@@ -62,6 +62,17 @@ public static class UpdaterConstants
         ["VersionBranch.json", "DataLocations.json", "installed-manifest.json"];
 
     /// <summary>
+    /// 安装器维护的 <c>{app}</c> 顶层目录（如 <c>adb</c>：安装器把 platform-tools.zip 解压摊平到
+    /// <c>{app}\adb</c>，供应用 <c>AdbExecutableLocator</c> 探测）：更新器删除阶段绝不删除其下文件。
+    /// <para>
+    /// 防御性白名单：这些文件不在发布载荷清单里，旧版客户端差异计算会把“本地有/目标无”的 adb 文件
+    /// 当旧文件写进 <c>delete-list.json</c> —— 删掉后现场增量更新完 adb 不可用（ADB 设备全部失联）。
+    /// 与客户端 <c>LocalFileIndexService.ProtectedDirNames</c> 的安装器目录同口径（跨端契约，字符串就近复制）。
+    /// </para>
+    /// </summary>
+    public static readonly string[] ProtectedSidecarDirNames = ["adb"];
+
+    /// <summary>
     /// 主应用单实例互斥体名前缀（跨端契约，须与 <c>InstallerConstants.AppMutexName</c> / 主应用 App.xaml.cs 一致）。
     /// 实际名按分支追加后缀 <c>-{branch}</c>；本地复制以零引用应用/安装器工程。
     /// </summary>
