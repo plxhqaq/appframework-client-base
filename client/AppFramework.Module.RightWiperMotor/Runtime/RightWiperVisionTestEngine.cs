@@ -1,4 +1,6 @@
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
@@ -195,6 +197,11 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
         catch (Exception ex)
         {
             error = ex.Message;
+            AppLogger.Error(
+                string.Format(T("RW_Log_TestFailed"), _stationName, serialNumber, ex.Message),
+                ex,
+                "RightWiperMotor",
+                category: LogCategory.Test);
         }
         finally
         {

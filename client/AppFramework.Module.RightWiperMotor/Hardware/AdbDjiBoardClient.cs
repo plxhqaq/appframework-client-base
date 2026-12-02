@@ -56,21 +56,31 @@ public sealed class AdbDjiBoardClient(IAndroidDevice androidDevice) : IBoardComm
         return ParseResponse(output);
     }
 
-    private static int ParseResponse(string response)
+    internal static int ParseResponse(string response)
     {
         if (string.IsNullOrWhiteSpace(response))
         {
             throw InvalidResponse(LanguageManager.Instance["ADB_ResponseEmpty"], "<empty>");
         }
-        if (response.Contains("operation fail", StringComparison.OrdinalIgnoreCase)
-            || response.Contains("error:", StringComparison.OrdinalIgnoreCase))
+
+        // dji_mb_ctrl 每次进程启动都会先打印 DUSS/HAL 初始化日志（含
+        // "dlsym ... error: undefined symbol"），它们与本条指令成败无关，
+        // 因此只在 Send/Resp 收发报文段内判定失败标记。
+        int sendIndex = response.IndexOf("Send message", StringComparison.Ordinal);
+        int respIndex = response.IndexOf("Resp message", StringComparison.Ordinal);
+        int interactionIndex = sendIndex >= 0 ? sendIndex : respIndex;
+        if (interactionIndex >= 0 && ContainsFailureMarker(response[interactionIndex..]))
         {
             throw InvalidResponse(LanguageManager.Instance["ADB_CommandFailed"], response);
         }
 
-        int respIndex = response.IndexOf("Resp message", StringComparison.Ordinal);
         if (respIndex < 0)
         {
+            if (ContainsFailureMarker(response))
+            {
+                throw InvalidResponse(LanguageManager.Instance["ADB_CommandFailed"], response);
+            }
+
             throw InvalidResponse(LanguageManager.Instance["ADB_MissingResp"], response);
         }
         int dataIndex = response.IndexOf("data:", respIndex, StringComparison.Ordinal);
@@ -103,6 +113,10 @@ public sealed class AdbDjiBoardClient(IAndroidDevice androidDevice) : IBoardComm
         }
         return BitConverter.ToInt32(bytes, 0);
     }
+
+    private static bool ContainsFailureMarker(string text)
+        => text.Contains("operation fail", StringComparison.OrdinalIgnoreCase)
+           || text.Contains("error:", StringComparison.OrdinalIgnoreCase);
 
     private static InvalidDataException InvalidResponse(string reason, string response)
         => new($"{reason}{Environment.NewLine}{string.Format(LanguageManager.Instance["ADB_RawResponse"], response)}");
