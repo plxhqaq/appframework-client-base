@@ -3153,6 +3153,70 @@
     <value>Idle forward speed setting</value>
     <comment>Address description - TestSpaceGoSpeed</comment>
   </data>
+  <data name="ADDR_RW_Start" xml:space="preserve">
+    <value>Start signal</value>
+    <comment>Address description - RightWiper Start</comment>
+  </data>
+  <data name="ADDR_RW_CylinderControl" xml:space="preserve">
+    <value>Cylinder control</value>
+    <comment>Address description - RightWiper CylinderControl</comment>
+  </data>
+  <data name="ADDR_RW_CylinderReady" xml:space="preserve">
+    <value>Cylinder ready feedback</value>
+    <comment>Address description - RightWiper CylinderReady</comment>
+  </data>
+  <data name="ADDR_RW_LoadControl" xml:space="preserve">
+    <value>Load control</value>
+    <comment>Address description - RightWiper LoadControl</comment>
+  </data>
+  <data name="ADDR_RW_LoadReady" xml:space="preserve">
+    <value>Load ready feedback</value>
+    <comment>Address description - RightWiper LoadReady</comment>
+  </data>
+  <data name="ADDR_RW_PhotoControl" xml:space="preserve">
+    <value>Photo trigger</value>
+    <comment>Address description - RightWiper PhotoControl</comment>
+  </data>
+  <data name="ADDR_RW_PhotoReady" xml:space="preserve">
+    <value>Photo ready feedback</value>
+    <comment>Address description - RightWiper PhotoReady</comment>
+  </data>
+  <data name="ADDR_RW_Alarm" xml:space="preserve">
+    <value>Alarm signal</value>
+    <comment>Address description - RightWiper Alarm</comment>
+  </data>
+  <data name="ADDR_RW_HeightTrigger" xml:space="preserve">
+    <value>Height measurement trigger</value>
+    <comment>Address description - RightWiper HeightTrigger</comment>
+  </data>
+  <data name="ADDR_RW_HeightValue" xml:space="preserve">
+    <value>Height measurement result</value>
+    <comment>Address description - RightWiper HeightValue</comment>
+  </data>
+  <data name="ADDR_RW_HeightReady" xml:space="preserve">
+    <value>Height measurement ready feedback</value>
+    <comment>Address description - RightWiper HeightReady</comment>
+  </data>
+  <data name="ADDR_RW_RotationalSpeed" xml:space="preserve">
+    <value>Rotational speed</value>
+    <comment>Address description - RightWiper RotationalSpeed</comment>
+  </data>
+  <data name="ADDR_RW_CameraTrigger" xml:space="preserve">
+    <value>Camera trigger</value>
+    <comment>Address description - RightWiper CameraTrigger</comment>
+  </data>
+  <data name="ADDR_RW_ZeroAngle" xml:space="preserve">
+    <value>Zero angle result</value>
+    <comment>Address description - RightWiper ZeroAngle</comment>
+  </data>
+  <data name="ADDR_RW_CameraReady" xml:space="preserve">
+    <value>Camera ready feedback</value>
+    <comment>Address description - RightWiper CameraReady</comment>
+  </data>
+  <data name="ADDR_RW_RotationDirection" xml:space="preserve">
+    <value>Motor rotation direction</value>
+    <comment>Address description - RightWiper RotationDirection</comment>
+  </data>
   <data name="ADDR_CollectFlag" xml:space="preserve">
     <value>Acquisition handshake flag (1 forward / 2 return / 4 done / 0 stop)</value>
     <comment>Address description - CollectFlag</comment>
@@ -6805,6 +6869,38 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
   <data name="HSW_ScanPluginEthernetServer" xml:space="preserve">
     <value>Ethernet Scanner (Server)</value>
     <comment>Hardware Settings View - Ethernet scanner (server) plugin display name</comment>
+  </data>
+  <data name="HSW_ScanTriggerLink" xml:space="preserve">
+    <value>Trigger connection:</value>
+    <comment>Hardware Settings View - Scanner trigger command connection mode label</comment>
+  </data>
+  <data name="HSW_ScanTriggerLinkShared" xml:space="preserve">
+    <value>Share receive connection</value>
+    <comment>Hardware Settings View - Trigger connection option: shared with receive connection</comment>
+  </data>
+  <data name="HSW_ScanTriggerLinkSeparate" xml:space="preserve">
+    <value>Dedicated TCP connection</value>
+    <comment>Hardware Settings View - Trigger connection option: dedicated TCP connection</comment>
+  </data>
+  <data name="HSW_ScanTriggerRole" xml:space="preserve">
+    <value>Trigger role:</value>
+    <comment>Hardware Settings View - Trigger connection role label</comment>
+  </data>
+  <data name="HSW_ScanTriggerRoleClient" xml:space="preserve">
+    <value>Client (this PC connects to scanner)</value>
+    <comment>Hardware Settings View - Trigger role option: client</comment>
+  </data>
+  <data name="HSW_ScanTriggerRoleServer" xml:space="preserve">
+    <value>Server (scanner connects to this PC; broadcast on send)</value>
+    <comment>Hardware Settings View - Trigger role option: server, broadcast to online connections</comment>
+  </data>
+  <data name="HSW_ScanTriggerIp" xml:space="preserve">
+    <value>Trigger IP (client: empty = receive IP; server: empty = all interfaces):</value>
+    <comment>Hardware Settings View - Trigger connection IP label; client empty means reuse receive IP, server empty means listen on all interfaces</comment>
+  </data>
+  <data name="HSW_ScanTriggerPort" xml:space="preserve">
+    <value>Trigger port:</value>
+    <comment>Hardware Settings View - Trigger connection port label</comment>
   </data>
   <data name="HSW_ScanPluginUsb" xml:space="preserve">
     <value>USB Scanner</value>
@@ -12040,6 +12136,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_FinishedOk" xml:space="preserve"><value>Test finished: OK</value></data>
   <data name="RW_Log_FinishedNg" xml:space="preserve"><value>Test finished: NG</value></data>
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>Test incomplete</value></data>
+  <data name="RW_Log_TestFailed" xml:space="preserve"><value>Station {0} SN {1} test failed: {2}</value></data>
   <data name="RW_Log_SaveUploadFailed" xml:space="preserve"><value>Station {0} result save/upload failed: {1}</value></data>
   <data name="RW_Log_CsvSaveFailed" xml:space="preserve"><value>Station {0} fixed-format CSV save failed: {1}</value></data>
   <data name="RW_DbSaveFailedSpool" xml:space="preserve"><value>Database save failed; data written to spool for automatic retry (SN={0})</value></data>

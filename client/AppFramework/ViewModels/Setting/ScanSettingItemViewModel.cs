@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
@@ -188,17 +189,50 @@ namespace AppFramework.ViewModels.Setting
         /// <summary>连接参数动态表单（顺序即描述符声明顺序）</summary>
         public ObservableCollection<ConnectionPropertyEditorViewModel> SettingsEditors { get; } = [];
 
-        /// <summary>按描述符重建参数编辑器（清空并取默认值）</summary>
+        /// <summary>按描述符重建参数编辑器（退订旧行、重建并订阅值变化，随后初算条件可见性）</summary>
         internal void RebuildEditors(IReadOnlyList<ConnectionPropertyDescriptor> properties)
         {
+            foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+            {
+                editor.PropertyChanged -= OnEditorPropertyChanged;
+            }
+
             SettingsEditors.Clear();
             foreach (ConnectionPropertyDescriptor property in properties)
             {
-                SettingsEditors.Add(new ConnectionPropertyEditorViewModel(property));
+                ConnectionPropertyEditorViewModel editor = new(property);
+                editor.PropertyChanged += OnEditorPropertyChanged;
+                SettingsEditors.Add(editor);
+            }
+
+            RefreshConditionalVisibility();
+        }
+
+        /// <summary>参数值变化时重算条件可见性（依赖键当前值驱动；其他属性变化忽略）</summary>
+        private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ConnectionPropertyEditorViewModel.Value))
+            {
+                RefreshConditionalVisibility();
             }
         }
 
-        /// <summary>从配置字典回填编辑器值（缺失键回退描述符默认值）</summary>
+        /// <summary>重算全部参数编辑器的条件可见性（依赖键当前值驱动；未声明条件者恒显示）</summary>
+        internal void RefreshConditionalVisibility()
+        {
+            foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+            {
+                string? dependencyValue = editor.VisibleWhenKey is null
+                    ? null
+                    : SettingsEditors
+                        .FirstOrDefault(e => string.Equals(e.Key, editor.VisibleWhenKey, StringComparison.OrdinalIgnoreCase))
+                        ?.Value;
+                editor.RefreshVisibility(dependencyValue);
+            }
+        }
+
+        /// <summary>从配置字典回填编辑器值（缺失键回退描述符默认值；末尾显式重算条件可见，
+        /// 不依赖赋值差量事件——同值赋值会被 RaiseAndSetIfChanged 吞掉）</summary>
         internal void LoadValues(Dictionary<string, string>? settings)
         {
             foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
@@ -207,6 +241,8 @@ namespace AppFramework.ViewModels.Setting
                     ? value
                     : editor.DefaultValue;
             }
+
+            RefreshConditionalVisibility();
         }
 
         /// <summary>导出为配置实例（Settings 字典全量回写）</summary>

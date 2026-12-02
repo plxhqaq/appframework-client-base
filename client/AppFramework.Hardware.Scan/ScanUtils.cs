@@ -319,6 +319,359 @@ namespace AppFramework.Hardware.Scan
         }
         #endregion
 
+        #region 网口独立触发通道
+        // 部分网口枪收发分离：条码经接收连接推送，触发指令需走另一条 TCP 连接。
+        // 触发通道支持两种角色：客户端（本机连接扫码枪触发端口）与服务器（扫码枪接入本机，
+        // 发送时向全部在线触发客户端广播）。未配置触发端点时，发送继续走接收连接，行为不变。
+        private readonly EthernetIPModel? _triggerModel;
+        private Socket? triggerSocket;
+        private Socket? triggerListenSocket;
+        private readonly List<Socket> triggerClients = [];
+        private CancellationTokenSource? _triggerServerCts;
+        private readonly object _triggerLock = new();
+        private bool _triggerFailureReported;
+
+        /// <summary>触发通道是否已配置（仅网口枪可能启用）</summary>
+        private bool HasSeparateTriggerChannel =>
+            _triggerModel is not null
+            && (ScannerType == ScannerType.EthernetClient || ScannerType == ScannerType.EthernetServer);
+
+        /// <summary>
+        /// 优先走独立触发通道发送；未配置返回 false，调用方继续走接收连接原路径。
+        /// 客户端角色失败只记一次日志并断开缓存连接，下个触发周期自动重连；
+        /// 服务器角色向全部在线触发客户端广播。
+        /// </summary>
+        private bool TrySendViaTriggerChannel(byte[] bytes)
+        {
+            if (!HasSeparateTriggerChannel || bytes.Length == 0)
+            {
+                return false;
+            }
+
+            if (_triggerModel!.SocketConnectType == SocketConnectType.Server)
+            {
+                SendViaTriggerServer(bytes);
+            }
+            else
+            {
+                SendViaTriggerClient(bytes);
+            }
+
+            return true;
+        }
+
+        /// <summary>客户端角色：连到扫码枪触发端口发送（懒连接；失败仅记一次日志，下个周期重试）</summary>
+        private void SendViaTriggerClient(byte[] bytes)
+        {
+            lock (_triggerLock)
+            {
+                try
+                {
+                    GetOrConnectTriggerSocketLocked().Send(bytes);
+                    if (_triggerFailureReported)
+                    {
+                        _triggerFailureReported = false;
+                        AppLogger.Info($"扫码枪独立触发连接已恢复（{_triggerModel}）", "Scanner", category: LogCategory.Device);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    CloseTriggerSocketLocked();
+                    if (!_triggerFailureReported)
+                    {
+                        _triggerFailureReported = true;
+                        AppLogger.Error(
+                            $"扫码枪独立触发连接发送失败（{_triggerModel}），将按触发周期重试：{ex.Message}",
+                            ex,
+                            "Scanner",
+                            category: LogCategory.Device);
+                    }
+                }
+            }
+        }
+
+        /// <summary>服务器角色：向全部在线触发客户端广播；无连接/单台失败只记提示，不中断其余</summary>
+        private void SendViaTriggerServer(byte[] bytes)
+        {
+            lock (_triggerLock)
+            {
+                if (triggerClients.Count == 0)
+                {
+                    if (!_triggerFailureReported)
+                    {
+                        _triggerFailureReported = true;
+                        AppLogger.Warn(
+                            $"扫码枪独立触发服务端 {_triggerModel} 当前无在线连接，等待扫码枪接入",
+                            "Scanner",
+                            category: LogCategory.Device);
+                    }
+                    return;
+                }
+
+                foreach (Socket client in triggerClients.ToList())
+                {
+                    string endpoint;
+                    try
+                    {
+                        endpoint = client.RemoteEndPoint?.ToString() ?? "未知";
+                    }
+                    catch (Exception)
+                    {
+                        endpoint = "未知";
+                    }
+
+                    try
+                    {
+                        client.Send(bytes);
+                    }
+                    catch (Exception ex)
+                    {
+                        triggerClients.Remove(client);
+                        try
+                        {
+                            client.Dispose();
+                        }
+                        catch (Exception)
+                        {
+                            // 释放失败忽略
+                        }
+                        AppLogger.Warn(
+                            $"扫码枪独立触发服务端向 {endpoint} 发送失败：{ex.Message}",
+                            "Scanner",
+                            category: LogCategory.Device);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 服务器角色启动监听（Start/StartAsync 调用；客户端角色为无操作）。
+        /// Accept 循环常驻后台，扫码枪接入后加入广播表；Stop/Dispose 时由 CloseTriggerChannel 收口。
+        /// </summary>
+        private void StartTriggerServer()
+        {
+            if (_triggerModel is null || _triggerModel.SocketConnectType != SocketConnectType.Server)
+            {
+                return;
+            }
+
+            lock (_triggerLock)
+            {
+                if (triggerListenSocket is not null)
+                {
+                    return;
+                }
+
+                if (!IPAddress.TryParse(_triggerModel.IP, out IPAddress? address))
+                {
+                    throw new SocketException((int)SocketError.AddressNotAvailable);
+                }
+
+                Socket listener = new(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    listener.Bind(new IPEndPoint(address, _triggerModel.Port));
+                    listener.Listen(10);
+                }
+                catch
+                {
+                    listener.Dispose();
+                    throw;
+                }
+
+                triggerListenSocket = listener;
+                _triggerServerCts = new CancellationTokenSource();
+                CancellationToken token = _triggerServerCts.Token;
+                Task.Run(() => AcceptTriggerClients(listener, token), token);
+            }
+        }
+
+        /// <summary>接受触发客户端接入（服务器角色）：登记到广播表并启动读循环判离线</summary>
+        private void AcceptTriggerClients(Socket listener, CancellationToken token)
+        {
+            while (!token.IsCancellationRequested)
+            {
+                Socket client;
+                try
+                {
+                    client = listener.Accept();
+                }
+                catch (Exception)
+                {
+                    // 监听套接字被关闭（Stop/Dispose）或监听异常：退出循环
+                    return;
+                }
+
+                string endpoint;
+                try
+                {
+                    endpoint = client.RemoteEndPoint?.ToString() ?? "未知";
+                }
+                catch (Exception)
+                {
+                    endpoint = "未知";
+                }
+
+                lock (_triggerLock)
+                {
+                    // 与 Stop/Dispose 竞态：清理方先置空监听字段，此时接入的客户端直接丢弃
+                    if (triggerListenSocket is null)
+                    {
+                        client.Dispose();
+                        return;
+                    }
+                    triggerClients.Add(client);
+                    _triggerFailureReported = false;
+                }
+                AppLogger.Info($"扫码枪独立触发服务端接入客户端 {endpoint}", "Scanner", category: LogCategory.Device);
+                Task.Run(() => DrainTriggerClient(client, token), token);
+            }
+        }
+
+        /// <summary>触发客户端读循环：仅负责发现对端关闭/异常并移出广播表</summary>
+        private void DrainTriggerClient(Socket client, CancellationToken token)
+        {
+            byte[] buffer = new byte[1024];
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    if (client.Receive(buffer) == 0)
+                    {
+                        break;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // 断开/关闭：统一在 finally 移出广播表
+            }
+            finally
+            {
+                lock (_triggerLock)
+                {
+                    triggerClients.Remove(client);
+                }
+                try
+                {
+                    client.Dispose();
+                }
+                catch (Exception)
+                {
+                    // 释放失败忽略
+                }
+            }
+        }
+
+        /// <summary>取缓存的触发套接字，未连接时按配置端点新建 TCP 连接（调用方须持有 _triggerLock）</summary>
+        private Socket GetOrConnectTriggerSocketLocked()
+        {
+            if (triggerSocket is not null && triggerSocket.Connected)
+            {
+                return triggerSocket;
+            }
+
+            CloseTriggerSocketLocked();
+
+            if (!IPAddress.TryParse(_triggerModel!.IP, out IPAddress? address))
+            {
+                throw new SocketException((int)SocketError.AddressNotAvailable);
+            }
+
+            Socket socket = new(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                using CancellationTokenSource timeoutCts = new();
+                if (ConnectTimeoutMs > 0)
+                {
+                    timeoutCts.CancelAfter(ConnectTimeoutMs);
+                }
+                socket.ConnectAsync(new IPEndPoint(address, _triggerModel.Port), timeoutCts.Token).GetAwaiter().GetResult();
+                EnableTcpKeepAlive(socket);
+                triggerSocket = socket;
+                return socket;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>释放缓存的触发套接字（调用方须持有 _triggerLock）</summary>
+        private void CloseTriggerSocketLocked()
+        {
+            Socket? socket = triggerSocket;
+            triggerSocket = null;
+            try
+            {
+                socket?.Dispose();
+            }
+            catch (Exception)
+            {
+                // 释放失败忽略
+            }
+        }
+
+        /// <summary>关闭独立触发通道（Stop/Dispose 调用；未配置时无副作用）</summary>
+        private void CloseTriggerChannel()
+        {
+            Socket? listenSocketToClose;
+            Socket? clientSocketToClose;
+            Socket[] clientsToClose;
+            CancellationTokenSource? ctsToCancel;
+            lock (_triggerLock)
+            {
+                listenSocketToClose = triggerListenSocket;
+                triggerListenSocket = null;
+                clientSocketToClose = triggerSocket;
+                triggerSocket = null;
+                clientsToClose = [.. triggerClients];
+                triggerClients.Clear();
+                ctsToCancel = _triggerServerCts;
+                _triggerServerCts = null;
+                _triggerFailureReported = false;
+            }
+
+            try
+            {
+                ctsToCancel?.Cancel();
+            }
+            catch (Exception)
+            {
+                // 取消失败忽略
+            }
+            try
+            {
+                listenSocketToClose?.Close();
+            }
+            catch (Exception)
+            {
+                // 关闭失败忽略
+            }
+            try
+            {
+                clientSocketToClose?.Dispose();
+            }
+            catch (Exception)
+            {
+                // 释放失败忽略
+            }
+            foreach (Socket client in clientsToClose)
+            {
+                try
+                {
+                    client.Dispose();
+                }
+                catch (Exception)
+                {
+                    // 释放失败忽略
+                }
+            }
+            ctsToCancel?.Dispose();
+        }
+        #endregion
+
         #region 网口服务器
         private Socket? listenSocket;
         private readonly EthernetIPModel? EthernetServerModel;
@@ -638,8 +991,8 @@ namespace AppFramework.Hardware.Scan
         /// 网口扫码枪初始化
         /// </summary>
         /// <param name="ethernetIPModel">网口参数</param>
-        /// <param name="buffersize">接收缓冲区大小</param>
-        public ScanUtils(EthernetIPModel ethernetIPModel)
+        /// <param name="triggerConnection">独立触发连接端点（可空；非空时发送指令改走该 TCP 连接）</param>
+        public ScanUtils(EthernetIPModel ethernetIPModel, EthernetIPModel? triggerConnection = null)
         {
             try
             {
@@ -658,6 +1011,14 @@ namespace AppFramework.Hardware.Scan
                         break;
                     default:
                         break;
+                }
+
+                // 触发通道角色由配置决定：Client = 本机连接扫码枪触发端口；
+                // Server = 本机监听触发端口、扫码枪接入后广播发送
+                if (triggerConnection is not null
+                    && (ScannerType == ScannerType.EthernetClient || ScannerType == ScannerType.EthernetServer))
+                {
+                    _triggerModel = new EthernetIPModel(triggerConnection);
                 }
             }
             catch (Exception)
@@ -776,6 +1137,9 @@ namespace AppFramework.Hardware.Scan
                 default:
                     break;
             }
+
+            // 独立触发通道若配置为服务器角色，随接收链路一起建立监听
+            StartTriggerServer();
         }
 
         /// <summary>客户端 TCP 连接超时（毫秒，默认 3s；&lt;=0 表示不设超时，仅靠系统 SYN 超时）</summary>
@@ -826,6 +1190,7 @@ namespace AppFramework.Hardware.Scan
                 socketCore = socket;
                 EthernetClientConnectFlag = true;
                 socket.BeginReceive(EthernetClientModel.Buffer, 0, EthernetClientModel.Buffersize, SocketFlags.None, new AsyncCallback(ReceiveCallBack), socket);
+                StartTriggerServer();
             }
             catch
             {
@@ -873,6 +1238,8 @@ namespace AppFramework.Hardware.Scan
         {
             try
             {
+                CloseTriggerChannel();
+
                 switch (ScannerType)
                 {
                     case ScannerType.InitScanner:
@@ -1037,6 +1404,10 @@ namespace AppFramework.Hardware.Scan
                 case ScannerType.InitScanner:
                     break;
                 case ScannerType.EthernetClient:
+                    if (TrySendViaTriggerChannel(EthernetClientModel.Encoding.GetBytes(msg)))
+                    {
+                        break;
+                    }
                     if (EthernetClientConnectFlag)
                     {
                         try
@@ -1075,6 +1446,10 @@ namespace AppFramework.Hardware.Scan
                     }
                     break;
                 case ScannerType.EthernetServer:
+                    if (TrySendViaTriggerChannel(EthernetServerModel?.Encoding.GetBytes(msg) ?? []))
+                    {
+                        break;
+                    }
                     if (EthernetServerConnectFlag)
                     {
                         SendToServerClients(EthernetServerModel?.Encoding.GetBytes(msg) ?? [], ethernetClientIP);
@@ -1097,6 +1472,10 @@ namespace AppFramework.Hardware.Scan
                 case ScannerType.InitScanner:
                     break;
                 case ScannerType.EthernetClient:
+                    if (TrySendViaTriggerChannel(msg))
+                    {
+                        break;
+                    }
                     if (EthernetClientConnectFlag)
                     {
                         try
@@ -1135,6 +1514,10 @@ namespace AppFramework.Hardware.Scan
                     }
                     break;
                 case ScannerType.EthernetServer:
+                    if (TrySendViaTriggerChannel(msg))
+                    {
+                        break;
+                    }
                     if (EthernetServerConnectFlag)
                     {
                         SendToServerClients(msg, ethernetClientIP);
@@ -1175,6 +1558,10 @@ namespace AppFramework.Hardware.Scan
                     case ScannerType.InitScanner:
                         break;
                     case ScannerType.EthernetClient:
+                        if (TrySendViaTriggerChannel(send_buf))
+                        {
+                            break;
+                        }
                         if (EthernetClientConnectFlag)
                         {
                             try
@@ -1213,6 +1600,10 @@ namespace AppFramework.Hardware.Scan
                         }
                         break;
                     case ScannerType.EthernetServer:
+                        if (TrySendViaTriggerChannel(send_buf))
+                        {
+                            break;
+                        }
                         if (EthernetServerConnectFlag)
                         {
                             SendToServerClients(send_buf, ethernetClientIP);
