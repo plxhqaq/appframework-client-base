@@ -134,7 +134,6 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.ForwardNoLoadCurrent, Average(forwardCurrents));
 
             // 反转空载电流：此时气缸仍不下降，电机反向空载运转。
@@ -151,7 +150,6 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.ReverseNoLoadCurrent, Average(reverseCurrents));
 
             // 负载转速：下降气缸仅接入外置编码器（仍为空载），必须再给 PLC 负载控制信号才进入负载，
@@ -229,8 +227,9 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
             Record(_profile.HeightDiff, Math.Abs(extendHeight - retractHeight));
 
-            // 去负载后 PLC 随即断电，静态电流必须在此之前读取：此时电机已停转并整定完成。
+            // 去负载后 PLC 随即断电，静态电流必须在此之前读取：读取前再补发一次停止并等停稳，确保读数准确。
             Report(T("RW_Log_StaticCurrent"));
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
             Record(_profile.StaticCurrent, staticCurrent);
@@ -385,8 +384,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         => _board.WriteInt32Async(register, value, cancellationToken);
 
     /// <summary>
-    /// 切换电机电压前必须先停机：当前已施加电压且与目标不同时，先写 0 停止，再写目标电压，
-    /// 避免带载直接换向/换值触发主板高频保护。
+    /// 每次给非零电压前都先重新发一次停止指令，再写目标电压。主板对换向/带载改值的接受不稳定，
+    /// 若只在“当前有电压”时才停机，换向前最后的停止可能早已被后续交互冲掉，导致新电压不立即生效。
     /// </summary>
     private async Task SetMotorVoltageAsync(int voltage, CancellationToken cancellationToken)
     {
@@ -395,10 +394,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             return;
         }
 
-        if (_appliedVoltage != 0)
-        {
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
-        }
+        await StopMotorAsync(cancellationToken).ConfigureAwait(false);
 
         if (voltage != 0)
         {
