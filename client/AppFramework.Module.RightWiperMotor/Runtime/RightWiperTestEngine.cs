@@ -195,12 +195,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackVoltage, takebackVoltage);
 
-            Report(T("RW_Log_StaticCurrent"));
-            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
-            int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
-            Record(_profile.StaticCurrent, staticCurrent);
-
-            // 摆出/收回+静态电流若早于固定伸出时间结束，补足剩余时间后再停机，保证伸出到位。
+            // 摆出/收回若早于固定伸出时间结束，补足剩余时间后再停机，保证伸出到位。
             double remainingExtendSeconds = _profile.HeightReverseSeconds - (_clock() - extendStartedAt).TotalSeconds;
             if (remainingExtendSeconds > 0)
             {
@@ -228,9 +223,13 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
             Record(_profile.HeightDiff, Math.Abs(extendHeight - retractHeight));
 
-            // 测试结束前先去负载：等 PLC 确认 ready 后清零，再结束本轮测试。
+            // 测试结束前先去负载：等 PLC 确认 ready 后清零，再读静态电流（负载已卸载、电机静止，读数才准）。
             Report(T("RW_Log_LoadOff"));
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, false, cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_StaticCurrent"));
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
+            Record(_profile.StaticCurrent, staticCurrent);
             await WritePlcAsync(_addresses.Start, 0, cancellationToken).ConfigureAwait(false);
             completed = true;
         }

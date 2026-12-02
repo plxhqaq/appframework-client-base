@@ -59,6 +59,8 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
         Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
         Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
+        // 静态电流在负载卸载后、测试结束前读取，是整轮最后一次板卡读取。
+        Assert.Equal(AdbDjiRegister.RotatingMotorCurrent, board.Reads[^1]);
         Assert.Contains(delays, delay => delay == TimeSpan.FromMilliseconds(profile.SampleIntervalMs));
     }
 
