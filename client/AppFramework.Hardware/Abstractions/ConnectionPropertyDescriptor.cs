@@ -77,5 +77,11 @@ namespace AppFramework.Hardware.Abstractions
         /// 条件可见性：命中集合（VisibleWhenKey 非空时必填，OrdinalIgnoreCase 比较）。
         /// </summary>
         public IReadOnlySet<string>? VisibleWhenValues { get; init; }
+
+        /// <summary>
+        /// 是否归入「自动扫码」设置块（true 时设置页渲染在自动扫码分组内，随 AutoScan 开关显隐；
+        /// 典型用法：独立触发通道的连接参数，仅在开启自动扫码时才有配置意义）。
+        /// </summary>
+        public bool AutoScanSection { get; init; }
     }
 }

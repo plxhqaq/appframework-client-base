@@ -12639,6 +12639,8 @@
   <data name="RW_Log_WaitBoard" xml:space="preserve"><value>等待主板启动（主板上电后约 10-30 秒）</value></data>
   <data name="RW_Log_BoardReady" xml:space="preserve"><value>主板启动完成</value></data>
   <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>正转电压 {0} mV，采样负载转速与空载电流</value></data>
+  <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>测高：下降气缸，使外置编码器接触产品</value></data>
+  <data name="RW_Log_HeightSpeedCylinderUp" xml:space="preserve"><value>测高：抬升气缸</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>反转电压 {0} mV，采样空载电流</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>设置第一转速 {0} 并采集闭环空载</value></data>
   <data name="RW_Log_VisionSecondSpeed" xml:space="preserve"><value>设置第二转速 {0} 并等待 PLC 空载读取</value></data>

@@ -30,6 +30,8 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(135, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value);
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).Start && write.Value is ushort value && value == 2);
+        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 1);
+        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 0);
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
@@ -116,11 +118,13 @@ public sealed class RightWiperTestEngineTests
     [Fact]
     public async Task ContextEngine_ForwardsProgressToSubscribers()
     {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
         RightWiperContext context = new(
             1,
             "工位1",
             "测试档案",
-            CreatePlc(),
+            plc,
             CreateBoard(),
             new RightWiperStationSection
             {
@@ -146,6 +150,11 @@ public sealed class RightWiperTestEngineTests
         try
         {
             await context.SubmitSerialNumberAsync("SN-PROGRESS");
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Equal("SN-PROGRESS", context.SerialNumber);
+
+            plc.Set(RightWiperPlcAddresses.CreateForStation(1).Start, (ushort)1);
+            await context.PollIdleAsync();
             await firstProgress.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.NotEmpty(messages);

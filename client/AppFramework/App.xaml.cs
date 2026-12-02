@@ -1215,6 +1215,9 @@ namespace AppFramework
             {
                 try
                 {
+                    // 首次启动：种入内置应用凭据并探测一次，成功保持启用、失败关闭开关（离线现场不必连服务器）。
+                    // 必须在网关解析之前完成：网关构造时按 ServerConnectionSettings 决定是否进入监督循环。
+                    await BuiltInServerProvisioning.ApplyOnceAsync(ConfigManager.Instance, cts.Token);
                     await RootServiceProvider.GetRequiredService<IServerGateway>().ConnectAsync(cts.Token);
                 }
                 catch (Exception ex)

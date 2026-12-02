@@ -22,6 +22,7 @@ public sealed class ScanTriggerChannelTests
         ConnectionPropertyDescriptor link = Desc("TriggerLink");
         Assert.Equal(PropertyEditorKind.Choice, link.Kind);
         Assert.Equal("Shared", link.DefaultValue);
+        Assert.True(link.AutoScanSection);
         Assert.NotNull(link.ChoicesProvider);
         Assert.Contains(link.ChoicesProvider!(), c => c.Value == "Shared");
         Assert.Contains(link.ChoicesProvider!(), c => c.Value == "Separate");
@@ -32,6 +33,7 @@ public sealed class ScanTriggerChannelTests
         Assert.Equal("TriggerLink", role.VisibleWhenKey);
         Assert.NotNull(role.VisibleWhenValues);
         Assert.Contains("Separate", role.VisibleWhenValues);
+        Assert.True(role.AutoScanSection);
         Assert.Contains("Client", role.ChoicesProvider!().Select(c => c.Value));
         Assert.Contains("Server", role.ChoicesProvider!().Select(c => c.Value));
 
@@ -39,6 +41,7 @@ public sealed class ScanTriggerChannelTests
         Assert.Equal(string.Empty, ip.DefaultValue);
         Assert.Equal("TriggerLink", ip.VisibleWhenKey);
         Assert.Contains("Separate", ip.VisibleWhenValues!);
+        Assert.True(ip.AutoScanSection);
 
         ConnectionPropertyDescriptor port = Desc("TriggerPort");
         Assert.Equal(PropertyEditorKind.Integer, port.Kind);
@@ -46,6 +49,7 @@ public sealed class ScanTriggerChannelTests
         Assert.Equal(65535d, port.Max);
         Assert.Equal("TriggerLink", port.VisibleWhenKey);
         Assert.Contains("Separate", port.VisibleWhenValues!);
+        Assert.True(port.AutoScanSection);
     }
 
     [Fact]

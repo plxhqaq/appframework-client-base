@@ -3,8 +3,11 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
+using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module;
 using AppFramework.Service.Profile.Manager;
@@ -34,6 +37,7 @@ namespace AppFramework.Orchestration.Stations
         private readonly IProfileManager _profileManager;
         private readonly IConfigManager _configManager;
         private readonly IPlcManager _plcManager;
+        private readonly IHardwareRegistry _hardwareRegistry;
         private readonly StationConfigNormalizer _normalizer;
         private readonly ChannelScalingTableBuilder _scalingBuilder = new();
         private readonly IChannelScalingService _channelScalingService;
@@ -54,6 +58,7 @@ namespace AppFramework.Orchestration.Stations
         /// <param name="profileManager">测试档案管理器</param>
         /// <param name="configManager">配置管理器（经硬件配置门面读四段聚合；回写工位段）</param>
         /// <param name="plcManager">PLC 管理器（热重载重绑时解析客户端）</param>
+        /// <param name="hardwareRegistry">统一硬件注册表（热重载后按名称重绑 Android 板卡）</param>
         /// <param name="collectorPlugins">采集器插件描述符集合（解析通道绑定与默认回退）</param>
         /// <param name="channelScalingService">通道换算表服务（派生并刷新运行时换算表）</param>
         public StationOrchestrator(
@@ -64,6 +69,7 @@ namespace AppFramework.Orchestration.Stations
             IProfileManager profileManager,
             IConfigManager configManager,
             IPlcManager plcManager,
+            IHardwareRegistry hardwareRegistry,
             IEnumerable<ICollectorPluginDescriptor> collectorPlugins,
             IChannelScalingService channelScalingService)
         {
@@ -74,6 +80,7 @@ namespace AppFramework.Orchestration.Stations
             _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
             _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
             _plcManager = plcManager ?? throw new ArgumentNullException(nameof(plcManager));
+            _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
             // 模块能力参与绑定回退：能力声明「不使用某类硬件」的工位不得回退到首实例
             // （否则切换测试类型后旧模块的残留绑定会被复活，误占其他工位硬件）
             _normalizer = new StationConfigNormalizer(
@@ -575,6 +582,17 @@ namespace AppFramework.Orchestration.Stations
                         {
                             _ = _handshake.RecoverAsync(stationName, runtime);
                         }
+                    }
+
+                    // 3) Android 板卡（热重载可能已重建/移除实例，按当前配置名称重绑）
+                    if (runtime is IAndroidBoardBinding androidBinding)
+                    {
+                        string androidDeviceName = StationConfigNormalizer.ResolveAndroidDeviceName(
+                            config, hardware.AndroidDevices, capabilities);
+                        IAndroidBoardDevice? android = androidDeviceName.Length > 0
+                            ? _hardwareRegistry.Get(HardwareCategory.AndroidDevice, androidDeviceName) as IAndroidBoardDevice
+                            : null;
+                        androidBinding.RebindAndroidBoardDevice(android);
                     }
 
                     applied++;

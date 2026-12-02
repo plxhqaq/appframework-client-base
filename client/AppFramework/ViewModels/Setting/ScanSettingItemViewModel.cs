@@ -80,13 +80,14 @@ namespace AppFramework.ViewModels.Setting
                 // 「出码判定间隔」设置块只对 USB 键盘仿真枪有意义，随类型切换刷新可见性
                 this.RaisePropertyChanged(nameof(IsKeyboardWedge));
 
-                Dictionary<string, string> previousValues = SettingsEditors.ToDictionary(e => e.Key, e => e.Value);
+                Dictionary<string, string> previousValues = AllEditors.ToDictionary(e => e.Key, e => e.Value);
                 IScanPluginDescriptor? descriptor = _host.ResolveScanDescriptor(value);
                 SettingsEditors.Clear();
+                AutoScanTriggerEditors.Clear();
                 if (descriptor is not null)
                 {
                     RebuildEditors(descriptor.ConnectionProperties);
-                    foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+                    foreach (ConnectionPropertyEditorViewModel editor in AllEditors)
                     {
                         if (previousValues.TryGetValue(editor.Key, out string? previous))
                         {
@@ -189,20 +190,28 @@ namespace AppFramework.ViewModels.Setting
         /// <summary>连接参数动态表单（顺序即描述符声明顺序）</summary>
         public ObservableCollection<ConnectionPropertyEditorViewModel> SettingsEditors { get; } = [];
 
+        /// <summary>自动扫码触发参数动态表单（描述符标记 AutoScanSection 的参数，渲染在自动扫码设置块内）</summary>
+        public ObservableCollection<ConnectionPropertyEditorViewModel> AutoScanTriggerEditors { get; } = [];
+
+        /// <summary>全部参数编辑器（主表单 + 自动扫码分组；按 Key 查找与全量回写用）</summary>
+        private IEnumerable<ConnectionPropertyEditorViewModel> AllEditors
+            => SettingsEditors.Concat(AutoScanTriggerEditors);
+
         /// <summary>按描述符重建参数编辑器（退订旧行、重建并订阅值变化，随后初算条件可见性）</summary>
         internal void RebuildEditors(IReadOnlyList<ConnectionPropertyDescriptor> properties)
         {
-            foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+            foreach (ConnectionPropertyEditorViewModel editor in AllEditors)
             {
                 editor.PropertyChanged -= OnEditorPropertyChanged;
             }
 
             SettingsEditors.Clear();
+            AutoScanTriggerEditors.Clear();
             foreach (ConnectionPropertyDescriptor property in properties)
             {
                 ConnectionPropertyEditorViewModel editor = new(property);
                 editor.PropertyChanged += OnEditorPropertyChanged;
-                SettingsEditors.Add(editor);
+                (property.AutoScanSection ? AutoScanTriggerEditors : SettingsEditors).Add(editor);
             }
 
             RefreshConditionalVisibility();
@@ -220,11 +229,11 @@ namespace AppFramework.ViewModels.Setting
         /// <summary>重算全部参数编辑器的条件可见性（依赖键当前值驱动；未声明条件者恒显示）</summary>
         internal void RefreshConditionalVisibility()
         {
-            foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+            foreach (ConnectionPropertyEditorViewModel editor in AllEditors)
             {
                 string? dependencyValue = editor.VisibleWhenKey is null
                     ? null
-                    : SettingsEditors
+                    : AllEditors
                         .FirstOrDefault(e => string.Equals(e.Key, editor.VisibleWhenKey, StringComparison.OrdinalIgnoreCase))
                         ?.Value;
                 editor.RefreshVisibility(dependencyValue);
@@ -235,7 +244,7 @@ namespace AppFramework.ViewModels.Setting
         /// 不依赖赋值差量事件——同值赋值会被 RaiseAndSetIfChanged 吞掉）</summary>
         internal void LoadValues(Dictionary<string, string>? settings)
         {
-            foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+            foreach (ConnectionPropertyEditorViewModel editor in AllEditors)
             {
                 editor.Value = settings is not null && settings.TryGetValue(editor.Key, out string? value) && value is not null
                     ? value
@@ -262,7 +271,7 @@ namespace AppFramework.ViewModels.Setting
                 WedgeBurstIntervalMs = WedgeBurstIntervalMs,
                 CodeRoutingMode = CodeRoutingMode,
             };
-            foreach (ConnectionPropertyEditorViewModel editor in SettingsEditors)
+            foreach (ConnectionPropertyEditorViewModel editor in AllEditors)
             {
                 config.Settings[editor.Key] = editor.Value ?? string.Empty;
             }

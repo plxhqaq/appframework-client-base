@@ -12118,6 +12118,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_WaitBoard" xml:space="preserve"><value>Waiting for mainboard boot (about 10-30 s after power-up)</value></data>
   <data name="RW_Log_BoardReady" xml:space="preserve"><value>Mainboard ready</value></data>
   <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed and no-load current</value></data>
+  <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>Height: lowering cylinder to engage the external encoder</value></data>
+  <data name="RW_Log_HeightSpeedCylinderUp" xml:space="preserve"><value>Height: lifting cylinder</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>Setting first speed {0} and sampling closed-loop no-load</value></data>
   <data name="RW_Log_VisionSecondSpeed" xml:space="preserve"><value>Setting second speed {0} and waiting for PLC no-load read</value></data>

@@ -13,7 +13,7 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.RightWiperMotor;
 
-public sealed class RightWiperContext : IStationRuntime
+public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
 {
     public const string ModuleIdValue = "RightWiperMotor";
     public const string VisionModuleIdValue = "RightWiperVision";
@@ -99,7 +99,25 @@ public sealed class RightWiperContext : IStationRuntime
     public IPlcClient PlcClient => _plcClient;
 
     /// <summary>当前安卓板卡；未绑定时为空。</summary>
-    public IAndroidBoardDevice? AndroidDevice { get; set; }
+    public IAndroidBoardDevice? AndroidDevice
+    {
+        get => _androidDevice;
+        set
+        {
+            if (ReferenceEquals(_androidDevice, value))
+            {
+                return;
+            }
+
+            _androidDevice = value;
+            AndroidDeviceChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private IAndroidBoardDevice? _androidDevice;
+
+    /// <summary>安卓板卡实例被热重载替换时触发（UI 需重挂状态订阅）。</summary>
+    public event EventHandler? AndroidDeviceChanged;
 
     public IStateMachine StateMachine { get; }
 
@@ -206,27 +224,30 @@ public sealed class RightWiperContext : IStationRuntime
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(_pendingBarcode))
+        bool hasPendingBarcode = !string.IsNullOrWhiteSpace(_pendingBarcode);
+        bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
+        if ((!hasPendingBarcode && !hasPreemptiveScan) || !_plcClient.IsConnected)
         {
-            SerialNumber = _pendingBarcode.Trim();
+            return;
+        }
+
+        // 与老程序 StateStop/StateScan 一致：先收到 PLC 侧启动信号（Start=1），才消费已扫条码并开始测试。
+        ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
+        if (start != 1)
+        {
+            return;
+        }
+
+        if (hasPendingBarcode)
+        {
+            SerialNumber = _pendingBarcode!.Trim();
             _pendingBarcode = null;
             await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        if (_preemptiveClaimSource is null || !_plcClient.IsConnected)
-        {
-            return;
-        }
-
-        ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
-        if (start != 1 || !_preemptiveScanSignaled)
-        {
-            return;
-        }
-
         _preemptiveScanSignaled = false;
-        string? claimed = await _preemptiveClaimSource.ClaimAsync().ConfigureAwait(false);
+        string? claimed = await _preemptiveClaimSource!.ClaimAsync().ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(claimed))
         {
             SerialNumber = claimed.Trim();
@@ -252,19 +273,19 @@ public sealed class RightWiperContext : IStationRuntime
         }
     }
 
-    public async Task SubmitSerialNumberAsync(string barcode, CancellationToken cancellationToken = default)
+    public Task SubmitSerialNumberAsync(string barcode, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(barcode);
         string normalized = barcode.Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
+
+        // 扫码只挂起条码，不在空闲态直接开测：等 PLC 启动信号由 PollIdleAsync 消费（与老程序一致）。
+        _pendingBarcode = normalized;
         if (IsIdle)
         {
             SerialNumber = normalized;
-            await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
         }
-        else
-        {
-            _pendingBarcode = normalized;
-        }
+
+        return Task.CompletedTask;
     }
 
     public Task ClearSerialNumberAndResetAsync(CancellationToken cancellationToken = default)
@@ -325,6 +346,16 @@ public sealed class RightWiperContext : IStationRuntime
         _plcClient = _addressTable is null
             ? plc ?? throw new ArgumentNullException(nameof(plc))
             : new PlcAccessGuard(plc ?? throw new ArgumentNullException(nameof(plc)), _addressTable);
+    }
+
+    /// <inheritdoc />
+    public void RebindAndroidBoardDevice(IAndroidBoardDevice? device)
+    {
+        AndroidDevice = device;
+        if (_board is AdbDjiBoardClient adbBoard)
+        {
+            adbBoard.Rebind(device);
+        }
     }
 
     /// <summary>

@@ -4,7 +4,7 @@ using AppFramework.Hardware.Android;
 
 namespace AppFramework.Module.RightWiperMotor.Hardware;
 
-public sealed class AdbDjiBoardClient(IAndroidDevice androidDevice) : IBoardCommunicationClient
+public sealed class AdbDjiBoardClient : IBoardCommunicationClient
 {
     private static readonly IReadOnlyDictionary<AdbDjiRegister, string> Hashes =
         new Dictionary<AdbDjiRegister, string>
@@ -19,9 +19,35 @@ public sealed class AdbDjiBoardClient(IAndroidDevice androidDevice) : IBoardComm
             [AdbDjiRegister.ZeroHallState] = "33cdc849",
         };
 
-    public Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
-        => androidDevice?.ConnectAsync(cancellationToken)
-           ?? throw new InvalidOperationException(LanguageManager.Instance["ADB_NoAndroidDevice"]);
+    private IAndroidDevice? _androidDevice;
+
+    public AdbDjiBoardClient(IAndroidDevice androidDevice)
+    {
+        _androidDevice = androidDevice ?? throw new ArgumentNullException(nameof(androidDevice));
+    }
+
+    /// <summary>硬件热重载后切换到注册表中的新设备实例（null = 当前无绑定设备）。</summary>
+    public void Rebind(IAndroidDevice? androidDevice)
+        => Volatile.Write(ref _androidDevice, androidDevice);
+
+    public async Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
+    {
+        IAndroidDevice? device = Volatile.Read(ref _androidDevice);
+        if (device is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await device.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // 热重载替换实例的瞬间可能拿到刚被释放的旧设备：由测试启动循环下一轮重试新实例。
+            return false;
+        }
+    }
 
     public Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default)
         => ReadInt32Async(register, AndroidCommandKind.Read, cancellationToken);
@@ -48,11 +74,13 @@ public sealed class AdbDjiBoardClient(IAndroidDevice androidDevice) : IBoardComm
         AndroidCommandKind kind,
         CancellationToken cancellationToken)
     {
+        IAndroidDevice? device = Volatile.Read(ref _androidDevice)
+            ?? throw new InvalidOperationException(LanguageManager.Instance["ADB_NoAndroidDevice"]);
         string hash = Hashes[register];
         string payload = value is null
             ? $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf8 -4 {hash}"
             : $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf9 -8 {ToBigEndianHex(value.Value)}{hash}";
-        string output = await androidDevice.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
+        string output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
         return ParseResponse(output);
     }
 

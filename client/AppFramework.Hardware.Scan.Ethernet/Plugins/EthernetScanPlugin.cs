@@ -97,7 +97,8 @@ namespace AppFramework.Hardware.Scan.Ethernet.Plugins
                 DisplayNameKey = "HSW_ScanTriggerLink",
                 Kind = PropertyEditorKind.Choice,
                 DefaultValue = TriggerLinkShared,
-                ChoicesProvider = static () => TriggerLinkChoices
+                ChoicesProvider = static () => TriggerLinkChoices,
+                AutoScanSection = true
             },
             new ConnectionPropertyDescriptor
             {
@@ -107,7 +108,8 @@ namespace AppFramework.Hardware.Scan.Ethernet.Plugins
                 DefaultValue = TriggerRoleClient,
                 ChoicesProvider = static () => TriggerRoleChoices,
                 VisibleWhenKey = "TriggerLink",
-                VisibleWhenValues = SeparateTriggerLinks
+                VisibleWhenValues = SeparateTriggerLinks,
+                AutoScanSection = true
             },
             new ConnectionPropertyDescriptor
             {
@@ -115,7 +117,8 @@ namespace AppFramework.Hardware.Scan.Ethernet.Plugins
                 DisplayNameKey = "HSW_ScanTriggerIp",
                 DefaultValue = string.Empty,
                 VisibleWhenKey = "TriggerLink",
-                VisibleWhenValues = SeparateTriggerLinks
+                VisibleWhenValues = SeparateTriggerLinks,
+                AutoScanSection = true
             },
             new ConnectionPropertyDescriptor
             {
@@ -126,7 +129,8 @@ namespace AppFramework.Hardware.Scan.Ethernet.Plugins
                 Min = 1,
                 Max = 65535,
                 VisibleWhenKey = "TriggerLink",
-                VisibleWhenValues = SeparateTriggerLinks
+                VisibleWhenValues = SeparateTriggerLinks,
+                AutoScanSection = true
             }
         ];
 

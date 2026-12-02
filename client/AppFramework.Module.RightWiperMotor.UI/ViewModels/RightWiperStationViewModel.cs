@@ -41,6 +41,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
     private string _currentStateName;
     private bool _resultReady;
     private bool _disposed;
+    private IAndroidDevice? _subscribedAndroid;
 
     public RightWiperStationViewModel(
         RightWiperContext context,
@@ -66,9 +67,11 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         _context.ResultUpdated += OnResultUpdated;
         _context.ProgressReported += OnProgressReported;
         _context.PlcClient.StateChanged += OnPlcStateChanged;
-        if (_context.AndroidDevice is { } android)
+        _context.AndroidDeviceChanged += OnAndroidDeviceChanged;
+        _subscribedAndroid = _context.AndroidDevice;
+        if (_subscribedAndroid is not null)
         {
-            android.StateChanged += OnAndroidStateChanged;
+            _subscribedAndroid.StateChanged += OnAndroidStateChanged;
         }
 
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
@@ -374,6 +377,30 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
     private void OnAndroidStateChanged(object? sender, HardwareStateChangedEventArgs e)
         => ExecuteOnUiThread(RaiseHardwareProperties);
 
+    private void OnAndroidDeviceChanged(object? sender, EventArgs e)
+        => ExecuteOnUiThread(RebindAndroidSubscription);
+
+    private void RebindAndroidSubscription()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_subscribedAndroid is not null)
+        {
+            _subscribedAndroid.StateChanged -= OnAndroidStateChanged;
+        }
+
+        _subscribedAndroid = _context.AndroidDevice;
+        if (_subscribedAndroid is not null)
+        {
+            _subscribedAndroid.StateChanged += OnAndroidStateChanged;
+        }
+
+        RaiseHardwareProperties();
+    }
+
     private void RaiseHardwareProperties()
     {
         this.RaisePropertyChanged(nameof(HasAndroid));
@@ -547,7 +574,11 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         _context.ResultUpdated -= OnResultUpdated;
         _context.ProgressReported -= OnProgressReported;
         _context.PlcClient.StateChanged -= OnPlcStateChanged;
-        _context.AndroidDevice?.StateChanged -= OnAndroidStateChanged;
+        _context.AndroidDeviceChanged -= OnAndroidDeviceChanged;
+        if (_subscribedAndroid is not null)
+        {
+            _subscribedAndroid.StateChanged -= OnAndroidStateChanged;
+        }
         LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
         _profileManager.ProfilesChanged -= OnProfilesChanged;
         _statistics.Changed -= OnStatisticsChanged;

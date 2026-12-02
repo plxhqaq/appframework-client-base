@@ -32,6 +32,16 @@ public sealed class AndroidBoardCommandCoordinatorTests
     }
 
     [Fact]
+    public void GetGate_RecreatedDeviceWithSameName_ReturnsSharedGate()
+    {
+        using AdbAndroidDevice firstDevice = CreateDevice("device-a");
+        using AdbAndroidDevice recreatedDevice = CreateDevice("device-a");
+        AndroidBoardCommandCoordinator coordinator = new();
+
+        Assert.Same(coordinator.GetGate(firstDevice), coordinator.GetGate(recreatedDevice));
+    }
+
+    [Fact]
     public void TryEnter_BusyGate_RejectsWithoutWaitingAndCanBeReleased()
     {
         using AdbAndroidDevice device = CreateDevice("device-a");

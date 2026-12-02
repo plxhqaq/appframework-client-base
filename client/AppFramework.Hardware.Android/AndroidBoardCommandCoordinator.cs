@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+using System.Collections.Concurrent;
 
 namespace AppFramework.Hardware.Android;
 
@@ -18,16 +18,19 @@ public sealed class AndroidBoardCommandGate
 }
 
 /// <summary>
-/// 按 Android 设备实例提供共享主板操作闸。由组合根注册为单例，通用设备页与
-/// RightWiper 工位解析同一设备时取得同一闸；未注册协调器时通用设备页不受影响。
+/// 按设备标识（类别 + 名称）提供共享主板操作闸。由组合根注册为单例，通用设备页与
+/// RightWiper 工位解析同一设备时取得同一闸；热重载重建同名称实例后仍复用原闸，
+/// 避免测试/调试在新旧实例交替窗口内重叠执行。未注册协调器时通用设备页不受影响。
 /// </summary>
 public sealed class AndroidBoardCommandCoordinator
 {
-    private readonly ConditionalWeakTable<IAndroidDevice, AndroidBoardCommandGate> _gates = new();
+    private readonly ConcurrentDictionary<string, AndroidBoardCommandGate> _gates =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public AndroidBoardCommandGate GetGate(IAndroidDevice device)
     {
         ArgumentNullException.ThrowIfNull(device);
-        return _gates.GetValue(device, static _ => new AndroidBoardCommandGate());
+        string key = $"{device.Category}:{device.Name}";
+        return _gates.GetOrAdd(key, static _ => new AndroidBoardCommandGate());
     }
 }

@@ -97,9 +97,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             Report(T("RW_Log_BoardReady"));
 
-            // 正转：目标电压下按次数/间隔采样负载转速与正转空载电流。
+            // 正转：先启动电机，再下降气缸让外置编码器接触产品（PLC 转速依赖编码器被带动），
+            // 然后按次数/间隔采样负载转速与正转空载电流，完成后停转并抬升气缸。
             Report(string.Format(T("RW_Log_ForwardVoltage"), _profile.TargetVoltageMv));
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, _profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_HeightSpeedCylinderDown"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
             List<double> loadSpeeds = [];
             List<int> forwardCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
@@ -113,6 +116,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 }
             }
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_HeightSpeedCylinderUp"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             numeric[_profile.LoadSpeed.TestName] = _profile.LoadSpeed.Judge(Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
             numeric[_profile.ForwardNoLoadCurrent.TestName] = _profile.ForwardNoLoadCurrent.Judge(Average(forwardCurrents));
 
@@ -234,6 +239,20 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         await WritePlcAsync(_addresses.HeightTrigger, 1, cancellationToken).ConfigureAwait(false);
         await WaitUntilReadyAsync(_addresses.HeightReady, cancellationToken).ConfigureAwait(false);
         await WritePlcAsync(_addresses.HeightReady, 0, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task SetOutputAsync(
+        string control,
+        string ready,
+        bool active,
+        CancellationToken cancellationToken)
+    {
+        await WritePlcAsync(control, (ushort)(active ? 1 : 0), cancellationToken).ConfigureAwait(false);
+        if (active)
+        {
+            await WaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false);
+            await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task WaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)
