@@ -24,9 +24,26 @@
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Style>
         <Style x:Key="ResultTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsOk}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOk}" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 数值随判定结果着色：OK 绿、NG 红，未出结果保持主文本色。 -->
+        <Style x:Key="ResultValueStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsOk}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
@@ -47,28 +64,28 @@
         </Style>
         <Style x:Key="CompactDataGridCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource AntDataGridCellStyle}">
             <Setter Property="Padding" Value="4,1"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style x:Key="CompactDataGridRowHeaderStyle" TargetType="DataGridRowHeader" BasedOn="{StaticResource AntDataGridRowHeaderStyle}">
             <Setter Property="Padding" Value="2,0"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
         <Style x:Key="CompactDataGridColumnHeaderStyle" TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
             <Setter Property="Padding" Value="5,2"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
         <Style x:Key="CompactDataGridStyle" TargetType="DataGrid" BasedOn="{StaticResource AntDataGridBaseStyle}">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="RowHeight" Value="24"/>
-            <Setter Property="ColumnHeaderHeight" Value="26"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="RowHeight" Value="28"/>
+            <Setter Property="ColumnHeaderHeight" Value="30"/>
             <Setter Property="RowHeaderWidth" Value="36"/>
             <Setter Property="CellStyle" Value="{StaticResource CompactDataGridCellStyle}"/>
             <Setter Property="RowHeaderStyle" Value="{StaticResource CompactDataGridRowHeaderStyle}"/>
             <Setter Property="ColumnHeaderStyle" Value="{StaticResource CompactDataGridColumnHeaderStyle}"/>
         </Style>
         <Style x:Key="CompactGridTextStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -211,22 +228,22 @@
                         <DataGridTextColumn Width="1.5*" MinWidth="72" Header="{Binding [RW_TestItem], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ItemName}">
                             <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Width="*" MinWidth="55" Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RangeText}">
-                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                        <DataGridTextColumn Width="*" MinWidth="60" Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ValueText}">
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource ResultValueStyle}"/></DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Width="*" MinWidth="48" Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ValueText}">
-                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-                        <DataGridTemplateColumn Width="Auto" MinWidth="44" Header="{Binding [STV_Result], Source={x:Static lang:LanguageManager.Instance}}">
+                        <DataGridTemplateColumn Width="Auto" MinWidth="48" Header="{Binding [STV_Result], Source={x:Static lang:LanguageManager.Instance}}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate><TextBlock Text="{Binding ResultText}" Style="{StaticResource ResultTextStyle}"/></DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+                        <DataGridTextColumn Width="*" MinWidth="55" Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RangeText}">
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
 
-            <!-- 最近 500 条进度日志，新消息在前 -->
+            <!-- 最近 500 条进度日志，最新的在下方；限制高度避免挤压上方结果表。 -->
             <Border Grid.Row="4" CornerRadius="4" BorderThickness="1"
                     BorderBrush="{DynamicResource SplitBrush}" Background="{DynamicResource SecondaryRegionBrush}">
                 <DockPanel>
@@ -237,7 +254,7 @@
                                 Content="{Binding [RW_ClearLog], Source={x:Static lang:LanguageManager.Instance}}"
                                 Style="{StaticResource StationButtonStyle}"/>
                     </DockPanel>
-                    <ListBox x:Name="LogListBox" Background="Transparent" BorderThickness="0"
+                    <ListBox x:Name="LogListBox" MaxHeight="104" Background="Transparent" BorderThickness="0"
                              ItemContainerStyle="{StaticResource CompactLogItemStyle}"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <ListBox.ItemTemplate>

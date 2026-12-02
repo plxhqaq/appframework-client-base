@@ -455,7 +455,7 @@
                                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
 
                                             <!-- 自动扫码（仅串口/网口枪支持，能力由插件描述符声明） -->
-                                            <Border Margin="0,5" Padding="0,5" CornerRadius="6"
+                                            <Border Margin="0,5" Padding="10,5" CornerRadius="6"
                                                     BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
                                                     Visibility="{Binding SupportsAutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
                                                 <StackPanel>

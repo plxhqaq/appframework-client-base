@@ -66,6 +66,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         _context.SerialNumberChanged += OnSerialNumberChanged;
         _context.ResultUpdated += OnResultUpdated;
         _context.ProgressReported += OnProgressReported;
+        _context.NumericResultReported += OnNumericResultReported;
         _context.PlcClient.StateChanged += OnPlcStateChanged;
         _context.AndroidDeviceChanged += OnAndroidDeviceChanged;
         _subscribedAndroid = _context.AndroidDevice;
@@ -100,6 +101,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
     public string StateText => _currentStateName switch
     {
         RightWiperStates.Wait => LanguageManager.Instance["RW_StateWait"],
+        RightWiperStates.ScanCheck => LanguageManager.Instance["RW_StateScanCheck"],
         RightWiperStates.Running => LanguageManager.Instance["RW_StateRunning"],
         RightWiperStates.Completed => LanguageManager.Instance["RW_StateCompleted"],
         _ => _currentStateName,
@@ -238,6 +240,8 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
             this.RaisePropertyChanged(nameof(IsTesting));
             if (_context.GetPhase(state) == RuntimePhase.RunForward)
             {
+                // 每次测试开始前清空运行日志，避免上一轮日志干扰本轮判读。
+                LogItems.Clear();
                 _resultReady = false;
                 RebuildResultRows();
                 RaiseResultProperties();
@@ -314,7 +318,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
             RightWiperNumericTestResult? result = snapshot?.NumericResults.FirstOrDefault(
                 item => string.Equals(item.TestName, setting.TestName, StringComparison.Ordinal));
             row.ValueText = FormatNumeric(result?.Value, setting.Unit);
-            row.IsOk = _resultReady ? result?.IsOk : null;
+            row.IsOk = result?.IsOk;
         }
 
         if (profile is RightWiperVisionProfileSection && settings.Count + 2 <= ResultItems.Count)
@@ -334,7 +338,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
             false => "false",
             _ => "—",
         };
-        row.IsOk = _resultReady ? value : null;
+        row.IsOk = value;
     }
 
     private IRightWiperProfileSection GetProfileSection() => _context.ProfileSection
@@ -364,11 +368,26 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         {
             return;
         }
-        LogItems.Insert(0, new RightWiperLogEntryViewModel(DateTime.Now, message));
+        LogItems.Add(new RightWiperLogEntryViewModel(DateTime.Now, message));
         while (LogItems.Count > MaxLogItems)
         {
-            LogItems.RemoveAt(LogItems.Count - 1);
+            LogItems.RemoveAt(0);
         }
+    }
+
+    private void OnNumericResultReported(object? sender, RightWiperNumericResultEventArgs e)
+        => ExecuteOnUiThread(() => ApplyLiveResult(e.Result));
+
+    private void ApplyLiveResult(RightWiperNumericTestResult result)
+    {
+        RightWiperResultRowViewModel? row = ResultItems.FirstOrDefault(
+            item => string.Equals(item.ItemName, result.TestName, StringComparison.Ordinal));
+        if (row is null)
+        {
+            return;
+        }
+        row.ValueText = FormatNumeric(result.Value, result.Unit);
+        row.IsOk = result.IsOk;
     }
 
     private void OnPlcStateChanged(object? sender, HardwareStateChangedEventArgs e)
@@ -573,6 +592,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         _context.SerialNumberChanged -= OnSerialNumberChanged;
         _context.ResultUpdated -= OnResultUpdated;
         _context.ProgressReported -= OnProgressReported;
+        _context.NumericResultReported -= OnNumericResultReported;
         _context.PlcClient.StateChanged -= OnPlcStateChanged;
         _context.AndroidDeviceChanged -= OnAndroidDeviceChanged;
         if (_subscribedAndroid is not null)

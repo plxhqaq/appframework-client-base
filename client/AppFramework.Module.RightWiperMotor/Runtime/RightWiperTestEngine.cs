@@ -10,6 +10,8 @@ namespace AppFramework.Module.RightWiperMotor.Runtime;
 public sealed class RightWiperTestEngine : IRightWiperTestEngine
 {
     private const int PollIntervalMs = 100;
+    // 启动电压/停止后留出整定时间，避免把启动冲击或尚未停稳的电流当作稳态读数。
+    private const int CurrentSettleMs = 500;
 
     private readonly IServoPressTransport _plc;
     private readonly IBoardCommunicationClient _board;
@@ -22,6 +24,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly Func<DateTime> _clock;
     private readonly Action<string> _progress;
+    private readonly Action<RightWiperNumericTestResult> _resultReported;
 
     public RightWiperTestEngine(
         IServoPressTransport plc,
@@ -34,7 +37,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         string profileName,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         Func<DateTime>? clock = null,
-        Action<string>? progress = null)
+        Action<string>? progress = null,
+        Action<RightWiperNumericTestResult>? resultReported = null)
     {
         _plc = plc ?? throw new ArgumentNullException(nameof(plc));
         _board = board ?? throw new ArgumentNullException(nameof(board));
@@ -47,6 +51,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         _delay = delay ?? Task.Delay;
         _clock = clock ?? (() => DateTime.Now);
         _progress = progress ?? (_ => { });
+        _resultReported = resultReported ?? (_ => { });
     }
 
     public async Task<RightWiperTestSnapshot> RunAsync(
@@ -66,12 +71,21 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             .ToDictionary(item => item.TestName, item => RightWiperNumericTestResult.Unfinished(item.TestName, item.Unit, item.RangeText));
         bool started = false;
         bool completed = false;
+        bool alarmAborted = false;
         string? error = null;
 
         void Report(string message)
         {
             messages.Add(message);
             _progress(message);
+        }
+
+        // 判定单项后立即入库并回报主页，实现表格实时显示（最终快照仍取同一份结果）。
+        void Record(RightWiperNumericItemSetting item, double? rawValue)
+        {
+            RightWiperNumericTestResult result = item.Judge(rawValue);
+            numeric[item.TestName] = result;
+            _resultReported(result);
         }
 
         string T(string key) => LanguageManager.Instance[key];
@@ -97,18 +111,16 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             Report(T("RW_Log_BoardReady"));
 
-            // 正转：先启动电机，再下降气缸让外置编码器接触产品（PLC 转速依赖编码器被带动），
-            // 然后按次数/间隔采样负载转速与正转空载电流，完成后停转并抬升气缸。
+            // 空载优先：气缸不下降（编码器未接触，仍为空载）先分别采样正转、反转空载电流；
+            // 之后再下降气缸接入外置编码器并给 PLC 负载控制信号，采样负载转速。
+            // 先空载后负载可避免负载测试后电流异常把空载判定拉成 NG。
             Report(string.Format(T("RW_Log_ForwardVoltage"), _profile.TargetVoltageMv));
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, _profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
-            Report(T("RW_Log_HeightSpeedCylinderDown"));
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
-            List<double> loadSpeeds = [];
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<int> forwardCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
             {
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
-                loadSpeeds.Add(await ReadLoadSpeedAsync(cancellationToken).ConfigureAwait(false));
                 forwardCurrents.Add(await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false));
                 if (i < _profile.SampleTimes - 1)
                 {
@@ -116,14 +128,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 }
             }
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
-            Report(T("RW_Log_HeightSpeedCylinderUp"));
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.LoadSpeed.TestName] = _profile.LoadSpeed.Judge(Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
-            numeric[_profile.ForwardNoLoadCurrent.TestName] = _profile.ForwardNoLoadCurrent.Judge(Average(forwardCurrents));
+            Record(_profile.ForwardNoLoadCurrent, Average(forwardCurrents));
 
-            // 反转：反向电压下采样反转空载电流。
+            // 反转空载电流：此时气缸仍不下降，电机反向空载运转。
             Report(string.Format(T("RW_Log_ReverseVoltage"), _profile.TargetVoltageMv));
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, -_profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<int> reverseCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
             {
@@ -135,25 +145,53 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 }
             }
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.ReverseNoLoadCurrent.TestName] = _profile.ReverseNoLoadCurrent.Judge(Average(reverseCurrents));
+            Record(_profile.ReverseNoLoadCurrent, Average(reverseCurrents));
 
-            Report(T("RW_Log_StaticCurrent"));
-            int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.StaticCurrent.TestName] = _profile.StaticCurrent.Judge(staticCurrent);
+            // 负载转速：下降气缸仅接入外置编码器（仍为空载），必须再给 PLC 负载控制信号才进入负载，
+            // 否则 PLC 会卡流程；电机正转后从 PLC 读取转速（编码器接触产品后才有转速）。
+            Report(T("RW_Log_HeightSpeedCylinderDown"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_LoadOn"));
+            await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_SampleLoadSpeed"));
+            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, _profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            List<double> loadSpeeds = [];
+            for (int i = 0; i < _profile.SampleTimes; i++)
+            {
+                await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
+                loadSpeeds.Add(await ReadLoadSpeedAsync(cancellationToken).ConfigureAwait(false));
+                if (i < _profile.SampleTimes - 1)
+                {
+                    await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
+                }
+            }
+            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
+            await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, false, cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_HeightSpeedCylinderUp"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
 
             Report(T("RW_Log_SwingOut"));
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 1, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LayoutPauseSeconds), cancellationToken).ConfigureAwait(false);
             int layoutVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.LayoutVoltage.TestName] = _profile.LayoutVoltage.Judge(layoutVoltage);
+            Record(_profile.LayoutVoltage, layoutVoltage);
 
             Report(T("RW_Log_SwingIn"));
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, cancellationToken).ConfigureAwait(false);
             int takebackCurrent = await ReadBoardAsync(AdbDjiRegister.SteppingMotorSwingsOutCurrent, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.TakebackCurrent.TestName] = _profile.TakebackCurrent.Judge(takebackCurrent);
+            Record(_profile.TakebackCurrent, takebackCurrent);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.TakebackPauseSeconds), cancellationToken).ConfigureAwait(false);
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.TakebackVoltage.TestName] = _profile.TakebackVoltage.Judge(takebackVoltage);
+            Record(_profile.TakebackVoltage, takebackVoltage);
+
+            // 静态电流：待外摆/收回动作结束、旋转电机已停稳后再读，与老程序在视觉检测后取静态电流一致，
+            // 避免电机仍在转动/滑行时读到非静态电流。
+            Report(T("RW_Log_StaticCurrent"));
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
+            Record(_profile.StaticCurrent, staticCurrent);
 
             // 测高：正转固定时长伸出 → 给 PLC 信号等 OK → 反转固定时长缩回 → 给信号等 OK → 读高度。
             // 触发/反馈/结果复用原视觉拍照、视觉 OK、视觉角度地址。
@@ -173,7 +211,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             Report(T("RW_Log_HeightRetractSignal"));
             await TriggerHeightAsync(cancellationToken).ConfigureAwait(false);
             double height = await ReadPlcAsync<double>(_addresses.HeightValue, cancellationToken).ConfigureAwait(false);
-            numeric[_profile.HeightDiff.TestName] = _profile.HeightDiff.Judge(height);
+            Record(_profile.HeightDiff, height);
 
             await WritePlcAsync(_addresses.Start, 0, cancellationToken).ConfigureAwait(false);
             completed = true;
@@ -181,6 +219,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         catch (OperationCanceledException)
         {
             error = T("RW_Error_TestCancelled");
+        }
+        catch (RightWiperPlcAlarmException ex)
+        {
+            // PLC 报警：中止本轮测试并按老程序复位流程（不当作受控测试失败），由框架右下角报警卡片提示。
+            error = ex.Message;
+            alarmAborted = true;
         }
         catch (Exception ex)
         {
@@ -225,7 +269,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             overallOk,
             error,
             results,
-            messages.ToArray());
+            messages.ToArray(),
+            AlarmAborted: alarmAborted);
     }
 
     private async Task<double> ReadLoadSpeedAsync(CancellationToken cancellationToken)
@@ -257,8 +302,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
     private async Task WaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)
     {
-        DateTime deadline = DateTime.UtcNow.AddMilliseconds(_station.PlcReadyTimeoutMs);
-        while (DateTime.UtcNow < deadline)
+        // 不设超时：PLC 就绪信号可能长时间不返回，一直等待即可；由 PLC 报警信号与取消令牌兜底，不会卡死。
+        while (true)
         {
             await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
             ushort ready = await ReadPlcAsync<ushort>(readyAddress, cancellationToken).ConfigureAwait(false);
@@ -269,10 +314,6 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
             await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
         }
-
-        throw new TimeoutException(string.Format(
-            LanguageManager.Instance["RW_Error_PlcReadyTimeout"],
-            _station.PlcReadyTimeoutMs));
     }
 
     private async Task WaitForDurationAsync(TimeSpan duration, CancellationToken cancellationToken)
@@ -291,7 +332,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         ushort alarm = await ReadPlcAsync<ushort>(_addresses.Alarm, cancellationToken).ConfigureAwait(false);
         if (alarm == 1)
         {
-            throw new InvalidOperationException(LanguageManager.Instance["RW_Error_PlcAlarm"]);
+            throw new RightWiperPlcAlarmException(LanguageManager.Instance["RW_Error_PlcAlarm"]);
         }
     }
 

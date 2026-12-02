@@ -16,7 +16,8 @@ public sealed record RightWiperTestSnapshot(
     bool? RotationDirectionPassed = null,
     int? RotationDirectionRaw = null,
     bool? TakebackHallPassed = null,
-    IReadOnlyList<int>? TakebackHallSequence = null)
+    IReadOnlyList<int>? TakebackHallSequence = null,
+    bool AlarmAborted = false)
 {
     public static RightWiperTestSnapshot Empty(
         int stationNumber,

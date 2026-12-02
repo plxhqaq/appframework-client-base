@@ -243,6 +243,22 @@ namespace AppFramework.Orchestration.Stations
                     _autoScanConfigs[pair.Key] = pair.Value;
                 }
 
+                // 启动信号驱动自动扫码的工位开关（如右边刷）：按绑定枪的自动扫码配置写入，
+                // 工位据此决定 PLC 启动信号到来且本地无码时是否进入等待扫码态
+                foreach (IStationRuntime station in stations)
+                {
+                    if (station is not IStartSignalAutoScan target)
+                    {
+                        continue;
+                    }
+
+                    target.AutoScanOnStart =
+                        _stationScannerNames.TryGetValue(station.StationName, out string? boundScanner) &&
+                        _autoScanConfigs.TryGetValue(boundScanner, out ScanInstanceConfig? autoScanConfig) &&
+                        autoScanConfig.AutoScan &&
+                        !string.IsNullOrWhiteSpace(autoScanConfig.AutoScanCommand);
+                }
+
                 // 差量订阅工位状态机（自动扫码触发调度依据；配置热重启/工位列表不变时不重复退订）
                 foreach (IStationRuntime station in stations)
                 {

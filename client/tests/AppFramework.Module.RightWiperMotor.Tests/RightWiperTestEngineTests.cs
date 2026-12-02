@@ -32,12 +32,32 @@ public sealed class RightWiperTestEngineTests
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).Start && write.Value is ushort value && value == 2);
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 1);
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 0);
-        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
+        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).LoadControl && write.Value is ushort value && value == 1);
+        Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).LoadControl && write.Value is ushort value && value == 0);
+        // 正转电压共 3 次：正转空载、加载后测负载转速、测高正转；反转电压 2 次：反转空载、测高反转。
+        Assert.Equal(3, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
         Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
         Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
         Assert.Contains(delays, delay => delay == TimeSpan.FromMilliseconds(profile.SampleIntervalMs));
+    }
+
+    [Fact]
+    public async Task RunAsync_PlcAlarm_AbortsAsAlarmWithoutControlledFailure()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        plc.Set(addresses.Alarm, (ushort)1);
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile());
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-ALARM");
+
+        Assert.False(result.Completed);
+        Assert.True(result.AlarmAborted);
+        Assert.Equal(LanguageManager.Instance["RW_Error_PlcAlarm"], result.Error);
+        // 复位流程：报警中止仍清理输出（Start 归零）。
+        Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
     }
 
     [Fact]
@@ -264,6 +284,129 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal("仅一工位", contexts[0].ProfileName);
         Assert.All(contexts.Skip(1), context => Assert.Equal("档案", context.ProfileName));
         Assert.NotEqual(contexts[0].Addresses.Start, contexts[3].Addresses.Start);
+    }
+
+    [Fact]
+    public async Task PollIdle_AutoScanOnStart_NoCode_EntersScanCheckAndStartsOnCode()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.AutoScanOnStart = true;
+        context.ScanTimeoutMs = 5000;
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            // PLC 启动信号到来：无本地码且开自动扫码 → 进入等待扫码态（扫码路由据此触发扫码枪）
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await WaitForStateAsync(context, RightWiperStates.ScanCheck);
+
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+
+            // 扫码枪出码投递：等待扫码态消费后开始测试
+            await context.SubmitSerialNumberAsync("SN-AUTO");
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal("SN-AUTO", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PollIdle_ManualCode_StartsDirectlyWithoutScanCheck()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.AutoScanOnStart = true;
+        context.ScanTimeoutMs = 5000;
+        List<string> visitedStates = [];
+        context.StateMachine.StateChanged += (_, state) =>
+        {
+            lock (visitedStates)
+            {
+                visitedStates.Add(state);
+            }
+        };
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            // 手动设置码且未清空：启动信号应直接开始，不进入等待扫码、不触发扫码枪
+            await context.SubmitSerialNumberAsync("SN-MANUAL");
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            lock (visitedStates)
+            {
+                Assert.DoesNotContain(RightWiperStates.ScanCheck, visitedStates);
+            }
+            Assert.Equal("SN-MANUAL", context.CurrentSnapshot?.SerialNumber);
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ScanCheck_Timeout_ReturnsToIdleAndClearsCode()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.AutoScanOnStart = true;
+        context.ScanTimeoutMs = 100;
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await WaitForStateAsync(context, RightWiperStates.ScanCheck);
+
+            // 扫码超时：回退待机并清空序列号，机构不得启动
+            await WaitForStateAsync(context, RightWiperStates.Wait);
+            Assert.Equal(string.Empty, context.SerialNumber);
+            Assert.Null(context.CurrentSnapshot);
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    private static RightWiperContext CreateStationContext(FakePlcTransport plc, RightWiperProfileSection profile)
+        => new(1, "工位1", "测试档案", plc, CreateBoard())
+        {
+            Profile = new TestProfile
+            {
+                ProfileName = "测试档案",
+                ModuleId = RightWiperContext.ModuleIdValue,
+                ModuleSection = profile,
+            },
+        };
+
+    private static async Task WaitForStateAsync(RightWiperContext context, string stateName)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+        while (context.StateMachine.CurrentState != stateName)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException($"等待状态 {stateName} 超时，当前状态 {context.StateMachine.CurrentState}");
+            }
+
+            await Task.Delay(20);
+        }
     }
 
     private static RightWiperTestEngine CreateEngine(

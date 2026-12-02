@@ -191,7 +191,7 @@ namespace AppFramework.Orchestration.Hardware
                 var readings = new List<(HardwareAlarmPoint Point, bool Raw)>(points.Count);
                 foreach (HardwareAlarmPoint point in points)
                 {
-                    bool raw = await ReadBitSafeAsync(plc, point.Address, timeoutMs, token).ConfigureAwait(false);
+                    bool raw = await ReadBitSafeAsync(plc, point, timeoutMs, token).ConfigureAwait(false);
                     readings.Add((point, raw));
                 }
                 return new StationAlarmSnapshot(stationName, readings);
@@ -269,13 +269,16 @@ namespace AppFramework.Orchestration.Hardware
         }
 
         /// <summary>单个报警位读取（带超时；异常吞并记日志并返回 false：不因一次性读失败刷屏或中断整轮）。</summary>
-        private static async Task<bool> ReadBitSafeAsync(IPlcClient plc, string address, int timeoutMs, CancellationToken token)
+        private static async Task<bool> ReadBitSafeAsync(IPlcClient plc, HardwareAlarmPoint point, int timeoutMs, CancellationToken token)
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutCts.CancelAfter(timeoutMs);
             try
             {
-                return await plc.ReadAsync<bool>(address, timeoutCts.Token).ConfigureAwait(false);
+                // 位/线圈报警直接读 Bool；字寄存器报警读 UInt16，非 0 视为高电平成立。
+                return point.ReadKind == HwAlarmReadKind.Word
+                    ? await plc.ReadAsync<ushort>(point.Address, timeoutCts.Token).ConfigureAwait(false) != 0
+                    : await plc.ReadAsync<bool>(point.Address, timeoutCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
@@ -290,7 +293,7 @@ namespace AppFramework.Orchestration.Hardware
             }
             catch (Exception ex)
             {
-                AppLogger.Warn($"读取硬件报警位 {address} 失败：{ex.Message}", "Alarm", category: LogCategory.Device);
+                AppLogger.Warn($"读取硬件报警位 {point.Address} 失败：{ex.Message}", "Alarm", category: LogCategory.Device);
                 return false;
             }
         }

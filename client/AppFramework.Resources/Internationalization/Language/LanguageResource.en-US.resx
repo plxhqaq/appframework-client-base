@@ -12065,6 +12065,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>The MES data-reporting configuration for {0} is invalid. Check the service base URL.</value>
   </data>
   <data name="RW_StateWait" xml:space="preserve"><value>Idle</value></data>
+  <data name="RW_StateScanCheck" xml:space="preserve"><value>Waiting for scan</value></data>
   <data name="RW_StateRunning" xml:space="preserve"><value>Testing</value></data>
   <data name="RW_StateCompleted" xml:space="preserve"><value>Completed</value></data>
   <data name="RW_StateFault" xml:space="preserve"><value>State machine fault</value></data>
@@ -12117,8 +12118,11 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_WriteStart" xml:space="preserve"><value>Writing PLC start signal</value></data>
   <data name="RW_Log_WaitBoard" xml:space="preserve"><value>Waiting for mainboard boot (about 10-30 s after power-up)</value></data>
   <data name="RW_Log_BoardReady" xml:space="preserve"><value>Mainboard ready</value></data>
-  <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed and no-load current</value></data>
+  <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>Forward voltage {0} mV; sampling no-load current</value></data>
   <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>Height: lowering cylinder to engage the external encoder</value></data>
+  <data name="RW_Log_LoadOn" xml:space="preserve"><value>Loading: sending PLC load control signal</value></data>
+  <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>Scan waiting timed out, returned to idle</value></data>
+  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>Sampling load speed</value></data>
   <data name="RW_Log_HeightSpeedCylinderUp" xml:space="preserve"><value>Height: lifting cylinder</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>Setting first speed {0} and sampling closed-loop no-load</value></data>

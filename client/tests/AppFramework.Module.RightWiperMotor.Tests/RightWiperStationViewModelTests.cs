@@ -84,7 +84,7 @@ public sealed class RightWiperStationViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ProgressLog_IsNewestFirstAndBounded()
+    public void ProgressLog_IsOldestFirstAndBounded()
     {
         RightWiperContext context = CreateContext();
         using RightWiperStationViewModel viewModel = CreateViewModel(context);
@@ -96,10 +96,27 @@ public sealed class RightWiperStationViewModelTests : IDisposable
         context.ReportProgress(" ");
 
         Assert.Equal(500, viewModel.LogItems.Count);
-        Assert.Equal("message-599", viewModel.LogItems[0].Message);
-        Assert.Equal("message-100", viewModel.LogItems[^1].Message);
+        Assert.Equal("message-100", viewModel.LogItems[0].Message);
+        Assert.Equal("message-599", viewModel.LogItems[^1].Message);
         viewModel.ClearLogCommand.Execute().Subscribe(new VoidObserver());
         Assert.Empty(viewModel.LogItems);
+    }
+
+    [Fact]
+    public void NumericResultReported_UpdatesMatchingRowLive()
+    {
+        RightWiperContext context = CreateContext();
+        using RightWiperStationViewModel viewModel = CreateViewModel(context);
+
+        RightWiperResultRowViewModel row = viewModel.ResultItems[0];
+        Assert.Equal("—", row.ValueText);
+        Assert.Null(row.IsOk);
+
+        context.ReportNumericResult(new RightWiperNumericTestResult(
+            row.ItemName, "mA", "[0,1];", 5, 5, false));
+
+        Assert.Equal("5 mA", row.ValueText);
+        Assert.False(row.IsOk);
     }
 
     [Fact]

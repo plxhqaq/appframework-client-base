@@ -33,7 +33,8 @@ public sealed class RunningState : RightWiperStateBase
         RightWiperTestSnapshot snapshot = await Context.RunTestAsync(Context.SerialNumber, cancellationToken).ConfigureAwait(false);
         Context.CompleteTest(snapshot);
 
-        if (Context.ResultCompletedHandler is { } handler)
+        // 报警中止按老程序复位流程收尾：不落库、不上传，仅复位回待机，避免产生一条虚假 NG。
+        if (Context.ResultCompletedHandler is { } handler && !snapshot.AlarmAborted)
         {
             _ = ReportCompletionAsync(handler, snapshot);
         }

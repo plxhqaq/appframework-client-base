@@ -35,6 +35,19 @@ namespace AppFramework.Module
     }
 
     /// <summary>
+    /// 报警位读取方式：默认按线圈/位（Bool）读；若报警位落在字寄存器（如 RightWiper 的 570 字），
+    /// 声明为 <see cref="Word"/>，检测服务按 UInt16 读取、非 0 视为高电平成立，避免按线圈读错地址区。
+    /// </summary>
+    public enum HwAlarmReadKind
+    {
+        /// <summary>按位/线圈读取（ReadAsync&lt;bool&gt;）</summary>
+        Bit,
+
+        /// <summary>按字寄存器读取（ReadAsync&lt;UInt16&gt;，非 0 视为高电平）</summary>
+        Word,
+    }
+
+    /// <summary>
     /// 单条硬件报警监视点：由实现了 <see cref="IHardwareAlarmProvider"/> 的工位运行时声明，
     /// 检测服务按周期读取 <see cref="Address"/> 对应的 PLC 位，并按 <see cref="Trigger"/> 声明的方式判定报警成立/清除。
     /// </summary>
@@ -43,7 +56,14 @@ namespace AppFramework.Module
     /// <param name="Level">报警等级（决定在屏停留时长与是否给出确认按钮）</param>
     /// <param name="Message">展示文本（模块内硬编码、不走国际化，与设备页地址描述口径一致）</param>
     /// <param name="Trigger">触发方式（由模块按信号语义声明；电平型在成立期间每轮重报以续期卡片）</param>
-    public sealed record HardwareAlarmPoint(string Key, string Address, HwAlarmLevel Level, string Message, HwAlarmTrigger Trigger);
+    /// <param name="ReadKind">读取方式（默认位/线圈；字寄存器报警位声明为 <see cref="HwAlarmReadKind.Word"/>）</param>
+    public sealed record HardwareAlarmPoint(
+        string Key,
+        string Address,
+        HwAlarmLevel Level,
+        string Message,
+        HwAlarmTrigger Trigger,
+        HwAlarmReadKind ReadKind = HwAlarmReadKind.Bit);
 
     /// <summary>
     /// 硬件报警监视点提供方（可选接口）：需要向报警框架贡献位报警的工位运行时实现它。

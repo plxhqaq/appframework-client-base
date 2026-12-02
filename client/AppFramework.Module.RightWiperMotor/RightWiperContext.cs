@@ -13,7 +13,7 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.RightWiperMotor;
 
-public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
+public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, IHardwareAlarmProvider, IStartSignalAutoScan
 {
     public const string ModuleIdValue = "RightWiperMotor";
     public const string VisionModuleIdValue = "RightWiperVision";
@@ -29,6 +29,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
     private string? _pendingBarcode;
     private IPreemptiveClaimSource? _preemptiveClaimSource;
     private bool _preemptiveScanSignaled;
+    private bool _startSignalHigh;
 
     public RightWiperContext(
         int stationNumber,
@@ -51,9 +52,13 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
         Addresses = RightWiperPlcAddresses.CreateForStation(stationNumber);
         StateMachine = StateMachineBuilder.Create(stationName)
             .AddState(new WaitState(this))
+            .AddState(new ScanCheckState(this))
             .AddState(new RunningState(this))
             .AddState(new CompletedState(this))
             .AddTransition("Wait.Start", RightWiperStates.Wait, RightWiperStates.Running, RightWiperEvents.Start, _ => !string.IsNullOrWhiteSpace(SerialNumber))
+            .AddTransition("Wait.ScanCheck", RightWiperStates.Wait, RightWiperStates.ScanCheck, RightWiperEvents.ScanCheck)
+            .AddTransition("ScanCheck.Start", RightWiperStates.ScanCheck, RightWiperStates.Running, RightWiperEvents.Start, _ => !string.IsNullOrWhiteSpace(SerialNumber))
+            .AddTransition("ScanCheck.Reset", RightWiperStates.ScanCheck, RightWiperStates.Wait, RightWiperEvents.Reset)
             .AddTransition("Running.Completed", RightWiperStates.Running, RightWiperStates.Completed, RightWiperEvents.Completed)
             .AddTransition("Completed.Reset", RightWiperStates.Completed, RightWiperStates.Wait, RightWiperEvents.Reset)
             .Build();
@@ -137,6 +142,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
     public string CurrentStateDisplayName => StateMachine.CurrentState switch
     {
         RightWiperStates.Wait => LanguageManager.Instance["RW_StateWait"],
+        RightWiperStates.ScanCheck => LanguageManager.Instance["RW_StateScanCheck"],
         RightWiperStates.Running => LanguageManager.Instance["RW_StateRunning"],
         RightWiperStates.Completed => LanguageManager.Instance["RW_StateCompleted"],
         _ => StateMachine.CurrentState,
@@ -186,6 +192,12 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
 
     public int ScanTimeoutMs { get; set; }
 
+    /// <summary>
+    /// 启动信号驱动自动扫码开关：由扫码路由在配置装载/保存点按绑定枪的自动扫码配置写入。
+    /// 开启时，收到 PLC 启动信号且本地无码则进入等待扫码态；本地已有手动码时直接开始、不触发扫码。
+    /// </summary>
+    public bool AutoScanOnStart { get; set; }
+
     public Func<RightWiperTestSnapshot, Task>? ResultCompletedHandler { get; set; }
 
     public event EventHandler? ResultUpdated;
@@ -193,6 +205,9 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
     public event EventHandler? SerialNumberChanged;
 
     public event EventHandler<RightWiperProgressEventArgs>? ProgressReported;
+
+    /// <summary>单项测试结果采集判定后即时上报（供主页表格实时显示）。</summary>
+    public event EventHandler<RightWiperNumericResultEventArgs>? NumericResultReported;
 
     public event EventHandler<StationErrorEventArgs>? ErrorReported;
 
@@ -206,9 +221,13 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
         ProgressReported?.Invoke(this, new RightWiperProgressEventArgs(message, DateTime.Now));
     }
 
+    public void ReportNumericResult(RightWiperNumericTestResult result)
+        => NumericResultReported?.Invoke(this, new RightWiperNumericResultEventArgs(result));
+
     public RuntimePhase GetPhase(string stateName) => stateName switch
     {
         RightWiperStates.Wait => RuntimePhase.Idle,
+        RightWiperStates.ScanCheck => RuntimePhase.BarcodeCheck,
         RightWiperStates.Running => RuntimePhase.RunForward,
         RightWiperStates.Completed => RuntimePhase.Completed,
         _ => RuntimePhase.Other,
@@ -224,34 +243,54 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
             return;
         }
 
-        bool hasPendingBarcode = !string.IsNullOrWhiteSpace(_pendingBarcode);
+        bool hasLocalCode = !string.IsNullOrWhiteSpace(_pendingBarcode) || !string.IsNullOrWhiteSpace(SerialNumber);
         bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
-        if ((!hasPendingBarcode && !hasPreemptiveScan) || !_plcClient.IsConnected)
+        if ((!hasLocalCode && !hasPreemptiveScan && !AutoScanOnStart) || !_plcClient.IsConnected)
         {
             return;
         }
 
-        // 与老程序 StateStop/StateScan 一致：先收到 PLC 侧启动信号（Start=1），才消费已扫条码并开始测试。
+        // 与老程序 StateStop/StateScan 一致：先收到 PLC 侧启动信号（Start=1），才消费已扫条码或触发自动扫码。
         ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
         if (start != 1)
         {
+            _startSignalHigh = false;
             return;
         }
 
-        if (hasPendingBarcode)
+        // 自动扫码只在启动信号上升沿发起一轮，避免 PLC 保持高电平时超时后反复重扫。
+        bool risingEdge = !_startSignalHigh;
+        _startSignalHigh = true;
+
+        string? pending = TakePendingBarcode();
+        if (!string.IsNullOrWhiteSpace(pending))
         {
-            SerialNumber = _pendingBarcode!.Trim();
-            _pendingBarcode = null;
+            SerialNumber = pending.Trim();
+        }
+
+        // 本地已有码（手动设置未清空/已扫入）：启动信号直接开始测试，不触发扫码枪。
+        if (!string.IsNullOrWhiteSpace(SerialNumber))
+        {
             await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        _preemptiveScanSignaled = false;
-        string? claimed = await _preemptiveClaimSource!.ClaimAsync().ConfigureAwait(false);
-        if (!string.IsNullOrWhiteSpace(claimed))
+        if (hasPreemptiveScan)
         {
-            SerialNumber = claimed.Trim();
-            await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
+            _preemptiveScanSignaled = false;
+            string? claimed = await _preemptiveClaimSource!.ClaimAsync().ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(claimed))
+            {
+                SerialNumber = claimed.Trim();
+                await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        // 本地无码且开启自动扫码：进入等待扫码态，由扫码路由触发扫码枪（成功即开始测试，超时回退待机）。
+        if (AutoScanOnStart && risingEdge)
+        {
+            await StateMachine.TriggerEventAsync(RightWiperEvents.ScanCheck, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -288,19 +327,31 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
         return Task.CompletedTask;
     }
 
-    public Task ClearSerialNumberAndResetAsync(CancellationToken cancellationToken = default)
+    public async Task ClearSerialNumberAndResetAsync(CancellationToken cancellationToken = default)
     {
         _pendingBarcode = null;
+
+        if (StateMachine.CurrentState == RightWiperStates.ScanCheck)
+        {
+            SerialNumber = string.Empty;
+            await StateMachine.TriggerEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         if (!IsTesting)
         {
             SerialNumber = string.Empty;
         }
-
-        return Task.CompletedTask;
     }
 
     public void SetPendingBarcode(string barcode)
         => _pendingBarcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
+
+    /// <summary>取走挂起条码（原子清空）：等待扫码态/待机轮询消费。</summary>
+    internal string? TakePendingBarcode() => Interlocked.Exchange(ref _pendingBarcode, null);
+
+    /// <summary>绑定本轮序列号（等待扫码态消费到条码后调用）。</summary>
+    internal void BindSerialNumber(string serialNumber) => SerialNumber = serialNumber;
 
     public Task SignalPreemptiveScanAsync(CancellationToken cancellationToken = default)
     {
@@ -319,20 +370,39 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
         => _preemptiveClaimSource = source;
 
     public bool IsScanAwaitingState(string stateName)
-        => stateName == RightWiperStates.Wait;
+        => stateName == RightWiperStates.ScanCheck;
 
-    public Task NotifyScanCheckTimeoutAsync(CancellationToken cancellationToken = default)
+    public async Task NotifyScanCheckTimeoutAsync(CancellationToken cancellationToken = default)
     {
+        if (StateMachine.CurrentState == RightWiperStates.ScanCheck)
+        {
+            _pendingBarcode = null;
+            SerialNumber = string.Empty;
+            await StateMachine.TriggerEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         if (IsIdle)
         {
             _pendingBarcode = null;
             SerialNumber = string.Empty;
         }
-
-        return Task.CompletedTask;
     }
 
     public IReadOnlyList<LiveCurveSnapshot> GetLiveCurves() => [];
+
+    /// <summary>
+    /// 向框架硬件报警检测服务声明 PLC 报警位：高电平（=1）为报警成立，保持期间每轮续期卡片、
+    /// 清除时由框架收卡（与老程序报警弹窗一致）。该位为字寄存器，按 Word 读取。
+    /// </summary>
+    public IReadOnlyList<HardwareAlarmPoint> GetHardwareAlarmPoints()
+    {
+        RightWiperPlcAddresses a = Addresses;
+        return
+        [
+            new HardwareAlarmPoint(nameof(a.Alarm), a.Alarm, HwAlarmLevel.Error, "PLC报警", HwAlarmTrigger.HighLevel, HwAlarmReadKind.Word),
+        ];
+    }
 
     public Task PushRunParametersAsync(CancellationToken cancellationToken = default)
         => Task.CompletedTask;
@@ -441,7 +511,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
         }
 
         TestFinishedAt = snapshot.FinishedAt;
-        ErrorMessage = snapshot.Error;
+        // 报警中止按老程序复位流程处理：不当作受控测试失败弹解锁，报警由框架右下角卡片呈现。
+        ErrorMessage = snapshot.AlarmAborted ? null : snapshot.Error;
         ResultUpdated?.Invoke(this, EventArgs.Empty);
     }
 
@@ -468,7 +539,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
                 StationNumber,
                 StationName,
                 ProfileName,
-                progress: ReportProgress),
+                progress: ReportProgress,
+                resultReported: ReportNumericResult),
             RightWiperProfileSection height => new RightWiperTestEngine(
                 _plcClient,
                 _board,
@@ -478,7 +550,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding
                 StationNumber,
                 StationName,
                 ProfileName,
-                progress: ReportProgress),
+                progress: ReportProgress,
+                resultReported: ReportNumericResult),
             _ => throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]),
         };
     }

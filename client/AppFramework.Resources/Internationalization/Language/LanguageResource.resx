@@ -12586,6 +12586,7 @@
     <value>{0} 的 MES 数据上报配置无效，请检查服务基地址。</value>
   </data>
   <data name="RW_StateWait" xml:space="preserve"><value>待机</value></data>
+  <data name="RW_StateScanCheck" xml:space="preserve"><value>等待扫码</value></data>
   <data name="RW_StateRunning" xml:space="preserve"><value>测试中</value></data>
   <data name="RW_StateCompleted" xml:space="preserve"><value>已完成</value></data>
   <data name="RW_StateFault" xml:space="preserve"><value>状态机错误</value></data>
@@ -12638,8 +12639,11 @@
   <data name="RW_Log_WriteStart" xml:space="preserve"><value>写入 PLC 启动信号</value></data>
   <data name="RW_Log_WaitBoard" xml:space="preserve"><value>等待主板启动（主板上电后约 10-30 秒）</value></data>
   <data name="RW_Log_BoardReady" xml:space="preserve"><value>主板启动完成</value></data>
-  <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>正转电压 {0} mV，采样负载转速与空载电流</value></data>
+  <data name="RW_Log_ForwardVoltage" xml:space="preserve"><value>正转电压 {0} mV，采样空载电流</value></data>
   <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>测高：下降气缸，使外置编码器接触产品</value></data>
+  <data name="RW_Log_LoadOn" xml:space="preserve"><value>加载：给 PLC 负载控制信号</value></data>
+  <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>等待扫码超时，已回退待机</value></data>
+  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>采样负载转速</value></data>
   <data name="RW_Log_HeightSpeedCylinderUp" xml:space="preserve"><value>测高：抬升气缸</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>反转电压 {0} mV，采样空载电流</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>设置第一转速 {0} 并采集闭环空载</value></data>

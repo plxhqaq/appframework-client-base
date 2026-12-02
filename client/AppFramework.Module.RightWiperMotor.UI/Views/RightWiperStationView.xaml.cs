@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using AppFramework.Module.RightWiperMotor.UI.ViewModels;
 using ReactiveUI;
 using ReactiveUI.Primitives;
@@ -84,10 +85,29 @@ public partial class RightWiperStationView : System.Windows.Controls.UserControl
                 .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.LogItems, v => v.LogListBox.ItemsSource)
                 .DisposeWith(disposables);
+            // 日志自上而下追加，新增一条后滚动到最新行，保持可读。
+            if (ViewModel is { } logViewModel)
+            {
+                NotifyCollectionChangedEventHandler scroll = (_, e) =>
+                {
+                    if (e.Action == NotifyCollectionChangedAction.Add && LogListBox.Items.Count > 0)
+                    {
+                        LogListBox.ScrollIntoView(LogListBox.Items[^1]);
+                    }
+                };
+                logViewModel.LogItems.CollectionChanged += scroll;
+                new ActionDisposable(() => logViewModel.LogItems.CollectionChanged -= scroll)
+                    .DisposeWith(disposables);
+            }
             this.BindCommand(ViewModel, vm => vm.ClearLogCommand, v => v.ClearLogButton)
                 .DisposeWith(disposables);
         });
     }
 
     private Brush FindBrush(string key) => TryFindResource(key) as Brush ?? Brushes.Transparent;
+
+    private sealed class ActionDisposable(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
 }
