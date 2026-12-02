@@ -34,9 +34,16 @@ public sealed class RightWiperTestEngineTests
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).CylinderControl && write.Value is ushort value && value == 0);
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).LoadControl && write.Value is ushort value && value == 1);
         Assert.Contains(plc.Writes, write => write.Address == RightWiperPlcAddresses.CreateForStation(1).LoadControl && write.Value is ushort value && value == 0);
-        // 正转电压共 3 次：正转空载、加载后测负载转速、测高正转；反转电压 2 次：反转空载、测高反转。
+        // 正转电压共 3 次：正转空载、加载后测负载转速（正转）、测高正转缩回；反转电压 2 次：反转空载、测高反转伸出。
         Assert.Equal(3, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
+        // 电压施加顺序：正转空载(+)、反转空载(-)、负载转速(+)、测高反转伸出(-)、测高正转缩回(+)。
+        Assert.Equal(
+            new[] { profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv },
+            board.Writes
+                .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value != 0)
+                .Select(write => write.Value)
+                .ToList());
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
         Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
         Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
@@ -61,7 +68,7 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
-    public async Task RunAsync_Height_UsesTriggerReadyAndValueAddressesForBothPhases()
+    public async Task RunAsync_Height_SignalsAfterExtendBeforeRetractAndAfterRetract()
     {
         FakePlcTransport plc = CreatePlc();
         FakeBoardClient board = CreateBoard();
@@ -72,9 +79,33 @@ public sealed class RightWiperTestEngineTests
         RightWiperTestSnapshot result = await engine.RunAsync("SN-HEIGHT");
 
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        // 气缸顺序：加载段 下降(C1)/抬升(C0)，测高段 抬升(C0)/拍照位(T)/下降(C1)/抬升(C0)/缩回到位(T)。
+        List<string> sequence = plc.Writes
+            .Where(write => write.Address == addresses.CylinderControl || write.Address == addresses.HeightTrigger)
+            .Select(write => write.Address == addresses.HeightTrigger
+                ? "T"
+                : write.Value is ushort value ? $"C{value}" : "C?")
+            .ToList();
+        Assert.Equal(new[] { "C1", "C0", "C0", "T", "C1", "C0", "T" }, sequence);
+        // 触发位只由软件给 1，复位交给 PLC 端，软件不写 0。
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 1));
-        Assert.Contains(plc.Writes, write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0);
+        Assert.DoesNotContain(plc.Writes, write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 0);
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0));
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
+    }
+
+    [Fact]
+    public async Task RunAsync_LoadSpeed_ConvertsWithProfileCoefficient()
+    {
+        FakePlcTransport plc = CreatePlc(speed: 1125f);
+        RightWiperProfileSection profile = CreateProfile();
+        profile.SpeedCoefficient = 0.2;
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), profile);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-COEFFICIENT");
+
+        Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        Assert.Equal(225d, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value!.Value, 3);
     }
 
     [Fact]
@@ -438,6 +469,7 @@ public sealed class RightWiperTestEngineTests
     {
         SampleTimes = 3,
         SampleIntervalMs = 1,
+        SpeedCoefficient = 0.12,
         LayoutPauseSeconds = 0,
         TakebackPauseSeconds = 0,
         HeightForwardSeconds = 0,

@@ -52,6 +52,8 @@ public partial class RightWiperProfileSectionEditorView : System.Windows.Control
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SampleIntervalMs, v => v.SampleIntervalUpDown.Value)
                 .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.SpeedCoefficient, v => v.SpeedCoefficientUpDown.Value)
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.LayoutPauseSeconds, v => v.LayoutPauseUpDown.Value)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.TakebackPauseSeconds, v => v.TakebackPauseUpDown.Value)

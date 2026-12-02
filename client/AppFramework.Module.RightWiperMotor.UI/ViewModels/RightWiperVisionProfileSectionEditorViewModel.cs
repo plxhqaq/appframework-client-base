@@ -46,6 +46,7 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
         this.RaisePropertyChanged(nameof(SelectedAggregation));
         this.RaisePropertyChanged(nameof(FirstSpeed));
         this.RaisePropertyChanged(nameof(SecondSpeed));
+        this.RaisePropertyChanged(nameof(SpeedCoefficient));
         this.RaisePropertyChanged(nameof(ClosedLoopReadTimes));
         this.RaisePropertyChanged(nameof(ClosedLoopReadIntervalMs));
         this.RaisePropertyChanged(nameof(PlcUnloadReadSeconds));
@@ -106,6 +107,7 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
 
     public int FirstSpeed { get => _section.FirstSpeed; set => Set(value, _section.FirstSpeed, value => _section.FirstSpeed = value); }
     public int SecondSpeed { get => _section.SecondSpeed; set => Set(value, _section.SecondSpeed, value => _section.SecondSpeed = value); }
+    public double SpeedCoefficient { get => _section.SpeedCoefficient; set => Set(value, _section.SpeedCoefficient, value => _section.SpeedCoefficient = value); }
     public int ClosedLoopReadTimes { get => _section.ClosedLoopReadTimes; set => Set(value, _section.ClosedLoopReadTimes, value => _section.ClosedLoopReadTimes = value); }
     public double ClosedLoopReadIntervalMs { get => _section.ClosedLoopReadIntervalMs; set => Set(value, _section.ClosedLoopReadIntervalMs, value => _section.ClosedLoopReadIntervalMs = value); }
     public double PlcUnloadReadSeconds { get => _section.PlcUnloadReadSeconds; set => Set(value, _section.PlcUnloadReadSeconds, value => _section.PlcUnloadReadSeconds = value); }

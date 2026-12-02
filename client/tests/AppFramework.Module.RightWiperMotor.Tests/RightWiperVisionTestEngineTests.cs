@@ -54,6 +54,7 @@ public sealed class RightWiperVisionTestEngineTests
     {
         ClosedLoopReadTimes = 3,
         ClosedLoopReadIntervalMs = 1,
+        SpeedCoefficient = 0.12,
         PlcUnloadReadSeconds = 0,
         PlcLoadReadSeconds = 0.01,
         LayoutPauseSeconds = 0,

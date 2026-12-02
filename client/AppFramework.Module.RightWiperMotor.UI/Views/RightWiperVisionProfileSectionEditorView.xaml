@@ -129,6 +129,9 @@
                         <controls:LabeledField Grid.Row="3" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedAggregation, Mode=TwoWay}"/>
                         </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="3" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_SpeedCoefficient], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="SpeedCoefficientUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0.000001" Maximum="100000" Increment="0.000001"/>
+                        </controls:LabeledField>
                     </Grid>
                 </StackPanel>
             </controls:CollapsibleSettingCard>

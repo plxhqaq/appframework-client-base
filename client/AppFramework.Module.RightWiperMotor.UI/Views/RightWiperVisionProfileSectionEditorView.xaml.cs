@@ -45,6 +45,8 @@ public partial class RightWiperVisionProfileSectionEditorView : System.Windows.C
             this.Bind(ViewModel, vm => vm.SecondSpeed, v => v.SecondSpeedUpDown.Value,
                     value => (double)value, value => (int)value)
                 .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.SpeedCoefficient, v => v.SpeedCoefficientUpDown.Value)
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ExpectedRotationDirection, v => v.ExpectedDirectionUpDown.Value,
                     value => (double)value, value => (ushort)value)
                 .DisposeWith(disposables);

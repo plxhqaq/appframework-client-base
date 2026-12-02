@@ -78,6 +78,10 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 100000, DecimalPlaces = 0, Increment = 1)]
     public int SecondSpeed { get; set; } = 115;
 
+    /// <summary>PLC 转速原始值到 rpm 的换算系数（rpm = |原始值| × 系数），默认 1 表示直接使用原始值。</summary>
+    [ConfigRange(0.000001, 100000, DecimalPlaces = 6, Increment = 0.000001)]
+    public double SpeedCoefficient { get; set; } = 1;
+
     [ConfigRange(3, 1000, DecimalPlaces = 0, Increment = 1)]
     public int ClosedLoopReadTimes { get; set; } = 10;
 

@@ -153,7 +153,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
             Report(T("RW_Log_LoadOn"));
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
-            Report(T("RW_Log_SampleLoadSpeed"));
+            Report(string.Format(T("RW_Log_SampleLoadSpeed"), _profile.TargetVoltageMv));
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, _profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<double> loadSpeeds = [];
@@ -193,23 +193,37 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
             Record(_profile.StaticCurrent, staticCurrent);
 
-            // 测高：正转固定时长伸出 → 给 PLC 信号等 OK → 反转固定时长缩回 → 给信号等 OK → 读高度。
-            // 触发/反馈/结果复用原视觉拍照、视觉 OK、视觉角度地址。
-            Report(T("RW_Log_HeightForward"));
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, _profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
-            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightForwardSeconds), cancellationToken).ConfigureAwait(false);
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
-
-            Report(T("RW_Log_HeightExtendSignal"));
-            await TriggerHeightAsync(cancellationToken).ConfigureAwait(false);
-
+            // 测高：伸出/缩回的加压由气缸控制。负载正转转速测完后立即反转固定时长伸出，
+            // 抬升气缸后给复用视觉拍照位信号等 OK；收到 OK 后下降气缸并正转固定时长缩回；
+            // 缩回时间到后再抬升气缸，给一次复用拍照位信号告知 PLC 已缩回，等反馈 OK 后
+            // 读取复用视觉结果作为高度。
             Report(T("RW_Log_HeightReverse"));
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, -_profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
             await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
 
-            Report(T("RW_Log_HeightRetractSignal"));
-            await TriggerHeightAsync(cancellationToken).ConfigureAwait(false);
+            Report(T("RW_Log_HeightCylinderUpExtend"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
+
+            Report(T("RW_Log_HeightExtendSignal"));
+            await SignalHeightAsync(cancellationToken).ConfigureAwait(false);
+            await WaitHeightReadyAsync(cancellationToken).ConfigureAwait(false);
+
+            Report(T("RW_Log_HeightCylinderDownRetract"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
+
+            Report(T("RW_Log_HeightForward"));
+            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, _profile.TargetVoltageMv, cancellationToken).ConfigureAwait(false);
+            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightForwardSeconds), cancellationToken).ConfigureAwait(false);
+            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+
+            Report(T("RW_Log_HeightCylinderUpRetracted"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
+
+            Report(T("RW_Log_HeightRetractDoneSignal"));
+            await SignalHeightAsync(cancellationToken).ConfigureAwait(false);
+            await WaitHeightReadyAsync(cancellationToken).ConfigureAwait(false);
+
             double height = await ReadPlcAsync<double>(_addresses.HeightValue, cancellationToken).ConfigureAwait(false);
             Record(_profile.HeightDiff, height);
 
@@ -276,12 +290,16 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     private async Task<double> ReadLoadSpeedAsync(CancellationToken cancellationToken)
     {
         float speed = await ReadPlcAsync<float>(_addresses.RotationalSpeed, cancellationToken).ConfigureAwait(false);
-        return Math.Abs(speed) / 500.0 * 60.0;
+        return Math.Abs(speed) * _profile.SpeedCoefficient;
     }
 
-    private async Task TriggerHeightAsync(CancellationToken cancellationToken)
+    // 触发位只给 1，不在软件侧复位：通讯存在延迟，软件写 0 时 PLC 可能收不到；
+    // 由 PLC 处理完信号后自行复位，下一阶段再给 1 即为新的到位指令。
+    private Task SignalHeightAsync(CancellationToken cancellationToken)
+        => WritePlcAsync(_addresses.HeightTrigger, 1, cancellationToken);
+
+    private async Task WaitHeightReadyAsync(CancellationToken cancellationToken)
     {
-        await WritePlcAsync(_addresses.HeightTrigger, 1, cancellationToken).ConfigureAwait(false);
         await WaitUntilReadyAsync(_addresses.HeightReady, cancellationToken).ConfigureAwait(false);
         await WritePlcAsync(_addresses.HeightReady, 0, cancellationToken).ConfigureAwait(false);
     }

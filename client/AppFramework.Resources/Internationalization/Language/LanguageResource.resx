@@ -12611,6 +12611,7 @@
   <data name="RW_TargetVoltage" xml:space="preserve"><value>目标电压（mV）</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>采样次数</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>采样间隔（ms）</value></data>
+  <data name="RW_SpeedCoefficient" xml:space="preserve"><value>转速系数</value></data>
   <data name="RW_HeightForward" xml:space="preserve"><value>测高正转时长（s）</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>测高反转时长（s）</value></data>
   <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>目标电压必须大于 0</value></data>
@@ -12643,7 +12644,7 @@
   <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>测高：下降气缸，使外置编码器接触产品</value></data>
   <data name="RW_Log_LoadOn" xml:space="preserve"><value>加载：给 PLC 负载控制信号</value></data>
   <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>等待扫码超时，已回退待机</value></data>
-  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>采样负载转速</value></data>
+  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>正转电压 {0} mV，采样负载转速</value></data>
   <data name="RW_Log_HeightSpeedCylinderUp" xml:space="preserve"><value>测高：抬升气缸</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>反转电压 {0} mV，采样空载电流</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>设置第一转速 {0} 并采集闭环空载</value></data>
@@ -12656,10 +12657,13 @@
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>读取静态电流</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>执行外摆并等待到位</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>执行收回并采样过程电流</value></data>
-  <data name="RW_Log_HeightForward" xml:space="preserve"><value>测高：正转伸出</value></data>
-  <data name="RW_Log_HeightExtendSignal" xml:space="preserve"><value>测高：发送伸出到位信号</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>测高：反转缩回</value></data>
-  <data name="RW_Log_HeightRetractSignal" xml:space="preserve"><value>测高：发送缩回到位信号</value></data>
+  <data name="RW_Log_HeightForward" xml:space="preserve"><value>测高：正转缩回</value></data>
+  <data name="RW_Log_HeightExtendSignal" xml:space="preserve"><value>测高：发送视觉位信号（伸出）</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>测高：反转伸出</value></data>
+  <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>测高：抬升气缸（伸出加压）</value></data>
+  <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>测高：下降气缸</value></data>
+  <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>测高：抬升气缸（缩回到位）</value></data>
+  <data name="RW_Log_HeightRetractDoneSignal" xml:space="preserve"><value>测高：发送缩回到位信号</value></data>
   <data name="RW_Log_FinishedOk" xml:space="preserve"><value>测试完成：OK</value></data>
   <data name="RW_Log_FinishedNg" xml:space="preserve"><value>测试完成：NG</value></data>
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>测试未完成</value></data>

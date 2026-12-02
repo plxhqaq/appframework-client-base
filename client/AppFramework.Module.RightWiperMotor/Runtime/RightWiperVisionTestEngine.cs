@@ -145,7 +145,7 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
             {
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
                 float speed = await ReadPlcAsync<float>(_addresses.RotationalSpeed, cancellationToken).ConfigureAwait(false);
-                loadSpeeds.Add(Math.Abs(speed) / 500.0 * 60.0);
+                loadSpeeds.Add(Math.Abs(speed) * _profile.SpeedCoefficient);
                 ushort direction = await ReadPlcAsync<ushort>(_addresses.RotationDirection, cancellationToken).ConfigureAwait(false);
                 rotationDirectionRaw = direction;
                 rotationDirectionPassed = direction == _profile.ExpectedRotationDirection;

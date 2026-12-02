@@ -161,7 +161,7 @@
                     <controls:IconButtonControl x:Name="SetVoltageButton" DockPanel.Dock="Right" MinWidth="86" Margin="5,0,0,0"
                             Content="{Binding [RW_Debug_CmdSetVoltage], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource ButtonPrimary}"/>
-                    <hc:NumericUpDown x:Name="VoltageUpDown" Minimum="0" Maximum="24000" Increment="100"
+                    <hc:NumericUpDown x:Name="VoltageUpDown" Minimum="-24000" Maximum="24000" Increment="100"
                                       Style="{StaticResource SettingNumberUpDownStyle}"
                                       hc:InfoElement.Placeholder="{Binding [RW_Debug_VoltagePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
                 </DockPanel>

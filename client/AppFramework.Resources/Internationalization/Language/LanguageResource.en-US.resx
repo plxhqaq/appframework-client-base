@@ -12090,6 +12090,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_TargetVoltage" xml:space="preserve"><value>Target voltage (mV)</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>Sample count</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>Sample interval (ms)</value></data>
+  <data name="RW_SpeedCoefficient" xml:space="preserve"><value>Speed coefficient</value></data>
   <data name="RW_HeightForward" xml:space="preserve"><value>Height forward rotation (s)</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse rotation (s)</value></data>
   <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>Target voltage must be greater than 0</value></data>
@@ -12122,7 +12123,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_HeightSpeedCylinderDown" xml:space="preserve"><value>Height: lowering cylinder to engage the external encoder</value></data>
   <data name="RW_Log_LoadOn" xml:space="preserve"><value>Loading: sending PLC load control signal</value></data>
   <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>Scan waiting timed out, returned to idle</value></data>
-  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>Sampling load speed</value></data>
+  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed</value></data>
   <data name="RW_Log_HeightSpeedCylinderUp" xml:space="preserve"><value>Height: lifting cylinder</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>Setting first speed {0} and sampling closed-loop no-load</value></data>
@@ -12135,10 +12136,13 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>Reading static current</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>Swinging out and waiting for position</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>Swinging in and sampling retract current</value></data>
-  <data name="RW_Log_HeightForward" xml:space="preserve"><value>Height: forward extension</value></data>
-  <data name="RW_Log_HeightExtendSignal" xml:space="preserve"><value>Height: sending extended-position signal</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Height: reverse retraction</value></data>
-  <data name="RW_Log_HeightRetractSignal" xml:space="preserve"><value>Height: sending retracted-position signal</value></data>
+  <data name="RW_Log_HeightForward" xml:space="preserve"><value>Height: forward retraction</value></data>
+  <data name="RW_Log_HeightExtendSignal" xml:space="preserve"><value>Height: sending vision-position signal (extend)</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Height: reverse extension</value></data>
+  <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>Height: lifting cylinder (extension pressure)</value></data>
+  <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>Height: lowering cylinder</value></data>
+  <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>Height: lifting cylinder (retracted)</value></data>
+  <data name="RW_Log_HeightRetractDoneSignal" xml:space="preserve"><value>Height: sending retracted-position signal</value></data>
   <data name="RW_Log_FinishedOk" xml:space="preserve"><value>Test finished: OK</value></data>
   <data name="RW_Log_FinishedNg" xml:space="preserve"><value>Test finished: NG</value></data>
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>Test incomplete</value></data>
