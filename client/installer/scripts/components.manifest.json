@@ -15,8 +15,8 @@
       "label": "扭矩·虚位",
       "productName": "扭矩虚位测试",
       "moduleIds": [ "TorqueTest", "VirtualPosition" ],
-      "hardwareIds": [ "C2A4", "FY072", "ModbusTcp", "AdbAndroid", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
-      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner", "drv_adb" ]
+      "hardwareIds": [ "C2A4", "FY072", "ModbusTcp", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "recommendedComponents": [ "drv_c2a4", "drv_usb485", "drv_scanner" ]
     },
     {
       "id": "hipot",
@@ -123,7 +123,7 @@
       "type": "RunExe",
       "component": "drv_scanner",
       "displayName": "请手动完成扫码枪（IDMVS）驱动安装…",
-      "exe": "media/扫码枪/IDMVS_STD_4.1.0_240124.exe",
+      "exe": "media/扫码枪/IDMVS_Win_CN_STD_5.1.0_260716.exe",
       "args": "",
       "manual": true,
       "successExitCodes": [0, 3010],

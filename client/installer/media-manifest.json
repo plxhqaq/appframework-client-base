@@ -118,12 +118,12 @@
       "artifactPath": "tools/wps/WPS_Setup_12358.exe"
     },
     {
-      "path": "扫码枪/IDMVS_STD_4.1.0_240124.exe",
-      "size": 295384032,
-      "sha256": "0a7de647a405352100deb125d32d0346ce2cfa834f239388ed3db4a075f97599",
+      "path": "扫码枪/IDMVS_Win_CN_STD_5.1.0_260716.exe",
+      "size": 511451856,
+      "sha256": "67738d2b58be70726f1d66985022ad16eb2fe855c14b1dd23ef84518d2e6c169",
       "component": "drv_scanner",
-      "source": { "kind": "vendor", "hint": "扫码枪 IDMVS 上位机/驱动 STD 4.1.0（厂商随设备提供）" },
-      "artifactPath": "drivers/scanner/IDMVS_STD_4.1.0_240124.exe"
+      "source": { "kind": "vendor", "hint": "扫码枪 IDMVS 上位机/驱动 STD 5.1.0（厂商随设备提供）" },
+      "artifactPath": "drivers/scanner/IDMVS_Win_CN_STD_5.1.0_260716.exe"
     },
     {
       "path": "ADB/platform-tools.zip",

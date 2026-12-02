@@ -212,17 +212,19 @@ $hwHipot      = @('AppFramework.Hardware.Instrument.TH9110.dll')
 # servopress 的 RTU 与 TCP 同属一个 DLL，故断言只认 AppFramework.Hardware.PLC.Modbus.dll
 $hwServoPress = @('AppFramework.Hardware.PLC.Modbus.dll')
 $hwMotor = @('AppFramework.Hardware.PLC.Modbus.dll', 'AppFramework.Hardware.PLC.UI.dll')
-$hwResistance = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.PLC.UI.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
-$hwResistanceExclusive = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
+# Android 硬件插件仅在 full/motor 编译（见 AppFramework.csproj 的 BranchFamily 条件引用）；其余家族必须缺席
+$hwAndroid = @('AppFramework.Hardware.Android.dll')
+$hwResistance = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.PLC.UI.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.TH2690.dll', 'AppFramework.Hardware.Instrument.TH2690.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
+$hwResistanceExclusive = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.TH2690.dll', 'AppFramework.Hardware.Instrument.TH2690.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
 switch ($Branch) {
-    'torque'     { $mustExist = $moduleTorque + $hwTorque; $mustNotExist = $moduleHipot + $hwHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive }
-    'hipot'      { $mustExist = $moduleHipot + $hwHipot;  $mustNotExist = $moduleTorque + $hwTorque + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive }
-    'servopress' { $mustExist = $moduleServoPress + $hwServoPress; $mustNotExist = $moduleTorque + $moduleHipot + $moduleResistance + $moduleMotor + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') }
-    'resistance' { $mustExist = $moduleResistance + $hwResistance; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleMotor + $hwTorque + $hwHipot + $hwServoPress }
-    'motor'      { $mustExist = $moduleMotor + $hwMotor; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') }
+    'torque'     { $mustExist = $moduleTorque + $hwTorque; $mustNotExist = $moduleHipot + $hwHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive + $hwAndroid }
+    'hipot'      { $mustExist = $moduleHipot + $hwHipot;  $mustNotExist = $moduleTorque + $hwTorque + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive + $hwAndroid }
+    'servopress' { $mustExist = $moduleServoPress + $hwServoPress; $mustNotExist = $moduleTorque + $moduleHipot + $moduleResistance + $moduleMotor + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') + $hwAndroid }
+    'resistance' { $mustExist = $moduleResistance + $hwResistance; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleMotor + $hwTorque + $hwHipot + $hwServoPress + $hwAndroid }
+    'motor'      { $mustExist = $moduleMotor + $hwMotor + $hwAndroid; $mustNotExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $hwResistanceExclusive + @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.Instrument.TH9110.dll') }
     # full（全功能/综合测试平台）含全部家族模块：工位设置的测试类型下拉需能选到全部测试类型。
     # 伺服压机所需 Modbus（RTU）已含在 $hwTorque 的 AppFramework.Hardware.PLC.Modbus.dll 中。
-    default      { $mustExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwTorque + $hwHipot + $hwMotor + $hwResistance; $mustNotExist = @() }
+    default      { $mustExist = $moduleTorque + $moduleHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwTorque + $hwHipot + $hwMotor + $hwResistance + $hwAndroid; $mustNotExist = @() }
 }
 foreach ($f in $mustExist) {
     if (-not (Test-Path (Join-Path $PublishDir $f))) { throw "分支裁剪断言失败：$Branch 包缺少 $f" }

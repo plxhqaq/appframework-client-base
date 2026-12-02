@@ -109,6 +109,8 @@ webapiserver/AppFramework.UploadSimulator/data/
 # 也让多环境共用同一份记录时容易拿错钥（错钥 = 客户端永远 Unmanaged）。
 # 需要时从服务器 sudo ./deploy.sh --info 取，或跑 server/deploy/gen-license-key.ps1 生成。
 server/keys/license-public-key.txt
+# 打包脚本回退搜索位置（client/installer/license-public-key.txt）：同样按「某次部署事实」处理，不入库。
+client/installer/license-public-key.txt
 # 私钥产物（gen-license-key.ps1 -OutDir 默认输出）绝不得入库。
 server/keys/license-signing-key.env
 server/keys/*.pem

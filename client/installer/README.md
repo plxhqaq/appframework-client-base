@@ -86,7 +86,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build-update-package.ps1 -Br
 other/驱动/
 |- C2A4采集卡/  1_Mini Bus Setup V1.2.5.exe · 2_npcap-1.87.exe · MiniEcatLib.dll
 |- USB转485/    CH341SER.EXE
-|- 扫码枪/      IDMVS_STD_4.1.0_240124.exe
+|- 扫码枪/      IDMVS_Win_CN_STD_5.1.0_260716.exe
 |- ADB/         platform-tools.zip（包内顶层 platform-tools/，解压摊平到 {app}\adb）
 |- Python运行环境/  1_python-3.13.7-amd64.exe · 2_包/*.whl ·（3_程序/gmm_helper.py 仅校验）
 |- WPS文档工具/ WPS_Setup_12358.exe
@@ -111,7 +111,7 @@ other/驱动/
 | `1_Mini Bus Setup V1.2.5.exe` | **人工**（`manual`） | 卸载键含 `Mini Bus` | C2A4 采集卡驱动包，无可用静默参数 |
 | `2_npcap-1.87.exe` | **人工**（`manual`） | 服务 `NPCAP` 或 `{sys}\npcap.dll` | 原带 `/S`，现场验证会失败 → 改为在 Mini Bus 装完后人工拉起（顺序由 steps 保证） |
 | `CH341SER.EXE` | **人工**（`manual`） | 卸载键含 `CH341` | WCH 自制对话框（点“安装/确定”），`/S` 未验证 → 不走静默 |
-| `IDMVS_STD_4.1.0_240124.exe` | **人工**（`manual`） | 卸载键含 `IDMVS` | 扫码枪厂商安装向导 |
+| `IDMVS_Win_CN_STD_5.1.0_260716.exe` | **人工**（`manual`） | 卸载键含 `IDMVS` | 扫码枪厂商安装向导 |
 | `platform-tools.zip` | **自动解压**（`ExtractZip`） | 文件 `{app}\adb\adb.exe` | ADB 绿色工具（免安装、无卸载键）；解压摊平到 `{app}\adb`，由应用 `AdbExecutableLocator` 首选探测 |
 | `1_python-3.13.7-amd64.exe` | 静默 `/quiet InstallAllUsers=1 …` | 注册表 `PythonCore\3.13` | **有意例外**：官方安装器确定支持，且 `InstallAllUsers=1` 不可省——人工向导默认装成 per-user，写不到 HKLM，后续离线包与应用侧探测会失效 |
 | `WPS_Setup_12358.exe` | **人工**（`manual`） | 卸载键含 `WPS` | 大体积，默认仅自定义勾选 |

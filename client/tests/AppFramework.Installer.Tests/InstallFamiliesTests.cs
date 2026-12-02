@@ -90,8 +90,11 @@ public class InstallFamiliesTests
     [Fact]
     public void Families_AdbHardware_RecommendAdbDriver()
     {
-        // 含 AdbAndroid 硬件的家族（扭矩/电机）默认勾选 ADB 驱动，避免现场装完还要手工补 adb
-        Assert.Contains("drv_adb", Manifest.Families.Single(f => f.Id == "torque").RecommendedComponents);
+        // 仅含 AdbAndroid 硬件的家族（电机/全功能）默认勾选 ADB 驱动；扭矩分支编译期不含 Android（full/motor 才有），
+        // 故扭矩不得声明 AdbAndroid，也不得推荐 drv_adb，否则清单与裁剪不一致
+        FamilyDef torque = Manifest.Families.Single(f => f.Id == "torque");
+        Assert.DoesNotContain("AdbAndroid", torque.HardwareIds);
+        Assert.DoesNotContain("drv_adb", torque.RecommendedComponents);
         Assert.Contains("drv_adb", Manifest.Families.Single(f => f.Id == "motor").RecommendedComponents);
     }
 

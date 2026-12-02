@@ -30,6 +30,8 @@
 #        -Kind media -ServerUrl http://10.1.17.221:18888 `
 #        -AppKey appframework-client -Username admin
 #    # 复用已有分包只补传 / 只传部分组件：-Kind media -SkipBuild -MediaComponents drv_c2a4,py
+#    # 换驱动内容须换登记版本（同 mediaKey+version 只允许一份内容，否则 230），并登记后启用：
+#    #   -Kind media -SkipBuild -MediaComponents drv_scanner -MediaVersion 5.1.0 -ActivateMedia
 #
 #  协议要点：
 #    - 全量 exe：旁挂 af-package.json（不改 PE Comments——引导器仍按 AF-MANIFEST/1 自检，
@@ -70,6 +72,11 @@ param(
     [string]$MediaPackagesDir,
     # Kind=media：只处理这些组件（如 drv_c2a4,py）；缺省目录内全部 media-*.zip。
     [string[]]$MediaComponents,
+    # Kind=media：显式登记版本（三段/四段，如 5.1.0）；缺省按清单 version（当前清单无 version → unspecified）。
+    # 换同键媒体内容时必须换版本（服务端同 (mediaKey, version) 只允许一份内容），否则登记 230。
+    [string]$MediaVersion,
+    # Kind=media：登记后设为启用（同一 mediaKey 的其它版本自动停用；缺省沿用服务端规则：首登自动启用）。
+    [switch]$ActivateMedia,
     [ValidateSet('Native', 'Inno')][string]$Engine = 'Native',
     # 复用已有构建产物：跳过 dotnet publish/编译（-Kind media 时跳过 pack-media.ps1），只补平台清单（和上传）。
     [switch]$SkipBuild,
@@ -641,8 +648,9 @@ if ($Kind -eq 'media') {
         Write-Host ("  服务端    : {0}" -f $BaseUrl)
         Write-Host ("  应用键    : {0}" -f $AppKey)
         foreach ($m in $script:MediaZips) {
-            Write-Host ("  登记媒体  : {0}（mediaKey={1}）→ POST {2}/api/v1/admin/versions/media" -f `
-                $m.Name, $m.ComponentId, $BaseUrl)
+            Write-Host ("  登记媒体  : {0}（mediaKey={1}{2}）→ POST {3}/api/v1/admin/versions/media" -f `
+                $m.Name, $m.ComponentId, $(if ($MediaVersion) { "，version=$MediaVersion" } else { '' }), $BaseUrl)
+            if ($ActivateMedia) { Write-Host '  登记后启用: 是（同键其它版本自动停用）' }
         }
         exit 0
     }
@@ -651,15 +659,22 @@ if ($Kind -eq 'media') {
         $rows = @()
         foreach ($m in $script:MediaZips) {
             $up = Send-AfPFile $m.FullName
-            $registered = Invoke-AfpHttps -Method Post -Url "$BaseUrl/api/v1/admin/versions/media" `
-                -Body ([ordered]@{ mediaKey = $m.ComponentId; sha256 = $up.sha256; sizeBytes = $up.sizeBytes; fileName = $m.Name })
+            $body = [ordered]@{ mediaKey = $m.ComponentId; sha256 = $up.sha256; sizeBytes = $up.sizeBytes; fileName = $m.Name }
+            if ($MediaVersion) { $body.version = $MediaVersion }
+            $registered = Invoke-AfpHttps -Method Post -Url "$BaseUrl/api/v1/admin/versions/media" -Body $body
             $d = $registered.data
             if (-not $d -or -not $d.id) { Fail "媒体登记响应缺少 data.id：$($m.Name)" }
+            $active = $d.isActive
+            if ($ActivateMedia -and -not $active) {
+                $activated = Invoke-AfpHttps -Method Post -Url "$BaseUrl/api/v1/admin/versions/media/$($d.id)/activate"
+                if (-not $activated.data) { Fail "媒体启用响应缺少 data：$($m.Name)" }
+                $active = $activated.data.isActive
+            }
             $rows += [pscustomobject]@{
                 Component = $m.ComponentId
                 Id        = $d.id
                 Version   = [string]$d.version
-                Active    = $d.isActive
+                Active    = $active
                 Reused    = $d.reused
                 Files     = $d.fileCount
             }

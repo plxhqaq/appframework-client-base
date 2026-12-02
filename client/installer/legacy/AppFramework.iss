@@ -138,7 +138,7 @@ Filename: "{tmp}\drivers\c2a4\2_npcap-1.87.exe" ; StatusMsg: "请在弹出的向
 Filename: "{tmp}\drivers\usb485\CH341SER.EXE"; StatusMsg: "请在弹出的向导中手动完成 USB 转 485（CH341）驱动安装…"; Check: NeedCh341; Components: drv_usb485
 
 ; —— 扫码枪（IDMVS）——
-Filename: "{tmp}\drivers\scanner\IDMVS_STD_4.1.0_240124.exe"; StatusMsg: "正在安装扫码枪驱动…"; Check: NeedIdmvs; Components: drv_scanner
+Filename: "{tmp}\drivers\scanner\IDMVS_Win_CN_STD_5.1.0_260716.exe"; StatusMsg: "正在安装扫码枪驱动…"; Check: NeedIdmvs; Components: drv_scanner
 
 ; —— Python 运行环境：全用户静默装并写注册表/PATH（供应用探测）——
 Filename: "{tmp}\python\1_python-3.13.7-amd64.exe"; Parameters: "/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1 Include_test=0"; StatusMsg: "正在安装 Python 3.13.7…"; Check: NeedPython; Components: py
