@@ -52,12 +52,12 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.LoadReady && write.Value is ushort value && value == 0));
         Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.CylinderReady && write.Value is ushort value && value == 0));
         Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.PhotoReady && write.Value is ushort value && value == 0));
-        // 正转电压共 3 次：正转空载、加载后测负载转速（正转）、测高正转缩回；反转电压 2 次：反转空载、测高反转伸出。
-        Assert.Equal(3, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
+        // 正转电压共 2 次：正转空载、加载后正转（复用为测高缩回）；反转电压 2 次：反转空载、测高反转伸出。
+        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
-        // 电压施加顺序：正转空载(+)、反转空载(-)、负载转速(+)、测高反转伸出(-)、测高正转缩回(+)。
+        // 电压施加顺序：正转空载(+)、反转空载(-)、负载正转并缩回(+)、测高反转伸出(-)。
         Assert.Equal(
-            new[] { profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv },
+            new[] { profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv, -profile.TargetVoltageMv },
             board.Writes
                 .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value != 0)
                 .Select(write => write.Value)
@@ -66,7 +66,7 @@ public sealed class RightWiperTestEngineTests
         List<(AdbDjiRegister Register, int Value)> voltageWrites = board.Writes
             .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl)
             .ToList();
-        Assert.Equal(5, voltageWrites.Count(write => write.Value == 0));
+        Assert.Equal(4, voltageWrites.Count(write => write.Value == 0));
         for (int i = 1; i < voltageWrites.Count; i++)
         {
             if (voltageWrites[i].Value != 0)
@@ -111,8 +111,8 @@ public sealed class RightWiperTestEngineTests
         RightWiperTestSnapshot result = await engine.RunAsync("SN-HEIGHT");
 
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
-        // 气缸/测高位/拍照触发顺序：加载段下降(C1)后保持下压，伸出到位抬升(C0) → 测高位(P1,T,P0)，
-        // 缩回段下降(C1)/抬升(C0) → 再次测高位(P1,T,P0)；测高位信号只给 1，不写 0。
+        // 先测缩回、再测伸出：加载段下降(C1)后正转缩回，停机停稳抬升(C0) → 测高位(P1,T,P0)；
+        // 再下降(C1)反转伸出，停机停稳抬升(C0) → 再次测高位(P1,T,P0)；测高位信号只给 1，不写 0。
         List<string> sequence = plc.Writes
             .Where(write => write.Address == addresses.CylinderControl
                             || write.Address == addresses.PhotoControl
@@ -136,6 +136,12 @@ public sealed class RightWiperTestEngineTests
         int extendStopIndex = board.Writes.FindIndex(extendIndex, write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == 0);
         Assert.InRange(extendIndex, 0, swingOutIndex - 1);
         Assert.True(extendStopIndex > swingInIndex);
+        // 测高顺序：先缩回后伸出。
+        List<string> messages = [.. result.Messages];
+        int retractMeasureIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_HeightCylinderUpRetracted"]);
+        int extendMeasureIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_HeightCylinderUpExtend"]);
+        Assert.True(retractMeasureIndex >= 0);
+        Assert.True(extendMeasureIndex > retractMeasureIndex);
         // 两次极限位置读值差即测高结果（5.0 - 2.5 = 2.5）。
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
     }
@@ -532,8 +538,8 @@ public sealed class RightWiperTestEngineTests
         plc.SetReady(addresses.PhotoReady);
         plc.SetReady(addresses.HeightReady);
         plc.Set(addresses.RotationalSpeed, speed);
-        // 测高在伸出/缩回两个极限位置各读一次，结果取两次读值的差。
-        plc.EnqueueRead(addresses.HeightValue, heightExtend, heightRetract);
+        // 测高先缩回、后伸出，两个极限位置各读一次，结果取两次读值的差。
+        plc.EnqueueRead(addresses.HeightValue, heightRetract, heightExtend);
         return plc;
     }
 

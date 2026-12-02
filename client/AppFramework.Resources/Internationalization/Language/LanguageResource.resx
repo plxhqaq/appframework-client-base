@@ -12661,7 +12661,7 @@
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>测高：发送测高位信号并等待到位</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>测高：触发拍照位测高并等待反馈</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>测高：测高位回初始位</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>反转电压 {0} mV，伸出并同步外摆/收回与静态电流</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>反转电压 {0} mV，伸出并同步外摆/收回</value></data>
   <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>测高：抬升气缸（伸出加压）</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>测高：下降气缸</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>测高：抬升气缸（缩回到位）</value></data>

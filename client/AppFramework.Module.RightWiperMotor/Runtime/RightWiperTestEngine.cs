@@ -162,6 +162,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
             Report(string.Format(T("RW_Log_SampleLoadSpeed"), forwardVoltage));
             await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
+            DateTime retractStartedAt = _clock();
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<double> loadSpeeds = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
@@ -173,12 +174,28 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
 
-            // 负载信号保持到测试结束（结束前统一去负载并等 ready 确认），
-            // 负载测完气缸继续下压：反转伸出与摆出/收回、静态电流并行执行，
-            // 原测高的固定伸出时间并入这些测试，过程中不再抬升气缸。
+            // 先测缩回：负载段的正转保持不停，复用这段正转完成缩回；缩回到位后先停机停稳，
+            // 再抬升气缸进拍照位量缩回高度。负载信号保持到测试结束（结束前统一去负载并等 ready 确认）。
+            Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
+            double remainingRetractSeconds = _profile.HeightForwardSeconds - (_clock() - retractStartedAt).TotalSeconds;
+            if (remainingRetractSeconds > 0)
+            {
+                await WaitForDurationAsync(TimeSpan.FromSeconds(remainingRetractSeconds), cancellationToken).ConfigureAwait(false);
+            }
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+
+            Report(T("RW_Log_HeightCylinderUpRetracted"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
+            double retractHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
+
+            // 再测伸出：气缸下降后反转伸出，摆出/收回与固定伸出时间并行；伸出到位后先停机停稳，
+            // 再抬升气缸量伸出高度。两次极限位置读值之差即测高结果。
+            Report(T("RW_Log_HeightCylinderDownRetract"));
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
+
             DateTime extendStartedAt = _clock();
             Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
             await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
@@ -204,24 +221,11 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 await WaitForDurationAsync(TimeSpan.FromSeconds(remainingExtendSeconds), cancellationToken).ConfigureAwait(false);
             }
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
 
-            // 测高（老程序视觉拍照位逻辑，伸出/缩回各测一次）：抬升气缸后给测高位信号等 PLC 到位，
-            // 再触发复用的拍照位测高并读结果，测高位回初始位；缩回测完后取两次极限位置读值的差。
             Report(T("RW_Log_HeightCylinderUpExtend"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             double extendHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
-
-            Report(T("RW_Log_HeightCylinderDownRetract"));
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
-
-            Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
-            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
-            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightForwardSeconds), cancellationToken).ConfigureAwait(false);
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
-
-            Report(T("RW_Log_HeightCylinderUpRetracted"));
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
-            double retractHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
 
             Record(_profile.HeightDiff, Math.Abs(extendHeight - retractHeight));
 
