@@ -25,6 +25,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     private readonly Func<DateTime> _clock;
     private readonly Action<string> _progress;
     private readonly Action<RightWiperNumericTestResult> _resultReported;
+    private int _appliedVoltage;
 
     public RightWiperTestEngine(
         IServoPressTransport plc,
@@ -115,12 +116,13 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             // 避免档案里电压值符号异常时两个方向都朝同一侧转（现场表现为反转不转）。
             int forwardVoltage = Math.Abs(_profile.TargetVoltageMv);
             int reverseVoltage = -forwardVoltage;
+            _appliedVoltage = 0;
 
             // 空载优先：气缸不下降（编码器未接触，仍为空载）先分别采样正转、反转空载电流；
             // 之后再下降气缸接入外置编码器并给 PLC 负载控制信号，采样负载转速。
             // 先空载后负载可避免负载测试后电流异常把空载判定拉成 NG。
             Report(string.Format(T("RW_Log_ForwardVoltage"), forwardVoltage));
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, forwardVoltage, cancellationToken).ConfigureAwait(false);
+            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<int> forwardCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
@@ -132,12 +134,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.ForwardNoLoadCurrent, Average(forwardCurrents));
 
             // 反转空载电流：此时气缸仍不下降，电机反向空载运转。
             Report(string.Format(T("RW_Log_ReverseVoltage"), reverseVoltage));
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, reverseVoltage, cancellationToken).ConfigureAwait(false);
+            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<int> reverseCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
@@ -149,7 +151,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.ReverseNoLoadCurrent, Average(reverseCurrents));
 
             // 负载转速：下降气缸仅接入外置编码器（仍为空载），必须再给 PLC 负载控制信号才进入负载，
@@ -159,7 +161,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             Report(T("RW_Log_LoadOn"));
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
             Report(string.Format(T("RW_Log_SampleLoadSpeed"), forwardVoltage));
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, forwardVoltage, cancellationToken).ConfigureAwait(false);
+            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<double> loadSpeeds = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
@@ -171,7 +173,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
 
             // 负载信号保持到测试结束（结束前统一去负载并等 ready 确认），
@@ -179,7 +181,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             // 原测高的固定伸出时间并入这些测试，过程中不再抬升气缸。
             DateTime extendStartedAt = _clock();
             Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, reverseVoltage, cancellationToken).ConfigureAwait(false);
+            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
 
             Report(T("RW_Log_SwingOut"));
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 1, cancellationToken).ConfigureAwait(false);
@@ -201,7 +203,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             {
                 await WaitForDurationAsync(TimeSpan.FromSeconds(remainingExtendSeconds), cancellationToken).ConfigureAwait(false);
             }
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
 
             // 测高（老程序视觉拍照位逻辑，伸出/缩回各测一次）：抬升气缸后给测高位信号等 PLC 到位，
             // 再触发复用的拍照位测高并读结果，测高位回初始位；缩回测完后取两次极限位置读值的差。
@@ -213,9 +215,9 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
 
             Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, forwardVoltage, cancellationToken).ConfigureAwait(false);
+            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightForwardSeconds), cancellationToken).ConfigureAwait(false);
-            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
 
             Report(T("RW_Log_HeightCylinderUpRetracted"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
@@ -376,6 +378,36 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
     private Task WriteBoardAsync(AdbDjiRegister register, int value, CancellationToken cancellationToken)
         => _board.WriteInt32Async(register, value, cancellationToken);
+
+    /// <summary>
+    /// 切换电机电压前必须先停机：当前已施加电压且与目标不同时，先写 0 停止，再写目标电压，
+    /// 避免带载直接换向/换值触发主板高频保护。
+    /// </summary>
+    private async Task SetMotorVoltageAsync(int voltage, CancellationToken cancellationToken)
+    {
+        if (_appliedVoltage == voltage)
+        {
+            return;
+        }
+
+        if (_appliedVoltage != 0)
+        {
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (voltage != 0)
+        {
+            await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, voltage, cancellationToken).ConfigureAwait(false);
+        }
+
+        _appliedVoltage = voltage;
+    }
+
+    private async Task StopMotorAsync(CancellationToken cancellationToken)
+    {
+        await WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, cancellationToken).ConfigureAwait(false);
+        _appliedVoltage = 0;
+    }
 
     private Task<int> ReadBoardAsync(AdbDjiRegister register, CancellationToken cancellationToken)
         => _board.ReadInt32Async(register, cancellationToken);

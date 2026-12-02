@@ -12,16 +12,16 @@ public sealed class AdbConnectionOptions
     /// <summary>单条 ADB 进程命令超时，必须大于 0。</summary>
     public int CommandTimeoutMs { get; init; } = 5000;
 
-    /// <summary>设备统一最小启动间隔，必须大于或等于 0。</summary>
+    /// <summary>设备统一最小指令间隔（从上一条收到反馈后起算），必须大于或等于 0。</summary>
     public int DefaultIntervalMs { get; init; } = 800;
 
-    /// <summary>Read 语义最小启动间隔，必须大于或等于 0。</summary>
+    /// <summary>Read 语义最小指令间隔（从上一条收到反馈后起算），必须大于或等于 0。</summary>
     public int ReadIntervalMs { get; init; } = 500;
 
-    /// <summary>Write 语义最小启动间隔，必须大于或等于 0。</summary>
+    /// <summary>Write 语义最小指令间隔（从上一条收到反馈后起算），必须大于或等于 0。</summary>
     public int WriteIntervalMs { get; init; } = 800;
 
-    /// <summary>Special 语义最小启动间隔，必须大于或等于 0。</summary>
+    /// <summary>Special 语义最小指令间隔（从上一条收到反馈后起算），必须大于或等于 0。</summary>
     public int SpecialIntervalMs { get; init; } = 1000;
 
     /// <summary>单条 ADB 进程命令超时。</summary>

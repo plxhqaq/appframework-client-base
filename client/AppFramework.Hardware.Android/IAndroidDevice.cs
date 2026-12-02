@@ -2,7 +2,10 @@ using AppFramework.Hardware.Abstractions;
 
 namespace AppFramework.Hardware.Android;
 
-/// <summary>ADB 命令的节拍语义。实际间隔还会与设备统一最小间隔取较大值。</summary>
+/// <summary>
+/// ADB 命令的节拍语义。间隔从上一条件命令收到反馈后开始计算，
+/// 实际间隔取设备统一最小间隔、本条语义间隔与上一条语义间隔的最大值。
+/// </summary>
 public enum AndroidCommandKind
 {
     /// <summary>读取语义，默认最小间隔 500ms。</summary>

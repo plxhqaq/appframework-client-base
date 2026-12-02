@@ -56,6 +56,18 @@ public sealed class RightWiperTestEngineTests
                 .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value != 0)
                 .Select(write => write.Value)
                 .ToList());
+        // 切换电压必须先停机：任何非零电压写入前（首次上电除外）必须紧跟停止指令 0。
+        List<(AdbDjiRegister Register, int Value)> voltageWrites = board.Writes
+            .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl)
+            .ToList();
+        Assert.Equal(5, voltageWrites.Count(write => write.Value == 0));
+        for (int i = 1; i < voltageWrites.Count; i++)
+        {
+            if (voltageWrites[i].Value != 0)
+            {
+                Assert.Equal(0, voltageWrites[i - 1].Value);
+            }
+        }
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
         Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
         Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));

@@ -74,6 +74,42 @@ public sealed class AdbAndroidDeviceTests
     }
 
     [Fact]
+    public async Task ExecuteAdbAsync_EnforcesIntervalFromPreviousFeedbackNotPreviousStart()
+    {
+        ManualTimeProvider clock = new();
+        FakeAdbCommandTransport transport = new(OnlineListing, clock.GetTimestamp);
+        using AdbAndroidDevice device = CreateDevice(transport, clock);
+        Assert.True(await device.ConnectAsync());
+
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Handler = async (arguments, _, token) =>
+        {
+            if (arguments[^1] == "FIRST")
+            {
+                entered.TrySetResult();
+                await release.Task.WaitAsync(token);
+            }
+            return new AdbCommandResult(0, "OK", string.Empty);
+        };
+
+        Task<string> first = device.ExecuteAdbAsync(["FIRST"], AndroidCommandKind.Write);
+        clock.Advance(TimeSpan.FromMilliseconds(800));
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        // 第一条指令执行了 5 秒才返回：间隔从返回时刻起算，而不是从启动时刻。
+        clock.Advance(TimeSpan.FromSeconds(5));
+        release.TrySetResult();
+        await first.WaitAsync(TimeSpan.FromSeconds(1));
+
+        Task<string> second = device.ExecuteAdbAsync(["SECOND"], AndroidCommandKind.Write);
+        clock.Advance(TimeSpan.FromMilliseconds(799));
+        Assert.Equal(2, transport.Calls.Count);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await second.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(3, transport.Calls.Count);
+    }
+
+    [Fact]
     public async Task ExecuteAdbAsync_DefaultIntervalCanRaiseBothReadAndWriteFloors()
     {
         ManualTimeProvider clock = new();
@@ -130,7 +166,10 @@ public sealed class AdbAndroidDeviceTests
         Assert.False(second.IsCompleted);
         Assert.Equal(2, transport.Calls.Count);
         releaseFirst.TrySetResult();
-        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(1));
+        await first.WaitAsync(TimeSpan.FromSeconds(1));
+        // 第二条命令要等第一条反馈后再经过最小间隔。
+        clock.Advance(TimeSpan.FromMilliseconds(800));
+        await second.WaitAsync(TimeSpan.FromSeconds(1));
 
         Assert.Equal(["FIRST", "SECOND"], transport.Calls.Skip(1).Select(static call => call.Arguments[^1]));
         Assert.Equal(1, transport.MaxActive);

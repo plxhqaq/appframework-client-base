@@ -5,7 +5,8 @@ namespace AppFramework.Hardware.Android;
 
 /// <summary>
 /// 显式序列号 Android 设备。所有设备命令在同一信号量内串行，并按单调时钟计算
-/// 上次实际启动时间；实际最小间隔为统一间隔与 Read/Write/Special 语义间隔的较大值。
+/// 上一条命令收到反馈后的间隔；实际最小间隔为统一间隔、当前 Read/Write/Special 语义间隔
+/// 与上一条命令语义间隔三者的最大值，避免主板高频指令保护。
 /// </summary>
 public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
 {
@@ -13,7 +14,8 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
     private readonly AdbConnectionOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _commandGate = new(1, 1);
-    private long _lastCommandStartedTimestamp;
+    private long _lastCommandCompletedTimestamp;
+    private int _lastCommandIntervalMs;
     private int _disposed;
 
     /// <summary>创建使用真实 ADB 进程传输的设备。</summary>
@@ -168,13 +170,16 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             entered = true;
             cancellationToken.ThrowIfCancellationRequested();
 
-            TimeSpan minimumInterval = GetMinimumInterval(kind);
-            long now = _timeProvider.GetTimestamp();
-            long previous = Volatile.Read(ref _lastCommandStartedTimestamp);
-            if (previous != 0)
+            // 间隔从上一条指令收到反馈（进程返回）开始算，保证主板在两条指令之间有足够空闲，
+            // 否则高频指令会触发主板保护。切换指令语义时取前后两条的较大间隔。
+            int intervalMs = GetMinimumIntervalMs(kind);
+            long completed = Volatile.Read(ref _lastCommandCompletedTimestamp);
+            if (completed != 0)
             {
-                TimeSpan elapsed = _timeProvider.GetElapsedTime(previous, now);
-                TimeSpan remaining = minimumInterval - elapsed;
+                TimeSpan required = TimeSpan.FromMilliseconds(
+                    Math.Max(intervalMs, Volatile.Read(ref _lastCommandIntervalMs)));
+                TimeSpan elapsed = _timeProvider.GetElapsedTime(completed, _timeProvider.GetTimestamp());
+                TimeSpan remaining = required - elapsed;
                 if (remaining > TimeSpan.Zero)
                 {
                     await Task.Delay(remaining, _timeProvider, cancellationToken).ConfigureAwait(false);
@@ -182,7 +187,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            Volatile.Write(ref _lastCommandStartedTimestamp, _timeProvider.GetTimestamp());
 
             List<string> processArguments = new(arguments.Count + (serialScoped ? 2 : 0));
             if (serialScoped)
@@ -192,10 +196,19 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             }
             processArguments.AddRange(arguments);
 
-            return await _transport.ExecuteAsync(
-                processArguments,
-                _options.CommandTimeout,
-                cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await _transport.ExecuteAsync(
+                    processArguments,
+                    _options.CommandTimeout,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                // 失败/超时/取消同样视为本条指令已结束，下一轮仍按间隔起算。
+                Volatile.Write(ref _lastCommandIntervalMs, intervalMs);
+                Volatile.Write(ref _lastCommandCompletedTimestamp, _timeProvider.GetTimestamp());
+            }
         }
         finally
         {
@@ -203,7 +216,7 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
         }
     }
 
-    private TimeSpan GetMinimumInterval(AndroidCommandKind kind)
+    private int GetMinimumIntervalMs(AndroidCommandKind kind)
     {
         int semanticIntervalMs = kind switch
         {
@@ -212,7 +225,7 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             AndroidCommandKind.Special => _options.SpecialIntervalMs,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
-        return TimeSpan.FromMilliseconds(Math.Max(_options.DefaultIntervalMs, semanticIntervalMs));
+        return Math.Max(_options.DefaultIntervalMs, semanticIntervalMs);
     }
 
     private static void EnsureSuccessful(AdbCommandResult result)
