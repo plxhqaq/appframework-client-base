@@ -41,6 +41,12 @@ public sealed class RightWiperTestEngineTests
         int finishIndex = plc.Writes.FindIndex(write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
         Assert.True(unloadIndex > lastTriggerIndex);
         Assert.True(unloadIndex < finishIndex);
+        // 静态电流在去负载之前读取：去负载后 PLC 随即断电。
+        List<string> messages = [.. result.Messages];
+        int staticIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_StaticCurrent"]);
+        int loadOffIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_LoadOff"]);
+        Assert.True(staticIndex >= 0);
+        Assert.True(loadOffIndex > staticIndex);
         // 输出指令（含复位）都要等 ready 并同步清零：负载 2 次（加载/去负载）、气缸 4 次、
         // 拍照位 4 次（伸出/缩回两次测高，到位与回初始位各清零一次）。
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.LoadReady && write.Value is ushort value && value == 0));
@@ -71,7 +77,7 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
         Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
         Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
-        // 静态电流在负载卸载后、测试结束前读取，是整轮最后一次板卡读取。
+        // 静态电流在去负载前、测试结束前读取，是整轮最后一次板卡读取。
         Assert.Equal(AdbDjiRegister.RotatingMotorCurrent, board.Reads[^1]);
         Assert.Contains(delays, delay => delay == TimeSpan.FromMilliseconds(profile.SampleIntervalMs));
     }
