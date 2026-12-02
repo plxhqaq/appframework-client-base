@@ -371,7 +371,10 @@ namespace AppFramework.Hardware.Scan
             return true;
         }
 
-        /// <summary>客户端角色：连到扫码枪触发端口发送（懒连接；失败仅记一次日志，下个周期重试）</summary>
+        /// <summary>
+        /// 客户端角色：复用随扫码枪接收连接建立的长连接发送；发送时发现断链则重建，
+        /// 失败仅记一次日志，下个触发周期重试。
+        /// </summary>
         private void SendViaTriggerClient(byte[] bytes)
         {
             lock (_triggerLock)
@@ -567,6 +570,46 @@ namespace AppFramework.Hardware.Scan
                 _triggerServerCts = new CancellationTokenSource();
                 CancellationToken token = _triggerServerCts.Token;
                 Task.Run(() => AcceptTriggerClients(listener, token), token);
+            }
+        }
+
+        /// <summary>
+        /// 客户端角色：随扫码枪接收连接建立时预连触发端口（长连接，随接收连接生命周期关闭）。
+        /// 连接失败只记一次告警，不阻断接收链路；后续触发发送会按需重连自愈。
+        /// </summary>
+        private void StartTriggerClient()
+        {
+            if (!HasSeparateTriggerChannel || _triggerModel!.SocketConnectType == SocketConnectType.Server)
+            {
+                return;
+            }
+
+            lock (_triggerLock)
+            {
+                try
+                {
+                    _ = GetOrConnectTriggerSocketLocked();
+                    if (_triggerFailureReported)
+                    {
+                        _triggerFailureReported = false;
+                        AppLogger.Info($"扫码枪独立触发连接已恢复（{_triggerModel}）", "Scanner", category: LogCategory.Device);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    CloseTriggerSocketLocked();
+                    if (!_triggerFailureReported)
+                    {
+                        _triggerFailureReported = true;
+                        string reason = ex is SocketException socketEx
+                            ? $"{socketEx.SocketErrorCode}（{ex.Message}）"
+                            : ex.Message;
+                        AppLogger.Warn(
+                            $"扫码枪独立触发预连接失败（{_triggerModel}），将在触发时重连：{reason}",
+                            "Scanner",
+                            category: LogCategory.Device);
+                    }
+                }
             }
         }
 
@@ -1231,8 +1274,9 @@ namespace AppFramework.Hardware.Scan
                     break;
             }
 
-            // 独立触发通道若配置为服务器角色，随接收链路一起建立监听
+            // 独立触发通道随接收链路一起建立：服务器角色开始监听，客户端角色预连长连接
             StartTriggerServer();
+            StartTriggerClient();
         }
 
         /// <summary>客户端 TCP 连接超时（毫秒，默认 3s；&lt;=0 表示不设超时，仅靠系统 SYN 超时）</summary>
@@ -1259,6 +1303,13 @@ namespace AppFramework.Hardware.Scan
         {
             socketCore?.Close();
 
+            // 触发长连接跟随接收连接生命周期：重建接收连接前先丢弃旧触发连接，
+            // 接收连接成功后再预连（StartTriggerClient），避免沿用对端已关闭的旧连接
+            lock (_triggerLock)
+            {
+                CloseTriggerSocketLocked();
+            }
+
             if (!IPAddress.TryParse(EthernetClientModel.IP, out IPAddress? address))
             {
                 throw new SocketException((int)SocketError.AddressNotAvailable);
@@ -1284,6 +1335,7 @@ namespace AppFramework.Hardware.Scan
                 EthernetClientConnectFlag = true;
                 socket.BeginReceive(EthernetClientModel.Buffer, 0, EthernetClientModel.Buffersize, SocketFlags.None, new AsyncCallback(ReceiveCallBack), socket);
                 StartTriggerServer();
+                StartTriggerClient();
             }
             catch
             {

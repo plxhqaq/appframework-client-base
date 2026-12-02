@@ -80,6 +80,50 @@ public sealed class ScanTriggerChannelTests
     }
 
     [Fact]
+    public async Task SeparateTrigger_ClientRole_EagerConnectsOnStartAndLivesWithReceiveConnection()
+    {
+        TcpListener receive = new(IPAddress.Loopback, 0);
+        receive.Start();
+        TcpListener trigger = new(IPAddress.Loopback, 0);
+        trigger.Start();
+        int receivePort = ((IPEndPoint)receive.LocalEndpoint).Port;
+        int triggerPort = ((IPEndPoint)trigger.LocalEndpoint).Port;
+        ScanUtils scanner = new(
+            new EthernetIPModel("127.0.0.1", receivePort, SocketConnectType.Client),
+            new EthernetIPModel("127.0.0.1", triggerPort, SocketConnectType.Client));
+        try
+        {
+            Task<Socket> acceptTrigger = trigger.AcceptSocketAsync();
+            Task<Socket> acceptReceive = receive.AcceptSocketAsync();
+            await scanner.StartAsync();
+            using Socket triggerSocket = await acceptTrigger.WaitAsync(TimeSpan.FromSeconds(5));
+            using Socket receiveSocket = await acceptReceive.WaitAsync(TimeSpan.FromSeconds(5));
+
+            // 启动即预连触发端口：未发送前长连接已建立
+            byte[] buffer = new byte[16];
+            scanner.Send("ONE");
+            int count = await triggerSocket.ReceiveAsync(buffer, SocketFlags.None).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("ONE", Encoding.ASCII.GetString(buffer, 0, count));
+
+            // 第二次发送复用同一条长连接（未重建新连接）
+            scanner.Send("TWO");
+            count = await triggerSocket.ReceiveAsync(buffer, SocketFlags.None).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("TWO", Encoding.ASCII.GetString(buffer, 0, count));
+
+            // 触发长连接随扫码枪接收连接生命周期关闭：Stop 后对端收到 FIN
+            scanner.Stop();
+            int eof = await triggerSocket.ReceiveAsync(buffer, SocketFlags.None).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(0, eof);
+        }
+        finally
+        {
+            scanner.Dispose();
+            receive.Stop();
+            trigger.Stop();
+        }
+    }
+
+    [Fact]
     public async Task SeparateTrigger_ClientRole_ReconnectsWhenPeerClosesTriggerConnection()
     {
         TcpListener listener = new(IPAddress.Loopback, 0);

@@ -68,7 +68,7 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
-    public async Task RunAsync_Height_SignalsAfterExtendBeforeRetractAndAfterRetract()
+    public async Task RunAsync_Height_UsesPhotoPositionTwiceForExtendAndRetractDifference()
     {
         FakePlcTransport plc = CreatePlc();
         FakeBoardClient board = CreateBoard();
@@ -79,18 +79,32 @@ public sealed class RightWiperTestEngineTests
         RightWiperTestSnapshot result = await engine.RunAsync("SN-HEIGHT");
 
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
-        // 气缸顺序：加载段 下降(C1)/抬升(C0)，测高段 抬升(C0)/拍照位(T)/下降(C1)/抬升(C0)/缩回到位(T)。
+        // 气缸/测高位/拍照触发顺序：加载段下降(C1)后保持下压，伸出到位抬升(C0) → 测高位(P1,T,P0)，
+        // 缩回段下降(C1)/抬升(C0) → 再次测高位(P1,T,P0)；测高位信号只给 1，不写 0。
         List<string> sequence = plc.Writes
-            .Where(write => write.Address == addresses.CylinderControl || write.Address == addresses.HeightTrigger)
+            .Where(write => write.Address == addresses.CylinderControl
+                            || write.Address == addresses.PhotoControl
+                            || write.Address == addresses.HeightTrigger)
             .Select(write => write.Address == addresses.HeightTrigger
                 ? "T"
-                : write.Value is ushort value ? $"C{value}" : "C?")
+                : write.Address == addresses.PhotoControl
+                    ? write.Value is ushort photo ? $"P{photo}" : "P?"
+                    : write.Value is ushort cylinder ? $"C{cylinder}" : "C?")
             .ToList();
-        Assert.Equal(new[] { "C1", "C0", "C0", "T", "C1", "C0", "T" }, sequence);
-        // 触发位只由软件给 1，复位交给 PLC 端，软件不写 0。
+        Assert.Equal(new[] { "C1", "C0", "P1", "T", "P0", "C1", "C0", "P1", "T", "P0" }, sequence);
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 1));
         Assert.DoesNotContain(plc.Writes, write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 0);
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0));
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 1));
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 0));
+        // 反转伸出与摆出/收回并行：伸出电压先于外摆写入，停机 0 写在外摆/收回之后。
+        int extendIndex = board.Writes.FindLastIndex(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv);
+        int swingOutIndex = board.Writes.FindIndex(write => write.Register == AdbDjiRegister.ProductLayoutControl);
+        int swingInIndex = board.Writes.FindLastIndex(write => write.Register == AdbDjiRegister.ProductLayoutControl);
+        int extendStopIndex = board.Writes.FindIndex(extendIndex, write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == 0);
+        Assert.InRange(extendIndex, 0, swingOutIndex - 1);
+        Assert.True(extendStopIndex > swingInIndex);
+        // 两次极限位置读值差即测高结果（5.0 - 2.5 = 2.5）。
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
     }
 
@@ -111,7 +125,7 @@ public sealed class RightWiperTestEngineTests
     [Fact]
     public async Task RunAsync_OutOfRangeValues_CompletesWithFailedResults()
     {
-        FakePlcTransport plc = CreatePlc(speed: 2000f, height: 1.0d);
+        FakePlcTransport plc = CreatePlc(speed: 2000f, heightExtend: 1.0d, heightRetract: 1.5d);
         FakeBoardClient board = CreateBoard(
             forwardCurrent: 100,
             reverseCurrent: 100,
@@ -476,7 +490,7 @@ public sealed class RightWiperTestEngineTests
         HeightReverseSeconds = 0,
     };
 
-    private static FakePlcTransport CreatePlc(float speed = 1125f, double height = 2.5d)
+    private static FakePlcTransport CreatePlc(float speed = 1125f, double heightExtend = 5.0d, double heightRetract = 2.5d)
     {
         FakePlcTransport plc = new();
         RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
@@ -486,7 +500,8 @@ public sealed class RightWiperTestEngineTests
         plc.SetReady(addresses.PhotoReady);
         plc.SetReady(addresses.HeightReady);
         plc.Set(addresses.RotationalSpeed, speed);
-        plc.Set(addresses.HeightValue, height);
+        // 测高在伸出/缩回两个极限位置各读一次，结果取两次读值的差。
+        plc.EnqueueRead(addresses.HeightValue, heightExtend, heightRetract);
         return plc;
     }
 

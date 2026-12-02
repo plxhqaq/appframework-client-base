@@ -10,6 +10,7 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
 {
     private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _readyAddresses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Queue<object>> _readSequences = new(StringComparer.Ordinal);
 
     public FakePlcTransport() : base("FakePlc", "Fake", "Fake", HardwareCategory.Plc)
     {
@@ -27,6 +28,21 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
         _values[address] = (ushort)1;
     }
 
+    /// <summary>按顺序返回多次读值（读空后回退到 <see cref="Set"/> 的固定值）。</summary>
+    public void EnqueueRead(string address, params object[] values)
+    {
+        if (!_readSequences.TryGetValue(address, out Queue<object>? queue))
+        {
+            queue = new Queue<object>();
+            _readSequences[address] = queue;
+        }
+
+        foreach (object value in values)
+        {
+            queue.Enqueue(value);
+        }
+    }
+
     protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
         => Task.FromResult(true);
 
@@ -36,6 +52,11 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
     public Task<T> ReadAsync<T>(string address, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (_readSequences.TryGetValue(address, out Queue<object>? sequence) && sequence.Count > 0)
+        {
+            return Task.FromResult((T)sequence.Dequeue());
+        }
+
         object value = _readyAddresses.Contains(address)
             ? (object)(ushort)1
             : _values.TryGetValue(address, out object? stored) ? stored : default(T)!;
