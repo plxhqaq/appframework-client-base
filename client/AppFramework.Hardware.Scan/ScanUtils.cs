@@ -1,6 +1,7 @@
 using System.IO.Ports;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using AppFramework.Core.Internationalization;
@@ -330,6 +331,16 @@ namespace AppFramework.Hardware.Scan
         private CancellationTokenSource? _triggerServerCts;
         private readonly object _triggerLock = new();
         private bool _triggerFailureReported;
+        private int _triggerAttemptsUsed;
+
+        /// <summary>单次触发发送最多尝试次数（含首次；对端握手后立即关闭时靠重建连接自愈）</summary>
+        private const int TriggerSendAttempts = 3;
+
+        /// <summary>触发发送重试间隔（毫秒）</summary>
+        private const int TriggerRetryBackoffMs = 100;
+
+        /// <summary>新建触发连接后等待可写的最长时间（微秒）</summary>
+        private const int TriggerConnectWritablePollUs = 200_000;
 
         /// <summary>触发通道是否已配置（仅网口枪可能启用）</summary>
         private bool HasSeparateTriggerChannel =>
@@ -383,8 +394,11 @@ namespace AppFramework.Hardware.Scan
                         string reason = ex is SocketException socketEx
                             ? $"{socketEx.SocketErrorCode}（{ex.Message}）"
                             : ex.Message;
+                        string attempts = _triggerAttemptsUsed > 1
+                            ? $"（本次已重建连接并重试 {_triggerAttemptsUsed} 次）"
+                            : string.Empty;
                         AppLogger.Error(
-                            $"扫码枪独立触发连接失败（{_triggerModel}），将按触发周期重连重试：{reason}",
+                            $"扫码枪独立触发连接失败（{_triggerModel}），将按触发周期重连重试：{reason}{attempts}",
                             ex,
                             "Scanner",
                             category: LogCategory.Device);
@@ -395,20 +409,43 @@ namespace AppFramework.Hardware.Scan
 
         /// <summary>
         /// 发送并自愈：扫码枪可能在处理完指令后主动关闭触发连接，而 Socket.Connected 仍是
-        /// 上次操作的粘滞值；发前探测到对端已关闭、或发送报断链错误时，重建连接并立即重发一次。
+        /// 上次操作的粘滞值；发前探测到对端已关闭、或连接刚建立即被对端收掉（NotConnected）
+        /// 时，按短退避重建连接重发，最多 <see cref="TriggerSendAttempts"/> 次。
         /// </summary>
         private void SendWithTriggerReconnectLocked(byte[] bytes)
         {
-            Socket socket = GetOrConnectTriggerSocketLocked();
-            try
+            ExceptionDispatchInfo? last = null;
+            _triggerAttemptsUsed = 0;
+            for (int attempt = 1; attempt <= TriggerSendAttempts; attempt++)
             {
-                socket.Send(bytes);
+                _triggerAttemptsUsed = attempt;
+                try
+                {
+                    Socket socket = GetOrConnectTriggerSocketLocked();
+                    try
+                    {
+                        socket.Send(bytes);
+                        return;
+                    }
+                    catch (Exception ex) when (IsStaleTriggerConnection(ex))
+                    {
+                        // 缓存连接已断：立即丢弃，进入下一轮重建
+                        CloseTriggerSocketLocked();
+                        last = ExceptionDispatchInfo.Capture(ex);
+                    }
+                }
+                catch (Exception ex) when (IsStaleTriggerConnection(ex))
+                {
+                    // 新建连接刚完成就不可用（对端握手后立刻关闭）：同属可重试
+                    last = ExceptionDispatchInfo.Capture(ex);
+                }
+
+                if (attempt < TriggerSendAttempts)
+                {
+                    Thread.Sleep(TriggerRetryBackoffMs);
+                }
             }
-            catch (Exception ex) when (IsStaleTriggerConnection(ex))
-            {
-                CloseTriggerSocketLocked();
-                GetOrConnectTriggerSocketLocked().Send(bytes);
-            }
+            last!.Throw();
         }
 
         /// <summary>断链类错误（对端关闭/复位/中止/已关闭方向）：重建连接后重发可自愈</summary>
@@ -635,6 +672,14 @@ namespace AppFramework.Hardware.Scan
                     timeoutCts.CancelAfter(ConnectTimeoutMs);
                 }
                 socket.ConnectAsync(new IPEndPoint(address, _triggerModel.Port), timeoutCts.Token).GetAwaiter().GetResult();
+
+                // ConnectAsync 完成不等于连接可用：实测存在任务先完成、握手尚未落定即发送报 NotConnected 的时隙；
+                // 以可写探测兜底，等不到则按断链处理（由发送重试重建连接）
+                if (!socket.Poll(TriggerConnectWritablePollUs, SelectMode.SelectWrite))
+                {
+                    throw new SocketException((int)SocketError.NotConnected);
+                }
+
                 EnableTcpKeepAlive(socket);
                 triggerSocket = socket;
                 return socket;
