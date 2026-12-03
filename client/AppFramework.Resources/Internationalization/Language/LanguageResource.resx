@@ -10741,6 +10741,7 @@
   <data name="RW_LayoutPause" xml:space="preserve"><value>外摆到位等待（s）</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>测高反转伸出时长（s）</value></data>
+  <data name="RW_LoadSpeedReadTime" xml:space="preserve"><value>负载转速测试时间（s）</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>固定格式上传文件路径</value></data>

@@ -10220,6 +10220,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse extend duration (s)</value></data>
+  <data name="RW_LoadSpeedReadTime" xml:space="preserve"><value>Load speed test duration (s)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>Fixed-Format Upload File Path</value></data>

@@ -580,6 +580,7 @@ public sealed class RightWiperTestEngineTests
         LayoutPauseSeconds = 0,
         TakebackPauseSeconds = 0,
         HeightReverseSeconds = 0,
+        LoadSpeedReadSeconds = 0,
     };
 
     private static FakePlcTransport CreatePlc(float speed = 1125f, double heightExtend = 2.5d, double heightRetract = 5.0d)

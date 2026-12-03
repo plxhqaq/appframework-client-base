@@ -161,12 +161,19 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             Report(string.Format(T("RW_Log_SampleLoadSpeed"), forwardVoltage));
             await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            // 负载转速读取窗口可配置（对应旧档案 PLCLoadReadTime）：按采样间隔在窗口内连续读取后聚合。
+            // 以窗口时长折算采样次数，避免依赖真实时钟导致模拟时钟下无法收敛。
+            int loadSpeedSamples = Math.Max(
+                1,
+                (int)Math.Round(
+                    _profile.LoadSpeedReadSeconds * 1000.0 / Math.Max(1.0, _profile.SampleIntervalMs),
+                    MidpointRounding.AwayFromZero));
             List<double> loadSpeeds = [];
-            for (int i = 0; i < _profile.SampleTimes; i++)
+            for (int i = 0; i < loadSpeedSamples; i++)
             {
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
                 loadSpeeds.Add(await ReadLoadSpeedAsync(cancellationToken).ConfigureAwait(false));
-                if (i < _profile.SampleTimes - 1)
+                if (i < loadSpeedSamples - 1)
                 {
                     await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
