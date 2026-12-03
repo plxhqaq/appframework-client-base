@@ -27,6 +27,7 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
     private static readonly TimeSpan ConnectStabilityInterval = TimeSpan.FromMilliseconds(300);
     private const int MaxTransientAttempts = 3;
     private static readonly TimeSpan TransientRecoveryDelay = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan DefaultCommandWatchdog = TimeSpan.FromSeconds(60);
 
     // 板卡命令必须严格串行：上一条 dji_mb_ctrl 返回结果后才能发下一条，否则指令会被吞。
     private readonly SemaphoreSlim _commandGate = new(1, 1);
@@ -48,6 +49,9 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
             throw new ArgumentOutOfRangeException(nameof(commandGateTimeout), _commandGateTimeout, "命令闸等待超时必须大于 0。");
         }
     }
+
+    /// <inheritdoc />
+    public TimeSpan CommandWatchdog => Volatile.Read(ref _androidDevice)?.CommandWatchdog ?? DefaultCommandWatchdog;
 
     /// <summary>硬件热重载后切换到注册表中的新设备实例（null = 当前无绑定设备）。</summary>
     public void Rebind(IAndroidDevice? androidDevice)
@@ -105,28 +109,14 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
     }
 
     public Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default)
-        => ReadInt32Async(register, AndroidCommandKind.Read, cancellationToken);
-
-    public Task<int> ReadInt32Async(
-        AdbDjiRegister register,
-        AndroidCommandKind kind,
-        CancellationToken cancellationToken = default)
-        => ReadWriteAsync(register, null, kind, cancellationToken);
+        => ReadWriteAsync(register, null, cancellationToken);
 
     public Task WriteInt32Async(AdbDjiRegister register, int value, CancellationToken cancellationToken = default)
-        => WriteInt32Async(register, value, AndroidCommandKind.Write, cancellationToken);
-
-    public Task WriteInt32Async(
-        AdbDjiRegister register,
-        int value,
-        AndroidCommandKind kind,
-        CancellationToken cancellationToken = default)
-        => ReadWriteAsync(register, value, kind, cancellationToken);
+        => ReadWriteAsync(register, value, cancellationToken);
 
     private async Task<int> ReadWriteAsync(
         AdbDjiRegister register,
         int? value,
-        AndroidCommandKind kind,
         CancellationToken cancellationToken)
     {
         if (!await WaitCommandGateAsync(cancellationToken).ConfigureAwait(false))
@@ -155,7 +145,7 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
                 string output;
                 try
                 {
-                    output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
+                    output = await device.ExecuteAdbAsync(["shell", payload], cancellationToken).ConfigureAwait(false);
                 }
                 catch (TimeoutException ex)
                 {

@@ -43,17 +43,7 @@
         <TextBox x:Name="ArgumentsBox" Grid.Row="2" MinHeight="34" Padding="7,4" FontFamily="Consolas"/>
 
         <Grid Grid.Row="3" Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{Binding [ADB_CommandKind], Source={x:Static lang:LanguageManager.Instance}}"
-                           VerticalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                <ComboBox x:Name="CommandKindCombo" Width="170" Margin="6,0,0,0"
-                          DisplayMemberPath="DisplayName"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="SendButton" MinWidth="84" Margin="0,0,8,0"
                         Content="{Binding [ADB_Send], Source={x:Static lang:LanguageManager.Instance}}"
                         Style="{StaticResource SettingPrimaryButtonStyle}"/>

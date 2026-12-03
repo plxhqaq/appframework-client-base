@@ -12,6 +12,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     private const int PollIntervalMs = 100;
     // 启动电压/停止后留出整定时间，避免把启动冲击或尚未停稳的电流当作稳态读数。
     private const int CurrentSettleMs = 500;
+    // PLC 输出/反馈握手的重发次数：超时后重发一次控制值（或复位触发位后重触发），仍不就绪按受控失败收尾。
+    private const int PlcHandshakeAttempts = 2;
+    // 触发前把触发位拉回 0 的最大尝试次数：触发边沿由软件保证，不依赖 PLC 自复位。
+    private const int HeightTriggerResetAttempts = 10;
+    // 主板命令期间观察 PLC 报警（急停）的轮询间隔：命令本身可能长时间不返回，必须由外层看门狗兜底。
+    private const int BoardAlarmWatchIntervalMs = 300;
 
     private readonly IServoPressTransport _plc;
     private readonly IBoardCommunicationClient _board;
@@ -25,6 +31,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     private readonly Func<DateTime> _clock;
     private readonly Action<string> _progress;
     private readonly Action<RightWiperNumericTestResult> _resultReported;
+    private readonly TimeSpan _boardCommandWatchdog;
     private int _appliedVoltage;
 
     public RightWiperTestEngine(
@@ -39,7 +46,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         Func<DateTime>? clock = null,
         Action<string>? progress = null,
-        Action<RightWiperNumericTestResult>? resultReported = null)
+        Action<RightWiperNumericTestResult>? resultReported = null,
+        TimeSpan? boardCommandWatchdog = null)
     {
         _plc = plc ?? throw new ArgumentNullException(nameof(plc));
         _board = board ?? throw new ArgumentNullException(nameof(board));
@@ -53,6 +61,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         _clock = clock ?? (() => DateTime.Now);
         _progress = progress ?? (_ => { });
         _resultReported = resultReported ?? (_ => { });
+        _boardCommandWatchdog = boardCommandWatchdog ?? board.CommandWatchdog;
     }
 
     public async Task<RightWiperTestSnapshot> RunAsync(
@@ -97,13 +106,13 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await WritePlcAsync(_addresses.Start, 2, cancellationToken).ConfigureAwait(false);
             started = true;
 
-            // 主板上电后 ADB 要约 10-30 秒才能识别：PLC 启动后循环重连直到成功，
-            // 期间 PLC 报警立即中止（与老程序 StateScan 一致，不设超时，由取消令牌兜底）。
+            // 主板上电后 ADB 要约 10-30 秒才能识别：PLC 启动后循环重连直到成功（连接期间同样受
+            // 报警看门狗保护，单次连接异常滞留不会把工位永远困在测试中）。
             Report(T("RW_Log_WaitBoard"));
             while (true)
             {
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
-                if (await _board.ConnectAsync(cancellationToken).ConfigureAwait(false))
+                if (await RunBoardCommandAsync(token => _board.ConnectAsync(token), cancellationToken).ConfigureAwait(false))
                 {
                     break;
                 }
@@ -332,7 +341,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     }
 
     /// <summary>
-    /// 测高单次测量（老程序视觉拍照位逻辑）：给测高位信号并等到位 → 触发复用的拍照位测高并等反馈 →
+    /// 测高单次测量：给测高位信号并等到位 → 触发测高并等反馈 →
     /// 读取 PLC 已算好的结果（复用视觉角度结果地址 ZeroAngle）→ 测高位回初始位。
     /// 缩回/伸出两个极限位置各执行一次，最终结果取最后一次读取值。
     /// </summary>
@@ -342,24 +351,117 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         await SetOutputAsync(_addresses.PhotoControl, _addresses.PhotoReady, true, cancellationToken).ConfigureAwait(false);
 
         report(LanguageManager.Instance["RW_Log_HeightCameraTrigger"]);
-        await SignalHeightAsync(cancellationToken).ConfigureAwait(false);
+        await TriggerHeightAsync(cancellationToken).ConfigureAwait(false);
         await WaitHeightReadyAsync(cancellationToken).ConfigureAwait(false);
         double value = await ReadPlcAsync<double>(_addresses.ZeroAngle, cancellationToken).ConfigureAwait(false);
 
+        await ResetHeightTriggerAsync(cancellationToken).ConfigureAwait(false);
         report(LanguageManager.Instance["RW_Log_HeightPositionReset"]);
         await SetOutputAsync(_addresses.PhotoControl, _addresses.PhotoReady, false, cancellationToken).ConfigureAwait(false);
         return value;
     }
 
-    // 触发位只给 1，不在软件侧复位：通讯存在延迟，软件写 0 时 PLC 可能收不到；
-    // 由 PLC 处理完信号后自行复位，下一阶段再给 1 即为新的到位指令。
-    private Task SignalHeightAsync(CancellationToken cancellationToken)
-        => WritePlcAsync(_addresses.HeightTrigger, 1, cancellationToken);
+    /// <summary>
+    /// 触发测高：触发位靠上升沿生效，必须由软件保证每次触发都有 0→1 的边沿——
+    /// 残留为 1 时先写 0 并回读确认，并清掉上一轮遗留的反馈位，避免把旧结果当成新反馈。
+    /// PLC 若自复位触发位，这里的写 0 幂等；若不自复位，则保证后续轮次不会因无上升沿永久等不到反馈。
+    /// </summary>
+    private async Task TriggerHeightAsync(CancellationToken cancellationToken)
+    {
+        await EnsureHeightTriggerResetAsync(cancellationToken).ConfigureAwait(false);
+        await ClearStaleReadyAsync(_addresses.HeightReady, cancellationToken).ConfigureAwait(false);
+        await WritePlcAsync(_addresses.HeightTrigger, 1, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task EnsureHeightTriggerResetAsync(CancellationToken cancellationToken)
+    {
+        for (int attempt = 1; attempt <= HeightTriggerResetAttempts; attempt++)
+        {
+            ushort trigger = await ReadPlcAsync<ushort>(_addresses.HeightTrigger, cancellationToken).ConfigureAwait(false);
+            if (trigger == 0)
+            {
+                return;
+            }
+
+            if (attempt == 1)
+            {
+                string message = string.Format(
+                    LanguageManager.Instance["RW_Log_HeightTriggerStuckReset"],
+                    _addresses.HeightTrigger);
+                _progress(message);
+                AppLogger.Warn($"[{_stationName}] {message}", "RightWiperMotor", category: LogCategory.Device);
+            }
+
+            await WritePlcAsync(_addresses.HeightTrigger, 0, cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+        }
+
+        ushort remaining = await ReadPlcAsync<ushort>(_addresses.HeightTrigger, cancellationToken).ConfigureAwait(false);
+        if (remaining == 0)
+        {
+            return;
+        }
+
+        throw new TimeoutException(string.Format(
+            LanguageManager.Instance["RW_Error_HeightTriggerStuck"],
+            _addresses.HeightTrigger));
+    }
+
+    /// <summary>测高完成后把触发位拉回 0：失败不影响本轮结果，下一轮触发前的复位会再次兜底。</summary>
+    private async Task ResetHeightTriggerAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WritePlcAsync(_addresses.HeightTrigger, 0, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            AppLogger.Warn(
+                string.Format(LanguageManager.Instance["RW_Log_HeightTriggerResetFailed"], _stationName, ex.Message),
+                "RightWiperMotor",
+                category: LogCategory.Device);
+        }
+    }
+
+    /// <summary>
+    /// 等待测高反馈：PLC 单次测高可能耗时 10-20 秒甚至更久，不能按就绪超时判失败（会每次误报超时），
+    /// 因此不设总超时；每 5 秒报一次等待进度，现场可区分“测量偏慢”与“真卡死”，
+    /// 真异常由 PLC 报警/急停中止（轮询中持续检查报警位）。
+    /// </summary>
     private async Task WaitHeightReadyAsync(CancellationToken cancellationToken)
     {
-        await WaitUntilReadyAsync(_addresses.HeightReady, cancellationToken).ConfigureAwait(false);
-        await WritePlcAsync(_addresses.HeightReady, 0, cancellationToken).ConfigureAwait(false);
+        DateTime startedAt = DateTime.UtcNow;
+        DateTime nextReportAt = startedAt.AddSeconds(5);
+        while (true)
+        {
+            await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
+            ushort ready = await ReadPlcAsync<ushort>(_addresses.HeightReady, cancellationToken).ConfigureAwait(false);
+            if (ready == 1)
+            {
+                await WritePlcAsync(_addresses.HeightReady, 0, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (DateTime.UtcNow >= nextReportAt)
+            {
+                nextReportAt = nextReportAt.AddSeconds(5);
+                _progress(string.Format(
+                    LanguageManager.Instance["RW_Log_HeightWaitFeedback"],
+                    (int)(DateTime.UtcNow - startedAt).TotalSeconds));
+            }
+
+            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>清掉上一轮/上一阶段残留的 ready=1，避免本次握手把旧确认当成新确认。</summary>
+    private async Task ClearStaleReadyAsync(string readyAddress, CancellationToken cancellationToken)
+    {
+        ushort ready = await ReadPlcAsync<ushort>(readyAddress, cancellationToken).ConfigureAwait(false);
+        if (ready == 1)
+        {
+            await WritePlcAsync(readyAddress, 0, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task SetOutputAsync(
@@ -369,21 +471,51 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         CancellationToken cancellationToken)
     {
         // 每个输出指令（含复位为 0）都要等 PLC ready=1 确认操作完成，再同步清零 ready，才允许下一步。
-        await WritePlcAsync(control, (ushort)(active ? 1 : 0), cancellationToken).ConfigureAwait(false);
-        await WaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false);
-        await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
+        // 等待必须有界：超时重发一次控制值（电平指令可安全重发），仍不就绪按受控失败收尾，
+        // 避免 PLC 漏响应时工位永久卡在 Running（急停/报警之外没有任何可恢复出口）。
+        for (int attempt = 1; ; attempt++)
+        {
+            await WritePlcAsync(control, (ushort)(active ? 1 : 0), cancellationToken).ConfigureAwait(false);
+            if (await TryWaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false))
+            {
+                await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (attempt >= PlcHandshakeAttempts)
+            {
+                throw new TimeoutException(string.Format(
+                    LanguageManager.Instance["RW_Error_PlcReadyTimeout"],
+                    _station.PlcReadyTimeoutMs));
+            }
+
+            string retryMessage = string.Format(
+                LanguageManager.Instance["RW_Log_PlcReadyRetry"],
+                ready,
+                _station.PlcReadyTimeoutMs,
+                attempt,
+                PlcHandshakeAttempts);
+            _progress(retryMessage);
+            AppLogger.Warn($"[{_stationName}] {retryMessage}", "RightWiperMotor", category: LogCategory.Device);
+        }
     }
 
-    private async Task WaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)
+    /// <summary>有界等待 ready=1：超过 <see cref="RightWiperStationSection.PlcReadyTimeoutMs"/> 返回 false。</summary>
+    private async Task<bool> TryWaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)
     {
-        // 不设超时：PLC 就绪信号可能长时间不返回，一直等待即可；由 PLC 报警信号与取消令牌兜底，不会卡死。
+        DateTime deadline = DateTime.UtcNow + TimeSpan.FromMilliseconds(_station.PlcReadyTimeoutMs);
         while (true)
         {
             await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
             ushort ready = await ReadPlcAsync<ushort>(readyAddress, cancellationToken).ConfigureAwait(false);
             if (ready == 1)
             {
-                return;
+                return true;
+            }
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
             }
 
             await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
@@ -410,8 +542,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         }
     }
 
+    /// <summary>
+    /// 主板写命令：命令在途期间持续观察 PLC 报警（急停可随时打断），并设远高于正常耗时的硬上限。
+    /// 主板命令滞留时工位也能退出 Running，不再出现“永远测试中、急停无效”。
+    /// </summary>
     private Task WriteBoardAsync(AdbDjiRegister register, int value, CancellationToken cancellationToken)
-        => _board.WriteInt32Async(register, value, cancellationToken);
+        => RunBoardCommandAsync(token => _board.WriteInt32Async(register, value, token), cancellationToken);
 
     /// <summary>
     /// 每次给非零电压前都先重新发一次停止指令，再写目标电压。主板对换向/带载改值的接受不稳定，
@@ -441,7 +577,62 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     }
 
     private Task<int> ReadBoardAsync(AdbDjiRegister register, CancellationToken cancellationToken)
-        => _board.ReadInt32Async(register, cancellationToken);
+        => RunBoardCommandAsync(token => _board.ReadInt32Async(register, token), cancellationToken);
+
+    private async Task RunBoardCommandAsync(
+        Func<CancellationToken, Task> operation,
+        CancellationToken cancellationToken)
+        => await RunBoardCommandAsync(
+            async token =>
+            {
+                await operation(token).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// 带看门狗的主板命令执行：每 <see cref="BoardAlarmWatchIntervalMs"/> 检查一次 PLC 报警；
+    /// 报警立即中止（尽力取消底层命令以尽快释放命令闸），超过 <see cref="_boardCommandWatchdog"/>
+    /// 按受控失败收尾。安全清理阶段不经过本方法——清理即使报警也要把停机指令发出去。
+    /// 命令放到线程池启动：ADB 链路在首个 await 之前有同步段（adb 进程启动），
+    /// 若同步段阻塞，调用线程不能被占用，否则看门狗和急停一起失效。
+    /// </summary>
+    private async Task<T> RunBoardCommandAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource commandCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task<T> command = Task.Run(() => operation(commandCts.Token), CancellationToken.None);
+        DateTime deadline = DateTime.UtcNow + _boardCommandWatchdog;
+        while (true)
+        {
+            Task finished = await Task.WhenAny(
+                command,
+                Task.Delay(BoardAlarmWatchIntervalMs, cancellationToken)).ConfigureAwait(false);
+            if (finished == command)
+            {
+                return await command.ConfigureAwait(false);
+            }
+
+            try
+            {
+                await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                commandCts.Cancel();
+                throw;
+            }
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                commandCts.Cancel();
+                throw new TimeoutException(string.Format(
+                    LanguageManager.Instance["RW_Error_BoardCommandTimeout"],
+                    (int)_boardCommandWatchdog.TotalMilliseconds));
+            }
+        }
+    }
 
     private async Task WritePlcAsync(string address, ushort value, CancellationToken cancellationToken)
         => await WithTimeoutAsync(_plc.WriteAsync<ushort>(address, value, cancellationToken), _station.PlcCommandTimeoutMs, cancellationToken).ConfigureAwait(false);
@@ -456,19 +647,27 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         {
             try
             {
-                await action(cleanupCts.Token).ConfigureAwait(false);
+                // 线程池启动 + 有界等待：ADB 链路若在同步段滞留，清理也不能被它拖住。
+                await Task.Run(() => action(cleanupCts.Token), CancellationToken.None)
+                    .WaitAsync(cleanupCts.Token).ConfigureAwait(false);
             }
             catch
             {
             }
         }
 
-        await TryCleanupAsync(token => WriteBoardAsync(AdbDjiRegister.RotationalVoltageControl, 0, token)).ConfigureAwait(false);
-        await TryCleanupAsync(token => WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, token)).ConfigureAwait(false);
+        // 清理直连板卡（不经报警看门狗）：报警/急停状态下也必须把停机与收回指令发出去。
+        await TryCleanupAsync(token => _board.WriteInt32Async(AdbDjiRegister.RotationalVoltageControl, 0, token)).ConfigureAwait(false);
+        await TryCleanupAsync(token => _board.WriteInt32Async(AdbDjiRegister.ProductLayoutControl, 0, token)).ConfigureAwait(false);
         await TryCleanupAsync(token => WritePlcAsync(_addresses.LoadControl, 0, token)).ConfigureAwait(false);
         await TryCleanupAsync(token => WritePlcAsync(_addresses.CylinderControl, 0, token)).ConfigureAwait(false);
         await TryCleanupAsync(token => WritePlcAsync(_addresses.PhotoControl, 0, token)).ConfigureAwait(false);
+        // 触发位/反馈位必须复位：中止发生在触发与反馈之间时，残留的触发位会让下一轮没有上升沿、永久等不到反馈。
+        await TryCleanupAsync(token => WritePlcAsync(_addresses.HeightTrigger, 0, token)).ConfigureAwait(false);
         await TryCleanupAsync(token => WritePlcAsync(_addresses.HeightReady, 0, token)).ConfigureAwait(false);
+        await TryCleanupAsync(token => WritePlcAsync(_addresses.CylinderReady, 0, token)).ConfigureAwait(false);
+        await TryCleanupAsync(token => WritePlcAsync(_addresses.LoadReady, 0, token)).ConfigureAwait(false);
+        await TryCleanupAsync(token => WritePlcAsync(_addresses.PhotoReady, 0, token)).ConfigureAwait(false);
         await TryCleanupAsync(token => WritePlcAsync(_addresses.Start, 0, token)).ConfigureAwait(false);
     }
 

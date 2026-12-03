@@ -36,13 +36,6 @@ public sealed class AndroidDeviceFunctionViewModel : ViewModelBase, IDisposable
     {
         _device = device ?? throw new ArgumentNullException(nameof(device));
         _boardCommandGate = boardCommandGate;
-        CommandKinds =
-        [
-            new AndroidCommandKindOption(AndroidCommandKind.Read, "ADB_KindRead"),
-            new AndroidCommandKindOption(AndroidCommandKind.Write, "ADB_KindWrite"),
-            new AndroidCommandKindOption(AndroidCommandKind.Special, "ADB_KindSpecial"),
-        ];
-        SelectedCommandKind = CommandKinds[0];
 
         IObservable<bool> canSend = this.WhenAnyValue(
             x => x.CanEditCommand,
@@ -66,14 +59,6 @@ public sealed class AndroidDeviceFunctionViewModel : ViewModelBase, IDisposable
     public HardwareConnectionState State => _device.State;
 
     public bool IsConnected => _device.State == HardwareConnectionState.Connected;
-
-    public IReadOnlyList<AndroidCommandKindOption> CommandKinds { get; }
-
-    public AndroidCommandKindOption SelectedCommandKind
-    {
-        get => field;
-        set => this.RaiseAndSetIfChanged(ref field, value);
-    }
 
     /// <summary>完整 ADB 参数，不含 adb、-s 或序列号；带空格的 shell 载荷请用双引号。</summary>
     public string ArgumentsText
@@ -158,10 +143,7 @@ public sealed class AndroidDeviceFunctionViewModel : ViewModelBase, IDisposable
         try
         {
             // 必须经设备接口执行；实现会添加当前 SerialNumber，禁止在此拼 -s 或直接启动 adb。
-            string output = await _device.ExecuteAdbAsync(
-                arguments,
-                SelectedCommandKind.Kind,
-                operation.Token).ConfigureAwait(true);
+            string output = await _device.ExecuteAdbAsync(arguments, operation.Token).ConfigureAwait(true);
             StandardOutput = output;
             SetStatusKey("ADB_StatusSuccess");
         }
@@ -223,10 +205,6 @@ public sealed class AndroidDeviceFunctionViewModel : ViewModelBase, IDisposable
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != "item[]") return;
-        foreach (AndroidCommandKindOption option in CommandKinds)
-        {
-            option.RaiseDisplayNameChanged();
-        }
         this.RaisePropertyChanged(nameof(SerialNumberDisplayText));
         this.RaisePropertyChanged(nameof(StatusText));
     }
@@ -319,20 +297,5 @@ public sealed class AndroidDeviceFunctionViewModel : ViewModelBase, IDisposable
         LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
         ExecuteOnUIThread(() => this.RaisePropertyChanged(nameof(CanEditCommand)));
     }
-}
-
-/// <summary>命令类型下拉项，直接携带设备接口要求的节拍语义。</summary>
-public sealed class AndroidCommandKindOption(AndroidCommandKind kind, string labelKey) : INotifyPropertyChanged
-{
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    public AndroidCommandKind Kind { get; } = kind;
-
-    public string LabelKey { get; } = labelKey;
-
-    public string DisplayName => LanguageManager.Instance[LabelKey];
-
-    public void RaiseDisplayNameChanged()
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
 }
 #endif

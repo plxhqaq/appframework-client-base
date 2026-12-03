@@ -12,24 +12,38 @@ public sealed class AdbConnectionOptionsTests
         Assert.Equal(File.Exists(bundledPath) ? bundledPath : "adb", options.AdbPath);
         Assert.Equal(5000, options.CommandTimeoutMs);
         Assert.Equal(800, options.DefaultIntervalMs);
-        Assert.Equal(500, options.ReadIntervalMs);
-        Assert.Equal(800, options.WriteIntervalMs);
-        Assert.Equal(1000, options.SpecialIntervalMs);
+        Assert.Equal(60000, options.CommandWatchdogMs);
+        Assert.Equal(TimeSpan.FromSeconds(60), options.CommandWatchdog);
     }
 
     [Fact]
-    public void Validate_AcceptsZeroIntervals_WhenSerialNumberIsExplicit()
+    public void Validate_AcceptsZeroInterval_WhenSerialNumberIsExplicit()
     {
         AdbConnectionOptions options = new()
         {
             SerialNumber = "SERIAL-1",
-            DefaultIntervalMs = 0,
-            ReadIntervalMs = 0,
-            WriteIntervalMs = 0,
-            SpecialIntervalMs = 0
+            DefaultIntervalMs = 0
         };
 
         options.Validate();
+    }
+
+    [Theory]
+    [InlineData(5000)]
+    [InlineData(4000)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Validate_RejectsWatchdogNotAboveCommandTimeout(int watchdogMs)
+    {
+        AdbConnectionOptions options = new()
+        {
+            SerialNumber = "SERIAL-1",
+            CommandTimeoutMs = 5000,
+            CommandWatchdogMs = watchdogMs
+        };
+
+        ArgumentOutOfRangeException error = Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
+        Assert.Equal(nameof(AdbConnectionOptions.CommandWatchdogMs), error.ParamName);
     }
 
     [Theory]
@@ -55,23 +69,12 @@ public sealed class AdbConnectionOptionsTests
         Assert.Equal(nameof(AdbConnectionOptions.CommandTimeoutMs), error.ParamName);
     }
 
-    [Theory]
-    [InlineData("DefaultIntervalMs")]
-    [InlineData("ReadIntervalMs")]
-    [InlineData("WriteIntervalMs")]
-    [InlineData("SpecialIntervalMs")]
-    public void Validate_RejectsNegativeIntervals(string propertyName)
+    [Fact]
+    public void Validate_RejectsNegativeInterval()
     {
-        AdbConnectionOptions options = new() { SerialNumber = "SERIAL-1" };
-        switch (propertyName)
-        {
-            case "DefaultIntervalMs": options = new() { SerialNumber = "SERIAL-1", DefaultIntervalMs = -1 }; break;
-            case "ReadIntervalMs": options = new() { SerialNumber = "SERIAL-1", ReadIntervalMs = -1 }; break;
-            case "WriteIntervalMs": options = new() { SerialNumber = "SERIAL-1", WriteIntervalMs = -1 }; break;
-            case "SpecialIntervalMs": options = new() { SerialNumber = "SERIAL-1", SpecialIntervalMs = -1 }; break;
-        }
+        AdbConnectionOptions options = new() { SerialNumber = "SERIAL-1", DefaultIntervalMs = -1 };
 
         ArgumentOutOfRangeException error = Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
-        Assert.Equal(propertyName, error.ParamName);
+        Assert.Equal(nameof(AdbConnectionOptions.DefaultIntervalMs), error.ParamName);
     }
 }

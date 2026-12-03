@@ -3310,21 +3310,13 @@
     <value>指令反馈超时（ms）</value>
     <comment>Hardware Settings View - ADB command feedback timeout</comment>
   </data>
+  <data name="HSW_AdbCommandWatchdog" xml:space="preserve">
+    <value>命令看门狗上限（ms）</value>
+    <comment>Hardware Settings View - ADB command watchdog limit</comment>
+  </data>
   <data name="HSW_AdbDefaultInterval" xml:space="preserve">
     <value>统一最小间隔（ms）</value>
     <comment>Hardware Settings View - ADB minimum command interval</comment>
-  </data>
-  <data name="HSW_AdbReadInterval" xml:space="preserve">
-    <value>读取间隔（ms）</value>
-    <comment>Hardware Settings View - ADB read interval</comment>
-  </data>
-  <data name="HSW_AdbWriteInterval" xml:space="preserve">
-    <value>写入间隔（ms）</value>
-    <comment>Hardware Settings View - ADB write interval</comment>
-  </data>
-  <data name="HSW_AdbSpecialInterval" xml:space="preserve">
-    <value>特殊指令间隔（ms）</value>
-    <comment>Hardware Settings View - ADB special command interval</comment>
   </data>
   <data name="HSW_PlcStation" xml:space="preserve">
     <value>PLC 站号</value>
@@ -12649,7 +12641,9 @@
   <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC 报警，测试中止</value></data>
   <data name="RW_Error_BoardNotFound" xml:space="preserve"><value>未找到可用的 ADB 主板设备</value></data>
   <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>等待 PLC 就绪信号超时（{0}ms）</value></data>
+  <data name="RW_Error_HeightTriggerStuck" xml:space="preserve"><value>测高触发位（地址 {0}）无法复位为 0，测试中止</value></data>
   <data name="RW_Error_CommandTimeout" xml:space="preserve"><value>通讯命令超时（{0}ms）</value></data>
+  <data name="RW_Error_BoardCommandTimeout" xml:space="preserve"><value>主板指令执行超时（{0}ms）：命令未在预期时间内返回，本轮按失败处理</value></data>
   <data name="RW_Error_Unfinished" xml:space="preserve"><value>未完成</value></data>
   <data name="RW_Error_BoardBusyDebug" xml:space="preserve"><value>主板忙：测试或其他调试命令正在执行，请稍后重试</value></data>
   <data name="RW_Error_TestRunningDebug" xml:space="preserve"><value>工位测试中，禁止执行主板调试命令</value></data>
@@ -12685,6 +12679,14 @@
   <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>测高：抬升气缸（伸出加压）</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>测高：下降气缸</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>测高：抬升气缸（缩回到位）</value></data>
+  <data name="RW_Log_HeightWaitFeedback" xml:space="preserve"><value>测高：等待 PLC 反馈（已等待 {0} 秒）</value></data>
+  <data name="RW_Error_CameraTriggerStuck" xml:space="preserve"><value>视觉触发位（地址 {0}）无法复位为 0，测试中止</value></data>
+  <data name="RW_Log_CameraWaitFeedback" xml:space="preserve"><value>视觉：等待 PLC 反馈（已等待 {0} 秒）</value></data>
+  <data name="RW_Log_CameraTriggerStuckReset" xml:space="preserve"><value>视觉触发位（地址 {0}）残留为 1，已写 0 复位后再触发</value></data>
+  <data name="RW_Log_CameraTriggerResetFailed" xml:space="preserve"><value>工位 {0} 视觉触发完成后复位触发位失败（不影响本轮结果）：{1}</value></data>
+  <data name="RW_Log_HeightTriggerStuckReset" xml:space="preserve"><value>测高触发位（地址 {0}）残留为 1，已写 0 复位后再触发</value></data>
+  <data name="RW_Log_HeightTriggerResetFailed" xml:space="preserve"><value>工位 {0} 测高完成后复位触发位失败（不影响本轮结果）：{1}</value></data>
+  <data name="RW_Log_PlcReadyRetry" xml:space="preserve"><value>PLC 就绪信号 {0} 等待超时（{1}ms），重发控制值后重试（第 {2}/{3} 次）</value></data>
   <data name="RW_Log_FinishedOk" xml:space="preserve"><value>测试完成：OK</value></data>
   <data name="RW_Log_FinishedNg" xml:space="preserve"><value>测试完成：NG</value></data>
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>测试未完成</value></data>
@@ -12768,7 +12770,6 @@
   <data name="RW_Log_DebugPlcReadFailed" xml:space="preserve"><value>[{0}] 设备调试 PLC 读取失败：{1}</value></data>
   <data name="RW_Log_DebugCommandFailed" xml:space="preserve"><value>[{0}] Android 调试命令「{1}」失败：{2}</value></data>
   <data name="ADB_ArgsLabel" xml:space="preserve"><value>ADB 参数（不含 adb、-s 和序列号；shell 载荷含空格时用双引号）</value></data>
-  <data name="ADB_CommandKind" xml:space="preserve"><value>命令类型：</value></data>
   <data name="ADB_Send" xml:space="preserve"><value>发送</value></data>
   <data name="ADB_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="ADB_ClearResult" xml:space="preserve"><value>清空结果</value></data>
@@ -12776,9 +12777,6 @@
   <data name="ADB_StdError" xml:space="preserve"><value>原始错误输出</value></data>
   <data name="ADB_ExampleHint" xml:space="preserve"><value>示例：shell "getprop ro.product.model"；设备侧统一执行 -s SerialNumber、串行化与速率限制。</value></data>
   <data name="ADB_SerialNumber" xml:space="preserve"><value>序列号：{0}</value></data>
-  <data name="ADB_KindRead" xml:space="preserve"><value>读取（Read）</value></data>
-  <data name="ADB_KindWrite" xml:space="preserve"><value>写入（Write）</value></data>
-  <data name="ADB_KindSpecial" xml:space="preserve"><value>特殊（Special）</value></data>
   <data name="ADB_StatusReady" xml:space="preserve"><value>就绪</value></data>
   <data name="ADB_StatusNotConnected" xml:space="preserve"><value>设备未连接</value></data>
   <data name="ADB_StatusArgError" xml:space="preserve"><value>参数格式错误</value></data>

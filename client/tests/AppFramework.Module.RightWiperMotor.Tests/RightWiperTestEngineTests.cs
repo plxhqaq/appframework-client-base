@@ -114,21 +114,26 @@ public sealed class RightWiperTestEngineTests
         RightWiperTestSnapshot result = await engine.RunAsync("SN-HEIGHT");
 
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
-        // 先测缩回、再测伸出：加载段下降(C1)后抬升(C0) → 测高位(P1,T,P0)；
-        // 再下降(C1)、抬升(C0) → 再次测高位(P1,T,P0)；测高位信号只给 1，不写 0。
+        // 先测缩回、再测伸出：加载段下降(C1)后抬升(C0) → 测高位(P1,T1,T0,P0)；
+        // 再下降(C1)、抬升(C0) → 再次测高位(P1,T1,T0,P0)。触发位每次由软件给 0→1 上升沿，
+        // 测完写 0 兜底，不依赖 PLC 自复位。
         List<string> sequence = plc.Writes
             .Where(write => write.Address == addresses.CylinderControl
                             || write.Address == addresses.PhotoControl
                             || write.Address == addresses.HeightTrigger)
             .Select(write => write.Address == addresses.HeightTrigger
-                ? "T"
+                ? write.Value is ushort trigger ? $"T{trigger}" : "T?"
                 : write.Address == addresses.PhotoControl
                     ? write.Value is ushort photo ? $"P{photo}" : "P?"
                     : write.Value is ushort cylinder ? $"C{cylinder}" : "C?")
             .ToList();
-        Assert.Equal(new[] { "C1", "C0", "P1", "T", "P0", "C1", "C0", "P1", "T", "P0" }, sequence);
+        Assert.Equal(
+            new[] { "C1", "C0", "P1", "T1", "T0", "P0", "C1", "C0", "P1", "T1", "T0", "P0" },
+            sequence);
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 1));
-        Assert.DoesNotContain(plc.Writes, write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 0);
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 0));
+        // 每次触发前回读触发位，确认边沿前提成立。
+        Assert.True(plc.Reads.Count(address => address == addresses.HeightTrigger) >= 2);
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0));
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 1));
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 0));
@@ -158,6 +163,106 @@ public sealed class RightWiperTestEngineTests
         Assert.True(extendMeasureIndex > retractMeasureIndex);
         // 高度由 PLC 计算，上位机不再做差值处理，最终结果直接取最后一次读取值（伸出 2.5）。
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
+    }
+
+    [Fact]
+    public async Task RunAsync_HeightTriggerLeftAtOne_ResetsBeforeEachTrigger()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        // 上一轮中止遗留：触发位停在 1，若直接再写 1 没有上升沿，PLC 不会测高。
+        plc.Set(addresses.HeightTrigger, (ushort)1);
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile());
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-TRIGGER-STUCK").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        List<ushort> triggerWrites = plc.Writes
+            .Where(write => write.Address == addresses.HeightTrigger)
+            .Select(write => (ushort)write.Value)
+            .ToList();
+        // 首次触发前必须写 0 复位（并回读确认），之后每次测完写 0 兜底。
+        Assert.Equal(new ushort[] { 0, 1, 0, 1, 0 }, triggerWrites);
+    }
+
+    [Fact]
+    public async Task RunAsync_HeightFeedbackSlow_KeepsWaitingWithoutRetrigger()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        int heightReadyReads = 0;
+        // PLC 测高耗时较长（现场 10-20 秒）：反馈晚到也必须持续等待，不能按就绪超时误判、也不能重复触发。
+        plc.ReadOverride = address => address == addresses.HeightReady
+            ? (++heightReadyReads > 3 ? (object)(ushort)1 : (object)(ushort)0)
+            : null;
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile(), readyTimeoutMs: 50);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-FEEDBACK-SLOW").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightTrigger && write.Value is ushort value && value == 1));
+    }
+
+    [Fact]
+    public async Task RunAsync_CylinderReadyMissing_ResendsOnceThenFailsAsControlledNg()
+    {
+        FakePlcTransport plc = CreatePlc(cylinderReady: false);
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile(), readyTimeoutMs: 50);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-NO-CYLINDER-READY").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(result.Completed);
+        Assert.Equal(
+            string.Format(LanguageManager.Instance["RW_Error_PlcReadyTimeout"], 50),
+            result.Error);
+        // 电平输出指令超时后重发一次（可安全重发），仍无确认则按受控失败收尾，工位自动回待机。
+        Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 1));
+        Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
+    }
+
+    [Fact]
+    public async Task RunAsync_BoardCommandWedged_TimesOutAsControlledNg()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        FakeBoardClient board = CreateBoard();
+        board.BlockReadRegister = AdbDjiRegister.RotatingMotorCurrent;
+        RightWiperTestEngine engine = CreateEngine(
+            plc, board, CreateProfile(), boardCommandWatchdog: TimeSpan.FromMilliseconds(100));
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-BOARD-WEDGED").WaitAsync(TimeSpan.FromSeconds(10));
+
+        // 主板命令滞留不再永久卡在测试中：硬上限到点按受控失败收尾并清理。
+        Assert.False(result.Completed);
+        Assert.False(result.AlarmAborted);
+        Assert.Equal(
+            string.Format(LanguageManager.Instance["RW_Error_BoardCommandTimeout"], 100),
+            result.Error);
+        Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
+    }
+
+    [Fact]
+    public async Task RunAsync_BoardCommandWedged_EmergencyStopAbortsWithoutWaiting()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        Func<string, object?>? inner = plc.ReadOverride;
+        int alarmReads = 0;
+        // 主板命令滞留期间急停（PLC 报警位）拉高：看门狗必须立即中止本轮，不必等命令返回。
+        plc.ReadOverride = address => address == addresses.Alarm
+            ? (++alarmReads > 2 ? (object)(ushort)1 : (object)(ushort)0)
+            : inner?.Invoke(address);
+        FakeBoardClient board = CreateBoard();
+        board.BlockReadRegister = AdbDjiRegister.RotatingMotorCurrent;
+        RightWiperTestEngine engine = CreateEngine(
+            plc, board, CreateProfile(), boardCommandWatchdog: TimeSpan.FromSeconds(30));
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-ESTOP").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(result.Completed);
+        Assert.True(result.AlarmAborted);
+        Assert.Equal(LanguageManager.Instance["RW_Error_PlcAlarm"], result.Error);
     }
 
     [Fact]
@@ -403,8 +508,9 @@ public sealed class RightWiperTestEngineTests
             context.ResultUpdated += (_, _) => resultReady.TrySetResult();
 
             // 扫码枪出码投递：等待扫码态消费后开始测试
+            // 整轮流程使用真实节拍延时（含多次 500ms 整定），并行跑测时给足余量。
             await context.SubmitSerialNumberAsync("SN-AUTO");
-            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
             Assert.Equal("SN-AUTO", context.CurrentSnapshot?.SerialNumber);
             Assert.True(context.CurrentSnapshot?.Completed);
@@ -441,7 +547,8 @@ public sealed class RightWiperTestEngineTests
 
             plc.Set(context.Addresses.Start, (ushort)1);
             await context.PollIdleAsync();
-            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            // 整轮流程使用真实节拍延时，并行跑测时给足余量。
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
             lock (visitedStates)
             {
@@ -551,7 +658,9 @@ public sealed class RightWiperTestEngineTests
         FakePlcTransport plc,
         FakeBoardClient board,
         RightWiperProfileSection profile,
-        List<TimeSpan>? delays = null)
+        List<TimeSpan>? delays = null,
+        int readyTimeoutMs = 1000,
+        TimeSpan? boardCommandWatchdog = null)
         => new(
             plc,
             board,
@@ -559,7 +668,7 @@ public sealed class RightWiperTestEngineTests
             new RightWiperStationSection
             {
                 PlcCommandTimeoutMs = 1000,
-                PlcReadyTimeoutMs = 1000,
+                PlcReadyTimeoutMs = readyTimeoutMs,
             },
             RightWiperPlcAddresses.CreateForStation(1),
             1,
@@ -570,7 +679,8 @@ public sealed class RightWiperTestEngineTests
                 delays?.Add(delay);
                 return Task.CompletedTask;
             },
-            clock: () => new DateTime(2026, 11, 27, 8, 0, 0));
+            clock: () => new DateTime(2026, 11, 27, 8, 0, 0),
+            boardCommandWatchdog: boardCommandWatchdog);
 
     private static RightWiperProfileSection CreateProfile() => new()
     {
@@ -583,15 +693,39 @@ public sealed class RightWiperTestEngineTests
         LoadSpeedReadSeconds = 0,
     };
 
-    private static FakePlcTransport CreatePlc(float speed = 1125f, double heightExtend = 2.5d, double heightRetract = 5.0d)
+    private static FakePlcTransport CreatePlc(
+        float speed = 1125f,
+        double heightExtend = 2.5d,
+        double heightRetract = 5.0d,
+        bool cylinderReady = true)
     {
         FakePlcTransport plc = new();
         RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
         plc.Set(addresses.Alarm, (ushort)0);
-        plc.SetReady(addresses.CylinderReady);
+        if (cylinderReady)
+        {
+            plc.SetReady(addresses.CylinderReady);
+        }
+
         plc.SetReady(addresses.LoadReady);
         plc.SetReady(addresses.PhotoReady);
-        plc.SetReady(addresses.HeightReady);
+        // 测高反馈按真实时序建模：写触发位 1 后 PLC 置反馈位，软件清零反馈位后保持 0。
+        bool heightFeedbackPending = false;
+        plc.Written = (address, value) =>
+        {
+            if (address == addresses.HeightTrigger && value is ushort trigger && trigger == 1)
+            {
+                heightFeedbackPending = true;
+            }
+            else if (address == addresses.HeightReady)
+            {
+                heightFeedbackPending = false;
+            }
+        };
+        plc.ReadOverride = address => address == addresses.HeightReady
+            ? (heightFeedbackPending ? (object)(ushort)1 : (object)(ushort)0)
+            : null;
+
         plc.Set(addresses.RotationalSpeed, speed);
         // 测高先缩回、后伸出，两个极限位置各读一次，结果取两次读值的差。
         plc.EnqueueRead(addresses.HeightValue, heightRetract, heightExtend);

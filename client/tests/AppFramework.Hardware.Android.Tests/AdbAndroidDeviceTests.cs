@@ -35,7 +35,7 @@ public sealed class AdbAndroidDeviceTests
         using AdbAndroidDevice device = CreateDevice(transport, clock);
         Assert.True(await device.ConnectAsync());
 
-        Task<string> command = device.ExecuteAdbAsync(["shell", "complete payload with spaces"], AndroidCommandKind.Read);
+        Task<string> command = device.ExecuteAdbAsync(["shell", "complete payload with spaces"]);
         Assert.False(command.IsCompleted);
         clock.Advance(TimeSpan.FromMilliseconds(799));
         Assert.Single(transport.Calls);
@@ -47,30 +47,6 @@ public sealed class AdbAndroidDeviceTests
         Assert.Equal(["-s", Serial, "shell", "complete payload with spaces"], calls[1].Arguments);
         Assert.Equal(TimeSpan.FromMilliseconds(5000), calls[1].Timeout);
         Assert.Equal(TimeSpan.FromMilliseconds(800), clock.GetElapsedTime(calls[0].StartedAtTimestamp, calls[1].StartedAtTimestamp));
-    }
-
-    [Fact]
-    public async Task ExecuteAdbAsync_SpecialUses1000msFromPreviousActualStart()
-    {
-        ManualTimeProvider clock = new();
-        FakeAdbCommandTransport transport = new(OnlineListing, clock.GetTimestamp);
-        using AdbAndroidDevice device = CreateDevice(transport, clock);
-        Assert.True(await device.ConnectAsync());
-
-        Task<string> read = device.ExecuteAdbAsync(["read"], AndroidCommandKind.Read);
-        clock.Advance(TimeSpan.FromMilliseconds(800));
-        await read.WaitAsync(TimeSpan.FromSeconds(1));
-
-        Task<string> special = device.ExecuteAdbAsync(["special"], AndroidCommandKind.Special);
-        clock.Advance(TimeSpan.FromMilliseconds(999));
-        Assert.Equal(2, transport.Calls.Count);
-        clock.Advance(TimeSpan.FromMilliseconds(1));
-        await special.WaitAsync(TimeSpan.FromSeconds(1));
-
-        AdbTransportCall[] calls = transport.Calls.ToArray();
-        Assert.Equal(3, calls.Length);
-        Assert.Equal(TimeSpan.FromMilliseconds(800), clock.GetElapsedTime(calls[0].StartedAtTimestamp, calls[1].StartedAtTimestamp));
-        Assert.Equal(TimeSpan.FromMilliseconds(1000), clock.GetElapsedTime(calls[1].StartedAtTimestamp, calls[2].StartedAtTimestamp));
     }
 
     [Fact]
@@ -93,7 +69,7 @@ public sealed class AdbAndroidDeviceTests
             return new AdbCommandResult(0, "OK", string.Empty);
         };
 
-        Task<string> first = device.ExecuteAdbAsync(["FIRST"], AndroidCommandKind.Write);
+        Task<string> first = device.ExecuteAdbAsync(["FIRST"]);
         clock.Advance(TimeSpan.FromMilliseconds(800));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
         // 第一条指令执行了 5 秒才返回：间隔从返回时刻起算，而不是从启动时刻。
@@ -101,7 +77,7 @@ public sealed class AdbAndroidDeviceTests
         release.TrySetResult();
         await first.WaitAsync(TimeSpan.FromSeconds(1));
 
-        Task<string> second = device.ExecuteAdbAsync(["SECOND"], AndroidCommandKind.Write);
+        Task<string> second = device.ExecuteAdbAsync(["SECOND"]);
         clock.Advance(TimeSpan.FromMilliseconds(799));
         Assert.Equal(2, transport.Calls.Count);
         clock.Advance(TimeSpan.FromMilliseconds(1));
@@ -110,25 +86,22 @@ public sealed class AdbAndroidDeviceTests
     }
 
     [Fact]
-    public async Task ExecuteAdbAsync_DefaultIntervalCanRaiseBothReadAndWriteFloors()
+    public async Task ExecuteAdbAsync_UnifiedIntervalAppliesToConsecutiveCommands()
     {
         ManualTimeProvider clock = new();
         FakeAdbCommandTransport transport = new(OnlineListing, clock.GetTimestamp);
         AdbConnectionOptions options = new()
         {
             SerialNumber = Serial,
-            DefaultIntervalMs = 1200,
-            ReadIntervalMs = 500,
-            WriteIntervalMs = 800,
-            SpecialIntervalMs = 1000
+            DefaultIntervalMs = 1200
         };
         using AdbAndroidDevice device = CreateDevice(transport, clock, options);
         Assert.True(await device.ConnectAsync());
 
-        Task<string> write = device.ExecuteAdbAsync(["write"], AndroidCommandKind.Write);
+        Task<string> write = device.ExecuteAdbAsync(["write"]);
         clock.Advance(TimeSpan.FromMilliseconds(1200));
         await write.WaitAsync(TimeSpan.FromSeconds(1));
-        Task<string> read = device.ExecuteAdbAsync(["read"], AndroidCommandKind.Read);
+        Task<string> read = device.ExecuteAdbAsync(["read"]);
         clock.Advance(TimeSpan.FromMilliseconds(1200));
         await read.WaitAsync(TimeSpan.FromSeconds(1));
 
@@ -157,10 +130,10 @@ public sealed class AdbAndroidDeviceTests
             return new AdbCommandResult(0, "OK", string.Empty);
         };
 
-        Task<string> first = device.ExecuteAdbAsync(["FIRST"], AndroidCommandKind.Read);
+        Task<string> first = device.ExecuteAdbAsync(["FIRST"]);
         clock.Advance(TimeSpan.FromMilliseconds(800));
         await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
-        Task<string> second = device.ExecuteAdbAsync(["SECOND"], AndroidCommandKind.Read);
+        Task<string> second = device.ExecuteAdbAsync(["SECOND"]);
         clock.Advance(TimeSpan.FromSeconds(10));
 
         Assert.False(second.IsCompleted);
@@ -185,7 +158,7 @@ public sealed class AdbAndroidDeviceTests
         Assert.True(await device.ConnectAsync());
         transport.Handler = (_, _, _) => Task.FromException<AdbCommandResult>(new TimeoutException("fake timeout"));
 
-        Task<string> command = device.ExecuteAdbAsync(["slow"], AndroidCommandKind.Read);
+        Task<string> command = device.ExecuteAdbAsync(["slow"]);
         clock.Advance(TimeSpan.FromMilliseconds(800));
 
         await Assert.ThrowsAsync<TimeoutException>(() => command);
@@ -216,12 +189,12 @@ public sealed class AdbAndroidDeviceTests
             return new AdbCommandResult(0, "OK", string.Empty);
         };
 
-        Task<string> blocked = device.ExecuteAdbAsync(["BLOCK"], AndroidCommandKind.Read, blockedCts.Token);
+        Task<string> blocked = device.ExecuteAdbAsync(["BLOCK"], blockedCts.Token);
         clock.Advance(TimeSpan.FromMilliseconds(800));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
 
         // 上一条命令滞留占用命令闸：等待闸也必须有界（反馈超时 + 安全余量），否则整轮测试会永远挂住。
-        Task<string> queued = device.ExecuteAdbAsync(["QUEUED"], AndroidCommandKind.Read);
+        Task<string> queued = device.ExecuteAdbAsync(["QUEUED"]);
         clock.Advance(TimeSpan.FromMilliseconds(10999));
         Assert.False(queued.IsCompleted);
         clock.Advance(TimeSpan.FromMilliseconds(1));
@@ -249,7 +222,7 @@ public sealed class AdbAndroidDeviceTests
         };
         using CancellationTokenSource cancellation = new();
 
-        Task<string> command = device.ExecuteAdbAsync(["blocked"], AndroidCommandKind.Read, cancellation.Token);
+        Task<string> command = device.ExecuteAdbAsync(["blocked"], cancellation.Token);
         clock.Advance(TimeSpan.FromMilliseconds(800));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
         await cancellation.CancelAsync();
@@ -268,7 +241,7 @@ public sealed class AdbAndroidDeviceTests
         Assert.True(await device.ConnectAsync());
         transport.Handler = (_, _, _) => Task.FromResult(new AdbCommandResult(7, string.Empty, "device rejected command"));
 
-        Task<string> command = device.ExecuteAdbAsync(["write"], AndroidCommandKind.Write);
+        Task<string> command = device.ExecuteAdbAsync(["write"]);
         clock.Advance(TimeSpan.FromMilliseconds(800));
 
         AdbCommandException error = await Assert.ThrowsAsync<AdbCommandException>(() => command);
@@ -312,19 +285,18 @@ public sealed class AdbAndroidDeviceTests
 
         Assert.Equal(1, transport.DisposeCount);
         await Assert.ThrowsAsync<ObjectDisposedException>(() =>
-            device.ExecuteAdbAsync(["shell", "true"], AndroidCommandKind.Read));
+            device.ExecuteAdbAsync(["shell", "true"]));
     }
 
     [Fact]
-    public async Task ExecuteAdbAsync_RejectsEmptyPayloadAndUndefinedKindBeforeTransport()
+    public async Task ExecuteAdbAsync_RejectsEmptyPayloadBeforeTransport()
     {
         ManualTimeProvider clock = new();
         FakeAdbCommandTransport transport = new(OnlineListing, clock.GetTimestamp);
         using AdbAndroidDevice device = CreateDevice(transport, clock);
         Assert.True(await device.ConnectAsync());
 
-        await Assert.ThrowsAsync<ArgumentException>(() => device.ExecuteAdbAsync([], AndroidCommandKind.Read));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => device.ExecuteAdbAsync(["command"], (AndroidCommandKind)999));
+        await Assert.ThrowsAsync<ArgumentException>(() => device.ExecuteAdbAsync([]));
         Assert.Single(transport.Calls);
     }
 

@@ -5,8 +5,7 @@ namespace AppFramework.Hardware.Android;
 
 /// <summary>
 /// 显式序列号 Android 设备。所有设备命令在同一信号量内串行，并按单调时钟计算
-/// 上一条命令收到反馈后的间隔；实际最小间隔为统一间隔、当前 Read/Write/Special 语义间隔
-/// 与上一条命令语义间隔三者的最大值，避免主板高频指令保护。
+/// 上一条命令收到反馈后的统一最小间隔，避免主板高频指令保护。
 /// </summary>
 public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
 {
@@ -19,7 +18,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
     private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _commandGate = new(1, 1);
     private long _lastCommandCompletedTimestamp;
-    private int _lastCommandIntervalMs;
     private int _disposed;
 
     /// <summary>创建使用真实 ADB 进程传输的设备。</summary>
@@ -54,31 +52,31 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
     public string SerialNumber { get; }
 
     /// <inheritdoc />
+    public TimeSpan CommandWatchdog => _options.CommandWatchdog;
+
+    /// <inheritdoc />
     public Task<string> ExecuteAdbAsync(
         IReadOnlyList<string> arguments,
-        AndroidCommandKind kind,
         CancellationToken cancellationToken = default)
     {
         ThrowIfDeviceDisposed();
-        ValidateCommand(arguments, kind);
+        ValidateCommand(arguments);
         if (State != HardwareConnectionState.Connected)
         {
             throw new InvalidOperationException("Android 设备尚未连接。");
         }
 
-        return ExecuteAdbCoreAsync(arguments, kind, cancellationToken);
+        return ExecuteAdbCoreAsync(arguments, cancellationToken);
     }
 
     private async Task<string> ExecuteAdbCoreAsync(
         IReadOnlyList<string> arguments,
-        AndroidCommandKind kind,
         CancellationToken cancellationToken)
     {
         try
         {
             AdbCommandResult result = await RunCommandAsync(
                 arguments,
-                kind,
                 serialScoped: true,
                 cancellationToken).ConfigureAwait(false);
             EnsureSuccessful(result);
@@ -130,7 +128,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
     {
         AdbCommandResult result = await RunCommandAsync(
             ["devices", "-l"],
-            AndroidCommandKind.Read,
             serialScoped: false,
             cancellationToken).ConfigureAwait(false);
         EnsureSuccessful(result);
@@ -168,7 +165,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
         {
             AdbCommandResult result = await RunCommandAsync(
                 ["devices", "-l"],
-                AndroidCommandKind.Read,
                 serialScoped: false,
                 cancellationToken).ConfigureAwait(false);
             EnsureSuccessful(result);
@@ -188,7 +184,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
 
     private async Task<AdbCommandResult> RunCommandAsync(
         IReadOnlyList<string> arguments,
-        AndroidCommandKind kind,
         bool serialScoped,
         CancellationToken cancellationToken)
     {
@@ -201,13 +196,12 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             cancellationToken.ThrowIfCancellationRequested();
 
             // 间隔从上一条指令收到反馈（进程返回）开始算，保证主板在两条指令之间有足够空闲，
-            // 否则高频指令会触发主板保护。切换指令语义时取前后两条的较大间隔。
-            int intervalMs = GetMinimumIntervalMs(kind);
+            // 否则高频指令会触发主板保护；所有指令共用统一最小间隔。
+            int intervalMs = _options.DefaultIntervalMs;
             long completed = Volatile.Read(ref _lastCommandCompletedTimestamp);
-            if (completed != 0)
+            if (completed != 0 && intervalMs > 0)
             {
-                TimeSpan required = TimeSpan.FromMilliseconds(
-                    Math.Max(intervalMs, Volatile.Read(ref _lastCommandIntervalMs)));
+                TimeSpan required = TimeSpan.FromMilliseconds(intervalMs);
                 TimeSpan elapsed = _timeProvider.GetElapsedTime(completed, _timeProvider.GetTimestamp());
                 TimeSpan remaining = required - elapsed;
                 if (remaining > TimeSpan.Zero)
@@ -236,7 +230,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             finally
             {
                 // 失败/超时/取消同样视为本条指令已结束，下一轮仍按间隔起算。
-                Volatile.Write(ref _lastCommandIntervalMs, intervalMs);
                 Volatile.Write(ref _lastCommandCompletedTimestamp, _timeProvider.GetTimestamp());
             }
         }
@@ -287,18 +280,6 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
         throw new TimeoutException($"等待上一条 ADB 指令结束超时（{gateTimeout.TotalMilliseconds:0}ms）。");
     }
 
-    private int GetMinimumIntervalMs(AndroidCommandKind kind)
-    {
-        int semanticIntervalMs = kind switch
-        {
-            AndroidCommandKind.Read => _options.ReadIntervalMs,
-            AndroidCommandKind.Write => _options.WriteIntervalMs,
-            AndroidCommandKind.Special => _options.SpecialIntervalMs,
-            _ => throw new ArgumentOutOfRangeException(nameof(kind))
-        };
-        return Math.Max(_options.DefaultIntervalMs, semanticIntervalMs);
-    }
-
     private static void EnsureSuccessful(AdbCommandResult result)
     {
         if (!result.IsSuccess)
@@ -307,17 +288,13 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
         }
     }
 
-    private static void ValidateCommand(IReadOnlyList<string> arguments, AndroidCommandKind kind)
+    private static void ValidateCommand(IReadOnlyList<string> arguments)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         if (arguments.Count == 0) throw new ArgumentException("ADB 命令参数不能为空。", nameof(arguments));
         foreach (string argument in arguments)
         {
             ArgumentException.ThrowIfNullOrEmpty(argument);
-        }
-        if (!Enum.IsDefined(typeof(AndroidCommandKind), kind))
-        {
-            throw new ArgumentOutOfRangeException(nameof(kind));
         }
     }
 

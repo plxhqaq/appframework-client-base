@@ -47,12 +47,6 @@ namespace AppFramework.View.Device
                     .DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.CanEditCommand, v => v.ArgumentsBox.IsEnabled)
                     .DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanEditCommand, v => v.CommandKindCombo.IsEnabled)
-                    .DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CommandKinds, v => v.CommandKindCombo.ItemsSource)
-                    .DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.SelectedCommandKind, v => v.CommandKindCombo.SelectedItem)
-                    .DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.SendCommand, v => v.SendButton)
                     .DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.CancelCommand, v => v.CancelButton)

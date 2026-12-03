@@ -251,7 +251,6 @@ public sealed class AdbDjiBoardClientTests
 
         public Task<string> ExecuteAdbAsync(
             IReadOnlyList<string> arguments,
-            AndroidCommandKind kind,
             CancellationToken cancellationToken = default)
             => Task.FromResult("Resp message, len = 9, data:\r\n  00 a0 c8 c4 8d 4c 1d 00 00 ");
     }
@@ -290,7 +289,6 @@ public sealed class AdbDjiBoardClientTests
 
         public async Task<string> ExecuteAdbAsync(
             IReadOnlyList<string> arguments,
-            AndroidCommandKind kind,
             CancellationToken cancellationToken = default)
         {
             int active = Interlocked.Increment(ref _active);

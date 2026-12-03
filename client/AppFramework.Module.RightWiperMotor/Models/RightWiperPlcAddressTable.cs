@@ -18,7 +18,8 @@ public static class RightWiperPlcAddressTable
             new HardwareAddressPoint(nameof(a.PhotoControl), a.PhotoControl, AddressAccess.Write, AddressKind.UInt16, "ADDR_RW_PhotoControl"),
             new HardwareAddressPoint(nameof(a.PhotoReady), a.PhotoReady, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_PhotoReady"),
             new HardwareAddressPoint(nameof(a.Alarm), a.Alarm, AddressAccess.Read, AddressKind.UInt16, "ADDR_RW_Alarm"),
-            new HardwareAddressPoint(nameof(a.HeightTrigger), a.HeightTrigger, AddressAccess.Write, AddressKind.UInt16, "ADDR_RW_HeightTrigger"),
+            // 触发位需要回读：引擎靠读回确认残留 1 已复位，保证每次触发都有 0→1 上升沿。
+            new HardwareAddressPoint(nameof(a.HeightTrigger), a.HeightTrigger, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_HeightTrigger"),
             new HardwareAddressPoint(nameof(a.HeightValue), a.HeightValue, AddressAccess.Read, AddressKind.Double, "ADDR_RW_HeightValue"),
             new HardwareAddressPoint(nameof(a.HeightReady), a.HeightReady, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_HeightReady"),
             new HardwareAddressPoint(nameof(a.RotationalSpeed), a.RotationalSpeed, AddressAccess.Read, AddressKind.Float, "ADDR_RW_RotationalSpeed"),
@@ -38,7 +39,8 @@ public static class RightWiperPlcAddressTable
             new HardwareAddressPoint(nameof(a.PhotoControl), a.PhotoControl, AddressAccess.Write, AddressKind.UInt16, "ADDR_RW_PhotoControl"),
             new HardwareAddressPoint(nameof(a.PhotoReady), a.PhotoReady, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_PhotoReady"),
             new HardwareAddressPoint(nameof(a.Alarm), a.Alarm, AddressAccess.Read, AddressKind.UInt16, "ADDR_RW_Alarm"),
-            new HardwareAddressPoint(nameof(a.CameraTrigger), a.CameraTrigger, AddressAccess.Write, AddressKind.UInt16, "ADDR_RW_CameraTrigger"),
+            // 触发位需要回读：引擎靠读回确认残留 1 已复位，保证每次触发都有 0→1 上升沿。
+            new HardwareAddressPoint(nameof(a.CameraTrigger), a.CameraTrigger, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_CameraTrigger"),
             new HardwareAddressPoint(nameof(a.ZeroAngle), a.ZeroAngle, AddressAccess.Read, AddressKind.Double, "ADDR_RW_ZeroAngle"),
             new HardwareAddressPoint(nameof(a.CameraReady), a.CameraReady, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_CameraReady"),
             new HardwareAddressPoint(nameof(a.RotationDirection), a.RotationDirection, AddressAccess.Read, AddressKind.UInt16, "ADDR_RW_RotationDirection"),

@@ -2809,21 +2809,13 @@
     <value>Feedback Timeout (ms)</value>
     <comment>Hardware Settings View - ADB command feedback timeout</comment>
   </data>
+  <data name="HSW_AdbCommandWatchdog" xml:space="preserve">
+    <value>Command Watchdog (ms)</value>
+    <comment>Hardware Settings View - ADB command watchdog limit</comment>
+  </data>
   <data name="HSW_AdbDefaultInterval" xml:space="preserve">
     <value>Minimum Interval (ms)</value>
     <comment>Hardware Settings View - ADB minimum command interval</comment>
-  </data>
-  <data name="HSW_AdbReadInterval" xml:space="preserve">
-    <value>Read Interval (ms)</value>
-    <comment>Hardware Settings View - ADB read interval</comment>
-  </data>
-  <data name="HSW_AdbWriteInterval" xml:space="preserve">
-    <value>Write Interval (ms)</value>
-    <comment>Hardware Settings View - ADB write interval</comment>
-  </data>
-  <data name="HSW_AdbSpecialInterval" xml:space="preserve">
-    <value>Special Command Interval (ms)</value>
-    <comment>Hardware Settings View - ADB special command interval</comment>
   </data>
   <data name="HSW_PlcStation" xml:space="preserve">
     <value>PLC Station No.</value>
@@ -12128,7 +12120,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC alarm, test aborted</value></data>
   <data name="RW_Error_BoardNotFound" xml:space="preserve"><value>No available ADB mainboard device found</value></data>
   <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>Timed out waiting for PLC ready signal ({0}ms)</value></data>
+  <data name="RW_Error_HeightTriggerStuck" xml:space="preserve"><value>Height trigger (address {0}) could not be reset to 0; test aborted</value></data>
   <data name="RW_Error_CommandTimeout" xml:space="preserve"><value>Communication command timed out ({0}ms)</value></data>
+  <data name="RW_Error_BoardCommandTimeout" xml:space="preserve"><value>Mainboard command timed out ({0}ms): the command did not return in time; this run is treated as failed</value></data>
   <data name="RW_Error_Unfinished" xml:space="preserve"><value>Unfinished</value></data>
   <data name="RW_Error_BoardBusyDebug" xml:space="preserve"><value>Board busy: a test or another debug command is running, please retry later</value></data>
   <data name="RW_Error_TestRunningDebug" xml:space="preserve"><value>Station test in progress; board debug commands are not allowed</value></data>
@@ -12164,6 +12158,14 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>Height: lifting cylinder (extension pressure)</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>Height: lowering cylinder</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>Height: lifting cylinder (retracted)</value></data>
+  <data name="RW_Log_HeightWaitFeedback" xml:space="preserve"><value>Height: waiting for PLC feedback ({0} s elapsed)</value></data>
+  <data name="RW_Error_CameraTriggerStuck" xml:space="preserve"><value>Camera trigger (address {0}) could not be reset to 0; test aborted</value></data>
+  <data name="RW_Log_CameraWaitFeedback" xml:space="preserve"><value>Vision: waiting for PLC feedback ({0} s elapsed)</value></data>
+  <data name="RW_Log_CameraTriggerStuckReset" xml:space="preserve"><value>Camera trigger (address {0}) was still 1; written to 0 before triggering again</value></data>
+  <data name="RW_Log_CameraTriggerResetFailed" xml:space="preserve"><value>Station {0} failed to reset the camera trigger after measurement (result unaffected): {1}</value></data>
+  <data name="RW_Log_HeightTriggerStuckReset" xml:space="preserve"><value>Height trigger (address {0}) was still 1; written to 0 before triggering again</value></data>
+  <data name="RW_Log_HeightTriggerResetFailed" xml:space="preserve"><value>Station {0} failed to reset the height trigger after measurement (result unaffected): {1}</value></data>
+  <data name="RW_Log_PlcReadyRetry" xml:space="preserve"><value>PLC ready signal {0} timed out ({1}ms); control value re-sent and retried (attempt {2}/{3})</value></data>
   <data name="RW_Log_FinishedOk" xml:space="preserve"><value>Test finished: OK</value></data>
   <data name="RW_Log_FinishedNg" xml:space="preserve"><value>Test finished: NG</value></data>
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>Test incomplete</value></data>
@@ -12247,7 +12249,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_DebugPlcReadFailed" xml:space="preserve"><value>[{0}] device debug PLC read failed: {1}</value></data>
   <data name="RW_Log_DebugCommandFailed" xml:space="preserve"><value>[{0}] Android debug command "{1}" failed: {2}</value></data>
   <data name="ADB_ArgsLabel" xml:space="preserve"><value>ADB arguments (without adb, -s and serial number; quote shell payloads containing spaces)</value></data>
-  <data name="ADB_CommandKind" xml:space="preserve"><value>Command type:</value></data>
   <data name="ADB_Send" xml:space="preserve"><value>Send</value></data>
   <data name="ADB_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="ADB_ClearResult" xml:space="preserve"><value>Clear results</value></data>
@@ -12255,9 +12256,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="ADB_StdError" xml:space="preserve"><value>Raw standard error</value></data>
   <data name="ADB_ExampleHint" xml:space="preserve"><value>Example: shell "getprop ro.product.model"; the device always applies -s SerialNumber, serialization and rate limiting.</value></data>
   <data name="ADB_SerialNumber" xml:space="preserve"><value>Serial number: {0}</value></data>
-  <data name="ADB_KindRead" xml:space="preserve"><value>Read</value></data>
-  <data name="ADB_KindWrite" xml:space="preserve"><value>Write</value></data>
-  <data name="ADB_KindSpecial" xml:space="preserve"><value>Special</value></data>
   <data name="ADB_StatusReady" xml:space="preserve"><value>Ready</value></data>
   <data name="ADB_StatusNotConnected" xml:space="preserve"><value>Device not connected</value></data>
   <data name="ADB_StatusArgError" xml:space="preserve"><value>Invalid arguments</value></data>

@@ -20,6 +20,14 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
 
     public List<(string Address, object Value)> Writes { get; } = [];
 
+    public List<string> Reads { get; } = [];
+
+    /// <summary>按地址动态给读值（返回 null 走默认值/序列）；用于模拟反馈迟迟不到等现场时序。</summary>
+    public Func<string, object?>? ReadOverride { get; set; }
+
+    /// <summary>每次写入后的观察钩子（参数为地址与值）。</summary>
+    public Action<string, object>? Written { get; set; }
+
     public void Set(string address, object value) => _values[address] = value;
 
     public void SetReady(string address)
@@ -52,6 +60,12 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
     public Task<T> ReadAsync<T>(string address, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Reads.Add(address);
+        if (ReadOverride?.Invoke(address) is { } overrideValue)
+        {
+            return Task.FromResult((T)overrideValue);
+        }
+
         if (_readSequences.TryGetValue(address, out Queue<object>? sequence) && sequence.Count > 0)
         {
             return Task.FromResult((T)sequence.Dequeue());
@@ -68,6 +82,7 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
         cancellationToken.ThrowIfCancellationRequested();
         Writes.Add((address, value!));
         _values[address] = value!;
+        Written?.Invoke(address, value!);
         return Task.CompletedTask;
     }
 
@@ -136,6 +151,9 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
 
     public bool ThrowOnEmptyRead { get; set; }
 
+    /// <summary>读取该寄存器时无限阻塞直到取消（模拟 ADB 链路滞留、命令迟迟不返回）。</summary>
+    public AdbDjiRegister? BlockReadRegister { get; set; }
+
     public void EnqueueRead(AdbDjiRegister register, params int[] values)
     {
         foreach (int value in values)
@@ -147,10 +165,15 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
     public Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(ConnectResult);
 
-    public Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default)
+    public async Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Reads.Add(register);
+        if (BlockReadRegister == register)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
         if (_reads[register].Count == 0)
         {
             if (ThrowOnEmptyRead)
@@ -158,10 +181,10 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
                 throw new InvalidOperationException("Fake board read failed");
             }
 
-            return Task.FromResult(0);
+            return 0;
         }
 
-        return Task.FromResult(_reads[register].Dequeue());
+        return _reads[register].Dequeue();
     }
 
     public Task WriteInt32Async(AdbDjiRegister register, int value, CancellationToken cancellationToken = default)

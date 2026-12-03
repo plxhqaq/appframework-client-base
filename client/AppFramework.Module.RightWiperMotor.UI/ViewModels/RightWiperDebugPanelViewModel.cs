@@ -494,7 +494,7 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
             for (int i = 0; i < AndroidItems.Count; i++)
             {
                 AdbDjiRegister register = _androidRegisters[i];
-                values[i] = Format(await board.ReadInt32Async(register, AndroidCommandKind.Read, token).ConfigureAwait(true));
+                values[i] = Format(await board.ReadInt32Async(register, token).ConfigureAwait(true));
                 EnsureActivation(version, token);
             }
 
@@ -519,9 +519,9 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
                 throw new InvalidOperationException(T("RW_Debug_AndroidConnectFailed"));
             }
 
-            await board.WriteInt32Async(register, value, AndroidCommandKind.Write, token).ConfigureAwait(true);
+            await board.WriteInt32Async(register, value, token).ConfigureAwait(true);
             EnsureActivation(version, token);
-            int echoed = await board.ReadInt32Async(register, AndroidCommandKind.Read, token).ConfigureAwait(true);
+            int echoed = await board.ReadInt32Async(register, token).ConfigureAwait(true);
             EnsureActivation(version, token);
             AndroidStateText = T("RW_Debug_Connected");
             return string.Format(T("RW_Debug_WriteResult"), register, value, echoed);
@@ -649,14 +649,14 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
         AddPlc("RW_Debug_PlcAlarm", a.Alarm, "R");
         if (_context.ModuleId == RightWiperContext.VisionModuleIdValue)
         {
-            AddPlc("RW_Debug_PlcCameraTrigger", a.CameraTrigger, "W");
+            AddPlc("RW_Debug_PlcCameraTrigger", a.CameraTrigger, "RW");
             AddPlc("RW_Debug_PlcZeroAngle", a.ZeroAngle, "R");
             AddPlc("RW_Debug_PlcCameraReady", a.CameraReady, "RW");
             AddPlc("RW_Debug_PlcRotationDirection", a.RotationDirection, "R");
         }
         else
         {
-            AddPlc("RW_Debug_PlcHeightTrigger", a.HeightTrigger, "W");
+            AddPlc("RW_Debug_PlcHeightTrigger", a.HeightTrigger, "RW");
             AddPlc("RW_Debug_PlcHeightValue", a.HeightValue, "R");
             AddPlc("RW_Debug_PlcHeightReady", a.HeightReady, "RW");
         }

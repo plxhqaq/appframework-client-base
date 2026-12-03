@@ -22,15 +22,12 @@ public enum AdbDjiRegister
 
 public interface IBoardCommunicationClient
 {
+    /// <summary>单条主板命令的外层看门狗上限（Android 设备硬件设置可调）。</summary>
+    TimeSpan CommandWatchdog => TimeSpan.FromSeconds(60);
+
     Task<bool> ConnectAsync(CancellationToken cancellationToken = default);
 
     Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default);
 
-    Task<int> ReadInt32Async(AdbDjiRegister register, AndroidCommandKind kind, CancellationToken cancellationToken = default)
-        => ReadInt32Async(register, cancellationToken);
-
     Task WriteInt32Async(AdbDjiRegister register, int value, CancellationToken cancellationToken = default);
-
-    Task WriteInt32Async(AdbDjiRegister register, int value, AndroidCommandKind kind, CancellationToken cancellationToken = default)
-        => WriteInt32Async(register, value, cancellationToken);
 }

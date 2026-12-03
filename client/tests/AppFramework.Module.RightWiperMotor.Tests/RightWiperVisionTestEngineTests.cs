@@ -1,3 +1,4 @@
+using AppFramework.Core.Internationalization;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
@@ -50,6 +51,42 @@ public sealed class RightWiperVisionTestEngineTests
         Assert.Equal(0, result.RotationDirectionRaw);
     }
 
+    [Fact]
+    public async Task RunAsync_CameraTriggerLeftAtOne_ResetsBeforeTrigger()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        // 上一轮中止遗留：触发位停在 1，若直接再写 1 没有上升沿，PLC 不会触发拍照。
+        plc.Set(addresses.CameraTrigger, (ushort)1);
+        RightWiperVisionTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile());
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-VISION-STUCK").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(result.Completed, string.Join(" | ", result.Messages));
+        List<ushort> triggerWrites = plc.Writes
+            .Where(write => write.Address == addresses.CameraTrigger)
+            .Select(write => (ushort)write.Value)
+            .ToList();
+        Assert.Equal(new ushort[] { 0, 1, 0 }, triggerWrites);
+    }
+
+    [Fact]
+    public async Task RunAsync_BoardCommandWedged_TimesOutAsControlledNg()
+    {
+        FakePlcTransport plc = CreatePlc();
+        FakeBoardClient board = CreateBoard();
+        board.BlockReadRegister = AdbDjiRegister.RotatingMotorCurrent;
+        RightWiperVisionTestEngine engine = CreateEngine(
+            plc, board, CreateProfile(), boardCommandWatchdog: TimeSpan.FromMilliseconds(100));
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-VISION-WEDGED").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(result.Completed);
+        Assert.Equal(
+            string.Format(LanguageManager.Instance["RW_Error_BoardCommandTimeout"], 100),
+            result.Error);
+    }
+
     private static RightWiperVisionProfileSection CreateProfile() => new()
     {
         ClosedLoopReadTimes = 3,
@@ -69,7 +106,22 @@ public sealed class RightWiperVisionTestEngineTests
         plc.SetReady(addresses.CylinderReady);
         plc.SetReady(addresses.LoadReady);
         plc.SetReady(addresses.PhotoReady);
-        plc.SetReady(addresses.CameraReady);
+        // 拍照反馈按真实时序建模：写触发位 1 后 PLC 置反馈位，软件清零反馈位后保持 0。
+        bool cameraFeedbackPending = false;
+        plc.Written = (address, value) =>
+        {
+            if (address == addresses.CameraTrigger && value is ushort trigger && trigger == 1)
+            {
+                cameraFeedbackPending = true;
+            }
+            else if (address == addresses.CameraReady)
+            {
+                cameraFeedbackPending = false;
+            }
+        };
+        plc.ReadOverride = address => address == addresses.CameraReady
+            ? (cameraFeedbackPending ? (object)(ushort)1 : (object)(ushort)0)
+            : null;
         plc.Set(addresses.RotationalSpeed, 1000f);
         plc.Set(addresses.RotationDirection, direction);
         plc.Set(addresses.ZeroAngle, 0d);
@@ -90,7 +142,8 @@ public sealed class RightWiperVisionTestEngineTests
     private static RightWiperVisionTestEngine CreateEngine(
         FakePlcTransport plc,
         FakeBoardClient board,
-        RightWiperVisionProfileSection profile)
+        RightWiperVisionProfileSection profile,
+        TimeSpan? boardCommandWatchdog = null)
         => new(
             plc,
             board,
@@ -105,5 +158,6 @@ public sealed class RightWiperVisionTestEngineTests
             "工位1",
             "测试档案",
             delay: static (_, _) => Task.CompletedTask,
-            clock: static () => new DateTime(2026, 11, 27, 8, 0, 0));
+            clock: static () => new DateTime(2026, 11, 27, 8, 0, 0),
+            boardCommandWatchdog: boardCommandWatchdog);
 }

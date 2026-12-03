@@ -14,19 +14,17 @@ public sealed class AdbAndroidPluginTests
         Assert.Equal("AdbAndroid", plugin.TypeId);
         Assert.Equal("HSW_PluginAdbAndroid", plugin.DisplayNameKey);
         Assert.Equal(
-            ["SerialNumber", "AdbPath", "CommandTimeoutMs", "DefaultIntervalMs",
-                "ReadIntervalMs", "WriteIntervalMs", "SpecialIntervalMs"],
+            ["SerialNumber", "AdbPath", "CommandTimeoutMs", "CommandWatchdogMs", "DefaultIntervalMs"],
             plugin.ConnectionProperties.Select(static property => property.Key));
         Assert.Equal(PropertyEditorKind.Text, plugin.ConnectionProperties[0].Kind);
         Assert.Equal(PropertyEditorKind.Text, plugin.ConnectionProperties[1].Kind);
         Assert.All(plugin.ConnectionProperties.Skip(2), static property => Assert.Equal(PropertyEditorKind.Integer, property.Kind));
         Assert.Equal("5000", plugin.ConnectionProperties[2].DefaultValue);
-        Assert.Equal("800", plugin.ConnectionProperties[3].DefaultValue);
-        Assert.Equal("500", plugin.ConnectionProperties[4].DefaultValue);
-        Assert.Equal("800", plugin.ConnectionProperties[5].DefaultValue);
-        Assert.Equal("1000", plugin.ConnectionProperties[6].DefaultValue);
+        Assert.Equal("60000", plugin.ConnectionProperties[3].DefaultValue);
+        Assert.Equal("800", plugin.ConnectionProperties[4].DefaultValue);
         Assert.Equal(1, plugin.ConnectionProperties[2].Min);
-        Assert.All(plugin.ConnectionProperties.Skip(3), static property => Assert.Equal(0, property.Min));
+        Assert.Equal(1, plugin.ConnectionProperties[3].Min);
+        Assert.Equal(0, plugin.ConnectionProperties[4].Min);
     }
 
     [Fact]
@@ -43,10 +41,8 @@ public sealed class AdbAndroidPluginTests
                 ["SerialNumber"] = "SERIAL-1",
                 ["AdbPath"] = "custom-adb",
                 ["CommandTimeoutMs"] = "9000",
-                ["DefaultIntervalMs"] = "1200",
-                ["ReadIntervalMs"] = "0",
-                ["WriteIntervalMs"] = "700",
-                ["SpecialIntervalMs"] = "1500"
+                ["CommandWatchdogMs"] = "70000",
+                ["DefaultIntervalMs"] = "1200"
             }
         };
 
@@ -60,7 +56,7 @@ public sealed class AdbAndroidPluginTests
         Assert.True(device.AutoReconnect);
         Assert.Equal(17, device.ReconnectIntervalSeconds);
         Assert.Equal(
-            ["SERIAL-1", "custom-adb", "9000", "1200", "0", "700", "1500"],
+            ["SERIAL-1", "custom-adb", "9000", "70000", "1200"],
             device.ConfigurationSnapshot.Select(static item => item.Value));
     }
 
@@ -74,7 +70,7 @@ public sealed class AdbAndroidPluginTests
         AndroidDeviceInstanceConfig config = new() { Settings = { ["SerialNumber"] = "SERIAL-2" } };
         using IAndroidDevice device = AdbAndroidPlugin.Instance.CreateAndroidDevice(new EmptyServiceProvider(), config);
         Assert.Equal(
-            ["SERIAL-2", new AdbConnectionOptions().AdbPath, "5000", "800", "500", "800", "1000"],
+            ["SERIAL-2", new AdbConnectionOptions().AdbPath, "5000", "60000", "800"],
             device.ConfigurationSnapshot.Select(static item => item.Value));
     }
 
