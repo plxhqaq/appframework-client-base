@@ -490,14 +490,12 @@
 
                                             <!-- 出码判定间隔（仅 USB 键盘仿真枪：底层是全局键盘钩子，靠相邻按键间隔判定是否一次出码；
                                                  调小可减少人工快速录入被误判成扫码，调大可容忍出码慢的枪型号） -->
-                                            <Border Margin="0,5" Padding="0,5" CornerRadius="6"
-                                                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
-                                                    Visibility="{Binding IsKeyboardWedge, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                                <customControls:LabeledField Label="{Binding [HSW_WedgeBurstInterval], Source={x:Static lang:LanguageManager.Instance}}"
+                                            <customControls:LabeledField Margin="0,5,0,5"
+                                                    Visibility="{Binding IsKeyboardWedge, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                    Label="{Binding [HSW_WedgeBurstInterval], Source={x:Static lang:LanguageManager.Instance}}"
                                                     ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}">
-                                                          <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Maximum}" ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}" Value="{Binding WedgeBurstIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                    </customControls:LabeledField>
-                                            </Border>
+                                                <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Maximum}" ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}" Value="{Binding WedgeBurstIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </customControls:LabeledField>
 
                                             <!-- 连接参数动态表单（由插件描述符声明） -->
                                             <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
