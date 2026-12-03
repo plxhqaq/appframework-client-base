@@ -176,7 +176,7 @@ public sealed class AdbAndroidDeviceTests
     }
 
     [Fact]
-    public async Task ExecuteAdbAsync_TimeoutEntersErrorAndRecordsFailure()
+    public async Task ExecuteAdbAsync_FeedbackTimeoutWarnsWithoutEnteringErrorState()
     {
         ManualTimeProvider clock = new();
         FakeAdbCommandTransport transport = new(OnlineListing, clock.GetTimestamp);
@@ -189,9 +189,10 @@ public sealed class AdbAndroidDeviceTests
         clock.Advance(TimeSpan.FromMilliseconds(800));
 
         await Assert.ThrowsAsync<TimeoutException>(() => command);
-        Assert.Equal(HardwareConnectionState.Error, device.State);
+        // 反馈超时不再判为通信故障：上层按“已收到反馈”继续，后续指令仍可执行。
+        Assert.Equal(HardwareConnectionState.Connected, device.State);
         Assert.Equal(TimeSpan.FromMilliseconds(1234), transport.Calls[^1].Timeout);
-        Assert.Contains(device.LogEntries, entry => entry.Level == HardwareLogLevel.Error && entry.Message.Contains("fake timeout", StringComparison.Ordinal));
+        Assert.Contains(device.LogEntries, entry => entry.Level == HardwareLogLevel.Warn && entry.Message.Contains("fake timeout", StringComparison.Ordinal));
     }
 
     [Fact]

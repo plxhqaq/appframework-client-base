@@ -3307,8 +3307,8 @@
     <comment>Hardware Settings View - ADB detection failed</comment>
   </data>
   <data name="HSW_AdbCommandTimeout" xml:space="preserve">
-    <value>命令超时（ms）</value>
-    <comment>Hardware Settings View - ADB command timeout</comment>
+    <value>指令反馈超时（ms）</value>
+    <comment>Hardware Settings View - ADB command feedback timeout</comment>
   </data>
   <data name="HSW_AdbDefaultInterval" xml:space="preserve">
     <value>统一最小间隔（ms）</value>
@@ -12676,6 +12676,8 @@
   <data name="ADB_DataTooShort" xml:space="preserve"><value>ADB 返回数据不足 4 字节</value></data>
   <data name="ADB_InvalidHex" xml:space="preserve"><value>ADB 返回包含非法十六进制字节 {0}</value></data>
   <data name="ADB_RawResponse" xml:space="preserve"><value>原始返回：{0}</value></data>
+  <data name="ADB_FeedbackTimeoutContinue" xml:space="preserve"><value>主板指令反馈超时，已按收到反馈继续执行：{0}</value></data>
+  <data name="ADB_ResponseUnparsedContinue" xml:space="preserve"><value>主板指令反馈无法解析，已按收到反馈继续执行：{0}</value></data>
   <data name="RW_Debug_NotRead" xml:space="preserve"><value>未读取</value></data>
   <data name="RW_Debug_NotConnected" xml:space="preserve"><value>未连接</value></data>
   <data name="RW_Debug_Connected" xml:space="preserve"><value>已连接</value></data>

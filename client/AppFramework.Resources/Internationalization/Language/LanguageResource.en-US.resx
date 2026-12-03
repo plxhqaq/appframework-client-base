@@ -2806,8 +2806,8 @@
     <comment>Hardware Settings View - ADB detection failed</comment>
   </data>
   <data name="HSW_AdbCommandTimeout" xml:space="preserve">
-    <value>Command Timeout (ms)</value>
-    <comment>Hardware Settings View - ADB command timeout</comment>
+    <value>Feedback Timeout (ms)</value>
+    <comment>Hardware Settings View - ADB command feedback timeout</comment>
   </data>
   <data name="HSW_AdbDefaultInterval" xml:space="preserve">
     <value>Minimum Interval (ms)</value>
@@ -12155,6 +12155,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="ADB_DataTooShort" xml:space="preserve"><value>ADB response has fewer than 4 data bytes</value></data>
   <data name="ADB_InvalidHex" xml:space="preserve"><value>ADB response contains invalid hex byte {0}</value></data>
   <data name="ADB_RawResponse" xml:space="preserve"><value>Raw response: {0}</value></data>
+  <data name="ADB_FeedbackTimeoutContinue" xml:space="preserve"><value>Board command feedback timed out; continuing as if feedback was received: {0}</value></data>
+  <data name="ADB_ResponseUnparsedContinue" xml:space="preserve"><value>Board command feedback could not be parsed; continuing as if feedback was received: {0}</value></data>
   <data name="RW_Debug_NotRead" xml:space="preserve"><value>Not read</value></data>
   <data name="RW_Debug_NotConnected" xml:space="preserve"><value>Not connected</value></data>
   <data name="RW_Debug_Connected" xml:space="preserve"><value>Connected</value></data>

@@ -9,7 +9,7 @@ public sealed class AdbConnectionOptions
     /// <summary>ADB 可执行文件路径；随应用分发路径不存在时回退到 PATH 中的 adb。</summary>
     public string AdbPath { get; init; } = ResolveDefaultAdbPath();
 
-    /// <summary>单条 ADB 进程命令超时，必须大于 0。</summary>
+    /// <summary>单条 ADB 指令等待主板反馈的超时（含 adb 进程执行时间），必须大于 0。</summary>
     public int CommandTimeoutMs { get; init; } = 5000;
 
     /// <summary>设备统一最小指令间隔（从上一条收到反馈后起算），必须大于或等于 0。</summary>
@@ -24,7 +24,7 @@ public sealed class AdbConnectionOptions
     /// <summary>Special 语义最小指令间隔（从上一条收到反馈后起算），必须大于或等于 0。</summary>
     public int SpecialIntervalMs { get; init; } = 1000;
 
-    /// <summary>单条 ADB 进程命令超时。</summary>
+    /// <summary>单条 ADB 指令的反馈超时。</summary>
     public TimeSpan CommandTimeout => TimeSpan.FromMilliseconds(CommandTimeoutMs);
 
     /// <summary>验证显式序列号、超时和全部节拍配置。</summary>

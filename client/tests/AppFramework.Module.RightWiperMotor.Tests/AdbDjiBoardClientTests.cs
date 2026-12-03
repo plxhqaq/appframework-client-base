@@ -85,6 +85,63 @@ public sealed class AdbDjiBoardClientTests
         Assert.Throws<InvalidDataException>(() => AdbDjiBoardClient.ParseResponse("  "));
     }
 
+    [Fact]
+    public async Task ReadWriteAsync_FeedbackTimeoutReturnsDefaultAndChannelStaysUsable()
+    {
+        SerialRecordingAndroidDevice device = new()
+        {
+            Handler = _ => Task.FromException<string>(new TimeoutException("board timeout")),
+        };
+        AdbDjiBoardClient client = new(device);
+
+        int timedOut = await client.ReadInt32Async(AdbDjiRegister.PotentiometerVoltage);
+
+        // 反馈超时按“已收到反馈”继续，返回默认值且不抛异常。
+        Assert.Equal(0, timedOut);
+        Assert.Equal(1, device.Commands);
+
+        // 后续指令不被超时拖住，仍能正常收发。
+        device.Handler = null;
+        Assert.Equal(7500, await client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent));
+        Assert.Equal(2, device.Commands);
+    }
+
+    [Fact]
+    public async Task ReadWriteAsync_UnparsedFeedbackReturnsDefaultInsteadOfThrowing()
+    {
+        SerialRecordingAndroidDevice device = new()
+        {
+            Handler = _ => Task.FromResult("error: device offline"),
+        };
+        AdbDjiBoardClient client = new(device);
+
+        int result = await client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent);
+
+        Assert.Equal(0, result);
+        Assert.Equal(1, device.Commands);
+    }
+
+    [Fact]
+    public async Task ReadWriteAsync_CancellationStillPropagates()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SerialRecordingAndroidDevice device = new();
+        device.Handler = async token =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return "unreachable";
+        };
+        AdbDjiBoardClient client = new(device);
+        using CancellationTokenSource cancellation = new();
+
+        Task<int> read = client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent, cancellation.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+    }
+
     private sealed class SerialRecordingAndroidDevice : HardwareDeviceBase, IAndroidDevice
     {
         private const string SampleResponse =
@@ -103,6 +160,9 @@ public sealed class AdbDjiBoardClientTests
 
         public int Commands { get; private set; }
 
+        /// <summary>为空时返回成功样例；设置后用于模拟超时、无法解析或阻塞。</summary>
+        public Func<CancellationToken, Task<string>>? Handler { get; set; }
+
         protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
             => Task.FromResult(true);
 
@@ -119,6 +179,11 @@ public sealed class AdbDjiBoardClientTests
             Commands++;
             try
             {
+                if (Handler is { } handler)
+                {
+                    return await handler(cancellationToken);
+                }
+
                 await Task.Delay(30, cancellationToken);
                 return SampleResponse;
             }

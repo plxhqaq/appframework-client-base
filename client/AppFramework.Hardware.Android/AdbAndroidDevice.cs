@@ -85,6 +85,13 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             AppendLog(HardwareLogLevel.Warn, "ADB 命令已由调用方取消");
             throw;
         }
+        catch (TimeoutException ex)
+        {
+            // 反馈超时不判为通信故障：主板偶尔不回包时由上层按“已收到反馈”继续流程，
+            // 若在这里置 Error，后续每条指令都会因“未连接”直接失败，测试只能中止。
+            AppendLog(HardwareLogLevel.Warn, $"ADB 命令等待反馈超时：{ex.Message}");
+            throw;
+        }
         catch (Exception ex)
         {
             if (Volatile.Read(ref _disposed) == 0 && State != HardwareConnectionState.Disconnected)

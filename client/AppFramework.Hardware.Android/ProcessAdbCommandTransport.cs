@@ -82,11 +82,14 @@ public sealed class ProcessAdbCommandTransport : IAdbCommandTransport
                 await TerminateProcessTreeAsync(process).ConfigureAwait(false);
                 try
                 {
-                    await Task.WhenAll(standardOutputTask, standardErrorTask).ConfigureAwait(false);
+                    // 清理阶段的管道排水同样必须有界：adb 进程被杀后若有遗留子进程仍持有管道句柄，
+                    // 无界等待会让该命令及其上层命令闸永远挂住（表现为流程卡死、急停也无法复位）。
+                    await Task.WhenAll(standardOutputTask, standardErrorTask)
+                        .WaitAsync(ProcessCleanupTimeout).ConfigureAwait(false);
                 }
                 catch
                 {
-                    // 清理阶段的读管道异常不应掩盖原始超时、取消或启动错误。
+                    // 清理阶段的读管道异常/超时不应掩盖原始超时、取消或启动错误。
                 }
             }
         }

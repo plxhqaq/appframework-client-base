@@ -1,5 +1,7 @@
 using System.Globalization;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.Hardware.Android;
 
 namespace AppFramework.Module.RightWiperMotor.Hardware;
@@ -85,8 +87,35 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
             string payload = value is null
                 ? $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf8 -4 {hash}"
                 : $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf9 -8 {ToBigEndianHex(value.Value)}{hash}";
-            string output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
-            return ParseResponse(output);
+
+            string output;
+            try
+            {
+                output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                // 板卡反馈超时按“已收到反馈”继续：命令通道严格串行，卡住整轮测试比丢一次读数更糟。
+                AppLogger.Warn(
+                    string.Format(LanguageManager.Instance["ADB_FeedbackTimeoutContinue"], ex.Message),
+                    "RightWiperMotor",
+                    LogCategory.Device);
+                return 0;
+            }
+
+            try
+            {
+                return ParseResponse(output);
+            }
+            catch (InvalidDataException ex)
+            {
+                // 有反馈但无法解析时同样按收到反馈处理，避免一条异常报文把整轮测试拖死。
+                AppLogger.Warn(
+                    string.Format(LanguageManager.Instance["ADB_ResponseUnparsedContinue"], ex.Message),
+                    "RightWiperMotor",
+                    LogCategory.Device);
+                return 0;
+            }
         }
         finally
         {
