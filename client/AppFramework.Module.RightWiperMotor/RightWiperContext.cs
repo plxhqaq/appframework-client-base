@@ -1,10 +1,13 @@
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Configuration;
 using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
@@ -39,9 +42,11 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         IBoardCommunicationClient board,
         RightWiperStationSection? stationSection = null,
         AndroidBoardCommandGate? boardCommandGate = null,
-        string? moduleId = null)
+        string? moduleId = null,
+        PreTestValidationPipeline? preTestValidation = null)
     {
         _moduleId = string.IsNullOrWhiteSpace(moduleId) ? ModuleIdValue : moduleId;
+        PreTestValidation = preTestValidation;
         StationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName;
@@ -73,6 +78,9 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     public string ProfileName { get; set; }
 
     public TestProfile? Profile { get; set; }
+
+    /// <summary>测试前外部校验流水线（档案规则通过后执行 MES 等校验）；null = 仅本地档案规则。</summary>
+    public PreTestValidationPipeline? PreTestValidation { get; }
 
     public object? ModuleProfileSection => Profile?.ModuleSection;
 
@@ -271,6 +279,12 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         // 本地已有码（手动设置未清空/已扫入）：启动信号直接开始测试，不触发扫码枪。
         if (!string.IsNullOrWhiteSpace(SerialNumber))
         {
+            if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
+            {
+                ErrorMessage = rejected;
+                return;
+            }
+
             await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -282,6 +296,12 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             if (!string.IsNullOrWhiteSpace(claimed))
             {
                 SerialNumber = claimed.Trim();
+                if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
+                {
+                    ErrorMessage = rejected;
+                    return;
+                }
+
                 await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
                 return;
             }
@@ -308,7 +328,106 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
         if (!string.IsNullOrWhiteSpace(SerialNumber))
         {
+            if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
+            {
+                ErrorMessage = rejected;
+                return;
+            }
+
             await StateMachine.TriggerEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// 扫码进入测试前的统一校验：先按档案序列号规则（空规则放行），再执行外部校验流水线（MES 等）。
+    /// 校验不通过时清码、写 PLC Start=0（老程序 StateScan 语义：告知 PLC 不进入测试并回初始状态），
+    /// 返回提示信息；通过返回 null。
+    /// </summary>
+    internal async Task<string?> ValidateScannedSerialAsync(string barcode, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+        {
+            return LanguageManager.Instance["RW_Error_NoSerial"];
+        }
+
+        string? ruleRejected = ValidateProfileCodeRule(barcode);
+        if (ruleRejected is not null)
+        {
+            await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
+            return ruleRejected;
+        }
+
+        if (PreTestValidation is { } pipeline)
+        {
+            PreTestValidationResult decision = await pipeline.ValidateAsync(
+                new PreTestValidationRequest(
+                    $"{StationNumber}#工位",
+                    StationName,
+                    barcode)
+                {
+                    ModuleId = _moduleId,
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (!decision.IsPermitted)
+            {
+                await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
+                return string.IsNullOrWhiteSpace(decision.ValidatorId)
+                    ? decision.Message ?? string.Empty
+                    : $"{decision.ValidatorId}: {decision.Message}";
+            }
+        }
+
+        return null;
+    }
+
+    private string? ValidateProfileCodeRule(string barcode)
+    {
+        string rule = Profile?.CodeRule ?? string.Empty;
+        if (string.IsNullOrEmpty(rule))
+        {
+            return null;
+        }
+
+        try
+        {
+            return ProfileCodeRule.Matches(rule, Profile!.CodeRuleRegularExpressionEnable, barcode)
+                ? null
+                : string.Format(
+                    LanguageManager.Instance["LOG_SequenceCheckFail"],
+                    StationNumber,
+                    barcode);
+        }
+        catch (ArgumentException ex)
+        {
+            AppLogger.Warn(
+                $"[{StationName}] 档案序列号规则非法，已按不通过处理：{ex.Message}",
+                "RightWiperMotor",
+                category: LogCategory.Config);
+            return string.Format(
+                LanguageManager.Instance["LOG_SequenceCheckFail"],
+                StationNumber,
+                barcode);
+        }
+    }
+
+    /// <summary>校验不通过：清码并告知 PLC 不进入测试（Start=0），与老程序 StateScan 的失败分支一致。</summary>
+    private async Task RejectScannedSerialAsync(CancellationToken cancellationToken)
+    {
+        _pendingBarcode = null;
+        SerialNumber = string.Empty;
+
+        try
+        {
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            await _plcClient.WriteAsync<ushort>(Addresses.Start, 0, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            AppLogger.Warn(
+                $"[{StationName}] 扫码校验失败后通知 PLC 取消测试失败：{ex.Message}",
+                "RightWiperMotor",
+                category: LogCategory.Device);
         }
     }
 

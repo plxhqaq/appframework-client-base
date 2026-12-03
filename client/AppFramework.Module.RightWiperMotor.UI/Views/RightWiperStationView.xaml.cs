@@ -2,8 +2,6 @@ using System.Collections.Specialized;
 using AppFramework.Module.RightWiperMotor.UI.ViewModels;
 using ReactiveUI;
 using ReactiveUI.Primitives;
-using Brush = System.Windows.Media.Brush;
-using Brushes = System.Windows.Media.Brushes;
 
 namespace AppFramework.Module.RightWiperMotor.UI.Views;
 
@@ -75,11 +73,6 @@ public partial class RightWiperStationView : System.Windows.Controls.UserControl
                 .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.OverallResultText, v => v.OverallResultTextBlock.Text)
                 .DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.OverallResultBackgroundBrush, v => v.OverallResultBorder.Background)
-                .DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.OverallIsOk, v => v.OverallResultTextBlock.Foreground,
-                    isOk => isOk is null ? FindBrush("SecondaryTextBrush") : FindBrush("ReverseTextBrush"))
-                .DisposeWith(disposables);
 
             this.OneWayBind(ViewModel, vm => vm.ResultItems, v => v.ResultGrid.ItemsSource)
                 .DisposeWith(disposables);
@@ -103,8 +96,6 @@ public partial class RightWiperStationView : System.Windows.Controls.UserControl
                 .DisposeWith(disposables);
         });
     }
-
-    private Brush FindBrush(string key) => TryFindResource(key) as Brush ?? Brushes.Transparent;
 
     private sealed class ActionDisposable(Action action) : IDisposable
     {

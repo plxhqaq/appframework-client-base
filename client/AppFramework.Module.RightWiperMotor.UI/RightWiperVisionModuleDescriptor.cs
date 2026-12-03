@@ -19,6 +19,7 @@ using AppFramework.Module.RightWiperMotor.UI.Services;
 using AppFramework.Module.RightWiperMotor.UI.ViewModels;
 using AppFramework.Module.RightWiperMotor.UI.Views;
 using AppFramework.Module.RightWiperMotor.Upload;
+using AppFramework.Module.Integration;
 using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;
@@ -102,7 +103,8 @@ public sealed class RightWiperVisionModuleDescriptor : ITestModuleDescriptor
             board,
             stationSection,
             boardCommandGate,
-            RightWiperContext.VisionModuleIdValue)
+            RightWiperContext.VisionModuleIdValue,
+            preTestValidation: root.GetService<PreTestValidationPipeline>())
         {
             Profile = profile,
             AddressTable = RightWiperPlcAddressTable.CreateVision(request.StationNumber),

@@ -173,10 +173,11 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
 
             Report(T("RW_Log_SwingIn"));
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, cancellationToken).ConfigureAwait(false);
-            await _delay(TimeSpan.FromMilliseconds(ReadSettleMs), cancellationToken).ConfigureAwait(false);
-            int takebackCurrent = await ReadBoardAsync(AdbDjiRegister.SteppingMotorSwingsOutCurrent, cancellationToken).ConfigureAwait(false);
+            // 收回过程电流只在步进电机运动期间有效：在收回到位等待窗口内尽早多次采样，取绝对值最大的一次。
+            DateTime takebackStartedAt = _clock();
+            int takebackCurrent = await SampleTakebackCurrentAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackCurrent, takebackCurrent);
-            double remainingTakeback = Math.Max(0, _profile.TakebackPauseSeconds - ReadSettleMs / 1000.0);
+            double remainingTakeback = Math.Max(0, _profile.TakebackPauseSeconds - (_clock() - takebackStartedAt).TotalSeconds);
             await WaitForDurationAsync(TimeSpan.FromSeconds(remainingTakeback), cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(ReadSettleMs), cancellationToken).ConfigureAwait(false);
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
@@ -342,6 +343,31 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
 
     private Task<int> ReadBoardAsync(AdbDjiRegister register, CancellationToken cancellationToken)
         => _board.ReadInt32Async(register, cancellationToken);
+
+    /// <summary>
+    /// 收回过程电流采样：在收回到位等待窗口内尽早并重复读取步进电机电流，取绝对值最大的一次，
+    /// 避免单次读取落在运动结束后读到 0。
+    /// </summary>
+    private async Task<int> SampleTakebackCurrentAsync(CancellationToken cancellationToken)
+    {
+        int best = 0;
+        DateTime deadline = _clock() + TimeSpan.FromSeconds(Math.Max(0, _profile.TakebackPauseSeconds));
+        while (true)
+        {
+            int value = await ReadBoardAsync(AdbDjiRegister.SteppingMotorSwingsOutCurrent, cancellationToken).ConfigureAwait(false);
+            if (Math.Abs(value) > Math.Abs(best))
+            {
+                best = value;
+            }
+
+            if (best != 0 || _clock() >= deadline)
+            {
+                return best;
+            }
+
+            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     private async Task WritePlcAsync(string address, ushort value, CancellationToken cancellationToken)
         => await WithTimeoutAsync(_plc.WriteAsync<ushort>(address, value, cancellationToken), _station.PlcCommandTimeoutMs, cancellationToken).ConfigureAwait(false);

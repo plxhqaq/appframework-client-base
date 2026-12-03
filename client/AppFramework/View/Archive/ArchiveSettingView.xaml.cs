@@ -71,6 +71,10 @@ namespace AppFramework.View.Archive
                 // Tab1 基本信息（档案名/描述平铺双向；模块名与时间戳为进入编辑时通知的只读计算属性）
                 this.Bind(ViewModel, vm => vm.ProfileName, view => view.ProfileNameTextBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.Description, view => view.DescriptionTextBox.Text).DisposeWith(disposables);
+                // 序列号规则（全模块通用）：规则文本双绑，开关切换正则/通配符模式
+                this.Bind(ViewModel, vm => vm.SerialNumberRule, view => view.SerialNumberRuleTextBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.SerialNumberRuleRegexEnable, view => view.SerialNumberRuleRegexSwitch.IsChecked).DisposeWith(disposables);
+                this.OneWayBind(ViewModel, vm => vm.SerialNumberRuleModeText, view => view.SerialNumberRuleModeTextBlock.Text).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.ModuleDisplayName, view => view.ModuleDisplayNameTextBlock.Text).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.CreatedAtText, view => view.CreatedAtTextBlock.Text).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.ModifiedAtText, view => view.ModifiedAtTextBlock.Text).DisposeWith(disposables);

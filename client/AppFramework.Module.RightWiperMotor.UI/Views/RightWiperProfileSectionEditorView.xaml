@@ -124,6 +124,9 @@
                         <controls:LabeledField Grid.Row="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SpeedCoefficient], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="SpeedCoefficientUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0.000001" Maximum="100000" Increment="0.000001"/>
                         </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="2" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightReverse], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="HeightReverseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
+                        </controls:LabeledField>
                     </Grid>
                 </StackPanel>
             </controls:CollapsibleSettingCard>

@@ -321,6 +321,30 @@ namespace AppFramework.ViewModels.Archive
         /// <summary>「小数位数」文案（语言切换时重算）</summary>
         public string SavedValueDecimalPlacesLabel => LanguageManager.Instance["ARC_SavedValueDecimalPlaces"];
 
+        private string _serialNumberRule = string.Empty;
+        /// <summary>序列号校验规则（全模块通用；空 = 不校验）</summary>
+        public string SerialNumberRule
+        {
+            get => _serialNumberRule;
+            set => Set(ref _serialNumberRule, value);
+        }
+
+        private bool _serialNumberRuleRegexEnable;
+        /// <summary>规则模式：true = 正则表达式；false = 通配符（等长匹配，* 任意字符）</summary>
+        public bool SerialNumberRuleRegexEnable
+        {
+            get => _serialNumberRuleRegexEnable;
+            set
+            {
+                Set(ref _serialNumberRuleRegexEnable, value);
+                this.RaisePropertyChanged(nameof(SerialNumberRuleModeText));
+            }
+        }
+
+        /// <summary>当前规则模式文案（语言切换时重算）</summary>
+        public string SerialNumberRuleModeText => LanguageManager.Instance[
+            SerialNumberRuleRegexEnable ? "ARC_SerialRuleRegex" : "ARC_SerialRuleWildcard"];
+
         #endregion
 
         #region 新建档案（页内内联）
@@ -573,6 +597,7 @@ namespace AppFramework.ViewModels.Archive
             {
                 this.RaisePropertyChanged(nameof(SavedValueRoundingTitle));
                 this.RaisePropertyChanged(nameof(SavedValueDecimalPlacesLabel));
+                this.RaisePropertyChanged(nameof(SerialNumberRuleModeText));
             });
 
             _canNew = permissionService.ObservePermission(PermissionType.AddNewButton)
@@ -1215,6 +1240,10 @@ namespace AppFramework.ViewModels.Archive
             _editingProfile.SavedValueDecimalPlaces = Math.Clamp(
                 SavedValueDecimalPlaces, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
 
+            // 序列号规则（全模块通用）
+            _editingProfile.CodeRule = SerialNumberRule?.Trim() ?? string.Empty;
+            _editingProfile.CodeRuleRegularExpressionEnable = SerialNumberRuleRegexEnable;
+
             // 模块私有档案段由 _sectionEditor 直接读写其载入的段实例（已在 CreateSectionEditor 挂到 ModuleSection），
             // 宿主不再逐字段写回测试参数与采集设置（依赖倒置：采集设置已下移至各模块档案段）。
         }
@@ -1251,6 +1280,10 @@ namespace AppFramework.ViewModels.Archive
                 // 保存浮点精度（开关 + 小数位数；旧档案缺字段时为默认 false / 5）
                 SavedValueRoundingEnable = profile.SavedValueRoundingEnable;
                 SavedValueDecimalPlaces = profile.SavedValueDecimalPlaces;
+
+                // 序列号规则（旧档案缺字段时为空规则 / 通配符模式）
+                SerialNumberRule = profile.CodeRule;
+                SerialNumberRuleRegexEnable = profile.CodeRuleRegularExpressionEnable;
 
                 // 模块档案段编辑器：按归属模块描述符反射创建并载入现有段（编辑器直读写段实例；
                 // 采集设置等曾通用的字段现由段承载，遗留值在创建段时迁移吸收）

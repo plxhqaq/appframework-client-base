@@ -187,9 +187,16 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
             Report(T("RW_Log_SwingIn"));
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, cancellationToken).ConfigureAwait(false);
-            int takebackCurrent = await ReadBoardAsync(AdbDjiRegister.SteppingMotorSwingsOutCurrent, cancellationToken).ConfigureAwait(false);
+            // 收回过程电流只在步进电机运动期间有效：在收回到位等待窗口内尽早多次采样，取绝对值最大的一次，
+            // 避免单次读取落在运动结束后得到 0。
+            DateTime takebackStartedAt = _clock();
+            int takebackCurrent = await SampleTakebackCurrentAsync(cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackCurrent, takebackCurrent);
-            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.TakebackPauseSeconds), cancellationToken).ConfigureAwait(false);
+            double remainingTakebackSeconds = _profile.TakebackPauseSeconds - (_clock() - takebackStartedAt).TotalSeconds;
+            if (remainingTakebackSeconds > 0)
+            {
+                await WaitForDurationAsync(TimeSpan.FromSeconds(remainingTakebackSeconds), cancellationToken).ConfigureAwait(false);
+            }
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackVoltage, takebackVoltage);
 
@@ -198,13 +205,21 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
 
-            // 再测伸出：伸出同样由 PLC 控制负载伺服完成，软件不驱动旋转电机，只走气缸与测高握手；
-            // 最终高度直接取最后一次读取的 PLC 结果，上位机不再做差值处理。
+            // 再测伸出：气缸下降后反转旋转电机使其伸出（负载正转复用为缩回）。
             Report(T("RW_Log_HeightCylinderDownRetract"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
 
+            Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
+            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
+            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
+
+            // 主板反向停止拖沓：先抬升气缸（反转保持旋转中），再切到正转后立即停止，最后才发测高位信号。
             Report(T("RW_Log_HeightCylinderUpExtend"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
+            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+
             double extendHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
 
             Record(_profile.HeightDiff, extendHeight);
@@ -282,6 +297,31 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     {
         float speed = await ReadPlcAsync<float>(_addresses.RotationalSpeed, cancellationToken).ConfigureAwait(false);
         return Math.Abs(speed) * _profile.SpeedCoefficient;
+    }
+
+    /// <summary>
+    /// 收回过程电流采样：在收回到位等待窗口内尽早并重复读取步进电机电流，取绝对值最大的一次。
+    /// 只读一次时若落在运动结束后会读到 0，多采样可显著降低漏采概率。
+    /// </summary>
+    private async Task<int> SampleTakebackCurrentAsync(CancellationToken cancellationToken)
+    {
+        int best = 0;
+        DateTime deadline = _clock() + TimeSpan.FromSeconds(Math.Max(0, _profile.TakebackPauseSeconds));
+        while (true)
+        {
+            int value = await ReadBoardAsync(AdbDjiRegister.SteppingMotorSwingsOutCurrent, cancellationToken).ConfigureAwait(false);
+            if (Math.Abs(value) > Math.Abs(best))
+            {
+                best = value;
+            }
+
+            if (best != 0 || _clock() >= deadline)
+            {
+                return best;
+            }
+
+            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

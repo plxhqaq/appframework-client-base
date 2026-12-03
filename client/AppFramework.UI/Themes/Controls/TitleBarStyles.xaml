@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hc="https://handyorg.github.io/handycontrol"
                     xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources">
 
     <!-- ==================================================================================
@@ -33,7 +34,11 @@
                         <!-- 常亮层与悬停层分离：用静态 Setter 切换，避免悬停渐隐动画的 HoldEnd 值覆盖展开态高亮 -->
                         <Border x:Name="CheckedLayer" CornerRadius="5" Margin="1"
                                 Background="{DynamicResource LightPrimaryBrush}" Opacity="0"/>
-                        <ContentPresenter Margin="8,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ContentPresenter x:Name="NormalContent" Margin="8,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <!-- hc:StatusSwitchElement.CheckedElement 宿主：置顶等切换按钮据此在选中态换图标 -->
+                        <ContentPresenter x:Name="CheckedContent" Margin="8,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Visibility="Collapsed"
+                                          Content="{Binding Path=(hc:StatusSwitchElement.CheckedElement), RelativeSource={RelativeSource Mode=TemplatedParent}}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -56,7 +61,15 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="CheckedLayer" Property="Opacity" Value="1"/>
+                            <Setter TargetName="CheckedContent" Property="Visibility" Value="Visible"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True"/>
+                                <Condition Property="hc:StatusSwitchElement.HideUncheckedElement" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="NormalContent" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

@@ -167,12 +167,6 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         true => LanguageManager.Instance["RW_Pass"],
         false => LanguageManager.Instance["RW_Fail"],
     };
-    public MediaBrush OverallResultBackgroundBrush => OverallIsOk switch
-    {
-        true => FindBrush("SuccessBrush"),
-        false => FindBrush("DangerBrush"),
-        _ => FindBrush("RegionBrush"),
-    };
 
     public ObservableCollection<RightWiperResultRowViewModel> ResultItems { get; } = [];
     public ObservableCollection<RightWiperLogEntryViewModel> LogItems { get; } = [];
@@ -353,7 +347,6 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
     {
         this.RaisePropertyChanged(nameof(OverallIsOk));
         this.RaisePropertyChanged(nameof(OverallResultText));
-        this.RaisePropertyChanged(nameof(OverallResultBackgroundBrush));
     }
 
     private void OnSerialNumberChanged(object? sender, EventArgs e)

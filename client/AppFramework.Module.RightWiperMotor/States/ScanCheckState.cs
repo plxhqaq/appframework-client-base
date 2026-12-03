@@ -39,6 +39,15 @@ public sealed class ScanCheckState : RightWiperStateBase
                 barcode = barcode.Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
                 if (barcode.Length > 0 && !barcode.Equals("NoRead", StringComparison.OrdinalIgnoreCase))
                 {
+                    string? rejection = await Context.ValidateScannedSerialAsync(barcode, cancellationToken).ConfigureAwait(false);
+                    if (rejection is not null)
+                    {
+                        await Context.FireEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
+                        // ResetForWait 会清空错误信息；提示放在回待机之后，确保操作员能看到校验失败原因。
+                        Context.ErrorMessage = rejection;
+                        return;
+                    }
+
                     Context.BindSerialNumber(barcode);
                     await Context.FireEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
                     return;

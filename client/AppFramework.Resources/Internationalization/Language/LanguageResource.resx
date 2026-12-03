@@ -4099,6 +4099,26 @@
     <value>小数位数</value>
     <comment>Archive View - saved float decimal places label</comment>
   </data>
+  <data name="ARC_SerialRule" xml:space="preserve">
+    <value>序列号规则</value>
+    <comment>Archive View - serial number rule label</comment>
+  </data>
+  <data name="ARC_SerialRulePlaceholder" xml:space="preserve">
+    <value>为空表示不校验；* 匹配任意字符且位数需一致</value>
+    <comment>Archive View - serial number rule placeholder</comment>
+  </data>
+  <data name="ARC_SerialRuleMode" xml:space="preserve">
+    <value>规则模式</value>
+    <comment>Archive View - serial number rule mode label</comment>
+  </data>
+  <data name="ARC_SerialRuleRegex" xml:space="preserve">
+    <value>正则表达式</value>
+    <comment>Archive View - serial number rule regex mode</comment>
+  </data>
+  <data name="ARC_SerialRuleWildcard" xml:space="preserve">
+    <value>通配符（* 任意字符）</value>
+    <comment>Archive View - serial number rule wildcard mode</comment>
+  </data>
   <data name="ARC_DegInterval" xml:space="preserve">
     <value>角度分组间隔（度）</value>
     <comment>Archive View - deg interval label</comment>
@@ -10720,6 +10740,7 @@
   <data name="RW_LoadSeconds" xml:space="preserve"><value>负载读取时长（s）</value></data>
   <data name="RW_LayoutPause" xml:space="preserve"><value>外摆到位等待（s）</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
+  <data name="RW_HeightReverse" xml:space="preserve"><value>测高反转伸出时长（s）</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>固定格式上传文件路径</value></data>
@@ -12656,6 +12677,7 @@
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>读取静态电流</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>执行外摆并等待到位</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>执行收回并采样过程电流</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>反转电压 {0} mV，伸出</value></data>
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>测高：发送测高位信号并等待到位</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>测高：触发拍照位测高并等待反馈</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>测高：测高位回初始位</value></data>

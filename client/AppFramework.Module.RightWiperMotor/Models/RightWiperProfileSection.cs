@@ -84,6 +84,10 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 3600)]
     public double TakebackPauseSeconds { get; set; } = 2;
 
+    /// <summary>测高伸出时反转旋转电机的持续时间（s），到时先抬升气缸再切正转停止。</summary>
+    [ConfigRange(0, 3600)]
+    public double HeightReverseSeconds { get; set; } = 5;
+
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get; set; } = RightWiperLoadSpeedAggregation.Average;
 
     public string DriveLetter { get; set; } = @"C:\TestReport_ForDTAS";
@@ -173,7 +177,8 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         }
 
         if (LayoutPauseSeconds < 0
-            || TakebackPauseSeconds < 0)
+            || TakebackPauseSeconds < 0
+            || HeightReverseSeconds < 0)
         {
             errors.Add(LanguageManager.Instance["RW_Validation_PauseNegative"]);
         }

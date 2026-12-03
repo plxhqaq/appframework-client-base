@@ -126,10 +126,12 @@
                       IsChecked="{Binding IsTopmostChecked, RelativeSource={RelativeSource AncestorType={x:Type local:NonClientAreaContent}}}">
             <hc:StatusSwitchElement.CheckedElement>
                 <Border>
-                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14" FontFamily="{StaticResource CustomIconFont}" Text="&#xe603;" ToolTip="取消置顶"/>
+                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14" FontFamily="{StaticResource CustomIconFont}" Text="&#xe603;"
+                               ToolTip="{Binding [DWF_Common_Unpin], Source={x:Static res:LanguageManager.Instance}}"/>
                 </Border>
             </hc:StatusSwitchElement.CheckedElement>
-            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14" FontFamily="{StaticResource CustomIconFont}" Text="&#xe634;" ToolTip="置顶"/>
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14" FontFamily="{StaticResource CustomIconFont}" Text="&#xe634;"
+                       ToolTip="{Binding [DWF_Common_Pin], Source={x:Static res:LanguageManager.Instance}}"/>
         </ToggleButton>
     </Grid>
 </UserControl>

@@ -209,8 +209,35 @@
                     </StackPanel>
                     <Border x:Name="OverallResultBorder" Grid.Column="1" Width="88" MinHeight="42" CornerRadius="4" BorderThickness="1"
                             BorderBrush="{DynamicResource SplitBrush}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource RegionBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding OverallIsOk}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding OverallIsOk}" Value="False">
+                                        <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <TextBlock x:Name="OverallResultTextBlock" FontSize="16" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OverallIsOk}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource ReverseTextBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding OverallIsOk}" Value="False">
+                                            <Setter Property="Foreground" Value="{DynamicResource ReverseTextBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Border>
                 </Grid>
             </Grid>

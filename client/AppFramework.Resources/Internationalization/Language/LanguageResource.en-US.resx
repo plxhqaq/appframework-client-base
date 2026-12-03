@@ -3598,6 +3598,26 @@ This profile is being edited. The editor will be cleared after deletion.</value>
     <value>Decimal places</value>
     <comment>Archive View - saved float decimal places label</comment>
   </data>
+  <data name="ARC_SerialRule" xml:space="preserve">
+    <value>Serial Number Rule</value>
+    <comment>Archive View - serial number rule label</comment>
+  </data>
+  <data name="ARC_SerialRulePlaceholder" xml:space="preserve">
+    <value>Empty = no check; * matches any character and length must match</value>
+    <comment>Archive View - serial number rule placeholder</comment>
+  </data>
+  <data name="ARC_SerialRuleMode" xml:space="preserve">
+    <value>Rule Mode</value>
+    <comment>Archive View - serial number rule mode label</comment>
+  </data>
+  <data name="ARC_SerialRuleRegex" xml:space="preserve">
+    <value>Regular expression</value>
+    <comment>Archive View - serial number rule regex mode</comment>
+  </data>
+  <data name="ARC_SerialRuleWildcard" xml:space="preserve">
+    <value>Wildcard (* any character)</value>
+    <comment>Archive View - serial number rule wildcard mode</comment>
+  </data>
   <data name="ARC_DegInterval" xml:space="preserve">
     <value>Angle Grouping Interval (deg)</value>
     <comment>Archive View - deg interval label</comment>
@@ -10199,6 +10219,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_LoadSeconds" xml:space="preserve"><value>Load Read Duration (s)</value></data>
   <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
+  <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse extend duration (s)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>Fixed-Format Upload File Path</value></data>
@@ -12135,6 +12156,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>Reading static current</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>Swinging out and waiting for position</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>Swinging in and sampling retract current</value></data>
+  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Reverse voltage {0} mV; extending</value></data>
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>Height: signalling measured position and waiting to arrive</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>Height: triggering camera measurement and waiting for feedback</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>Height: measured position back to home</value></data>

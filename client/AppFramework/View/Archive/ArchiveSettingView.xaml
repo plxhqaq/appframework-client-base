@@ -250,6 +250,28 @@
                                         <TextBox x:Name="DescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
                                                  hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
                                     </Grid>
+                                    <!-- 序列号规则：所有使用档案的测试模块通用；空规则不校验，模式由下方开关切换 -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_SerialRule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="SerialNumberRuleTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                                                 hc:InfoElement.Placeholder="{Binding [ARC_SerialRulePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_SerialRuleMode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ToggleButton x:Name="SerialNumberRuleRegexSwitch" Style="{StaticResource SettingSwitchStyle}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="SerialNumberRuleModeTextBlock" Margin="10,0,0,0" Style="{StaticResource SettingTextBlockStyle}"
+                                                       VerticalAlignment="Center" Opacity="0.7"/>
+                                        </StackPanel>
+                                    </Grid>
                                 </StackPanel>
                             </customControls:CollapsibleSettingCard>
 
