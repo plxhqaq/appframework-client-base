@@ -12144,6 +12144,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>Test incomplete</value></data>
   <data name="RW_Log_TestFailed" xml:space="preserve"><value>Station {0} SN {1} test failed: {2}</value></data>
   <data name="RW_Log_SaveUploadFailed" xml:space="preserve"><value>Station {0} result save/upload failed: {1}</value></data>
+  <data name="RW_Log_TestEntryFailed" xml:space="preserve"><value>Station {0} test could not start and was finalized as a failure: {1}</value></data>
   <data name="RW_Log_CsvSaveFailed" xml:space="preserve"><value>Station {0} fixed-format CSV save failed: {1}</value></data>
   <data name="RW_DbSaveFailedSpool" xml:space="preserve"><value>Database save failed; data written to spool for automatic retry (SN={0})</value></data>
   <data name="RW_None" xml:space="preserve"><value>N/A</value></data>
@@ -12157,6 +12158,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="ADB_RawResponse" xml:space="preserve"><value>Raw response: {0}</value></data>
   <data name="ADB_FeedbackTimeoutContinue" xml:space="preserve"><value>Board command feedback timed out; continuing as if feedback was received: {0}</value></data>
   <data name="ADB_ResponseUnparsedContinue" xml:space="preserve"><value>Board command feedback could not be parsed; continuing as if feedback was received: {0}</value></data>
+  <data name="ADB_GateWaitTimeoutContinue" xml:space="preserve"><value>Board command queue wait timed out; skipped this command and continued: {0}</value></data>
   <data name="RW_Debug_NotRead" xml:space="preserve"><value>Not read</value></data>
   <data name="RW_Debug_NotConnected" xml:space="preserve"><value>Not connected</value></data>
   <data name="RW_Debug_Connected" xml:space="preserve"><value>Connected</value></data>

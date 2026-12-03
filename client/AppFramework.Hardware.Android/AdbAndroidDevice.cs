@@ -10,6 +10,10 @@ namespace AppFramework.Hardware.Android;
 /// </summary>
 public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
 {
+    // 等闸上限 = 上一条命令的反馈超时 + 安全余量。上一条命令最坏占用为“超时 + 有界进程清理”，
+    // 余量保证正常排队的命令不会被误判超时；超出才按上一条命令异常滞留处理。
+    private static readonly TimeSpan GateWaitAllowance = TimeSpan.FromSeconds(10);
+
     private readonly IAdbCommandTransport _transport;
     private readonly AdbConnectionOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -173,7 +177,7 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
         bool entered = false;
         try
         {
-            await _commandGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await AcquireCommandGateAsync(cancellationToken).ConfigureAwait(false);
             entered = true;
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -221,6 +225,47 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
         {
             if (entered) _commandGate.Release();
         }
+    }
+
+    /// <summary>
+    /// 等待命令闸也必须有界：若上一条命令的底层进程/管道异常残留未释放闸，
+    /// 无界等待会让本条及整轮测试永远挂住（现场表现为停在某条指令、急停也无法复位）。
+    /// 超时按反馈超时处理（抛 <see cref="TimeoutException"/>），上层已有“按已收到反馈继续”的兜底。
+    /// </summary>
+    private async Task AcquireCommandGateAsync(CancellationToken cancellationToken)
+    {
+        Task waitTask = _commandGate.WaitAsync(cancellationToken);
+        if (waitTask.IsCompletedSuccessfully)
+        {
+            return;
+        }
+
+        TimeSpan gateTimeout = _options.CommandTimeout + GateWaitAllowance;
+        Task timeoutTask = Task.Delay(gateTimeout, _timeProvider, cancellationToken);
+        Task first = await Task.WhenAny(waitTask, timeoutTask).ConfigureAwait(false);
+        if (first == waitTask)
+        {
+            // 传播等待期间的取消异常。
+            await waitTask.ConfigureAwait(false);
+            return;
+        }
+
+        // 超时放弃等待后，闸可能在稍后释放：立即归还，避免信号量被永久占用。
+        _ = waitTask.ContinueWith(
+            static (task, state) =>
+            {
+                if (task.Status == TaskStatus.RanToCompletion)
+                {
+                    ((SemaphoreSlim)state!).Release();
+                }
+            },
+            _commandGate,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        throw new TimeoutException($"等待上一条 ADB 指令结束超时（{gateTimeout.TotalMilliseconds:0}ms）。");
     }
 
     private int GetMinimumIntervalMs(AndroidCommandKind kind)

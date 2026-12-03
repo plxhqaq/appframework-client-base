@@ -497,6 +497,28 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         TestFinishedAt = null;
     }
 
+    /// <summary>
+    /// 测试未能进入测试体（抢闸失败、档案缺失等）时构造一条未完成的失败快照，
+    /// 让状态机按正常 NG 收尾，而不是把异常抛到状态机层造成 Running 永久卡死。
+    /// </summary>
+    internal RightWiperTestSnapshot RecordTestEntryFailure(string message)
+    {
+        DateTime now = DateTime.Now;
+        return new RightWiperTestSnapshot(
+            _moduleId,
+            StationNumber,
+            StationName,
+            SerialNumber,
+            ProfileName,
+            TestStartedAt ?? now,
+            now,
+            Completed: false,
+            OverallOk: false,
+            Error: message,
+            NumericResults: [],
+            Messages: []);
+    }
+
     internal void CompleteTest(RightWiperTestSnapshot snapshot)
     {
         CurrentSnapshot = snapshot;

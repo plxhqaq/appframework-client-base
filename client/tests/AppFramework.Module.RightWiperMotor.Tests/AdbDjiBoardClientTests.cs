@@ -86,6 +86,33 @@ public sealed class AdbDjiBoardClientTests
     }
 
     [Fact]
+    public async Task ReadWriteAsync_GateWaitTimeoutWarnsAndReturnsZero()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SerialRecordingAndroidDevice device = new();
+        device.Handler = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return "Resp message, len = 9, data:\r\n  00 a0 c8 c4 8d 4c 1d 00 00 ";
+        };
+        AdbDjiBoardClient client = new(device, TimeSpan.FromMilliseconds(100));
+
+        Task<int> first = client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+
+        // 上一条板卡命令滞留未释放闸：排队超时按“已收到反馈”继续，返回默认值且不卡死。
+        int skipped = await client.ReadInt32Async(AdbDjiRegister.PotentiometerVoltage);
+
+        Assert.Equal(0, skipped);
+        Assert.Equal(1, device.Commands);
+
+        release.TrySetResult();
+        Assert.Equal(7500, await first);
+    }
+
+    [Fact]
     public async Task ReadWriteAsync_FeedbackTimeoutReturnsDefaultAndChannelStaysUsable()
     {
         SerialRecordingAndroidDevice device = new()

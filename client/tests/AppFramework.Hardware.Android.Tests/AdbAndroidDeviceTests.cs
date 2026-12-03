@@ -196,6 +196,44 @@ public sealed class AdbAndroidDeviceTests
     }
 
     [Fact]
+    public async Task ExecuteAdbAsync_GateWaitIsBoundedByCommandTimeout()
+    {
+        ManualTimeProvider clock = new();
+        FakeAdbCommandTransport transport = new(OnlineListing, clock.GetTimestamp);
+        AdbConnectionOptions options = new() { SerialNumber = Serial, CommandTimeoutMs = 1000 };
+        using AdbAndroidDevice device = CreateDevice(transport, clock, options);
+        Assert.True(await device.ConnectAsync());
+
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenSource blockedCts = new();
+        transport.Handler = async (arguments, _, token) =>
+        {
+            if (arguments[^1] == "BLOCK")
+            {
+                entered.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            return new AdbCommandResult(0, "OK", string.Empty);
+        };
+
+        Task<string> blocked = device.ExecuteAdbAsync(["BLOCK"], AndroidCommandKind.Read, blockedCts.Token);
+        clock.Advance(TimeSpan.FromMilliseconds(800));
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+
+        // 上一条命令滞留占用命令闸：等待闸也必须有界（反馈超时 + 安全余量），否则整轮测试会永远挂住。
+        Task<string> queued = device.ExecuteAdbAsync(["QUEUED"], AndroidCommandKind.Read);
+        clock.Advance(TimeSpan.FromMilliseconds(10999));
+        Assert.False(queued.IsCompleted);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        await Assert.ThrowsAsync<TimeoutException>(() => queued);
+        Assert.Equal(HardwareConnectionState.Connected, device.State);
+
+        await blockedCts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => blocked);
+    }
+
+    [Fact]
     public async Task ExecuteAdbAsync_CallerCancellationKillsWaitWithoutMarkingCommunicationError()
     {
         ManualTimeProvider clock = new();

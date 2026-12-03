@@ -23,11 +23,23 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
 
     // 板卡命令必须严格串行：上一条 dji_mb_ctrl 返回结果后才能发下一条，否则指令会被吞。
     private readonly SemaphoreSlim _commandGate = new(1, 1);
+    private readonly TimeSpan _commandGateTimeout;
     private IAndroidDevice? _androidDevice;
 
     public AdbDjiBoardClient(IAndroidDevice androidDevice)
+        : this(androidDevice, commandGateTimeout: null)
+    {
+    }
+
+    /// <param name="commandGateTimeout">等待上一条板卡命令结束的上限；null 取默认 30 秒。</param>
+    public AdbDjiBoardClient(IAndroidDevice androidDevice, TimeSpan? commandGateTimeout)
     {
         _androidDevice = androidDevice ?? throw new ArgumentNullException(nameof(androidDevice));
+        _commandGateTimeout = commandGateTimeout ?? TimeSpan.FromSeconds(30);
+        if (_commandGateTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(commandGateTimeout), _commandGateTimeout, "命令闸等待超时必须大于 0。");
+        }
     }
 
     /// <summary>硬件热重载后切换到注册表中的新设备实例（null = 当前无绑定设备）。</summary>
@@ -78,7 +90,17 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
         AndroidCommandKind kind,
         CancellationToken cancellationToken)
     {
-        await _commandGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (!await WaitCommandGateAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // 排队超时：上一条板卡指令异常滞留未释放闸。放弃本条按“已收到反馈”继续，
+            // 避免整轮测试卡死在这条指令上（现场表现为停在某条日志、急停也无法复位）。
+            AppLogger.Warn(
+                string.Format(LanguageManager.Instance["ADB_GateWaitTimeoutContinue"], register),
+                "RightWiperMotor",
+                LogCategory.Device);
+            return 0;
+        }
+
         try
         {
             IAndroidDevice? device = Volatile.Read(ref _androidDevice)
@@ -121,6 +143,43 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
         {
             _commandGate.Release();
         }
+    }
+
+    /// <summary>
+    /// 有界等待板卡命令闸。返回 false 表示等待超时；超时后若闸稍后释放，会立即归还，避免永久占用。
+    /// </summary>
+    private async Task<bool> WaitCommandGateAsync(CancellationToken cancellationToken)
+    {
+        Task waitTask = _commandGate.WaitAsync(cancellationToken);
+        if (waitTask.IsCompletedSuccessfully)
+        {
+            return true;
+        }
+
+        Task timeoutTask = Task.Delay(_commandGateTimeout, cancellationToken);
+        Task first = await Task.WhenAny(waitTask, timeoutTask).ConfigureAwait(false);
+        if (first == waitTask)
+        {
+            // 传播等待期间的取消异常。
+            await waitTask.ConfigureAwait(false);
+            return true;
+        }
+
+        _ = waitTask.ContinueWith(
+            static (task, state) =>
+            {
+                if (task.Status == TaskStatus.RanToCompletion)
+                {
+                    ((SemaphoreSlim)state!).Release();
+                }
+            },
+            _commandGate,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return false;
     }
 
     internal static int ParseResponse(string response)

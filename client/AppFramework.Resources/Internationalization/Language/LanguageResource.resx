@@ -12665,6 +12665,7 @@
   <data name="RW_Log_Incomplete" xml:space="preserve"><value>测试未完成</value></data>
   <data name="RW_Log_TestFailed" xml:space="preserve"><value>工位 {0} 序列号 {1} 测试异常：{2}</value></data>
   <data name="RW_Log_SaveUploadFailed" xml:space="preserve"><value>工位 {0} 结果保存上传失败：{1}</value></data>
+  <data name="RW_Log_TestEntryFailed" xml:space="preserve"><value>工位 {0} 测试未能启动，已按失败收尾：{1}</value></data>
   <data name="RW_Log_CsvSaveFailed" xml:space="preserve"><value>工位 {0} 固定格式 CSV 保存失败：{1}</value></data>
   <data name="RW_DbSaveFailedSpool" xml:space="preserve"><value>入库失败，数据已写入 Spool 等待自动补传 (SN={0})</value></data>
   <data name="RW_None" xml:space="preserve"><value>无</value></data>
@@ -12678,6 +12679,7 @@
   <data name="ADB_RawResponse" xml:space="preserve"><value>原始返回：{0}</value></data>
   <data name="ADB_FeedbackTimeoutContinue" xml:space="preserve"><value>主板指令反馈超时，已按收到反馈继续执行：{0}</value></data>
   <data name="ADB_ResponseUnparsedContinue" xml:space="preserve"><value>主板指令反馈无法解析，已按收到反馈继续执行：{0}</value></data>
+  <data name="ADB_GateWaitTimeoutContinue" xml:space="preserve"><value>主板指令排队等待超时，已跳过本条指令继续执行：{0}</value></data>
   <data name="RW_Debug_NotRead" xml:space="preserve"><value>未读取</value></data>
   <data name="RW_Debug_NotConnected" xml:space="preserve"><value>未连接</value></data>
   <data name="RW_Debug_Connected" xml:space="preserve"><value>已连接</value></data>

@@ -1,5 +1,6 @@
 using System.Reflection;
 using AppFramework.Core.Internationalization;
+using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
@@ -466,6 +467,47 @@ public sealed class RightWiperTestEngineTests
         }
         finally
         {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Running_EntryRejectedByBusyBoard_EndsAsNgAndReturnsToWait()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+
+        // 长期不结束的调试命令占住主板闸：测试抢闸会被拒。
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task debug = context.ExecuteBoardDebugAsync(async (_, _) =>
+        {
+            await release.Task;
+            return 0;
+        });
+
+        try
+        {
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+
+            await context.SubmitSerialNumberAsync("SN-BUSY");
+            await context.StartFromIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            // 抢闸失败必须折算成一条失败结果并正常复位，而不是把状态机打成只能重启的故障态。
+            await WaitForStateAsync(context, RightWiperStates.Wait);
+            Assert.Equal(MachineStatus.Running, context.StateMachine.Status);
+            Assert.True(context.IsIdle);
+            Assert.NotNull(context.CurrentSnapshot);
+            Assert.False(context.CurrentSnapshot!.Completed);
+            Assert.Equal(LanguageManager.Instance["RW_Error_BoardBusyTest"], context.CurrentSnapshot.Error);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await debug;
             await context.StateMachine.StopAsync();
         }
     }

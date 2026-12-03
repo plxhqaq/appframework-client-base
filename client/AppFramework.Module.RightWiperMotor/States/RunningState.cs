@@ -30,7 +30,29 @@ public sealed class RunningState : RightWiperStateBase
             return;
         }
 
-        RightWiperTestSnapshot snapshot = await Context.RunTestAsync(Context.SerialNumber, cancellationToken).ConfigureAwait(false);
+        RightWiperTestSnapshot snapshot;
+        try
+        {
+            snapshot = await Context.RunTestAsync(Context.SerialNumber, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // 工位停止/释放导致的取消：按正常取消收尾，由状态机统一退出。
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // 进入测试体前的异常（主板被调试命令占用、未绑定档案等）若直接冒泡，状态机会停在
+            // Running 且没有复位出口，现场表现只能重启。折算成一条失败结果走
+            // Running→Completed→Wait 正常收尾，急停/复位即可恢复。
+            AppLogger.Error(
+                string.Format(LanguageManager.Instance["RW_Log_TestEntryFailed"], Context.StationName, ex.Message),
+                ex,
+                "RightWiperMotor",
+                category: LogCategory.Device);
+            snapshot = Context.RecordTestEntryFailure(ex.Message);
+        }
+
         Context.CompleteTest(snapshot);
 
         // 报警中止按老程序复位流程收尾：不落库、不上传，仅复位回待机，避免产生一条虚假 NG。
