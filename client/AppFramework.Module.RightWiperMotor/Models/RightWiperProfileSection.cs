@@ -84,12 +84,6 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 3600)]
     public double TakebackPauseSeconds { get; set; } = 2;
 
-    [ConfigRange(0, 3600)]
-    public double HeightForwardSeconds { get; set; } = 5;
-
-    [ConfigRange(0, 3600)]
-    public double HeightReverseSeconds { get; set; } = 5;
-
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get; set; } = RightWiperLoadSpeedAggregation.Average;
 
     public string DriveLetter { get; set; } = @"C:\TestReport_ForDTAS";
@@ -112,7 +106,6 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     public bool EnableDailySummaryFile { get; set; } = true;
     public bool EnableStationSummaryFile { get; set; } = true;
     public string SummaryRoot { get; set; } = string.Empty;
-    public string TemplateVersion { get; set; } = "v1";
 
     /// <summary>
     /// 主页测试项的显示顺序（存属性名，重命名测试项不影响排序）。
@@ -185,9 +178,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         }
 
         if (LayoutPauseSeconds < 0
-            || TakebackPauseSeconds < 0
-            || HeightForwardSeconds < 0
-            || HeightReverseSeconds < 0)
+            || TakebackPauseSeconds < 0)
         {
             errors.Add(LanguageManager.Instance["RW_Validation_PauseNegative"]);
         }

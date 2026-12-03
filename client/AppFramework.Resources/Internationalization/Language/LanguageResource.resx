@@ -10745,7 +10745,6 @@
   <data name="RW_EnableDailySummary" xml:space="preserve"><value>保存每日汇总</value></data>
   <data name="RW_EnableStationSummary" xml:space="preserve"><value>保存工位汇总</value></data>
   <data name="RW_SummaryRoot" xml:space="preserve"><value>汇总文件保存根目录</value></data>
-  <data name="RW_TemplateVersion" xml:space="preserve"><value>文件模板版本目录</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>伺服压机</value>
   </data>
@@ -12612,8 +12611,6 @@
   <data name="RW_SampleTimes" xml:space="preserve"><value>采样次数</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>采样间隔（ms）</value></data>
   <data name="RW_SpeedCoefficient" xml:space="preserve"><value>转速系数</value></data>
-  <data name="RW_HeightForward" xml:space="preserve"><value>测高正转时长（s）</value></data>
-  <data name="RW_HeightReverse" xml:space="preserve"><value>测高反转时长（s）</value></data>
   <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>目标电压必须大于 0</value></data>
   <data name="RW_Validation_SampleTimes" xml:space="preserve"><value>采样次数至少为 3</value></data>
   <data name="RW_Validation_SampleInterval" xml:space="preserve"><value>采样间隔必须大于 0</value></data>
@@ -12657,11 +12654,9 @@
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>读取静态电流</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>执行外摆并等待到位</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>执行收回并采样过程电流</value></data>
-  <data name="RW_Log_HeightForward" xml:space="preserve"><value>正转电压 {0} mV，测高缩回</value></data>
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>测高：发送测高位信号并等待到位</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>测高：触发拍照位测高并等待反馈</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>测高：测高位回初始位</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>反转电压 {0} mV，伸出</value></data>
   <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>测高：抬升气缸（伸出加压）</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>测高：下降气缸</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>测高：抬升气缸（缩回到位）</value></data>

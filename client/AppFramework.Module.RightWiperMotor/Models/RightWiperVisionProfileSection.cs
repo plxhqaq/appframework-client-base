@@ -124,7 +124,6 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
     public bool EnableDailySummaryFile { get; set; } = true;
     public bool EnableStationSummaryFile { get; set; } = true;
     public string SummaryRoot { get; set; } = string.Empty;
-    public string TemplateVersion { get; set; } = "v1";
 
     /// <summary>主页/持久化的数值项顺序（存属性名，重命名测试项不影响排序）。</summary>
     public List<string> NumericItemOrder { get; set; } = [];

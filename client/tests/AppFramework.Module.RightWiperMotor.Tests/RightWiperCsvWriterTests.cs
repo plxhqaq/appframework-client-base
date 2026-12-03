@@ -33,7 +33,7 @@ public sealed class RightWiperCsvWriterTests : IDisposable
 
         string summary = File.ReadAllText(paths.SummaryPath);
         Assert.Equal(30, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
-        Assert.Contains("[-10:10]", summary);
+        Assert.Contains("[-10:10];", summary);
         Assert.DoesNotContain("N/A", summary);
     }
 
@@ -70,17 +70,25 @@ public sealed class RightWiperCsvWriterTests : IDisposable
     }
 
     [Fact]
-    public void Write_TemplateVersionSegregatesEveryFileType()
+    public void Write_UsesOldProgramLayoutWithoutTemplateLevel()
     {
         RightWiperProfileSection profile = CreateProfile();
-        profile.TemplateVersion = "v2";
-        RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-VERSION");
+        RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-LAYOUT");
 
         RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
             snapshot, profile, Path.Combine(_root, "summary"), "tester");
 
-        Assert.All(new[] { paths.SingleItemPath, paths.SummaryPath, paths.StationSummaryPath },
-            path => Assert.Contains($"{Path.DirectorySeparatorChar}v2{Path.DirectorySeparatorChar}", path));
+        // 单件明细：{盘符}\{工位ID 工位名}\{yyyy-MM-dd}\{SN} {yyyy-MM-dd} {HHmmss}.csv，无模板版本目录。
+        Assert.Equal(
+            Path.Combine(profile.DriveLetter, "ET72005 BR1910 ReportUpload", "2026-11-27"),
+            Path.GetDirectoryName(paths.SingleItemPath));
+        Assert.Equal("SN-LAYOUT 2026-11-27 080001.csv", Path.GetFileName(paths.SingleItemPath));
+        // 汇总：{根}\{档案名}\{yyyy}\{MM}\{dd}\{yyyy-MM-dd}_汇总.csv 与 {N}#工位 子目录。
+        Assert.Equal(
+            Path.Combine(_root, "summary", "档案", "2026", "11", "27"),
+            Path.GetDirectoryName(paths.SummaryPath));
+        Assert.Equal("2026-11-27_汇总.csv", Path.GetFileName(paths.SummaryPath));
+        Assert.Equal("2026-11-27_1#工位汇总.csv", Path.GetFileName(paths.StationSummaryPath));
     }
 
     [Fact]
@@ -208,6 +216,8 @@ public sealed class RightWiperCsvWriterTests : IDisposable
 
         string summary = File.ReadAllText(paths.SummaryPath);
         Assert.Equal(39, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
+        // 布尔判定按老程序写数值：合格 5、不合格 50，范围 [0:10];。
+        Assert.Contains("5,[0:10];,PASS,50,[0:10];,FAIL", summary);
     }
 
     public void Dispose()

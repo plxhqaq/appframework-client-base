@@ -121,13 +121,7 @@
                         <controls:LabeledField Grid.Row="1" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadAggregation], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}" ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedAggregation, Mode=TwoWay}"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightForward], Source={x:Static lang:LanguageManager.Instance}}">
-                            <hc:NumericUpDown x:Name="HeightForwardUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_HeightReverse], Source={x:Static lang:LanguageManager.Instance}}">
-                            <hc:NumericUpDown x:Name="HeightReverseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SpeedCoefficient], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SpeedCoefficient], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="SpeedCoefficientUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0.000001" Maximum="100000" Increment="0.000001"/>
                         </controls:LabeledField>
                     </Grid>
@@ -150,9 +144,6 @@
                         </controls:LabeledField>
                         <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableStationSummary], Source={x:Static lang:LanguageManager.Instance}}">
                             <ToggleButton x:Name="EnableStationSummarySwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_TemplateVersion], Source={x:Static lang:LanguageManager.Instance}}">
-                            <TextBox x:Name="TemplateVersionBox" Style="{StaticResource SettingTextBoxStyle}"/>
                         </controls:LabeledField>
                         <controls:LabeledField Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}">
                             <TextBox x:Name="DriveLetterBox" Style="{StaticResource SettingTextBoxStyle}"/>

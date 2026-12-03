@@ -10224,7 +10224,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_EnableDailySummary" xml:space="preserve"><value>Save daily summary</value></data>
   <data name="RW_EnableStationSummary" xml:space="preserve"><value>Save station summary</value></data>
   <data name="RW_SummaryRoot" xml:space="preserve"><value>Summary File Root</value></data>
-  <data name="RW_TemplateVersion" xml:space="preserve"><value>File Template Version Directory</value></data>
   <data name="MOD_ServoPress" xml:space="preserve">
     <value>Servo Press</value>
   </data>
@@ -12091,8 +12090,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_SampleTimes" xml:space="preserve"><value>Sample count</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>Sample interval (ms)</value></data>
   <data name="RW_SpeedCoefficient" xml:space="preserve"><value>Speed coefficient</value></data>
-  <data name="RW_HeightForward" xml:space="preserve"><value>Height forward rotation (s)</value></data>
-  <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse rotation (s)</value></data>
   <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>Target voltage must be greater than 0</value></data>
   <data name="RW_Validation_SampleTimes" xml:space="preserve"><value>Sample count must be at least 3</value></data>
   <data name="RW_Validation_SampleInterval" xml:space="preserve"><value>Sample interval must be greater than 0</value></data>
@@ -12136,11 +12133,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>Reading static current</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>Swinging out and waiting for position</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>Swinging in and sampling retract current</value></data>
-  <data name="RW_Log_HeightForward" xml:space="preserve"><value>Forward voltage {0} mV; height retraction</value></data>
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>Height: signalling measured position and waiting to arrive</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>Height: triggering camera measurement and waiting for feedback</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>Height: measured position back to home</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Reverse voltage {0} mV; extending</value></data>
   <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>Height: lifting cylinder (extension pressure)</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>Height: lowering cylinder</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>Height: lifting cylinder (retracted)</value></data>

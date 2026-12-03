@@ -70,8 +70,6 @@ public partial class RightWiperVisionProfileSectionEditorView : System.Windows.C
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableStationSummaryFile, v => v.EnableStationSummarySwitch.IsChecked)
                 .DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.TemplateVersion, v => v.TemplateVersionBox.Text)
-                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.DriveLetter, v => v.DriveLetterBox.Text)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SummaryRoot, v => v.SummaryRootBox.Text)

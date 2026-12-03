@@ -153,9 +153,6 @@
                         <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableStationSummary], Source={x:Static lang:LanguageManager.Instance}}">
                             <ToggleButton x:Name="EnableStationSummarySwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_TemplateVersion], Source={x:Static lang:LanguageManager.Instance}}">
-                            <TextBox x:Name="TemplateVersionBox" Style="{StaticResource SettingTextBoxStyle}"/>
-                        </controls:LabeledField>
                         <controls:LabeledField Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}">
                             <TextBox x:Name="DriveLetterBox" Style="{StaticResource SettingTextBoxStyle}"/>
                         </controls:LabeledField>

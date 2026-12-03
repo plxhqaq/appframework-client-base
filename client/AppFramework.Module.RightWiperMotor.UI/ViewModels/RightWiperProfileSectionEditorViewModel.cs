@@ -55,8 +55,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         this.RaisePropertyChanged(nameof(SpeedCoefficient));
         this.RaisePropertyChanged(nameof(LayoutPauseSeconds));
         this.RaisePropertyChanged(nameof(TakebackPauseSeconds));
-        this.RaisePropertyChanged(nameof(HeightForwardSeconds));
-        this.RaisePropertyChanged(nameof(HeightReverseSeconds));
         this.RaisePropertyChanged(nameof(DriveLetter));
         this.RaisePropertyChanged(nameof(StationId));
         this.RaisePropertyChanged(nameof(StationName));
@@ -69,7 +67,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         this.RaisePropertyChanged(nameof(EnableDailySummaryFile));
         this.RaisePropertyChanged(nameof(EnableStationSummaryFile));
         this.RaisePropertyChanged(nameof(SummaryRoot));
-        this.RaisePropertyChanged(nameof(TemplateVersion));
     }
 
     /// <summary>上移/下移一行；主页显示顺序与结果持久化顺序同步使用该顺序。</summary>
@@ -114,8 +111,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
     public double SpeedCoefficient { get => _section.SpeedCoefficient; set => Set(value, _section.SpeedCoefficient, value => _section.SpeedCoefficient = value); }
     public double LayoutPauseSeconds { get => _section.LayoutPauseSeconds; set => Set(value, _section.LayoutPauseSeconds, value => _section.LayoutPauseSeconds = value); }
     public double TakebackPauseSeconds { get => _section.TakebackPauseSeconds; set => Set(value, _section.TakebackPauseSeconds, value => _section.TakebackPauseSeconds = value); }
-    public double HeightForwardSeconds { get => _section.HeightForwardSeconds; set => Set(value, _section.HeightForwardSeconds, value => _section.HeightForwardSeconds = value); }
-    public double HeightReverseSeconds { get => _section.HeightReverseSeconds; set => Set(value, _section.HeightReverseSeconds, value => _section.HeightReverseSeconds = value); }
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get => _section.LoadSpeedAggregation; set => Set(value, _section.LoadSpeedAggregation, value => _section.LoadSpeedAggregation = value); }
 
     public string DriveLetter { get => _section.DriveLetter; set => Set(value, _section.DriveLetter, value => _section.DriveLetter = value); }
@@ -142,7 +137,6 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
     public bool EnableDailySummaryFile { get => _section.EnableDailySummaryFile; set => Set(value, _section.EnableDailySummaryFile, value => _section.EnableDailySummaryFile = value); }
     public bool EnableStationSummaryFile { get => _section.EnableStationSummaryFile; set => Set(value, _section.EnableStationSummaryFile, value => _section.EnableStationSummaryFile = value); }
     public string SummaryRoot { get => _section.SummaryRoot; set => Set(value, _section.SummaryRoot, value => _section.SummaryRoot = value); }
-    public string TemplateVersion { get => _section.TemplateVersion; set => Set(value, _section.TemplateVersion, value => _section.TemplateVersion = value); }
 }
 
 public sealed record RightWiperAggregationOption(RightWiperLoadSpeedAggregation Value, string LabelKey)

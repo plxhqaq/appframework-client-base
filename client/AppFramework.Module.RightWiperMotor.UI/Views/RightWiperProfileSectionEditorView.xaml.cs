@@ -58,18 +58,12 @@ public partial class RightWiperProfileSectionEditorView : System.Windows.Control
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.TakebackPauseSeconds, v => v.TakebackPauseUpDown.Value)
                 .DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.HeightForwardSeconds, v => v.HeightForwardUpDown.Value)
-                .DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.HeightReverseSeconds, v => v.HeightReverseUpDown.Value)
-                .DisposeWith(disposables);
 
             this.Bind(ViewModel, vm => vm.EnableSingleItemFile, v => v.EnableSingleItemSwitch.IsChecked)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableDailySummaryFile, v => v.EnableDailySummarySwitch.IsChecked)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableStationSummaryFile, v => v.EnableStationSummarySwitch.IsChecked)
-                .DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.TemplateVersion, v => v.TemplateVersionBox.Text)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.DriveLetter, v => v.DriveLetterBox.Text)
                 .DisposeWith(disposables);

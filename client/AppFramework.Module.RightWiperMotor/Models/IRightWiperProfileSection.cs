@@ -34,6 +34,4 @@ public interface IRightWiperProfileSection : IModuleProfileSection
     bool EnableStationSummaryFile { get; }
 
     string SummaryRoot { get; }
-
-    string TemplateVersion { get; }
 }

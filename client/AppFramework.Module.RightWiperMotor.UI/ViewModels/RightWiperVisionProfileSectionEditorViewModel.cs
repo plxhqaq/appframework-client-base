@@ -66,7 +66,6 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
         this.RaisePropertyChanged(nameof(EnableDailySummaryFile));
         this.RaisePropertyChanged(nameof(EnableStationSummaryFile));
         this.RaisePropertyChanged(nameof(SummaryRoot));
-        this.RaisePropertyChanged(nameof(TemplateVersion));
     }
 
     /// <summary>上移/下移一行；主页显示顺序与结果持久化顺序同步使用该顺序。</summary>
@@ -141,5 +140,4 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
     public bool EnableDailySummaryFile { get => _section.EnableDailySummaryFile; set => Set(value, _section.EnableDailySummaryFile, value => _section.EnableDailySummaryFile = value); }
     public bool EnableStationSummaryFile { get => _section.EnableStationSummaryFile; set => Set(value, _section.EnableStationSummaryFile, value => _section.EnableStationSummaryFile = value); }
     public string SummaryRoot { get => _section.SummaryRoot; set => Set(value, _section.SummaryRoot, value => _section.SummaryRoot = value); }
-    public string TemplateVersion { get => _section.TemplateVersion; set => Set(value, _section.TemplateVersion, value => _section.TemplateVersion = value); }
 }

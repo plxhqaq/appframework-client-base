@@ -160,7 +160,6 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
             Report(string.Format(T("RW_Log_SampleLoadSpeed"), forwardVoltage));
             await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
-            DateTime retractStartedAt = _clock();
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<double> loadSpeeds = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
@@ -174,13 +173,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
 
-            // 负载段正转复用为缩回：先转够固定缩回时间再停机停稳。
-            Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
-            double remainingRetractSeconds = _profile.HeightForwardSeconds - (_clock() - retractStartedAt).TotalSeconds;
-            if (remainingRetractSeconds > 0)
-            {
-                await WaitForDurationAsync(TimeSpan.FromSeconds(remainingRetractSeconds), cancellationToken).ConfigureAwait(false);
-            }
+            // 伸出/缩回由 PLC 控制负载伺服完成，软件不驱动旋转电机：负载转速采样结束即停机停稳。
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
 
@@ -200,27 +193,21 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackVoltage, takebackVoltage);
 
-            // 缩回高度：缩回到位并停稳后抬升气缸进拍照位。
+            // 缩回高度：缩回到位并停稳后抬升气缸进拍照位（握手必须走，结果由 PLC 计算）。
             Report(T("RW_Log_HeightCylinderUpRetracted"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
-            double retractHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
+            await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
 
-            // 再测伸出：气缸下降后反转，完整旋转固定时间；伸出到位后先停机停稳，再抬升气缸量伸出高度。
-            // 两次极限位置读值之差即测高结果。
+            // 再测伸出：伸出同样由 PLC 控制负载伺服完成，软件不驱动旋转电机，只走气缸与测高握手；
+            // 最终高度直接取最后一次读取的 PLC 结果，上位机不再做差值处理。
             Report(T("RW_Log_HeightCylinderDownRetract"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
-
-            Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
-            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
-            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
-            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
 
             Report(T("RW_Log_HeightCylinderUpExtend"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             double extendHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
 
-            Record(_profile.HeightDiff, Math.Abs(extendHeight - retractHeight));
+            Record(_profile.HeightDiff, extendHeight);
 
             // 去负载后 PLC 随即断电，静态电流必须在此之前读取：读取前再补发一次停止并等停稳，确保读数准确。
             Report(T("RW_Log_StaticCurrent"));
@@ -299,7 +286,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
     /// <summary>
     /// 测高单次测量（老程序视觉拍照位逻辑）：给测高位信号并等到位 → 触发复用的拍照位测高并等反馈 →
-    /// 读取结果 → 测高位回初始位。伸出/缩回两个极限位置各执行一次。
+    /// 读取 PLC 已算好的结果（复用视觉角度结果地址 ZeroAngle）→ 测高位回初始位。
+    /// 缩回/伸出两个极限位置各执行一次，最终结果取最后一次读取值。
     /// </summary>
     private async Task<double> MeasureHeightAsync(Action<string> report, CancellationToken cancellationToken)
     {
@@ -309,7 +297,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         report(LanguageManager.Instance["RW_Log_HeightCameraTrigger"]);
         await SignalHeightAsync(cancellationToken).ConfigureAwait(false);
         await WaitHeightReadyAsync(cancellationToken).ConfigureAwait(false);
-        double value = await ReadPlcAsync<double>(_addresses.HeightValue, cancellationToken).ConfigureAwait(false);
+        double value = await ReadPlcAsync<double>(_addresses.ZeroAngle, cancellationToken).ConfigureAwait(false);
 
         report(LanguageManager.Instance["RW_Log_HeightPositionReset"]);
         await SetOutputAsync(_addresses.PhotoControl, _addresses.PhotoReady, false, cancellationToken).ConfigureAwait(false);

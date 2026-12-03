@@ -24,7 +24,6 @@ public sealed class RightWiperCsvWriter
         ArgumentNullException.ThrowIfNull(profile);
 
         DateTime finished = snapshot.FinishedAt;
-        string templateDirectory = SanitizeSegment(profile.TemplateVersion, "v1");
         string singlePath = string.Empty;
         string summaryPath = string.Empty;
         string stationSummaryPath = string.Empty;
@@ -32,12 +31,11 @@ public sealed class RightWiperCsvWriter
         {
             string singleDirectory = Path.Combine(
                 AppPathPlaceholder.Resolve(profile.DriveLetter),
-                templateDirectory,
                 SanitizeSegment($"{profile.StationId} {profile.StationName}", "Station"),
                 finished.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             singlePath = UniquePath(Path.Combine(
                 singleDirectory,
-                $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd HHmmss}.csv"));
+                $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd} {finished:HHmmss}.csv"));
             WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName));
         }
 
@@ -45,7 +43,6 @@ public sealed class RightWiperCsvWriter
         {
             string summaryDirectory = Path.Combine(
                 AppPathPlaceholder.Resolve(summaryRoot),
-                templateDirectory,
                 SanitizeSegment(snapshot.ProfileName, "Archive"),
                 finished.ToString("yyyy", CultureInfo.InvariantCulture),
                 finished.ToString("MM", CultureInfo.InvariantCulture),
@@ -177,8 +174,8 @@ public sealed class RightWiperCsvWriter
             return new CsvValue("N/A", "N/A", "N/A", "", "", "N/A");
         }
 
-        RangeCollection ranges = RangeCollection.Parse(result.RangeText);
-        RangeSegment? segment = ranges.Segments.Count == 1 ? ranges.Segments[0] : null;
+        // 与老程序一致：范围列只把逗号换成冒号，保留档案里的分号等原文。
+        RangeSegment? segment = RangeCollection.Parse(result.RangeText).Segments.FirstOrDefault();
         string number = result.Value?.ToString("G", CultureInfo.InvariantCulture) ?? "N/A";
         return new CsvValue(
             number,
@@ -186,11 +183,12 @@ public sealed class RightWiperCsvWriter
             Status(isOk),
             segment is null ? "" : segment.High.ToString("G", CultureInfo.InvariantCulture),
             segment is null ? "" : segment.Low.ToString("G", CultureInfo.InvariantCulture),
-            segment is null ? result.RangeText.Replace(',', ':') : $"[{segment.Low.ToString("G", CultureInfo.InvariantCulture)}:{segment.High.ToString("G", CultureInfo.InvariantCulture)}]");
+            result.RangeText.Replace(',', ':'));
     }
 
+    // 老程序布尔判定写数值：合格 5.0、不合格 50.0，范围 [0,10]。
     private static CsvValue Boolean(bool? value) => value is bool passed
-        ? new CsvValue(passed ? "true" : "false", passed ? "true" : "false", Status(passed), "", "", "true/false")
+        ? new CsvValue(passed ? "5" : "50", passed ? "5" : "50", Status(passed), "10", "0", "[0:10];")
         : new CsvValue("N/A", "N/A", "N/A", "", "", "N/A");
 
     private static void AppendSummary(string path, string content)

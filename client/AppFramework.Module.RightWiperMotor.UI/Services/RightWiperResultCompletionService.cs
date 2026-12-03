@@ -108,7 +108,8 @@ public sealed class RightWiperResultCompletionService
             FinishedAt = snapshot.FinishedAt,
             ExecutionResult = result,
             ModuleId = snapshot.ModuleId,
-            OperatorName = _sharedResources.NowLoginUser?.UserName ?? string.Empty,
+            // 与老程序导出一致：测试用户取登录用户的显示名。
+            OperatorName = _sharedResources.NowLoginUser?.ShowUserName ?? string.Empty,
             SavedValueDecimalPlaces = context.Profile?.EffectiveSavedValueDecimalPlaces,
         };
 
