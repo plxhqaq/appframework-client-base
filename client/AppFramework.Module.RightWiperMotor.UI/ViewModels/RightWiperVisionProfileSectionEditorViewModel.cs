@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using AppFramework.Core.AppInfo;
 using AppFramework.Core.Internationalization;
@@ -18,6 +19,13 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
     private Action _changed = () => { };
     private string _operatorName = string.Empty;
     private string _softwareVersion = AppInfoStore.Current.Version;
+
+    public RightWiperVisionProfileSectionEditorViewModel()
+    {
+        BrowseDriveLetterCommand = ReactiveCommand.Create(BrowseDriveLetter);
+    }
+
+    public ReactiveCommand<RxVoid, RxVoid> BrowseDriveLetterCommand { get; }
 
     public IModuleProfileSection? Section => _section;
 
@@ -62,10 +70,6 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
         this.RaisePropertyChanged(nameof(OperatorId));
         this.RaisePropertyChanged(nameof(TestSoftwareRevision));
         this.RaisePropertyChanged(nameof(PcName));
-        this.RaisePropertyChanged(nameof(EnableSingleItemFile));
-        this.RaisePropertyChanged(nameof(EnableDailySummaryFile));
-        this.RaisePropertyChanged(nameof(EnableStationSummaryFile));
-        this.RaisePropertyChanged(nameof(SummaryRoot));
     }
 
     /// <summary>上移/下移一行；主页显示顺序与结果持久化顺序同步使用该顺序。</summary>
@@ -136,8 +140,29 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
     }
 
     public string PcName { get => _section.PcName; set => Set(value, _section.PcName, value => _section.PcName = value); }
-    public bool EnableSingleItemFile { get => _section.EnableSingleItemFile; set => Set(value, _section.EnableSingleItemFile, value => _section.EnableSingleItemFile = value); }
-    public bool EnableDailySummaryFile { get => _section.EnableDailySummaryFile; set => Set(value, _section.EnableDailySummaryFile, value => _section.EnableDailySummaryFile = value); }
-    public bool EnableStationSummaryFile { get => _section.EnableStationSummaryFile; set => Set(value, _section.EnableStationSummaryFile, value => _section.EnableStationSummaryFile = value); }
-    public string SummaryRoot { get => _section.SummaryRoot; set => Set(value, _section.SummaryRoot, value => _section.SummaryRoot = value); }
+
+    private void BrowseDriveLetter()
+    {
+        Microsoft.Win32.OpenFolderDialog dialog = new()
+        {
+            Title = LanguageManager.Instance["RW_SaveRootPickTitle"],
+            InitialDirectory = Directory.Exists(_section.DriveLetter) ? _section.DriveLetter : string.Empty,
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            DriveLetter = dialog.FolderName;
+        }
+    }
+
+    /// <summary>保存档案前确保固定格式文件目录存在（支持手动输入不存在的路径）。</summary>
+    public void OnBeforeSave()
+    {
+        if (string.IsNullOrWhiteSpace(_section.DriveLetter))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetFullPath(_section.DriveLetter));
+    }
 }

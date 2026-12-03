@@ -15,10 +15,11 @@ public sealed class CsvExportFormatProvider : IExportFormatProvider
     public string DisplayNameKey => "Csv";
 
     /// <inheritdoc />
-    public Task ExportAsync(ExportRequest request)
+    public async Task<IReadOnlyList<string>> ExportAsync(ExportRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return Task.Run(() => HistoryInfoColumnProvider.WriteCsv(request.Records, request.OutputPath), request.CancellationToken);
+        await Task.Run(() => HistoryInfoColumnProvider.WriteCsv(request.Records, request.OutputPath), request.CancellationToken).ConfigureAwait(false);
+        return [request.OutputPath];
     }
 }

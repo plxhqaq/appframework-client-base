@@ -16,13 +16,14 @@ public sealed class XlsxExportFormatProvider : IExportFormatProvider
     public string DisplayNameKey => "Xlsx";
 
     /// <inheritdoc />
-    public Task ExportAsync(ExportRequest request)
+    public async Task<IReadOnlyList<string>> ExportAsync(ExportRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return Task.Run(() =>
+        await Task.Run(() =>
         {
             MiniExcel.SaveAs(request.OutputPath, HistoryInfoColumnProvider.BuildRows(request.Records));
-        }, request.CancellationToken);
+        }, request.CancellationToken).ConfigureAwait(false);
+        return [request.OutputPath];
     }
 }

@@ -10201,7 +10201,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
-  <data name="RW_SaveRoot" xml:space="preserve"><value>Single-Item File Root</value></data>
+  <data name="RW_SaveRoot" xml:space="preserve"><value>Fixed-Format Upload File Path</value></data>
+  <data name="RW_Browse" xml:space="preserve"><value>Browse</value></data>
+  <data name="RW_SaveRootPickTitle" xml:space="preserve"><value>Select fixed-format file folder</value></data>
   <data name="RW_StationId" xml:space="preserve"><value>Equipment ID</value></data>
   <data name="RW_StationName" xml:space="preserve"><value>Reported Station Name</value></data>
   <data name="RW_TestSite" xml:space="preserve"><value>Test Site</value></data>
@@ -12159,6 +12161,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="ADB_FeedbackTimeoutContinue" xml:space="preserve"><value>Board command feedback timed out; continuing as if feedback was received: {0}</value></data>
   <data name="ADB_ResponseUnparsedContinue" xml:space="preserve"><value>Board command feedback could not be parsed; continuing as if feedback was received: {0}</value></data>
   <data name="ADB_GateWaitTimeoutContinue" xml:space="preserve"><value>Board command queue wait timed out; skipped this command and continued: {0}</value></data>
+  <data name="ADB_ConnectUnstable" xml:space="preserve"><value>Board connection failed stability check (device {0}, check {1}); treating as connection flutter</value></data>
+  <data name="ADB_TransientRetry" xml:space="preserve"><value>Transient board command failure; reconnecting and retrying (attempt {0}): {1}</value></data>
+  <data name="ADB_ReconnectFailed" xml:space="preserve"><value>Board reconnect failed: {0}</value></data>
   <data name="RW_Debug_NotRead" xml:space="preserve"><value>Not read</value></data>
   <data name="RW_Debug_NotConnected" xml:space="preserve"><value>Not connected</value></data>
   <data name="RW_Debug_Connected" xml:space="preserve"><value>Connected</value></data>

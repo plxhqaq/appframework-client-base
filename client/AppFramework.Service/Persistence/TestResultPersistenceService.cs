@@ -105,7 +105,7 @@ namespace AppFramework.Service.Persistence
                     ArchiveName = context.ArchiveName ?? string.Empty,
                     RecordTime = finishedAt,
                     RunTimeSeconds = context.StartedAt.HasValue ? (finishedAt - context.StartedAt.Value).TotalSeconds : 0,
-                    TestFileSavePath = savePath,
+                    TestFileSavePath = context.TestFileSavePathOverride ?? savePath,
                     ModuleId = context.ModuleId,
                     OperatorName = context.OperatorName
                 };

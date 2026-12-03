@@ -134,27 +134,21 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableSingleItem], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ToggleButton x:Name="EnableSingleItemSwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
+                        <controls:LabeledField Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="DriveLetterBox" Style="{StaticResource SettingTextBoxStyle}"/>
+                                <Button Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource SettingButtonStyle}"
+                                        Content="{Binding [RW_Browse], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Command="{Binding BrowseDriveLetterCommand}"/>
+                            </Grid>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableDailySummary], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ToggleButton x:Name="EnableDailySummarySwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_EnableStationSummary], Source={x:Static lang:LanguageManager.Instance}}">
-                            <ToggleButton x:Name="EnableStationSummarySwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SaveRoot], Source={x:Static lang:LanguageManager.Instance}}">
-                            <TextBox x:Name="DriveLetterBox" Style="{StaticResource SettingTextBoxStyle}"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_SummaryRoot], Source={x:Static lang:LanguageManager.Instance}}">
-                            <TextBox x:Name="SummaryRootBox" Style="{StaticResource SettingTextBoxStyle}"/>
-                        </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="4" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationId], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationId], Source={x:Static lang:LanguageManager.Instance}}">
                             <TextBox x:Name="StationIdBox" Style="{StaticResource SettingTextBoxStyle}"/>
                         </controls:LabeledField>
-                        <controls:LabeledField Grid.Row="4" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationName], Source={x:Static lang:LanguageManager.Instance}}">
+                        <controls:LabeledField Grid.Row="1" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_StationName], Source={x:Static lang:LanguageManager.Instance}}">
                             <TextBox x:Name="StationNameBox" Style="{StaticResource SettingTextBoxStyle}"/>
                         </controls:LabeledField>
                     </Grid>

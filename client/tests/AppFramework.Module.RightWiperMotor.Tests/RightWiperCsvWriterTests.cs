@@ -17,7 +17,7 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         profile.StationName = "BR,1910";
         RightWiperCsvWriter writer = new();
 
-        RightWiperCsvWriteResult paths = writer.Write(snapshot, profile, Path.Combine(_root, "summary"), "tester");
+        RightWiperCsvWriteResult paths = writer.Write(snapshot, profile, "tester");
 
         byte[] singleBytes = File.ReadAllBytes(paths.SingleItemPath);
         Assert.False(singleBytes.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }));
@@ -37,36 +37,20 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         Assert.DoesNotContain("N/A", summary);
     }
 
-    [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
-    [InlineData(true, true, false)]
-    [InlineData(true, false, true)]
-    [InlineData(false, true, true)]
-    [InlineData(true, true, true)]
-    public void Write_FileSwitchesControlEachOutputIndependently(
-        bool singleItem, bool dailySummary, bool stationSummary)
+    [Fact]
+    public void Write_AlwaysOutputsSingleItemDailyAndStationSummariesUnderProfilePath()
     {
         RightWiperProfileSection profile = CreateProfile();
-        profile.EnableSingleItemFile = singleItem;
-        profile.EnableDailySummaryFile = dailySummary;
-        profile.EnableStationSummaryFile = stationSummary;
         RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-SWITCH");
 
-        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
-            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, "tester");
 
-        Assert.Equal(singleItem, File.Exists(paths.SingleItemPath));
-        Assert.Equal(dailySummary, File.Exists(paths.SummaryPath));
-        Assert.Equal(stationSummary, File.Exists(paths.StationSummaryPath));
-        Assert.Equal(singleItem ? 1 : 0, Directory.Exists(profile.DriveLetter)
-            ? Directory.GetFiles(profile.DriveLetter, "*.csv", SearchOption.AllDirectories).Length
-            : 0);
-        Assert.Equal((dailySummary ? 1 : 0) + (stationSummary ? 1 : 0), Directory.Exists(Path.Combine(_root, "summary"))
-            ? Directory.GetFiles(Path.Combine(_root, "summary"), "*.csv", SearchOption.AllDirectories).Length
-            : 0);
+        Assert.True(File.Exists(paths.SingleItemPath));
+        Assert.True(File.Exists(paths.SummaryPath));
+        Assert.True(File.Exists(paths.StationSummaryPath));
+        Assert.StartsWith(Path.GetFullPath(profile.DriveLetter), Path.GetFullPath(paths.SingleItemPath));
+        Assert.StartsWith(Path.GetFullPath(profile.DriveLetter), Path.GetFullPath(paths.SummaryPath));
+        Assert.StartsWith(Path.GetFullPath(profile.DriveLetter), Path.GetFullPath(paths.StationSummaryPath));
     }
 
     [Fact]
@@ -75,17 +59,16 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         RightWiperProfileSection profile = CreateProfile();
         RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-LAYOUT");
 
-        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
-            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, "tester");
 
-        // 单件明细：{盘符}\{工位ID 工位名}\{yyyy-MM-dd}\{SN} {yyyy-MM-dd} {HHmmss}.csv，无模板版本目录。
+        // 单件明细：{固定格式路径}\{工位ID 工位名}\{yyyy-MM-dd}\{SN} {yyyy-MM-dd} {HHmmss}.csv，无模板版本目录。
         Assert.Equal(
             Path.Combine(profile.DriveLetter, "ET72005 BR1910 ReportUpload", "2026-11-27"),
             Path.GetDirectoryName(paths.SingleItemPath));
         Assert.Equal("SN-LAYOUT 2026-11-27 080001.csv", Path.GetFileName(paths.SingleItemPath));
-        // 汇总：{根}\{档案名}\{yyyy}\{MM}\{dd}\{yyyy-MM-dd}_汇总.csv 与 {N}#工位 子目录。
+        // 汇总与单件共用同一固定格式路径：{路径}\{档案名}\{yyyy}\{MM}\{dd}\{yyyy-MM-dd}_汇总.csv 与 {N}#工位 子目录。
         Assert.Equal(
-            Path.Combine(_root, "summary", "档案", "2026", "11", "27"),
+            Path.Combine(profile.DriveLetter, "档案", "2026", "11", "27"),
             Path.GetDirectoryName(paths.SummaryPath));
         Assert.Equal("2026-11-27_汇总.csv", Path.GetFileName(paths.SummaryPath));
         Assert.Equal("2026-11-27_1#工位汇总.csv", Path.GetFileName(paths.StationSummaryPath));
@@ -96,9 +79,9 @@ public sealed class RightWiperCsvWriterTests : IDisposable
     {
         RightWiperProfileSection profile = CreateProfile();
         RightWiperCsvWriter writer = new();
-        string root = Path.Combine(_root, "summary");
+        string root = profile.DriveLetter;
 
-        Parallel.For(0, 8, index => writer.Write(CreateSnapshot(profile, $"SN-{index}"), profile, root, "tester"));
+        Parallel.For(0, 8, index => writer.Write(CreateSnapshot(profile, $"SN-{index}"), profile, "tester"));
 
         string path = Directory.GetFiles(root, "*_汇总.csv", SearchOption.AllDirectories)
             .Single(file => !file.Contains("#工位", StringComparison.Ordinal));
@@ -112,9 +95,8 @@ public sealed class RightWiperCsvWriterTests : IDisposable
     public void Write_HeaderChanged_RotatesLockedOldSummaryAndWritesNewHeader()
     {
         RightWiperProfileSection profile = CreateProfile();
-        string root = Path.Combine(_root, "summary");
         RightWiperCsvWriter writer = new();
-        RightWiperCsvWriteResult first = writer.Write(CreateSnapshot(profile, "SN-OLD"), profile, root, "tester");
+        RightWiperCsvWriteResult first = writer.Write(CreateSnapshot(profile, "SN-OLD"), profile, "tester");
 
         // 模拟列顺序变化（表头不同）：旧汇总必须被轮转，而不是因文件仍被打开而失败。
         profile.NumericItemOrder =
@@ -122,7 +104,7 @@ public sealed class RightWiperCsvWriterTests : IDisposable
             nameof(RightWiperProfileSection.HeightDiff),
             nameof(RightWiperProfileSection.LoadSpeed),
         ];
-        RightWiperCsvWriteResult second = writer.Write(CreateSnapshot(profile, "SN-NEW"), profile, root, "tester");
+        RightWiperCsvWriteResult second = writer.Write(CreateSnapshot(profile, "SN-NEW"), profile, "tester");
 
         Assert.Equal(first.SummaryPath, second.SummaryPath);
         string directory = Path.GetDirectoryName(second.SummaryPath)!;
@@ -143,7 +125,7 @@ public sealed class RightWiperCsvWriterTests : IDisposable
             SerialNumber = "SN-INCOMPLETE",
         };
 
-        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, Path.Combine(_root, "summary"), string.Empty);
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, string.Empty);
 
         Assert.Contains("configured-operator", File.ReadAllText(paths.SummaryPath));
 
@@ -164,8 +146,7 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         ];
         RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-ORDER");
 
-        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
-            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, "tester");
 
         string[] lines = File.ReadAllLines(paths.SingleItemPath);
         Assert.Equal(13, lines.Length);
@@ -204,8 +185,7 @@ public sealed class RightWiperCsvWriterTests : IDisposable
             TakebackHallPassed = false,
         };
 
-        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(
-            snapshot, profile, Path.Combine(_root, "summary"), "tester");
+        RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, "tester");
 
         string[] lines = File.ReadAllLines(paths.SingleItemPath);
         Assert.Equal(16, lines.Length);

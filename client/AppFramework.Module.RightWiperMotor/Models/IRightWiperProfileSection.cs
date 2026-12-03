@@ -26,12 +26,4 @@ public interface IRightWiperProfileSection : IModuleProfileSection
     string TestSoftwareRevision { get; }
 
     string PcName { get; }
-
-    bool EnableSingleItemFile { get; }
-
-    bool EnableDailySummaryFile { get; }
-
-    bool EnableStationSummaryFile { get; }
-
-    string SummaryRoot { get; }
 }

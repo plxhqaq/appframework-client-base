@@ -369,6 +369,11 @@ namespace AppFramework.Module
         /// <param name="operatorName">当前登录用户名（未登录为空串）</param>
         /// <param name="softwareVersion">当前程序版本</param>
         void ApplyRuntimeContext(string operatorName, string softwareVersion) { }
+
+        /// <summary>
+        /// 档案保存前的准备动作（如确保模块自管的输出目录存在）。默认不实现。
+        /// </summary>
+        void OnBeforeSave() { }
     }
 
     /// <summary>

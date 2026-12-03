@@ -10722,7 +10722,9 @@
   <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
-  <data name="RW_SaveRoot" xml:space="preserve"><value>单件文件保存根目录</value></data>
+  <data name="RW_SaveRoot" xml:space="preserve"><value>固定格式上传文件路径</value></data>
+  <data name="RW_Browse" xml:space="preserve"><value>浏览</value></data>
+  <data name="RW_SaveRootPickTitle" xml:space="preserve"><value>选择固定格式文件保存目录</value></data>
   <data name="RW_StationId" xml:space="preserve"><value>设备编号</value></data>
   <data name="RW_StationName" xml:space="preserve"><value>上报工位名称</value></data>
   <data name="RW_TestSite" xml:space="preserve"><value>测试站点</value></data>
@@ -12680,6 +12682,9 @@
   <data name="ADB_FeedbackTimeoutContinue" xml:space="preserve"><value>主板指令反馈超时，已按收到反馈继续执行：{0}</value></data>
   <data name="ADB_ResponseUnparsedContinue" xml:space="preserve"><value>主板指令反馈无法解析，已按收到反馈继续执行：{0}</value></data>
   <data name="ADB_GateWaitTimeoutContinue" xml:space="preserve"><value>主板指令排队等待超时，已跳过本条指令继续执行：{0}</value></data>
+  <data name="ADB_ConnectUnstable" xml:space="preserve"><value>主板连接稳定性确认失败（设备 {0}，第 {1} 次复核），按连接抖动处理</value></data>
+  <data name="ADB_TransientRetry" xml:space="preserve"><value>主板指令瞬时失败，重连后重发（第 {0} 次）：{1}</value></data>
+  <data name="ADB_ReconnectFailed" xml:space="preserve"><value>主板重连失败：{0}</value></data>
   <data name="RW_Debug_NotRead" xml:space="preserve"><value>未读取</value></data>
   <data name="RW_Debug_NotConnected" xml:space="preserve"><value>未连接</value></data>
   <data name="RW_Debug_Connected" xml:space="preserve"><value>已连接</value></data>

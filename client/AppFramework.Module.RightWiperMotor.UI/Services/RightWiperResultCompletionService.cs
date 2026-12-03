@@ -7,7 +7,6 @@ using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Share;
 using AppFramework.Core.Share.Model;
 using AppFramework.Core.Internationalization;
-using AppFramework.Core.Utils;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
@@ -98,6 +97,33 @@ public sealed class RightWiperResultCompletionService
             RightWiperProfileSection height => RightWiperResultProjection.ToExecutionResult(snapshot, height),
             _ => throw new InvalidOperationException(LanguageManager.Instance["RW_Error_NoProfile"]),
         };
+        string operatorName = _sharedResources.NowLoginUser?.ShowUserName ?? string.Empty;
+
+        // 固定格式上传文件同样受全局「测试数据实时存盘」总开关控制：关闭时既不写文件，记录路径也留空。
+        bool enableRealtimeSave = _configManager.Get<SoftwareSettings>().EnableRealtimeSave;
+        string testFileSavePath = string.Empty;
+        FileSaveFailureKind? csvFailure = null;
+        string? csvFailureMessage = null;
+        if (enableRealtimeSave)
+        {
+            try
+            {
+                // 先写固定格式文件，取得单件文件路径随历史记录一起入库。
+                RightWiperCsvWriteResult csvResult = _csvWriter.Write(snapshot, profile, operatorName);
+                testFileSavePath = csvResult.SingleItemPath;
+            }
+            catch (Exception ex)
+            {
+                csvFailure = FileSaveExceptionClassifier.Classify(ex);
+                csvFailureMessage = FileSaveExceptionClassifier.LocalizedMessage(csvFailure.Value);
+                AppLogger.Error(
+                    string.Format(LanguageManager.Instance["RW_Log_CsvSaveFailed"], snapshot.StationName, ex.Message),
+                    ex,
+                    "Upload",
+                    category: LogCategory.Data);
+            }
+        }
+
         TestResultPersistenceContext persistenceContext = new()
         {
             StationNumber = snapshot.StationNumber,
@@ -109,39 +135,23 @@ public sealed class RightWiperResultCompletionService
             ExecutionResult = result,
             ModuleId = snapshot.ModuleId,
             // 与老程序导出一致：测试用户取登录用户的显示名。
-            OperatorName = _sharedResources.NowLoginUser?.ShowUserName ?? string.Empty,
+            OperatorName = operatorName,
             SavedValueDecimalPlaces = context.Profile?.EffectiveSavedValueDecimalPlaces,
+            TestFileSavePathOverride = testFileSavePath,
         };
 
         PersistenceSaveResult saveResult = await Task.Run(() => _persistenceService.SaveAsync(persistenceContext)).ConfigureAwait(false);
-        if (profile.EnableSingleItemFile || profile.EnableDailySummaryFile || profile.EnableStationSummaryFile)
+        if (csvFailure is { } csvFailureKind)
         {
-            try
+            saveResult = new PersistenceSaveResult
             {
-                string configuredRoot = string.IsNullOrWhiteSpace(profile.SummaryRoot)
-                    ? _configManager.Get<SoftwareSettings>().SaveFilePath
-                    : profile.SummaryRoot;
-                string root = AppPathPlaceholder.Resolve(configuredRoot);
-                _csvWriter.Write(snapshot, profile, root, persistenceContext.OperatorName);
-            }
-            catch (Exception ex)
-            {
-                FileSaveFailureKind kind = FileSaveExceptionClassifier.Classify(ex);
-                AppLogger.Error(
-                    string.Format(LanguageManager.Instance["RW_Log_CsvSaveFailed"], snapshot.StationName, ex.Message),
-                    ex,
-                    "Upload",
-                    category: LogCategory.Data);
-                saveResult = new PersistenceSaveResult
-                {
-                    Skipped = saveResult.Skipped,
-                    DatabaseSaved = saveResult.DatabaseSaved,
-                    FileWriteOk = false,
-                    FileFailure = kind,
-                    FileMessage = FileSaveExceptionClassifier.LocalizedMessage(kind),
-                    SerialNumber = saveResult.SerialNumber,
-                };
-            }
+                Skipped = saveResult.Skipped,
+                DatabaseSaved = saveResult.DatabaseSaved,
+                FileWriteOk = false,
+                FileFailure = csvFailureKind,
+                FileMessage = csvFailureMessage ?? FileSaveExceptionClassifier.LocalizedMessage(csvFailureKind),
+                SerialNumber = saveResult.SerialNumber,
+            };
         }
 
         if (saveResult.FileFailure is { } failure)

@@ -120,11 +120,6 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
 
     public string PcName { get; set; } = Environment.MachineName;
 
-    public bool EnableSingleItemFile { get; set; } = true;
-    public bool EnableDailySummaryFile { get; set; } = true;
-    public bool EnableStationSummaryFile { get; set; } = true;
-    public string SummaryRoot { get; set; } = string.Empty;
-
     /// <summary>主页/持久化的数值项顺序（存属性名，重命名测试项不影响排序）。</summary>
     public List<string> NumericItemOrder { get; set; } = [];
 
@@ -192,7 +187,7 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
             errors.Add(LanguageManager.Instance["RW_Validation_PlcReadSeconds"]);
         }
 
-        if (EnableSingleItemFile && string.IsNullOrWhiteSpace(DriveLetter))
+        if (string.IsNullOrWhiteSpace(DriveLetter))
         {
             errors.Add(LanguageManager.Instance["RW_Validation_DriveLetter"]);
         }

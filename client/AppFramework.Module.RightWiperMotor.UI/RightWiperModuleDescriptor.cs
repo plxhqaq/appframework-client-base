@@ -50,6 +50,9 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
 
     public IModuleUploadContribution? UploadContribution => RightWiperUploadContribution.Instance;
 
+    /// <summary>预览只需测试项；Zip 导出由模块声明固定格式文件与测试项清单。</summary>
+    public IModulePersistenceContribution? PersistenceContribution => RightWiperPersistenceContribution.Instance;
+
     public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
 
     public ProcessingGraphDefinition CreateDefaultGraph() => new();

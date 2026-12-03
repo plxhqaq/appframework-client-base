@@ -11,8 +11,12 @@ namespace AppFramework.Service.Persistence
     /// 模块自定义文件内容提供者。
     /// 每项：(Kind, GenerateContent) —— GenerateContent 接受运行时上下文，返回 (RelativePath, Content) 列表。
     /// </param>
+    /// <param name="ExportFileGenerator">
+    /// 模块自定义 Zip 导出内容生成器：返回空表示使用框架默认导出。
+    /// </param>
     public sealed record ModulePersistenceInfo(
         PersistenceContentKind ContentKinds,
-        IReadOnlyList<(PersistenceContentKind Kind, Func<ModuleContentGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>> GenerateContent)> FileContentProviders
+        IReadOnlyList<(PersistenceContentKind Kind, Func<ModuleContentGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>> GenerateContent)> FileContentProviders,
+        Func<ModuleExportGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? ExportFileGenerator = null
     );
 }

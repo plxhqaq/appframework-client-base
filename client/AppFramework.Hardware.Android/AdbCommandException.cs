@@ -24,6 +24,22 @@ public sealed class AdbCommandException : Exception
     /// <summary>标准错误。</summary>
     public string StandardError { get; }
 
+    /// <summary>
+    /// 是否为可重试的瞬时连接类失败（设备刚上电/USB 重枚举导致的 not found / offline / unauthorized 等）。
+    /// </summary>
+    public bool IsTransientConnectionFailure
+    {
+        get
+        {
+            string text = StandardError + "\n" + StandardOutput;
+            return text.Contains("device not found", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("device offline", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("no devices", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("unauthorized", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("device still authorizing", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static string DescribeError(string standardError, string standardOutput)
     {
         string detail = !string.IsNullOrWhiteSpace(standardError) ? standardError : standardOutput;

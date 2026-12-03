@@ -711,49 +711,30 @@ namespace AppFramework
             services.AddSingleton<IStatisticsService, StatisticsService>();
             services.AddSingleton<ITestResultPersistenceService>(sp =>
             {
-                var registry = sp.GetService<ITestModuleRegistry>();
-                Func<string, ModulePersistenceInfo?>? resolver = registry is not null
-                    ? moduleId =>
-                    {
-                        var descriptor = registry.Get(moduleId);
-                        var contribution = descriptor?.PersistenceContribution;
-                        if (contribution is null) return null;
-                        // 将模块接口转换为 Service 层的值对象（避免 Service ↔ Module 循环引用）
-                        var providers = contribution.FileContentProviders;
-                        var adaptedProviders = providers.Count > 0
-                            ? providers.Select(p => (p.Kind, new Func<ModuleContentGenerationContext, IReadOnlyList<(string, byte[])>>((ctx) =>
-                            {
-                                // 将 Service 层上下文转换为 Module 层上下文（字段一一对齐）
-                                var moduleCtx = new ModuleFileContentContext(
-                                    ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber,
-                                    ctx.ExecutionResult, ctx.Payload, ctx.ChartPng, ctx.PanelPng,
-                                    ctx.Curves);
-                                var items = p.GenerateContent(moduleCtx);
-                                return items.Select(i => (i.RelativePath, i.Content)).ToList();
-                            }))).ToList()
-                            : new List<(PersistenceContentKind, Func<ModuleContentGenerationContext, IReadOnlyList<(string, byte[])>>)>();
-                        // 计算 DeclaredContentKinds 合集
-                        PersistenceContentKind kinds = PersistenceContentKind.None;
-                        foreach (var k in contribution.DeclaredContentKinds)
-                        {
-                            kinds |= k;
-                        }
-                        return new ModulePersistenceInfo(kinds, adaptedProviders);
-                    }
-                    : null;
                 return new TestResultPersistenceService(
                     sp.GetRequiredService<IConfigManager>(),
                     sp.GetRequiredService<IHistoryRecordService>(),
                     sp.GetRequiredService<IStatisticsService>(),
                     sp.GetService<ISpoolWriter>(),
-                    resolver);
+                    BuildModulePersistenceResolver(sp.GetService<ITestModuleRegistry>()));
             });
             // C4: Spool 落库兜底与重试服务
             services.AddSingleton<ISpoolWriter, FileSpoolWriter>();
             services.AddSingleton<SpoolRetryService>();
 
             // Phase 3: 导出格式提供者（框架内置三种 + 模块可扩展）
-            services.AddSingleton<IExportFormatProvider, ZipExportFormatProvider>();
+            // Zip 导出按测试类型分组，并把模块声明的导出内容接入（模块负责目录结构与数据，框架不逐模块兼容）
+            services.AddSingleton<IExportFormatProvider>(sp =>
+            {
+                ITestModuleRegistry? registry = sp.GetService<ITestModuleRegistry>();
+                return new ZipExportFormatProvider(
+                    BuildModulePersistenceResolver(registry),
+                    moduleId =>
+                    {
+                        ITestModuleDescriptor? descriptor = registry?.Get(moduleId);
+                        return descriptor is null ? moduleId : LanguageManager.Instance[descriptor.DisplayNameKey];
+                    });
+            });
             services.AddSingleton<IExportFormatProvider, CsvExportFormatProvider>();
             services.AddSingleton<IExportFormatProvider, XlsxExportFormatProvider>();
 
@@ -915,6 +896,66 @@ namespace AppFramework
                 mergedDictionaries.RemoveAt(i);
                 mergedDictionaries.Insert(i, new ResourceDictionary { Source = source });
             }
+        }
+
+        /// <summary>
+        /// 构建模块持久化/导出声明解析器：把 Module 层接口转换为 Service 层值对象
+        /// （避免 Service ↔ Module 循环引用），同时适配保存内容与 Zip 导出内容。
+        /// </summary>
+        private static Func<string, ModulePersistenceInfo?>? BuildModulePersistenceResolver(ITestModuleRegistry? registry)
+        {
+            if (registry is null)
+            {
+                return null;
+            }
+
+            return moduleId =>
+            {
+                ITestModuleDescriptor? descriptor = registry.Get(moduleId);
+                IModulePersistenceContribution? contribution = descriptor?.PersistenceContribution;
+                if (contribution is null)
+                {
+                    return null;
+                }
+
+                var providers = contribution.FileContentProviders;
+                var adaptedProviders = providers.Count > 0
+                    ? providers.Select(p => (p.Kind, new Func<ModuleContentGenerationContext, IReadOnlyList<(string, byte[])>>((ctx) =>
+                    {
+                        var moduleCtx = new ModuleFileContentContext(
+                            ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber,
+                            ctx.ExecutionResult, ctx.Payload, ctx.ChartPng, ctx.PanelPng,
+                            ctx.Curves);
+                        var items = p.GenerateContent(moduleCtx);
+                        return items.Select(i => (i.RelativePath, i.Content)).ToList();
+                    }))).ToList()
+                    : new List<(PersistenceContentKind, Func<ModuleContentGenerationContext, IReadOnlyList<(string, byte[])>>)>();
+
+                PersistenceContentKind kinds = PersistenceContentKind.None;
+                foreach (PersistenceContentKind kind in contribution.DeclaredContentKinds)
+                {
+                    kinds |= kind;
+                }
+
+                Func<ModuleExportGenerationContext, IReadOnlyList<(string, byte[])>> exportGenerator = ctx =>
+                {
+                    ModuleExportContext moduleCtx = new(
+                        ctx.ModuleId,
+                        ctx.ArchiveName,
+                        ctx.SerialNumber,
+                        ctx.StationNumber,
+                        ctx.RecordTime,
+                        ctx.TestFileSavePath,
+                        ctx.ExecutionResult,
+                        ctx.Payload,
+                        ctx.ChartPng,
+                        ctx.PanelPng,
+                        ctx.Curves);
+                    return [.. contribution.CreateExportFiles(moduleCtx).Select(i => (i.RelativePath, i.Content))];
+                };
+
+                return new ModulePersistenceInfo(kinds, adaptedProviders, exportGenerator);
+            };
         }
 
         /// <summary>

@@ -1027,6 +1027,8 @@ namespace AppFramework.ViewModels.Archive
 
             try
             {
+                // 模块自管目录（如固定格式上传路径）在落盘前准备，手动输入的不存在路径在此创建
+                _sectionEditor?.OnBeforeSave();
                 // 副本字段整体写回（保存前最后一次同步转发属性）
                 WriteBackEditingProfile(name);
                 _profileManager.SaveProfile(_editingProfile);
@@ -1115,6 +1117,7 @@ namespace AppFramework.ViewModels.Archive
 
             try
             {
+                _sectionEditor?.OnBeforeSave();
                 WriteBackEditingProfile(name);
                 _profileManager.SaveProfile(_editingProfile);
 

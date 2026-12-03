@@ -96,6 +96,17 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
             AppendLog(HardwareLogLevel.Warn, $"ADB 命令等待反馈超时：{ex.Message}");
             throw;
         }
+        catch (AdbCommandException ex) when (ex.IsTransientConnectionFailure)
+        {
+            // 设备瞬时掉线（开机瞬间 USB 重枚举）：置为断开而不是通信故障，
+            // 让上层可立即重连重发，避免“刚连上下一刻又不存在”把整轮测试判失败。
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                SetState(HardwareConnectionState.Disconnected);
+            }
+            AppendLog(HardwareLogLevel.Warn, $"ADB 设备瞬时掉线：{ex.Message}");
+            throw;
+        }
         catch (Exception ex)
         {
             if (Volatile.Read(ref _disposed) == 0 && State != HardwareConnectionState.Disconnected)
@@ -145,6 +156,14 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
     {
         ThrowIfDeviceDisposed();
         if (State != HardwareConnectionState.Connected) return false;
+
+        // 命令闸被占用说明有指令正在正常收发；心跳探测若此时去排队，
+        // 会被探测超时误判为掉线并触发断连（测试中途整轮失败）。有在途命令时直接视为在线。
+        if (_commandGate.CurrentCount == 0)
+        {
+            return true;
+        }
+
         try
         {
             AdbCommandResult result = await RunCommandAsync(

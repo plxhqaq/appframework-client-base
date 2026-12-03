@@ -1,4 +1,5 @@
 using AppFramework.Data.Processing.Models;
+using AppFramework.Service.Persistence.Models;
 
 namespace AppFramework.Module
 {
@@ -31,5 +32,29 @@ namespace AppFramework.Module
         /// 返回空 = 使用框架默认页签集合。
         /// </summary>
         IReadOnlyList<PreviewTabDescriptor> PreviewTabs { get; }
+
+        /// <summary>
+        /// 模块专属的导出文件内容（Zip 导出时按记录调用）。
+        /// 返回空 = 使用框架默认导出（持久化载荷镜像）。
+        /// 相对路径以记录目录为根，由框架负责安全校验与落盘。
+        /// </summary>
+        IReadOnlyList<FileContentItem> CreateExportFiles(ModuleExportContext context) => [];
     }
+
+    /// <summary>
+    /// 模块导出文件生成上下文（历史记录 → 模块自定义 zip 内容）。
+    /// </summary>
+    public sealed record ModuleExportContext(
+        string ModuleId,
+        string ArchiveName,
+        string SerialNumber,
+        string StationNumber,
+        DateTime RecordTime,
+        string? TestFileSavePath,
+        GraphExecutionResult? ExecutionResult,
+        PersistencePayload? Payload,
+        byte[]? ChartPng,
+        byte[]? PanelPng,
+        IReadOnlyDictionary<string, CurveData> Curves
+    );
 }

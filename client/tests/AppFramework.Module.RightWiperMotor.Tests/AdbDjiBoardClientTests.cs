@@ -169,6 +169,93 @@ public sealed class AdbDjiBoardClientTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
     }
 
+    [Fact]
+    public async Task ConnectAsync_RequiresRepeatedAvailabilityChecks()
+    {
+        FlakyAndroidBoardDevice device = new();
+        AdbDjiBoardClient client = new(device);
+
+        Assert.True(await client.ConnectAsync());
+        Assert.Equal(3, device.AvailabilityChecks);
+    }
+
+    [Fact]
+    public async Task ConnectAsync_ReturnsFalseWhenAvailabilityFluttersAfterConnect()
+    {
+        FlakyAndroidBoardDevice device = new() { FailOnCheck = 2 };
+        AdbDjiBoardClient client = new(device);
+
+        Assert.False(await client.ConnectAsync());
+        Assert.Equal(2, device.AvailabilityChecks);
+    }
+
+    [Fact]
+    public async Task ReadWriteAsync_TransientFailureReconnectsAndRetries()
+    {
+        int attempts = 0;
+        SerialRecordingAndroidDevice device = new()
+        {
+            Handler = _ => Interlocked.Increment(ref attempts) == 1
+                ? Task.FromException<string>(new AdbCommandException(1, string.Empty, "error: device not found"))
+                : Task.FromResult("Resp message, len = 9, data:\r\n  00 a0 c8 c4 8d 4c 1d 00 00 "),
+        };
+        AdbDjiBoardClient client = new(device);
+
+        int value = await client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent);
+
+        // 首次“设备不存在”按连接抖动处理：重连后重发，不把抖动抛给上层。
+        Assert.Equal(7500, value);
+        Assert.Equal(2, device.Commands);
+        Assert.Equal(1, device.ConnectCalls);
+    }
+
+    [Fact]
+    public async Task ReadWriteAsync_TransientFailureExhaustionPropagates()
+    {
+        SerialRecordingAndroidDevice device = new()
+        {
+            Handler = _ => Task.FromException<string>(new AdbCommandException(1, string.Empty, "error: device not found")),
+        };
+        AdbDjiBoardClient client = new(device);
+
+        await Assert.ThrowsAsync<AdbCommandException>(
+            () => client.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent));
+        Assert.Equal(3, device.Commands);
+        Assert.Equal(2, device.ConnectCalls);
+    }
+
+    private sealed class FlakyAndroidBoardDevice : HardwareDeviceBase, IAndroidBoardDevice
+    {
+        public FlakyAndroidBoardDevice()
+            : base("FakeBoard", HardwareDeviceTypes.AdbAndroid, "HSW_PluginAdbAndroid", HardwareCategory.AndroidDevice)
+        {
+        }
+
+        public string SerialNumber => "FLAKY-SERIAL";
+
+        public int FailOnCheck { get; init; } = int.MaxValue;
+
+        public int AvailabilityChecks { get; private set; }
+
+        protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
+            => Task.FromResult(true);
+
+        protected override Task OnDisconnectCoreAsync(CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
+        {
+            AvailabilityChecks++;
+            return Task.FromResult(AvailabilityChecks != FailOnCheck);
+        }
+
+        public Task<string> ExecuteAdbAsync(
+            IReadOnlyList<string> arguments,
+            AndroidCommandKind kind,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult("Resp message, len = 9, data:\r\n  00 a0 c8 c4 8d 4c 1d 00 00 ");
+    }
+
     private sealed class SerialRecordingAndroidDevice : HardwareDeviceBase, IAndroidDevice
     {
         private const string SampleResponse =
@@ -187,11 +274,16 @@ public sealed class AdbDjiBoardClientTests
 
         public int Commands { get; private set; }
 
+        public int ConnectCalls { get; private set; }
+
         /// <summary>为空时返回成功样例；设置后用于模拟超时、无法解析或阻塞。</summary>
         public Func<CancellationToken, Task<string>>? Handler { get; set; }
 
         protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
-            => Task.FromResult(true);
+        {
+            ConnectCalls++;
+            return Task.FromResult(true);
+        }
 
         protected override Task OnDisconnectCoreAsync(CancellationToken cancellationToken)
             => Task.CompletedTask;

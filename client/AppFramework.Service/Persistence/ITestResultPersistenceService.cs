@@ -66,6 +66,12 @@ namespace AppFramework.Service.Persistence
 
         /// <summary>操作/测试用户名</summary>
         public string OperatorName { get; init; } = string.Empty;
+
+        /// <summary>
+        /// 历史记录的测试文件路径覆盖值（模块自行落盘的固定格式文件路径；null = 使用框架实时存盘目录）。
+        /// 传空字符串表示模块未产出文件，记录路径留空。
+        /// </summary>
+        public string? TestFileSavePathOverride { get; init; }
     }
 
     /// <summary>

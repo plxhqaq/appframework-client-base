@@ -648,11 +648,11 @@ namespace AppFramework.ViewModels.History
                 if (historyRecords.IsSuccess)
                 {
                     ExportRequest request = new(filePath, historyRecords.Data, _historyRecordService);
-                    await provider.ExportAsync(request);
+                    IReadOnlyList<string> exportedPaths = await provider.ExportAsync(request);
 
                     ExportButtonState = SaveButtonState.Success;
                     _notification.Success(LanguageManager.Instance["RQW_Export_SuccessText"]);
-                    AppLogger.Info($"{LanguageManager.Instance["RQW_Export_SuccessText"]}：{filePath}", category: LogCategory.Data);
+                    AppLogger.Info($"{LanguageManager.Instance["RQW_Export_SuccessText"]}：{string.Join("; ", exportedPaths)}", category: LogCategory.Data);
                 }
                 else
                 {

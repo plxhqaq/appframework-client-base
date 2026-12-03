@@ -17,52 +17,38 @@ public sealed class RightWiperCsvWriter
     public RightWiperCsvWriteResult Write(
         RightWiperTestSnapshot snapshot,
         IRightWiperProfileSection profile,
-        string summaryRoot,
         string operatorName)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(profile);
 
         DateTime finished = snapshot.FinishedAt;
-        string singlePath = string.Empty;
-        string summaryPath = string.Empty;
-        string stationSummaryPath = string.Empty;
-        if (profile.EnableSingleItemFile)
-        {
-            string singleDirectory = Path.Combine(
-                AppPathPlaceholder.Resolve(profile.DriveLetter),
-                SanitizeSegment($"{profile.StationId} {profile.StationName}", "Station"),
-                finished.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            singlePath = UniquePath(Path.Combine(
-                singleDirectory,
-                $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd} {finished:HHmmss}.csv"));
-            WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName));
-        }
 
-        if (profile.EnableDailySummaryFile || profile.EnableStationSummaryFile)
-        {
-            string summaryDirectory = Path.Combine(
-                AppPathPlaceholder.Resolve(summaryRoot),
-                SanitizeSegment(snapshot.ProfileName, "Archive"),
-                finished.ToString("yyyy", CultureInfo.InvariantCulture),
-                finished.ToString("MM", CultureInfo.InvariantCulture),
-                finished.ToString("dd", CultureInfo.InvariantCulture));
-            string summaryContent = BuildSummary(snapshot, profile, operatorName);
-            if (profile.EnableDailySummaryFile)
-            {
-                summaryPath = Path.Combine(summaryDirectory, $"{finished:yyyy-MM-dd}_汇总.csv");
-                AppendSummary(summaryPath, summaryContent);
-            }
+        // 单件文件与汇总统一落在档案配置的固定格式上传路径下（不再有单独的汇总根目录与开关）。
+        string singleDirectory = Path.Combine(
+            AppPathPlaceholder.Resolve(profile.DriveLetter),
+            SanitizeSegment($"{profile.StationId} {profile.StationName}", "Station"),
+            finished.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        string singlePath = UniquePath(Path.Combine(
+            singleDirectory,
+            $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd} {finished:HHmmss}.csv"));
+        WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName));
 
-            if (profile.EnableStationSummaryFile)
-            {
-                stationSummaryPath = Path.Combine(
-                    summaryDirectory,
-                    $"{snapshot.StationNumber}#工位",
-                    $"{finished:yyyy-MM-dd}_{snapshot.StationNumber}#工位汇总.csv");
-                AppendSummary(stationSummaryPath, summaryContent);
-            }
-        }
+        string summaryDirectory = Path.Combine(
+            AppPathPlaceholder.Resolve(profile.DriveLetter),
+            SanitizeSegment(snapshot.ProfileName, "Archive"),
+            finished.ToString("yyyy", CultureInfo.InvariantCulture),
+            finished.ToString("MM", CultureInfo.InvariantCulture),
+            finished.ToString("dd", CultureInfo.InvariantCulture));
+        string summaryContent = BuildSummary(snapshot, profile, operatorName);
+        string summaryPath = Path.Combine(summaryDirectory, $"{finished:yyyy-MM-dd}_汇总.csv");
+        AppendSummary(summaryPath, summaryContent);
+
+        string stationSummaryPath = Path.Combine(
+            summaryDirectory,
+            $"{snapshot.StationNumber}#工位",
+            $"{finished:yyyy-MM-dd}_{snapshot.StationNumber}#工位汇总.csv");
+        AppendSummary(stationSummaryPath, summaryContent);
 
         return new RightWiperCsvWriteResult(singlePath, summaryPath, stationSummaryPath);
     }

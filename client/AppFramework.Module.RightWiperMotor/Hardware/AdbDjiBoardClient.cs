@@ -21,6 +21,13 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
             [AdbDjiRegister.ZeroHallState] = "33cdc849",
         };
 
+    // 连接成功后连续复核次数与间隔：ADB 列表里出现设备只说明这一刻可见，
+    // 开机瞬间可能刚连上又掉，必须确认连接稳定后才算真正连接成功。
+    private const int ConnectStabilityChecks = 3;
+    private static readonly TimeSpan ConnectStabilityInterval = TimeSpan.FromMilliseconds(300);
+    private const int MaxTransientAttempts = 3;
+    private static readonly TimeSpan TransientRecoveryDelay = TimeSpan.FromMilliseconds(500);
+
     // 板卡命令必须严格串行：上一条 dji_mb_ctrl 返回结果后才能发下一条，否则指令会被吞。
     private readonly SemaphoreSlim _commandGate = new(1, 1);
     private readonly TimeSpan _commandGateTimeout;
@@ -56,7 +63,39 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
 
         try
         {
-            return await device.ConnectAsync(cancellationToken).ConfigureAwait(false);
+            if (!await device.ConnectAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            if (device is not IAndroidBoardDevice boardDevice)
+            {
+                return true;
+            }
+
+            // 逐次复核：任一时刻不可用即视为连接抖动，交由上层重新连接，
+            // 避免“读到连接成功、下一条指令却报设备不存在”。
+            for (int check = 1; check <= ConnectStabilityChecks; check++)
+            {
+                if (check > 1)
+                {
+                    await Task.Delay(ConnectStabilityInterval, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (!await boardDevice.IsAvailableAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    AppLogger.Warn(
+                        string.Format(
+                            LanguageManager.Instance["ADB_ConnectUnstable"],
+                            boardDevice.SerialNumber,
+                            check),
+                        "RightWiperMotor",
+                        LogCategory.Device);
+                    return false;
+                }
+            }
+
+            return true;
         }
         catch (ObjectDisposedException)
         {
@@ -103,45 +142,85 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
 
         try
         {
-            IAndroidDevice? device = Volatile.Read(ref _androidDevice)
-                ?? throw new InvalidOperationException(LanguageManager.Instance["ADB_NoAndroidDevice"]);
             string hash = Hashes[register];
             string payload = value is null
                 ? $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf8 -4 {hash}"
                 : $"dji_mb_ctrl -S test -R diag -q 1 -g 3 -t 6 -s 3 -c 0xf9 -8 {ToBigEndianHex(value.Value)}{hash}";
 
-            string output;
-            try
+            for (int attempt = 1; ; attempt++)
             {
-                output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
-            }
-            catch (TimeoutException ex)
-            {
-                // 板卡反馈超时按“已收到反馈”继续：命令通道严格串行，卡住整轮测试比丢一次读数更糟。
-                AppLogger.Warn(
-                    string.Format(LanguageManager.Instance["ADB_FeedbackTimeoutContinue"], ex.Message),
-                    "RightWiperMotor",
-                    LogCategory.Device);
-                return 0;
-            }
+                IAndroidDevice? device = Volatile.Read(ref _androidDevice)
+                    ?? throw new InvalidOperationException(LanguageManager.Instance["ADB_NoAndroidDevice"]);
 
-            try
-            {
-                return ParseResponse(output);
-            }
-            catch (InvalidDataException ex)
-            {
-                // 有反馈但无法解析时同样按收到反馈处理，避免一条异常报文把整轮测试拖死。
-                AppLogger.Warn(
-                    string.Format(LanguageManager.Instance["ADB_ResponseUnparsedContinue"], ex.Message),
-                    "RightWiperMotor",
-                    LogCategory.Device);
-                return 0;
+                string output;
+                try
+                {
+                    output = await device.ExecuteAdbAsync(["shell", payload], kind, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TimeoutException ex)
+                {
+                    // 板卡反馈超时按“已收到反馈”继续：命令通道严格串行，卡住整轮测试比丢一次读数更糟。
+                    AppLogger.Warn(
+                        string.Format(LanguageManager.Instance["ADB_FeedbackTimeoutContinue"], ex.Message),
+                        "RightWiperMotor",
+                        LogCategory.Device);
+                    return 0;
+                }
+                catch (Exception ex) when (attempt < MaxTransientAttempts && IsTransientTransportFailure(ex))
+                {
+                    // 连接抖动（如开机瞬间 USB 重枚举）：重连后重发，不把一次抖动抛给上层中止测试。
+                    AppLogger.Warn(
+                        string.Format(LanguageManager.Instance["ADB_TransientRetry"], attempt, ex.Message),
+                        "RightWiperMotor",
+                        LogCategory.Device);
+                    await Task.Delay(TransientRecoveryDelay, cancellationToken).ConfigureAwait(false);
+                    await TryRecoverConnectionAsync(device, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                try
+                {
+                    return ParseResponse(output);
+                }
+                catch (InvalidDataException ex)
+                {
+                    // 有反馈但无法解析时同样按收到反馈处理，避免一条异常报文把整轮测试拖死。
+                    AppLogger.Warn(
+                        string.Format(LanguageManager.Instance["ADB_ResponseUnparsedContinue"], ex.Message),
+                        "RightWiperMotor",
+                        LogCategory.Device);
+                    return 0;
+                }
             }
         }
         finally
         {
             _commandGate.Release();
+        }
+    }
+
+    private static bool IsTransientTransportFailure(Exception exception)
+        => exception switch
+        {
+            AdbCommandException adb => adb.IsTransientConnectionFailure,
+            // “设备尚未连接”与热重载换实例的已释放对象（派生自 InvalidOperationException）都可直接重连重发。
+            InvalidOperationException => true,
+            _ => false,
+        };
+
+    private static async Task TryRecoverConnectionAsync(IAndroidDevice device, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await device.DisconnectAsync(cancellationToken).ConfigureAwait(false);
+            await device.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            AppLogger.Warn(
+                string.Format(LanguageManager.Instance["ADB_ReconnectFailed"], ex.Message),
+                "RightWiperMotor",
+                LogCategory.Device);
         }
     }
 

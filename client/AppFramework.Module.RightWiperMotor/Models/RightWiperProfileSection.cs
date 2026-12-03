@@ -102,11 +102,6 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
 
     public string PcName { get; set; } = Environment.MachineName;
 
-    public bool EnableSingleItemFile { get; set; } = true;
-    public bool EnableDailySummaryFile { get; set; } = true;
-    public bool EnableStationSummaryFile { get; set; } = true;
-    public string SummaryRoot { get; set; } = string.Empty;
-
     /// <summary>
     /// 主页测试项的显示顺序（存属性名，重命名测试项不影响排序）。
     /// 旧档案缺省为空，按 <see cref="NumericItemKeys"/> 的默认顺序展示。
@@ -183,7 +178,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
             errors.Add(LanguageManager.Instance["RW_Validation_PauseNegative"]);
         }
 
-        if (EnableSingleItemFile && string.IsNullOrWhiteSpace(DriveLetter))
+        if (string.IsNullOrWhiteSpace(DriveLetter))
         {
             errors.Add(LanguageManager.Instance["RW_Validation_DriveLetter"]);
         }
