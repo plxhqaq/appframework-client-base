@@ -54,20 +54,22 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <!-- 顶部标题条：底部 1px 分隔线与左上角头像区对齐（标题 = 关于 {产品名}，由 VM 按当前语言拼好） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock x:Name="PageTitleTextBlock" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
+    <customControls:SettingsPageShell>
+        <!-- 顶部操作区：仅保留检查更新入口（右侧对齐），状态与详情留在下方卡片 -->
+        <customControls:SettingsPageShell.Top>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <customControls:SaveButtonControl x:Name="CheckUpdateButton"
+                                                  IconGlyph="&#xe697;"
+                                                  Content="{Binding [VU_CheckUpdateButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                  CompletedShowTime="1200"
+                                                  MinWidth="120"
+                                                  Style="{StaticResource SettingPrimaryButtonStyle}"/>
+            </StackPanel>
+        </customControls:SettingsPageShell.Top>
 
         <!-- 单页结构（需求3：应用内不再提供分支切换，分支由安装器固化）：应用信息 + 授权信息 + 检查更新 -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="30,12,30,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                 <!-- 应用信息卡片 -->
                 <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
@@ -131,19 +133,8 @@
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [VU_UpdateCheckSection], Source={x:Static lang:LanguageManager.Instance}}"/>
 
-                        <!-- 离线门禁（ST-11）：命令 CanExecute 由 ServerFeatureGate 驱动，按钮自动禁用；
-                             改用 SaveButtonControl（与备份页上传按钮同口径）：检查中自转圈，完成显对勾/叉号，
-                             不再依赖文字行内提示（UpdateStatusText 仍保留给结果详情） -->
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <customControls:SaveButtonControl x:Name="CheckUpdateButton"
-                                                              IconGlyph="&#xe697;"
-                                                              Content="{Binding [VU_CheckUpdateButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                              CompletedShowTime="1200"
-                                                              MinWidth="120"
-                                                              Style="{StaticResource SettingPrimaryButtonStyle}"/>
-                            <TextBlock x:Name="UpdateStatusTextBlock" Margin="16,0,0,0" VerticalAlignment="Center"
-                                       TextWrapping="Wrap"/>
-                        </StackPanel>
+                        <!-- 状态文字留在卡内（按钮已移到顶部操作区）；有更新时在其下展开详情与下载入口 -->
+                        <TextBlock x:Name="UpdateStatusTextBlock" Margin="0,8,0,0" TextWrapping="Wrap"/>
 
                         <!-- 有更新时才展开详情与下载入口 -->
                         <StackPanel x:Name="UpdateDetailPanel" Margin="0,16,0,0">
@@ -225,5 +216,5 @@
                 </customControls:CollapsibleSettingCard>
             </StackPanel>
         </ScrollViewer>
-    </Grid>
+    </customControls:SettingsPageShell>
 </UserControl>

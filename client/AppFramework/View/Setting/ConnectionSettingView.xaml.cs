@@ -27,14 +27,7 @@ namespace AppFramework.View.Setting
             // ② 全部 Visibility={Binding}（含不 raise 的 Show*CacheDirectory 计算属性、纯展示 Label / TextBlock）；③ 各 x:Static 标签。
             this.WhenActivated(disposables =>
             {
-                // —— 底部功能栏：3 命令 + 3 可用性（OAPH）+ 1 自定义 DP 双向 ——
-                this.BindCommand(ViewModel, vm => vm.ResetToDefaultCommand, view => view.ResetToDefaultButton).DisposeWith(disposables);
-                this.BindCommand(ViewModel, vm => vm.ResetCommand, view => view.ResetButton).DisposeWith(disposables);
-                this.BindCommand(ViewModel, vm => vm.SaveCommand, view => view.SaveButton).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanReset, view => view.ResetToDefaultButton.IsEnabled).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanReset, view => view.ResetButton.IsEnabled).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanSave, view => view.SaveButton.IsEnabled).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.ButtonState, view => view.SaveButton.SaveButtonState).DisposeWith(disposables);
+                // 底部 SettingsActionBar 的命令/可用性/按钮态由 XAML 绑定到页面 DataContext（与硬件设置页一致）。
 
                 // —— Tab1 通用设置：上传总开关 + 设备名称（MES/IoT/内部线体/MQTT 两通道）+ 数据库连接串 ——
                 this.Bind(ViewModel, vm => vm.EnableResultUpload, view => view.EnableResultUploadSwitch.IsChecked).DisposeWith(disposables);
@@ -45,13 +38,52 @@ namespace AppFramework.View.Setting
                 this.Bind(ViewModel, vm => vm.MqttDongliDeviceId, view => view.MqttDongliDeviceIdBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.DatabaseConnectionString, view => view.DatabaseConnectionStringBox.Text).DisposeWith(disposables);
 
-                // —— Tab2 校验接口：MES 序列号校验 ——
+                // —— HTTP 接口页签 · 校验接口：MES 序列号校验 ——
                 this.Bind(ViewModel, vm => vm.MesTestPermitEnabled, view => view.MesTestPermitEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesTestPermitUrl, view => view.MesTestPermitUrlBox.Text).DisposeWith(disposables);
 
-                // —— Tab3 上传接口的 MES/MES 中转/IoT/数采四分区已迁至「外部接口设置」页，绑定见 ExternalIntegrationSettingsView ——
+                // —— HTTP 接口页签：MES / MES 中转 / IoT / 数采（外部接口页回并）——
+                this.Bind(ViewModel, vm => vm.MesSendValuesEnabled, view => view.MesSendValuesEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesSendValuesEnableDiskCache, view => view.MesSendValuesEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesSendValuesAsyncUpload, view => view.MesSendValuesAsyncUploadCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesTestUploadEnabled, view => view.MesTestUploadEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesTestUploadEnableDiskCache, view => view.MesTestUploadEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesTestUploadAsyncUpload, view => view.MesTestUploadAsyncUploadCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayEnabled, view => view.MesRelayEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayStartworkCheckEnabled, view => view.MesRelayStartworkCheckEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayFinishworkEnabled, view => view.MesRelayFinishworkEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTMonitorEnabled, view => view.IoTMonitorEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTDataCollectEnabled, view => view.IoTDataCollectEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTDataCollectEnableDiskCache, view => view.IoTDataCollectEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTDataCollectAsyncUpload, view => view.IoTDataCollectAsyncUploadCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.DataSendEnabled, view => view.DataSendEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.DataSendEnableDiskCache, view => view.DataSendEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
 
-                // —— Tab4 Mqtt 上传 ——
+                this.Bind(ViewModel, vm => vm.MesSendValuesUrl, view => view.MesSendValuesUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesTokenUrl, view => view.MesTokenUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesClientId, view => view.MesClientIdBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesClientSecret, view => view.MesClientSecretBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesAppId, view => view.MesAppIdBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesSendValuesCacheDirectory, view => view.MesSendValuesCacheDirectoryBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesTestUploadUrl, view => view.MesTestUploadUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesTestUploadCacheDirectory, view => view.MesTestUploadCacheDirectoryBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayUrl, view => view.MesRelayUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayLineCode, view => view.MesRelayLineCodeBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayWorkStationCode, view => view.MesRelayWorkStationCodeBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTMonitorUrl, view => view.IoTMonitorUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTDataCollectUrl, view => view.IoTDataCollectUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTDataCollectCacheDirectory, view => view.IoTDataCollectCacheDirectoryBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.DataSendUrl, view => view.DataSendUrlBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.DataSendTokenUrl, view => view.DataSendTokenUrlBox.Text).DisposeWith(disposables);
+
+                this.Bind(ViewModel, vm => vm.MesTimeoutSeconds, view => view.MesTimeoutSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayTimeoutSeconds, view => view.MesRelayTimeoutBox.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTTimeoutSeconds, view => view.IoTTimeoutSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTMonitorIntervalSeconds, view => view.IoTMonitorIntervalSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.IoTMonitorIntervalSeconds, view => view.IoTMonitorIntervalSecondsSlider.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.DataSendTimeoutSeconds, view => view.DataSendTimeoutSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+
+                // —— MQTT 接口页签 ——
                 this.Bind(ViewModel, vm => vm.MqttBrokerIp, view => view.MqttBrokerIpBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MqttUsername, view => view.MqttUsernameBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MqttPassword, view => view.MqttPasswordBox.Text).DisposeWith(disposables);
@@ -72,7 +104,7 @@ namespace AppFramework.View.Setting
                 this.Bind(ViewModel, vm => vm.MqttReconnectIntervalSeconds, view => view.MqttReconnectIntervalSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MqttKeepAliveSeconds, view => view.MqttKeepAliveSecondsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
 
-                // —— Tab6 服务器连接（ST-11）——
+                // —— 服务平台连接页签（ST-11）——
                 this.Bind(ViewModel, vm => vm.ServerEnabled, view => view.ServerEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.ServerBaseUrl, view => view.ServerBaseUrlBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.ServerHubUrl, view => view.ServerHubUrlBox.Text).DisposeWith(disposables);

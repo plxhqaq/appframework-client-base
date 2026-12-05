@@ -242,23 +242,17 @@
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="{Binding [MW_HardwareSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
-
-        <!-- 设置内容区域（Tab 页）：顶部与软件设置页一致，滑动菜单顶边框线与左侧用户信息下边框对齐 -->
-        <TabControl Grid.Row="1" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+        <!-- 顶部固定页签条：位置与分割线由 SettingsTabControlStyle 统一，页面不再自查页头与外边距 -->
+        <TabControl Grid.Row="0" TabStripPlacement="Top" Style="{StaticResource SettingsTabControlStyle}">
 
             <!-- 工位设置 -->
-            <TabItem Height="50" Header="{Binding [HSW_StationSettings], Source={x:Static lang:LanguageManager.Instance}}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [HSW_StationSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
 
                         <!-- 工位数量 -->
                         <customControls:LabeledField Label="{Binding [HSW_StationCount], Source={x:Static lang:LanguageManager.Instance}}">
@@ -300,11 +294,11 @@
             </TabItem>
 
             <!-- 数据采集器（实例 CRUD + 插件声明的连接参数与通道）；本分支未装配采集器插件（安装器裁剪）时整页隐藏 -->
-            <TabItem Height="50"
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsCollectorSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_CollectorSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
                         <ItemsControl x:Name="CollectorsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:CollectorSettingItemViewModel}">
@@ -380,11 +374,11 @@
             </TabItem>
 
             <!-- PLC 连接（实例 CRUD + 插件声明的连接参数）；本分支未装配 PLC 插件（安装器裁剪）时整页隐藏 -->
-            <TabItem Height="50"
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsPlcSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_PlcSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
                         <ItemsControl x:Name="PlcsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:PlcSettingItemViewModel}">
@@ -434,11 +428,11 @@
             </TabItem>
 
             <!-- 扫码枪（实例 CRUD + 自启动/取码方式 + 插件声明的连接参数）；本分支未装配扫码枪插件时整页隐藏 -->
-            <TabItem Height="50"
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsScanSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_ScannerSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
                         <ItemsControl x:Name="ScannersItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ScanSettingItemViewModel}">
@@ -537,11 +531,11 @@
             </TabItem>
 
             <!-- 仪器（实例 CRUD + 插件声明的连接参数；工位行按模块能力绑定仪器实例，测试时按绑定解析）；本分支未装配仪器插件时整页隐藏 -->
-            <TabItem Height="50"
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsInstrumentSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_InstrumentSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
                         <ItemsControl x:Name="InstrumentsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:InstrumentSettingItemViewModel}">
@@ -590,11 +584,11 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Height="50"
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsAndroidDeviceSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_AndroidDeviceSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
                         <ItemsControl x:Name="AndroidDevicesItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:AndroidDeviceSettingItemViewModel}">
@@ -643,11 +637,11 @@
                  实例 CRUD + 连接参数（插件描述符声明）+ 设备参数区。
                  设备参数由模块经 IHardwareParametersPanel 贡献、由模块 UI 资源字典的隐式 DataTemplate
                  渲染——本页（宿主）不引用任何模块类型；本分支未装配压机插件时整页隐藏 -->
-            <TabItem Height="50"
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsServoPressSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_ServoPressSettings], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
                         <ItemsControl x:Name="ServoPressesItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ServoPressSettingItemViewModel}">
@@ -703,7 +697,7 @@
         </TabControl>
 
         <!-- 底部功能栏：统一使用 SettingsActionBar（恢复默认 / 重置 / 保存），版式与尺寸只在控件内定义 -->
-        <customControls:SettingsActionBar Grid.Row="2"
+        <customControls:SettingsActionBar Grid.Row="1"
                                           ResetToDefaultCommand="{Binding ResetToDefaultCommand}"
                                           ResetCommand="{Binding ResetCommand}"
                                           SaveCommand="{Binding SaveCommand}"

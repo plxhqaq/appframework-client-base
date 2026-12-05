@@ -3,50 +3,40 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:local="clr-namespace:AppFramework.View.Setting"
-             xmlns:vm="clr-namespace:AppFramework.ViewModels.Setting"
              xmlns:customControls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:controls="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
-             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
              mc:Ignorable="d"
              d:DesignHeight="1700"
              d:DesignWidth="800" FontSize="20">
     <!-- 本页版面约定（后续维护请沿用）：
          1) 四个一级页签：通用设置 / 服务平台连接 / HTTP 接口 / MQTT 接口；
-            MES、MES 中转、IoT、数采四个接口分区已迁至「外部接口设置」页（I4），
-            HTTP 页签现保留校验接口与数据获取；校验接口为单一纵向滚动区。
-         2) 一个接口 = 一张可折叠卡片（CollapsibleSettingCard）；平台分组使用分区标题。
-         3) 所有输入字段统一使用 controls:LabeledField LabelPlacement="Top"：
-            描述在输入左上，提示/错误放 Detail，长描述自动换行；不再使用共享标签列。
-         4) 卡片头启用开关同样使用 LabeledField；开关只决定该接口是否上报，
-            与卡片展开/折叠相互独立，字段不再随启用状态隐藏。
-         5) 每个 Grid 显式定义 RowDefinitions；字段纵向排列，禁止多个控件叠在同一行。
-         6) 底部保存/重置栏保持不变；x:Name 与代码后置按名绑定逻辑保持不变。 -->
+            外部接口回并后不再有独立页面或二级页签。
+         2) HTTP 接口页签内按接口纵向分区：MES → MES 中转 → IoT → 数采 → 校验接口 → 数据获取，
+            单一滚动区；新增接口继续在本页签内加分区，不膨胀一级页签数量。
+         3) 一个接口 = 一张可折叠卡片（CollapsibleSettingCard）；所有卡片默认 IsExpanded="False"。
+         4) 卡片收起不能藏住校验错误：MesRelay 错误同时显示在分区标题条上。
+         5) 顶部只有固定页签条（SettingsTabControlStyle），没有标题页头；页签下分割线由共享样式对齐。
+         6) 所有输入字段统一使用 controls:LabeledField LabelPlacement="Top"；
+            每个 Grid 显式定义 RowDefinitions，字段纵向排列。
+         7) 底部统一 SettingsActionBar，页面不再手写按钮栏；x:Name 与代码后置按名绑定保持不变。 -->
     <UserControl.Resources>
         <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="{Binding [MW_ConnectionSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
+        <TabControl Grid.Row="0" Style="{StaticResource SettingsTabControlStyle}" TabStripPlacement="Top">
 
-        <!-- 设置内容区域：四个一级页签。 -->
-        <TabControl Grid.Row="1" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
-
-            <!-- 通用设置：上传总开关 / 设备名称 / 数据库连接 -->
-            <TabItem Height="50" Header="{Binding [CSV_TabGeneral], Source={x:Static lang:LanguageManager.Instance}}">
+            <!-- ==================== 通用设置：上传总开关 / 设备名称 / 数据库连接 ==================== -->
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [CSV_TabGeneral], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                         <!-- 上传总开关：关 = 全部上传通道均不上报（各通道自身使能仍由插件档案控制） -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
@@ -113,10 +103,10 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 服务平台连接（ST-11：HTTP + SignalR 网关） -->
-            <TabItem Height="50" Header="{Binding [CSV_TabServerConnection], Source={x:Static lang:LanguageManager.Instance}}">
+            <!-- ==================== 服务平台连接（ST-11：HTTP + SignalR 网关） ==================== -->
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [CSV_TabServerConnection], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
                             <StackPanel>
                                 <Grid Margin="0,4,0,0">
@@ -176,7 +166,6 @@
                                                           Label="{Binding [CSV_ServerApiKey], Source={x:Static lang:LanguageManager.Instance}}">
                                         <hc:PasswordBox x:Name="ServerApiKeyBox" Style="{StaticResource SettingHcPasswordBoxStyle}" Margin="0"
                                                         hc:InfoElement.ShowClearButton="True" IsSafeEnabled="False"/>
-                                        <!-- 默认不内置任何接入凭据；错误提示在输入框下方独立换行。 -->
                                         <controls:LabeledField.Detail>
                                             <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource DangerBrush}"
@@ -195,65 +184,471 @@
                 </ScrollViewer>
             </TabItem>
 
-        <!-- HTTP 接口：保留校验接口与数据获取两个分区；MES / MES 中转 / IoT / 数采的上传连接已迁至「外部接口设置」页（I4）。 -->
-        <TabItem Height="50" Header="{Binding [CSV_TabUploadApi], Source={x:Static lang:LanguageManager.Instance}}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="30,12,30,0">
+            <!-- ==================== HTTP 接口：六分区纵向滚动 ==================== -->
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [CSV_TabUploadApi], Source={x:Static lang:LanguageManager.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
-
-                    <Border Style="{StaticResource SettingPlatformHeaderStyle}">
-                        <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
-                                   Text="{Binding [CSV_TabValidationApi], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </Border>
-                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
-                        <StackPanel>
-                            <Grid Margin="0,4,0,0">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
-                                           Text="{Binding [CSV_TabValidationApi], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
-                                               Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
-                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                    <ToggleButton x:Name="MesTestPermitEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
-                                </StackPanel>
-                            </Grid>
-
-                            <StackPanel Margin="0,6,0,0">
+                        <!-- ===== 1. MES ===== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
+                                       Text="{Binding [CSV_PlatformMes], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+                        <!-- MES：公共参数（请求超时） -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_SectionMesCommon], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
-                                                      Label="{Binding [CSV_TestPermitUrl], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <TextBox x:Name="MesTestPermitUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                                      Label="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="MesTimeoutSecondsUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="1" Maximum="300"/>
                                 </controls:LabeledField>
                             </StackPanel>
-                        </StackPanel>
-                    </customControls:CollapsibleSettingCard>
+                        </customControls:CollapsibleSettingCard>
 
-                    <Border Style="{StaticResource SettingPlatformHeaderStyle}">
-                        <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
-                                   Text="{Binding [CSV_TabDataProviderApi], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </Border>
-                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                        <!-- MES：过站数据上报 SendValues -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionMesSendValues], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="MesSendValuesEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_SendValuesUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesSendValuesUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_TokenUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesTokenUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_ClientId], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesClientIdBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_ClientSecret], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesClientSecretBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_AppId], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesAppIdBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="MesSendValuesEnableDiskCacheCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Visibility="{Binding ShowSendValuesCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBox x:Name="MesSendValuesCacheDirectoryBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                                 Visibility="{Binding ShowSendValuesCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="MesSendValuesAsyncUploadCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_AsyncUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- MES：装备测试结果 TestUpload（测试结束后上传） -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionMesTestUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="MesTestUploadEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_TestUploadUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesTestUploadUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="MesTestUploadEnableDiskCacheCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Visibility="{Binding ShowTestUploadCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBox x:Name="MesTestUploadCacheDirectoryBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                                 Visibility="{Binding ShowTestUploadCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="MesTestUploadAsyncUploadCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_AsyncUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- ===== 2. MES 中转 ===== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
+                                           Text="{Binding [CSV_SectionMesRelay], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <!-- 卡片默认收起；配置错误必须在此常显，不能藏在卡片体里 -->
+                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Style="{StaticResource SettingErrorTextBlockStyle}"
+                                           Visibility="{Binding HasMesRelayConfigurationError, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                           Text="{Binding MesRelayConfigurationError}"/>
+                            </StackPanel>
+                        </Border>
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [MESR_SharedTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <!-- 共享地址：输入、提示、红字分别由 LabeledField 的 Content/Detail 独立行承载。 -->
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [MESR_TypeEndpoint_UploadUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <TextBox x:Name="MesRelayUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    <controls:LabeledField.Detail>
+                                        <StackPanel>
+                                            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Style="{StaticResource SettingHintTextBlockStyle}"
+                                                       Text="{Binding [MESR_SharedUploadUrlHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource DangerBrush}"
+                                                       Visibility="{Binding HasMesRelayConfigurationError, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                       Text="{Binding MesRelayConfigurationError}"/>
+                                        </StackPanel>
+                                    </controls:LabeledField.Detail>
+                                </controls:LabeledField>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- MES UploadData：内阻使用顶层开关与产线/工位编码，公共地址在上方配置。 -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [MESR_InternalResistance], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="MesRelayEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [MESR_TypeEndpoint_LineCode], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesRelayLineCodeBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [MESR_TypeEndpoint_WorkStationCode], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesRelayWorkStationCodeBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [MESR_TypeEndpoint_StartworkCheck], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <ToggleButton x:Name="MesRelayStartworkCheckEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [MESR_TypeEndpoint_Finishwork], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <ToggleButton x:Name="MesRelayFinishworkEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [MESR_TypeEndpoint_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <hc:NumericUpDown x:Name="MesRelayTimeoutBox" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="1" Maximum="300"/>
+                                    </controls:LabeledField>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- MES UploadData：其余测试类型共用上方地址，独立配置开关和产线/工位编码。 -->
+                        <ItemsControl x:Name="MesRelayTypeEndpointsItemsControl"
+                                      ItemsSource="{Binding MesRelayTypeEndpoints}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                                        <StackPanel>
+                                            <Grid Margin="0,4,0,0">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                                           Text="{Binding DisplayName}"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                               Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                                    <ToggleButton Style="{StaticResource SettingSwitchStyle}" Margin="0"
+                                                                  IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Margin="0,6,0,0">
+                                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                      Label="{Binding [MESR_TypeEndpoint_LineCode], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                                             Text="{Binding LineCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </controls:LabeledField>
+                                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                      Label="{Binding [MESR_TypeEndpoint_WorkStationCode], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <TextBox Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                                             Text="{Binding WorkStationCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </controls:LabeledField>
+                                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                      Label="{Binding [MESR_TypeEndpoint_StartworkCheck], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <ToggleButton Style="{StaticResource SettingSwitchStyle}" Margin="0"
+                                                                  IsChecked="{Binding StartworkCheckEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </controls:LabeledField>
+                                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                      Label="{Binding [MESR_TypeEndpoint_Finishwork], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <ToggleButton Style="{StaticResource SettingSwitchStyle}" Margin="0"
+                                                                  IsChecked="{Binding FinishworkEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </controls:LabeledField>
+                                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                      Label="{Binding [MESR_TypeEndpoint_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="1" Maximum="300"
+                                                                      Value="{Binding TimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </controls:LabeledField>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </customControls:CollapsibleSettingCard>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- ===== 3. IoT ===== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
+                                       Text="{Binding [CSV_PlatformIot], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+                        <!-- IoT：公共参数（请求超时） -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_SectionIotCommon], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="IoTTimeoutSecondsUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="1" Maximum="300"/>
+                                </controls:LabeledField>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- IoT：监控数据上报 -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionIotMonitor], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="IoTMonitorEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_MonitorUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="IoTMonitorUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_MonitorIntervalSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <Grid Margin="0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="2*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <hc:NumericUpDown x:Name="IoTMonitorIntervalSecondsUpDown" Grid.Column="0" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="5" Maximum="3600"/>
+                                            <Slider x:Name="IoTMonitorIntervalSecondsSlider" Grid.Column="1" Margin="10,0,0,0" Minimum="5" Maximum="3600" TickFrequency="5" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </controls:LabeledField>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- IoT：测试结果上报 -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionIotDataCollect], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="IoTDataCollectEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_DataCollectUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="IoTDataCollectUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="IoTDataCollectEnableDiskCacheCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Visibility="{Binding ShowDataCollectCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBox x:Name="IoTDataCollectCacheDirectoryBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                                 Visibility="{Binding ShowDataCollectCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="IoTDataCollectAsyncUploadCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_AsyncUpload], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- ===== 4. 数采 ===== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
+                                       Text="{Binding [CSV_PlatformInternal], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_SectionDataSend], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="DataSendEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_DataUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="DataSendUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_TokenUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="DataSendTokenUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                    <CheckBox x:Name="DataSendEnableDiskCacheCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                              Margin="0,8,0,0" HorizontalAlignment="Left"
+                                              Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <hc:NumericUpDown x:Name="DataSendTimeoutSecondsUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="1" Maximum="300"/>
+                                    </controls:LabeledField>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- ===== 5. 校验接口 ===== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
+                                       Text="{Binding [CSV_TabValidationApi], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        </Border>
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
+                                               Text="{Binding [CSV_TabValidationApi], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
+                                                   Text="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                        <ToggleButton x:Name="MesTestPermitEnabledCheck" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_TestPermitUrl], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="MesTestPermitUrlBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"/>
+                                    </controls:LabeledField>
+                                </StackPanel>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
+                        <!-- ===== 6. 数据获取 ===== -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
                                        Text="{Binding [CSV_TabDataProviderApi], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            <TextBlock Margin="0,10,0,10" HorizontalAlignment="Center" Style="{StaticResource SettingCardHintStyle}"
-                                       Text="{Binding [CSV_DataProviderApiEmpty], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        </StackPanel>
-                    </customControls:CollapsibleSettingCard>
-                </StackPanel>
-            </ScrollViewer>
-        </TabItem>
+                        </Border>
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_TabDataProviderApi], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <TextBlock Margin="0,10,0,10" HorizontalAlignment="Center" Style="{StaticResource SettingCardHintStyle}"
+                                           Text="{Binding [CSV_DataProviderApiEmpty], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-            <!-- MQTT 接口：Broker 连接（两通道共用）+ 标准 / 动力两张通道卡片 -->
-            <TabItem Height="50" Header="{Binding [CSV_TabMqttUpload], Source={x:Static lang:LanguageManager.Instance}}">
+            <!-- ==================== MQTT 接口：Broker 连接（两通道共用）+ 标准 / 动力通道 ==================== -->
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [CSV_TabMqttUpload], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                         <!-- 共享连接：Broker 与凭据，两个通道都走这里 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
@@ -392,29 +787,15 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-
         </TabControl>
 
-        <!-- 按钮区域（底部功能栏）：淡色上边框与上方内容分隔，与其他设置页 / 数据管理页底部功能栏一致；
-             三个按钮同构（IconButtonControl 家族），尺寸只由 SettingButtonStyle 决定，不再逐个写 FontSize / Padding / Height -->
-        <Border Grid.Row="2" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
-                <customControls:IconButtonControl x:Name="ResetToDefaultButton"
-                                                  IconGlyph="&#xe78b;"
-                                                  Content="{Binding [CSV_ResetToDefaultButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                  MinWidth="100"
-                                                  Style="{StaticResource SettingButtonStyle}" />
-                <customControls:IconButtonControl x:Name="ResetButton" Margin="10,0,5,0"
-                                                  IconGlyph="&#xe78c;"
-                                                  Content="{Binding [CSV_ResetButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                  MinWidth="100"
-                                                  Style="{StaticResource SettingButtonStyle}" />
-                <customControls:SaveButtonControl x:Name="SaveButton"
-                                                  Content="{Binding [CSV_SaveButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                  IconGlyph="&#xe63b;"
-                                                  CompletedShowTime="500" Margin="5" MinWidth="100"
-                                                  Style="{StaticResource SettingPrimaryButtonStyle}" />
-            </StackPanel>
-        </Border>
+        <!-- 底部统一操作栏：命令与按钮态由页面 DataContext（ConnectionSettingViewModel）提供 -->
+        <customControls:SettingsActionBar x:Name="ActionBar" Grid.Row="1"
+                                          ResetToDefaultCommand="{Binding ResetToDefaultCommand}"
+                                          ResetCommand="{Binding ResetCommand}"
+                                          SaveCommand="{Binding SaveCommand}"
+                                          CanReset="{Binding CanReset}"
+                                          CanSave="{Binding CanSave}"
+                                          SaveButtonState="{Binding ButtonState, Mode=TwoWay}"/>
     </Grid>
 </UserControl>

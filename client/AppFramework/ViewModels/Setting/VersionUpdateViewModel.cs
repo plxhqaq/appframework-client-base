@@ -109,13 +109,10 @@ namespace AppFramework.ViewModels.Setting
             // 取消后 IsDownloading 落回 false ⇒ CanDownloadAndInstall 恢复为真，用户可直接点原下载按钮人工重试。
             CancelDownloadCommand = ReactiveCommand.Create(() => _downloadCts?.Cancel(), this.WhenAnyValue(x => x.IsDownloading));
 
-            // 页标题含产品名 + 本地化文案：语言切换后必须重拼，否则页眉会停在切换前的语言。
-            // 服务器状态文案同理（它是状态到文案的映射，必须按新语言重新映射一次）。
+            // 服务器状态文案是「状态 → 文案」映射：语言切换后必须按新语言重新映射一次。
             // 本 VM 是单例，订阅跟随进程生命周期（与网关状态订阅同口径）。
-            PageTitle = BuildPageTitle();
             LanguageManager.Instance.PropertyChanged += (_, _) =>
             {
-                PageTitle = BuildPageTitle();
                 ServerStateText = ServerStateTextOf(_serverState);
             };
         }
@@ -134,15 +131,6 @@ namespace AppFramework.ViewModels.Setting
         }
 
         #region Tab1 应用信息（只读）
-
-        private string _pageTitle = string.Empty;
-
-        /// <summary>页标题「关于 {产品名}」（键 <c>MW_AboutTitle</c>）：语言切换时随产品名一起重算。</summary>
-        public string PageTitle
-        {
-            get => _pageTitle;
-            private set => this.RaiseAndSetIfChanged(ref _pageTitle, value);
-        }
 
         /// <summary>产品名（AppInfoStore 全局事实，与状态栏应用信息卡片同源）。</summary>
         public string ProductName => AppInfoStore.Current.ProductName;
@@ -312,10 +300,6 @@ namespace AppFramework.ViewModels.Setting
                 ? settings.CurrentBranch
                 : $"{settings.CurrentBranch}（{settings.CurrentBranchDisplayName}）";
         }
-
-        /// <summary>拼页标题：{0} = 产品名；文案键缺失时回退到中文默认写法，页眉不出现空白。</summary>
-        private static string BuildPageTitle() =>
-            string.Format(System.Globalization.CultureInfo.CurrentCulture, T("MW_AboutTitle", "关于 {0}"), AppInfoStore.Current.ProductName);
 
         /// <summary>仅刷新运行时长（页面打开期间由视图秒级定时器周期调用；与状态栏同源 <see cref="AppRuntime"/>）。</summary>
         public void RefreshRunTime()

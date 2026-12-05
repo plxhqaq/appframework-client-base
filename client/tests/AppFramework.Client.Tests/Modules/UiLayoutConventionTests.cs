@@ -29,6 +29,18 @@ public sealed class UiLayoutConventionTests
         @"client\AppFramework.Module.RightWiperMotor.UI\Views\RightWiperDebugPanelView.xaml",
     ];
 
+    /// <summary>七个设置页：不再有标题页头，必须使用共享页签样式或无页签骨架。</summary>
+    private static readonly string[] SettingsViewPaths =
+    [
+        @"client\AppFramework\View\Setting\ConnectionSettingView.xaml",
+        @"client\AppFramework\View\Setting\HardwareSettingView.xaml",
+        @"client\AppFramework\View\Setting\SoftwareSettingView.xaml",
+        @"client\AppFramework\View\Setting\BackupView.xaml",
+        @"client\AppFramework\View\Setting\DocumentsView.xaml",
+        @"client\AppFramework\View\Setting\VersionUpdateView.xaml",
+        @"client\AppFramework\View\Archive\ArchiveSettingView.xaml",
+    ];
+
     /// <summary>渲染结果状态的五个工位视图（右雨刮调试面板无结果态）。</summary>
     private static readonly string[] ResultStateViewPaths =
     [
@@ -79,23 +91,52 @@ public sealed class UiLayoutConventionTests
             "模板调试面板根节点不得手写 Border 卡片");
     }
 
+    [Theory]
+    [MemberData(nameof(SettingsViewCases))]
+    public void SettingsViews_HaveNoTitleHeader_AndUseSharedSkeleton(string path)
+    {
+        string xaml = ReadRepoFile(path);
+
+        // 设置页顶部直接是页签/操作按钮；标题页头只留给非设置内容页
+        Assert.DoesNotContain("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("PageHeaderTitleStyle", xaml, StringComparison.Ordinal);
+        // 有页签用共享样式，无页签用 SettingsPageShell；页面不再各自维持 15/50/6
+        Assert.True(
+            xaml.Contains("SettingsTabControlStyle", StringComparison.Ordinal)
+            || xaml.Contains("SettingsPageShell", StringComparison.Ordinal),
+            $"{path} 未使用设置页共享骨架");
+        Assert.DoesNotContain("TabItem Height=\"50\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"0 15 0 0\"", xaml, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TemplatePageSkeleton_ComposesSharedComponentsOnly()
     {
         string xaml = ReadRepoFile(@"client\AppFramework.Module.Template.UI\Views\TemplatePageSkeletonView.xaml");
 
-        // 页头 / 内容卡 / 底栏全部来自共享组件，模板只负责组合
-        Assert.Contains("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
+        // 顶部操作区 / 内容卡 / 底栏全部来自共享组件，模板只负责组合；不再有标题页头
+        Assert.Contains("<ui:SettingsPageShell", xaml, StringComparison.Ordinal);
+        Assert.Contains("SettingsPageShell.Top", xaml, StringComparison.Ordinal);
         Assert.Contains("<ui:SettingsCard", xaml, StringComparison.Ordinal);
         Assert.Contains("<ui:SettingsActionBar", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
         // 手写卡片描边与自定义底栏按钮都是旧写法，复制模板即扩散
         Assert.DoesNotContain("CornerRadius=", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("SaveButtonControl", xaml, StringComparison.Ordinal);
-        // 骨架内允许的唯一 Border 是带页头样式的分区容器
-        foreach (Match border in Regex.Matches(xaml, @"<Border\b[^>]*>"))
-        {
-            Assert.Contains("PageHeaderBorderStyle", border.Value, StringComparison.Ordinal);
-        }
+    }
+
+    [Fact]
+    public void TemplateTabbedPageSkeleton_UsesSharedTabStyles()
+    {
+        string xaml = ReadRepoFile(@"client\AppFramework.Module.Template.UI\Views\TemplateTabbedPageSkeletonView.xaml");
+
+        Assert.Contains("SettingsTabControlStyle", xaml, StringComparison.Ordinal);
+        Assert.Contains("SettingsTabItemStyle", xaml, StringComparison.Ordinal);
+        Assert.Contains("SettingsPageContentStyle", xaml, StringComparison.Ordinal);
+        Assert.Contains("<ui:SettingsCard", xaml, StringComparison.Ordinal);
+        Assert.Contains("<ui:SettingsActionBar", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"0 15 0 0\"", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -112,6 +153,17 @@ public sealed class UiLayoutConventionTests
     {
         TheoryData<string> data = [];
         foreach (string path in StationViewPaths)
+        {
+            data.Add(path);
+        }
+
+        return data;
+    }
+
+    public static TheoryData<string> SettingsViewCases()
+    {
+        TheoryData<string> data = [];
+        foreach (string path in SettingsViewPaths)
         {
             data.Add(path);
         }

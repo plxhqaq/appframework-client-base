@@ -8174,10 +8174,6 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>About</value>
     <comment>About page menu name under the System &amp; Help group (app info + license info + update check)</comment>
   </data>
-  <data name="MW_AboutTitle" xml:space="preserve">
-    <value>About {0}</value>
-    <comment>About page header: {0} = product name (VersionUpdateViewModel.PageTitle)</comment>
-  </data>
   <data name="MW_UiComponentSample" xml:space="preserve">
     <value>UI Components Sample</value>
     <comment>Debug builds only: UI component sample page menu name under the System &amp; Help group</comment>
@@ -12282,23 +12278,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="ADB_NoSerialArgument" xml:space="preserve"><value>The -s argument is not allowed; the target device is fixed by the current device instance.</value></data>
   <data name="INT_Endpoint_Mes" xml:space="preserve"><value>MES (TestPermit193)</value></data>
   <data name="INT_Endpoint_MesRelay" xml:space="preserve"><value>MES Relay (UploadData)</value></data>
-  <data name="MW_ExternalIntegration" xml:space="preserve"><value>ExternalInterfaces</value></data>
   <data name="INT_Endpoint_IoT" xml:space="preserve"><value>IoT Platform (Monitor / Data Collect)</value></data>
   <data name="INT_Endpoint_DataSend" xml:space="preserve"><value>DataSend (direct)</value></data>
-  <data name="EIS_EndpointListTitle" xml:space="preserve"><value>Endpoints</value></data>
-  <data name="EIS_TabBasic" xml:space="preserve"><value>Basic</value></data>
-  <data name="EIS_TabOperations" xml:space="preserve"><value>Operations</value></data>
-  <data name="EIS_TabBindings" xml:space="preserve"><value>Module Bindings</value></data>
-  <data name="EIS_TabDiagnostics" xml:space="preserve"><value>Diagnostics</value></data>
-  <data name="EIS_OperationsHint" xml:space="preserve"><value>Operation table comes from the endpoint description (read-only); connection parameters and switches are edited on the Basic tab.</value></data>
-  <data name="EIS_ModuleBindingsHint" xml:space="preserve"><value>Module-to-endpoint bindings are declared by module descriptors (read-only); scan validation and result upload route by them.</value></data>
-  <data name="EIS_DiagnosticsHint" xml:space="preserve"><value>Endpoint metadata (protocol, operations, capabilities) comes from the endpoint catalog for on-site routing troubleshooting.</value></data>
-  <data name="EIS_NoIntegrationBinding" xml:space="preserve"><value>No integration binding declared</value></data>
-  <data name="EIS_UsePreTestValidation" xml:space="preserve"><value>Pre-test validation</value></data>
-  <data name="EIS_UseResultUpload" xml:space="preserve"><value>Result upload</value></data>
-  <data name="EIS_ScopedPerModule" xml:space="preserve"><value>Per-module configuration</value></data>
-  <data name="EIS_ScopedGlobal" xml:space="preserve"><value>Global configuration</value></data>
-  <data name="EIS_OpCategoryValidation" xml:space="preserve"><value>Validation</value></data>
-  <data name="EIS_OpCategoryUpload" xml:space="preserve"><value>Upload</value></data>
-  <data name="EIS_OpCategoryDataProvider" xml:space="preserve"><value>Data provider</value></data>
 </root>

@@ -12,19 +12,16 @@
          SettingsActionBar 与 ResultStateText 四态文本的规范用法。
          布局规范见 docs/wpf-ui-layout-spec.md；新增页面按本页结构与组件拼装即可。
          ====================================================================== -->
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <ui:SettingsPageShell>
+        <!-- 顶部固定区：设置页不再放标题，只放操作按钮 -->
+        <ui:SettingsPageShell.Top>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="示例操作" Style="{StaticResource SettingButtonStyle}"/>
+            </StackPanel>
+        </ui:SettingsPageShell.Top>
 
-        <Border Grid.Row="0" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="UI 组合组件样例（仅调试构建）" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
-
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="20,10,20,20" MaxWidth="960" HorizontalAlignment="Left">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Style="{StaticResource SettingsPageContentStyle}" MaxWidth="960" HorizontalAlignment="Left">
 
                 <!-- 1. 设置卡：标题 + 右侧开关 + 内容 + 底部操作（危险操作固定靠左） -->
                 <ui:SettingsCard Title="设置卡：标题 + 开关 + 底部操作">
@@ -122,10 +119,11 @@
         </ScrollViewer>
 
         <!-- 5. 设置页底部统一操作栏（本页仅演示，按钮状态随保存命令联动） -->
-        <ui:SettingsActionBar Grid.Row="2"
-                              ResetToDefaultCommand="{Binding ResetCommand}"
-                              ResetCommand="{Binding ResetCommand}"
-                              SaveCommand="{Binding SaveCommand}"
-                              SaveButtonState="{Binding SaveState, Mode=TwoWay}"/>
-    </Grid>
+        <ui:SettingsPageShell.Footer>
+            <ui:SettingsActionBar ResetToDefaultCommand="{Binding ResetCommand}"
+                                  ResetCommand="{Binding ResetCommand}"
+                                  SaveCommand="{Binding SaveCommand}"
+                                  SaveButtonState="{Binding SaveState, Mode=TwoWay}"/>
+        </ui:SettingsPageShell.Footer>
+    </ui:SettingsPageShell>
 </UserControl>

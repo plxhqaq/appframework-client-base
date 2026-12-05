@@ -8693,10 +8693,6 @@
     <value>关于</value>
     <comment>「系统与帮助」侧栏分组下的关于页菜单名（应用信息 + 授权信息 + 检查更新）</comment>
   </data>
-  <data name="MW_AboutTitle" xml:space="preserve">
-    <value>关于 {0}</value>
-    <comment>关于页顶部标题：{0} = 产品名（VersionUpdateViewModel.PageTitle）</comment>
-  </data>
   <data name="MW_UiComponentSample" xml:space="preserve">
     <value>UI 组件样例</value>
     <comment>Debug 构建专用：侧栏「系统与帮助」分组下的 UI 组合组件样例页菜单名</comment>
@@ -12803,23 +12799,6 @@
   <data name="ADB_NoSerialArgument" xml:space="preserve"><value>禁止在参数中指定 -s；目标设备由当前设备实例固定。</value></data>
   <data name="INT_Endpoint_Mes" xml:space="preserve"><value>MES 接口（过漏站 TestPermit193）</value></data>
   <data name="INT_Endpoint_MesRelay" xml:space="preserve"><value>MES 中转站（UploadData）</value></data>
-  <data name="MW_ExternalIntegration" xml:space="preserve"><value>外部接口</value></data>
   <data name="INT_Endpoint_IoT" xml:space="preserve"><value>IoT 平台（监控/数采上报）</value></data>
   <data name="INT_Endpoint_DataSend" xml:space="preserve"><value>数采直传（DataSend）</value></data>
-  <data name="EIS_EndpointListTitle" xml:space="preserve"><value>接口端点</value></data>
-  <data name="EIS_TabBasic" xml:space="preserve"><value>基本</value></data>
-  <data name="EIS_TabOperations" xml:space="preserve"><value>操作</value></data>
-  <data name="EIS_TabBindings" xml:space="preserve"><value>模块绑定</value></data>
-  <data name="EIS_TabDiagnostics" xml:space="preserve"><value>诊断</value></data>
-  <data name="EIS_OperationsHint" xml:space="preserve"><value>端点操作表来自端点描述（只读）；连接参数与开关在「基本」页签编辑。</value></data>
-  <data name="EIS_ModuleBindingsHint" xml:space="preserve"><value>模块与端点的绑定由模块描述符声明（只读）；扫码校验与结果上传按此路由。</value></data>
-  <data name="EIS_DiagnosticsHint" xml:space="preserve"><value>端点元数据（协议、用途、能力）来自端点目录，用于现场排查路由问题。</value></data>
-  <data name="EIS_NoIntegrationBinding" xml:space="preserve"><value>未声明集成绑定</value></data>
-  <data name="EIS_UsePreTestValidation" xml:space="preserve"><value>准入校验</value></data>
-  <data name="EIS_UseResultUpload" xml:space="preserve"><value>结果上传</value></data>
-  <data name="EIS_ScopedPerModule" xml:space="preserve"><value>按模块独立配置</value></data>
-  <data name="EIS_ScopedGlobal" xml:space="preserve"><value>全局配置</value></data>
-  <data name="EIS_OpCategoryValidation" xml:space="preserve"><value>校验</value></data>
-  <data name="EIS_OpCategoryUpload" xml:space="preserve"><value>上传</value></data>
-  <data name="EIS_OpCategoryDataProvider" xml:space="preserve"><value>取数</value></data>
 </root>

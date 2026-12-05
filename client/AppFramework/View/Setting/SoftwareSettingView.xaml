@@ -31,21 +31,16 @@
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="{Binding [MW_SoftwareSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
-
-        <TabControl Grid.Row="1" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+        <!-- 顶部固定页签条：位置与分割线由 SettingsTabControlStyle 统一，页面不再自查页头与外边距 -->
+        <TabControl Grid.Row="0" TabStripPlacement="Top" Style="{StaticResource SettingsTabControlStyle}">
 
             <!-- 常用设置：常用设置（启动 / 提示方式 / 关闭动作同卡）/ 操作解锁 / 文件与存储（保存路径与数据库位置随存盘设置归入本页） -->
-            <TabItem Height="50" Header="{Binding [SSV_CommonTab], Source={x:Static lang:LanguageManager.Instance}}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [SSV_CommonTab], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
 
                         <!-- 常用设置（原「启动与退出」+「提示方式」合并为同一张卡）：开关/单选集中在上（开机自启 → 提示方式 → 关闭动作），
                              卡名取本页签同名键，页内不再多一张零碎的同级卡。
@@ -192,9 +187,9 @@
             </TabItem>
 
             <!-- 界面外观：主题 / 界面语言 / 字体与动效 -->
-            <TabItem Height="50" Header="{Binding [SSV_AppearanceTab], Source={x:Static lang:LanguageManager.Instance}}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [SSV_AppearanceTab], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
 
                         <!-- 主题：卡片标题即行标签，下面直接给下拉与可视化选择区 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
@@ -323,9 +318,9 @@
             </TabItem>
 
             <!-- 高级设置：工程参数 / 日志与磁盘 / 数据保留与清理 -->
-            <TabItem Height="50" Header="{Binding [SSV_AdvancedTab], Source={x:Static lang:LanguageManager.Instance}}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [SSV_AdvancedTab], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
 
                         <!-- 工程参数：Python 解释器路径（拐点阈值分离 GMM 算子；为空走 Otsu）/ 校正有效期 / 待机轮询间隔 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">

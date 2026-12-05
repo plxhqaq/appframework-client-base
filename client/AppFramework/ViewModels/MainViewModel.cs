@@ -158,7 +158,6 @@ namespace AppFramework.ViewModels
             ["RecordQueryMenuItem"] = typeof(RecordQueryView),
             ["SoftwareSettingMenuItem"] = typeof(SoftwareSettingView),
             ["ConnectionSettingMenuItem"] = typeof(ConnectionSettingView),
-            ["ExternalIntegrationMenuItem"] = typeof(ExternalIntegrationSettingsView),
             ["HardwareSettingMenuItem"] = typeof(HardwareSettingView),
             ["DataManagementMenuItem"] = typeof(DataManagementView),
             // 宿主统一设备调试页：单一入口同屏聚合全部工位卡片（卡片由各模块描述符贡献）
@@ -908,9 +907,7 @@ namespace AppFramework.ViewModels
                     ("ArchiveSettingMenuItem", "MW_ArchiveSetting", "\ue69a", PermissionType.ViewArchiveSetting),
                     ("DeviceDebugMenuItem", "MW_DeviceDebug", "\ueb61", PermissionType.ViewDeviceDebug),
                     ("HardwareSettingMenuItem", "MW_HardwareSetting", "\uec8c", PermissionType.ViewHardwareSetting),
-                    ("ConnectionSettingMenuItem", "MW_ConnectionSetting", "\ue678", PermissionType.ViewConnectionSetting),
-                    // 外部接口：MES/MES 中转/IoT/数采的端点配置、模块绑定与诊断（与连接设置同权限）
-                    ("ExternalIntegrationMenuItem", "MW_ExternalIntegration", "\ue774", PermissionType.ViewConnectionSetting));
+                    ("ConnectionSettingMenuItem", "MW_ConnectionSetting", "\ue678", PermissionType.ViewConnectionSetting));
                 // 数据与备份：看数据 → 查明细 → 清数据 → 备份归档。
                 // 「数据管理」从原「设置」组移入：它是清理/备份动作，不是配置项。
                 AddMenuGroup("DataBackupGroup", "MW_DataBackup", "\ue64c", expandedStates,

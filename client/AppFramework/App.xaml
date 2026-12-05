@@ -125,6 +125,25 @@
                 <Setter Property="HorizontalAlignment" Value="Left"/>
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             </Style>
+            <!-- ============ 设置页固定骨架（2026-12 起，设置页不再有标题页头） ============
+                 顶部固定区只有页签条或操作按钮，分割线在共享样式内一次对齐：
+                 页签：上边距 20 + 页签高 50 + 内容区上边距 6 = 76（页面内 Y）＝ 窗口 Y 81
+                 （内容浮卡上边距 5 + 76），与左侧菜单头像行下边框同一水平线。
+                 页面只引用本组键，不再逐页写 Margin="0 15 0 0" / BorderThickness / TabItem Height。
+                 PageHeaderBorderStyle 仅保留给非设置内容页（首页 / 设备调试 / 数据统计）。 -->
+            <Style x:Key="SettingsTabControlStyle" TargetType="TabControl" BasedOn="{StaticResource TabControlSliding}">
+                <Setter Property="Margin" Value="0,20,0,0"/>
+                <Setter Property="BorderThickness" Value="0,1,0,0"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="VerticalAlignment" Value="Stretch"/>
+            </Style>
+            <Style x:Key="SettingsTabItemStyle" TargetType="TabItem" BasedOn="{StaticResource TabItemSliding}">
+                <Setter Property="Height" Value="50"/>
+            </Style>
+            <!-- 设置页正文栈：左右 30、上 12、下 0（末卡自带 12 下边距，与上留白对齐） -->
+            <Style x:Key="SettingsPageContentStyle" TargetType="StackPanel">
+                <Setter Property="Margin" Value="30,12,30,0"/>
+            </Style>
             <Style x:Key="SettingTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
                 <Setter Property="ui:AutoTrimTooltipBehavior.Enable" Value="True"/>
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
@@ -448,6 +467,43 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- ============ SettingsPageShell 无页签设置页骨架（顶部操作区 / 正文 / 页脚） ============
+                 顶部区固定 76px（含 1px SplitBrush 底线），与页签版页面的分割线同一基线；
+                 Top 放操作按钮工具栏，Content 放正文，Footer 放 SettingsActionBar（为空时塌陷）。
+                 正文与页脚内容直接作为属性值书写，页面 x:Name 仍注册在页面命名域。 -->
+            <Style TargetType="{x:Type ui:SettingsPageShell}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type ui:SettingsPageShell}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="76"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Border Grid.Row="0"
+                                        BorderBrush="{DynamicResource SplitBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="20,0">
+                                    <ContentPresenter Content="{TemplateBinding Top}"
+                                                      VerticalAlignment="Center"
+                                                      HorizontalAlignment="Stretch"/>
+                                </Border>
+                                <ContentPresenter Grid.Row="1"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalAlignment="Stretch"/>
+                                <ContentPresenter Grid.Row="2"
+                                                  Content="{TemplateBinding Footer}"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalAlignment="Stretch"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- ============ LabeledField 统一容器（全应用默认：标签在输入框左上方） ============
                  默认模板固定为顶部标签 + 左侧对齐，避免各页面重复声明 LabelPlacement。
                  Detail 位于输入框下方，null 时自动塌陷；旧页面可显式指定 Left 使用横排布局。 -->

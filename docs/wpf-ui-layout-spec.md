@@ -15,20 +15,35 @@
 
 ## 2. 页面骨架
 
-标准设置/管理页三段式（参考样例页 `AppFramework/View/Samples/UiComponentSampleView.xaml`）：
+设置页顶部固定区只有**页签条或操作按钮**，不再有标题页头（U5 页头方案已废止）。
+分割线由共享样式/组件落在页面内 Y=76（窗口 Y=81，与左侧菜单头像行下边框同一水平线）：
+内容浮卡上边距 5 + 76 = 81；页签侧 = 上边距 20 + 页签高 50 + 内容区上边距 6。
+
+**有页签的设置页**（参考 `TemplateTabbedPageSkeletonView.xaml`）：
 
 ```
 Grid
-├─ Row 0  Border Style=PageHeaderBorderStyle
-│         └─ TextBlock Style=PageHeaderTitleStyle
-├─ Row 1  ScrollViewer（内容超出只滚动正文）
-│         └─ StackPanel Margin=20,10,20,20  （页面内容区）
-└─ Row 2  SettingsActionBar（仅需要「恢复默认 / 重置 / 保存」的页面）
+├─ Row 0  TabControl Style=SettingsTabControlStyle
+│         └─ TabItem Style=SettingsTabItemStyle
+│              └─ ScrollViewer → StackPanel Style=SettingsPageContentStyle
+└─ Row 1  SettingsActionBar（仅需要「恢复默认 / 重置 / 保存」的页面）
 ```
 
-- 页头只用 `PageHeaderBorderStyle` + `PageHeaderTitleStyle`，高度 75 与左上头像区基线对齐，不要自写分隔线。
-- 设置/管理页统一带页头：硬件、连接、外部接口、软件、备份、文档、档案 7 页已于 U5 补齐，版本更新页此前已具备；新增页面照此挂页头，不再用页内大标题代替。
-- 正文外边距统一 `20,10,20,20`；正文列宽需要限制时给 `MaxWidth` + 左对齐，不做全宽拉伸。
+**无页签的设置页**（参考 `TemplatePageSkeletonView.xaml` / `UiComponentSampleView.xaml`）：
+
+```
+SettingsPageShell
+├─ Top     操作按钮工具栏（固定 76px，Bottom 1px SplitBrush 分割线，垂直居中）
+├─ Content 正文（ScrollViewer → StackPanel Style=SettingsPageContentStyle）
+└─ Footer  SettingsActionBar（可选，为空时塌陷）
+```
+
+- 设置页禁止再使用 `PageHeaderBorderStyle` / `PageHeaderTitleStyle`；这两者只保留给非设置内容页
+  （首页 `DeviceHomeView`、设备调试 `DeviceDebugView`、数据统计 `DataStatisticsView`）。
+- 页面不再逐页写 `Margin="0 15 0 0"`、`BorderThickness="0 1 0 0"`、`TabItem Height="50"`：
+  一律引用 `SettingsTabControlStyle` / `SettingsTabItemStyle` / `SettingsPageShell`。
+- 正文外边距统一 `SettingsPageContentStyle`（`30,12,30,0`）；正文列宽需要限制时给 `MaxWidth` + 左对齐，不做全宽拉伸。
+- 嵌套页签（内容区内的第二层页签，如档案编辑区）不套用页面级页签样式，保持内容上下文。
 - 页面级操作栏用 `SettingsActionBar`，不自行拼按钮栈；档案页等「编辑区返回管理区」的场景置 `ShowBack="True"`，
   无系统默认值的页面置 `ShowResetToDefault="False"`。
 
@@ -52,6 +67,17 @@ Grid
 
 组件统一位于 `client/AppFramework.UI/Controls/`，命名空间 `AppFramework.UI.Controls`，
 样式来源为宿主 `App.xaml` 的 `Setting*` 键（模块 UI 同样可见）。
+
+### 4.0 设置页骨架 —— 样式与 SettingsPageShell
+
+位置：`App.xaml`（`SettingsTabControlStyle` / `SettingsTabItemStyle` / `SettingsPageContentStyle`）与
+`AppFramework.UI/Controls/SettingsPageShell.cs`（隐式样式在 `App.xaml`）。
+
+- 页签页三段式：`SettingsTabControlStyle`（Margin 20 + 1px 底线）+ `SettingsTabItemStyle`（高 50）
+  + `SettingsPageContentStyle`（`30,12,30,0`），页签下分割线在页面 Y=76。
+- 无页签页用 `SettingsPageShell`：`Top`（76px 操作区）/ `Content`（正文）/ `Footer`（可选 `SettingsActionBar`）。
+  继承 `ContentControl`，三个槽位里的 `x:Name` 仍留在页面命名域。
+- 页面不得自写页头、页签外边距或底部三按钮栈。
 
 ### 4.1 SettingsCard —— 设置卡
 
@@ -179,7 +205,9 @@ Grid
 
 ## 5. 布局检查清单（新增/改页面前逐项自查）
 
-- [ ] 页头使用 `PageHeaderBorderStyle` + `PageHeaderTitleStyle`。
+- [ ] 设置页没有标题页头：有页签用 `SettingsTabControlStyle` / `SettingsTabItemStyle`，无页签用 `SettingsPageShell`；
+      `PageHeaderBorderStyle` 只用于首页 / 设备调试 / 数据统计等非设置内容页。
+- [ ] 设置页正文使用 `SettingsPageContentStyle`，未再逐页写 15/50/6 这组页签数值。
 - [ ] 页面级保存/重置使用 `SettingsActionBar`，未自拼按钮栈。
 - [ ] 每个分组用 `SettingsCard`，没有再手写 `Border` + 标题 + 分隔线。
 - [ ] 卡片底部操作使用 `CardFooterActions`：破坏性操作在左，常规操作在右。
@@ -194,8 +222,10 @@ Grid
 ## 6. 样例页
 
 - `client/AppFramework/View/Samples/UiComponentSampleView.xaml`
-- `client/AppFramework.Module.Template.UI/Views/TemplatePageSkeletonView.xaml`（新页面骨架：页头 → `SettingsCard` → `SettingsActionBar`，
-  建页直接复制，不再手写卡片与底栏）与 `TemplateDeviceDebugPanelView.xaml`（`StationCard` 版调试面板样例）。
+- `client/AppFramework.Module.Template.UI/Views/TemplatePageSkeletonView.xaml`（无页签骨架：`SettingsPageShell.Top` →
+  `SettingsCard` → `SettingsActionBar`）与 `TemplateTabbedPageSkeletonView.xaml`（多页签骨架：
+  `SettingsTabControlStyle` + `SettingsTabItemStyle` + 可选页脚）；另见 `TemplateDeviceDebugPanelView.xaml`
+  （`StationCard` 版调试面板样例）。建页直接复制，不再手写页头、卡片与底栏。
 - 仅 Debug 构建注册（DI + 「系统与帮助」侧栏入口 `MW_UiComponentSample`），正式包不暴露。
 - 覆盖：设置卡（带开关/底部操作）、无底部操作卡、结果状态四态、设备功能壳、工位卡 + 扫码控件、页面操作栏。
 
@@ -207,3 +237,4 @@ Grid
 4. 让 `ScanCodeControl` 负责扫码枪事件订阅或业务校验（会破坏模块自定义扫码流程）。
 5. 为统一而合并模块自有业务视图（决策 D6：模块视图保持独立）。
 6. 在工位主页根节点手写卡片 `Border`，或在新模块模板里复制旧卡片/底栏写法（护栏：`UiLayoutConventionTests`）。
+7. 在设置页重新加回标题页头，或逐页手写页签外边距 / 高度（护栏：`UiLayoutConventionTests`）。

@@ -23,18 +23,11 @@
     <!-- 单格叠放两区：Visibility 按 IsEditing 互斥（编辑时管理区 Collapsed，杜绝透明穿透），
          显现侧由 IsEditing 驱动的 0.2s 淡入 + 滑入动画负责过渡 -->
     <Grid Margin="0">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="{Binding [MW_ArchiveSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
+        <!-- 管理区与编辑区同格叠放：管理区自带 76px 操作栏（底部 1px 分割线与页签页同一基线），
+             编辑区使用 SettingsTabControlStyle 的 76px 页签带，两侧切换时分割线不跳动 -->
 
         <!-- ==================== 档案管理区（顶部工具栏 + 全宽表格） ==================== -->
-        <Grid x:Name="ManagementArea" Grid.Row="1">
+        <Grid x:Name="ManagementArea">
             <Grid.RenderTransform>
                 <TranslateTransform Y="0"/>
             </Grid.RenderTransform>
@@ -174,7 +167,7 @@
         </Grid>
 
         <!-- ==================== 档案编辑区（进入编辑时淡入；淡出时不接收命中） ==================== -->
-        <Grid x:Name="EditArea" Grid.Row="1">
+        <Grid x:Name="EditArea">
             <Grid.RenderTransform>
                 <TranslateTransform Y="8"/>
             </Grid.RenderTransform>
@@ -210,9 +203,9 @@
             </Grid.RowDefinitions>
             <!-- 编辑区：档案名 + 未保存标记 + 版本移到标签头(TabStrip)同一行右侧，TabControl 顶置观感与其它设置页一致 -->
             <Grid Grid.Row="0">
-                <TabControl x:Name="EditTabControl" TabStripPlacement="Top" BorderThickness="0 1 0 0" Margin="0 15 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+                <TabControl x:Name="EditTabControl" TabStripPlacement="Top" Style="{StaticResource SettingsTabControlStyle}">
                 <!-- ============ Tab1 基本信息 ============ -->
-                <TabItem Height="50" Header="{Binding [ARC_TabBasic], Source={x:Static lang:LanguageManager.Instance}}">
+                <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [ARC_TabBasic], Source={x:Static lang:LanguageManager.Instance}}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
                              卡片区域到上下分界线的间距才一致（旧版上 5 / 下 5+12，下面明显更空） -->
@@ -317,12 +310,12 @@
                 </TabItem>
 
                 <!-- ============ Tab2 测试参数（模块档案段编辑器宿主：按归属模块描述符渲染，无编辑器时隐藏） ============ -->
-                <TabItem x:Name="TestRunTabItem" Height="50" Header="{Binding [ARC_TabTestRun], Source={x:Static lang:LanguageManager.Instance}}">
+                <TabItem x:Name="TestRunTabItem" Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [ARC_TabTestRun], Source={x:Static lang:LanguageManager.Instance}}">
                     <ContentControl x:Name="SectionEditorContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
                 </TabItem>
 
                 <!-- ============ Tab3 数据链（按需启用：模块无数据源时隐藏） ============ -->
-                <TabItem x:Name="GraphTabItem" Height="50" Header="{Binding [ARC_TabPipeline], Source={x:Static lang:LanguageManager.Instance}}">
+                <TabItem x:Name="GraphTabItem" Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [ARC_TabPipeline], Source={x:Static lang:LanguageManager.Instance}}">
                     <local:GraphEditorView DataContext="{Binding GraphEditor}" Margin="0"/>
                 </TabItem>
                 </TabControl>

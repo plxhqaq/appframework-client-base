@@ -125,22 +125,17 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="{Binding [MW_Documents], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
-
-    <TabControl x:Name="MainTabControl" Grid.Row="1" Margin="0 15 0 0" FontSize="20" TabStripPlacement="Top"
-                BorderThickness="0 1 0 0" Style="{StaticResource TabControlSliding}">
+    <!-- 顶部固定页签条：位置与分割线由 SettingsTabControlStyle 统一，页面不再自查页头与外边距 -->
+    <TabControl x:Name="MainTabControl" Grid.Row="0" FontSize="20" TabStripPlacement="Top"
+                Style="{StaticResource SettingsTabControlStyle}">
 
         <!-- ============ 1. 本地文档（离线可读） ============ -->
-        <TabItem Height="50" Header="{Binding [DO_TabLocal], Source={x:Static lang:LanguageManager.Instance}}">
+        <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [DO_TabLocal], Source={x:Static lang:LanguageManager.Instance}}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="30,12,30,0">
+                <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                     <!-- 卡片一：同步与状态（ST-11 门禁）：同步/刷新清单的可用性由 ServerFeatureGate.OnlineDocs
                          驱动，离线自动禁用；本页签不留底部功能栏——三个动作都在本卡内，再开一栏只会重复承载同一组命令 -->
@@ -228,9 +223,9 @@
         </TabItem>
 
         <!-- ============ 2. 服务端文档（在线） ============ -->
-        <TabItem Height="50" Header="{Binding [DO_TabServer], Source={x:Static lang:LanguageManager.Instance}}">
+        <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [DO_TabServer], Source={x:Static lang:LanguageManager.Instance}}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="30,12,30,0">
+                <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                     <!-- 卡片一：清单获取：刷新动作 + 最近一次结果（与本地页签共用 StatusText，
                          本页签被选中时用户刚点的多半就是刷新，故这里的复述是有用的）；

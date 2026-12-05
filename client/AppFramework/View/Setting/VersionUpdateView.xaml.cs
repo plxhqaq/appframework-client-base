@@ -52,9 +52,6 @@ namespace AppFramework.View.Setting
             // 保留 XAML：各 x:Static LanguageManager.Instance[..]/FontSizeManager 动态源；Style 内 DataTrigger（{Binding Description}/空判定）。
             this.WhenActivated(disposables =>
             {
-                // 页标题「关于 {产品名}」：语言切换由 VM 重算后回抬
-                this.OneWayBind(ViewModel, vm => vm.PageTitle, view => view.PageTitleTextBlock.Text).DisposeWith(disposables);
-
                 // 应用信息（只读文本；分支为安装器固化后的快照值，需求3 不再提供切换入口）
                 this.OneWayBind(ViewModel, vm => vm.ProductName, view => view.ProductNameTextBlock.Text).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.Version, view => view.VersionBadgeTextBlock.Text).DisposeWith(disposables);

@@ -1,0 +1,53 @@
+<!-- ============================================================================
+     文件：TemplateTabbedPageSkeletonView.xaml
+     说明：多页签设置页骨架样例（规范见 docs/wpf-ui-layout-spec.md §2/§5）：
+           固定页签条（SettingsTabControlStyle / SettingsTabItemStyle）→ 页内滚动内容 →
+           可选页脚（SettingsActionBar）。页签下分割线由共享样式落在窗口 Y=81，页面不再写 15/50/6。
+           建新页签页时复制本文件；嵌套页签（内容内第二层）不套用本样式。
+     ========================================================================== -->
+<UserControl x:Class="AppFramework.Module.Template.UI.Views.TemplateTabbedPageSkeletonView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TabControl Grid.Row="0" Style="{StaticResource SettingsTabControlStyle}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="页签一">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+                        <ui:SettingsCard Title="卡片标题">
+                            <ui:SettingsCard.Body>
+                                <StackPanel>
+                                    <ui:LabeledField Label="字段一">
+                                        <TextBox Style="{StaticResource SettingTextBoxStyle}"/>
+                                    </ui:LabeledField>
+                                </StackPanel>
+                            </ui:SettingsCard.Body>
+                        </ui:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="页签二">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+                        <ui:SettingsCard Title="另一张卡片">
+                            <ui:SettingsCard.Body>
+                                <ui:LabeledField Label="字段二">
+                                    <TextBox Style="{StaticResource SettingTextBoxStyle}"/>
+                                </ui:LabeledField>
+                            </ui:SettingsCard.Body>
+                        </ui:SettingsCard>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- 页脚可选：无页面级保存/重置时整行删除 -->
+        <ui:SettingsActionBar Grid.Row="1"/>
+    </Grid>
+</UserControl>

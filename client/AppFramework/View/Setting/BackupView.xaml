@@ -101,22 +101,17 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
-        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="{Binding [MW_BackupSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
-
-        <TabControl x:Name="InnerTabs" Grid.Row="1" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0"
-                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+        <!-- 顶部固定页签条：位置与分割线由 SettingsTabControlStyle 统一，页面不再自查页头与外边距 -->
+        <TabControl x:Name="InnerTabs" Grid.Row="0" TabStripPlacement="Top"
+                    Style="{StaticResource SettingsTabControlStyle}">
 
             <!-- ============ 1. 上传备份 ============ -->
-            <TabItem Height="50" Header="{Binding [BK_TabUpload], Source={x:Static lang:LanguageManager.Instance}}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [BK_TabUpload], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                         <!-- 卡片一：当前状态（待机状态 + 统一的上传成功/失败信息；上传中由按钮自转，不在此显字） -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Header="{Binding [BK_IdleState], Source={x:Static lang:LanguageManager.Instance}}">
@@ -199,9 +194,9 @@
             </TabItem>
 
             <!-- ============ 2. 历史与恢复 ============ -->
-            <TabItem Height="50" Header="{Binding [BK_TabHistory], Source={x:Static lang:LanguageManager.Instance}}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [BK_TabHistory], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="30,12,30,0">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
                         <StackPanel Orientation="Horizontal">
                             <!-- 刷新列表改 SaveButtonControl（与上传按钮/版本页同口径）：获取中自转圈，完成显对勾/叉号 -->
                             <customControls:SaveButtonControl x:Name="ReloadButton"

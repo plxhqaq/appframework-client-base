@@ -1,28 +1,25 @@
 <!-- ============================================================================
      文件：TemplatePageSkeletonView.xaml
-     说明：新模块页面骨架样例（U4，规范见 docs/wpf-ui-layout-spec.md §5）：
-           页头（PageHeaderBorder）→ 内容（SettingsCard 三段）→ 底部 SettingsActionBar。
-           建新页面时复制本文件，替换标题/字段/命令绑定即可；不要再手写卡片 Border 与底栏。
+     说明：无页签设置页骨架样例（规范见 docs/wpf-ui-layout-spec.md §2/§5）：
+           顶部固定操作区（SettingsPageShell.Top）→ 正文（SettingsCard）→ 页脚（SettingsActionBar）。
+           设置页不再有标题页头；建新页面时复制本文件并替换字段/命令绑定即可。
+           多页签页面见 TemplateTabbedPageSkeletonView.xaml。
      ========================================================================== -->
 <UserControl x:Class="AppFramework.Module.Template.UI.Views.TemplatePageSkeletonView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <ui:SettingsPageShell>
+        <!-- 1. 顶部固定区：只放操作按钮，不再放页面标题 -->
+        <ui:SettingsPageShell.Top>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="示例操作" Style="{StaticResource SettingButtonStyle}"/>
+            </StackPanel>
+        </ui:SettingsPageShell.Top>
 
-        <!-- 1. 页头：标题 + 说明 -->
-        <Border Grid.Row="0" Style="{StaticResource PageHeaderBorderStyle}">
-            <TextBlock Text="模板页面标题" Style="{StaticResource PageHeaderTitleStyle}"/>
-        </Border>
-
-        <!-- 2. 内容：设置卡（Header 标题/开关 → Body 字段 → Footer 操作） -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="20,10,20,20" MaxWidth="960" HorizontalAlignment="Left">
+        <!-- 2. 正文：设置卡（Header 标题/开关 → Body 字段 → Footer 操作） -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Style="{StaticResource SettingsPageContentStyle}" MaxWidth="960" HorizontalAlignment="Left">
                 <ui:SettingsCard Title="卡片标题">
                     <ui:SettingsCard.HeaderExtra>
                         <ToggleButton Style="{StaticResource SettingSwitchStyle}" IsChecked="True"/>
@@ -41,7 +38,9 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 3. 底栏：全应用固定操作区（恢复默认 / 重置 / 保存）；文案由控件内置 -->
-        <ui:SettingsActionBar Grid.Row="2"/>
-    </Grid>
+        <!-- 3. 页脚：全应用固定操作区（恢复默认 / 重置 / 保存）；文案由控件内置 -->
+        <ui:SettingsPageShell.Footer>
+            <ui:SettingsActionBar/>
+        </ui:SettingsPageShell.Footer>
+    </ui:SettingsPageShell>
 </UserControl>

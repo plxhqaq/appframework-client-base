@@ -88,7 +88,6 @@ namespace AppFramework.Extensions
             services.AddSingleton<HomeView>();
             services.AddSingleton<DataManagementView>();
             services.AddSingleton<ConnectionSettingView>();
-            services.AddSingleton<ExternalIntegrationSettingsView>();
             services.AddSingleton<HardwareSettingView>();
             services.AddSingleton<SoftwareSettingView>();
             // 宿主统一设备调试页（单入口同屏聚合全部工位卡片；卡片由各模块描述符贡献）
@@ -140,7 +139,6 @@ namespace AppFramework.Extensions
             services.AddSingleton<HomeViewModel>();
             services.AddSingleton<DataManagementViewModel>();
             services.AddSingleton<ConnectionSettingViewModel>();
-            services.AddSingleton<ExternalIntegrationSettingsViewModel>();
             services.AddSingleton<HardwareSettingViewModel>();
             services.AddSingleton<SoftwareSettingViewModel>();
             // 宿主统一设备调试页 ViewModel
