@@ -13,7 +13,7 @@ namespace AppFramework.Module.RightWiperMotor.Tests;
 public sealed class RightWiperTestEngineTests
 {
     [Fact]
-    public async Task RunAsync_ExternalSensor_AllItemsPass_ReturnsEightNumericResults()
+    public async Task RunAsync_ExternalSensor_AllItemsPass_ReturnsNineNumericResults()
     {
         FakePlcTransport plc = CreatePlc();
         FakeBoardClient board = CreateBoard();
@@ -27,9 +27,10 @@ public sealed class RightWiperTestEngineTests
         Assert.True(result.Completed, string.Join(" | ", result.Messages));
         Assert.True(result.OverallOk);
         Assert.Null(result.Error);
-        Assert.Equal(8, result.NumericResults.Count);
+        Assert.Equal(9, result.NumericResults.Count);
         Assert.All(result.NumericResults, item => Assert.True(item.IsOk));
         Assert.Equal(135, result.NumericResults.Single(item => item.TestName == profile.LoadSpeed.TestName).Value);
+        Assert.Equal(100, result.NumericResults.Single(item => item.TestName == profile.ForwardLoadCurrent.TestName).Value);
         Assert.Equal(2.5, result.NumericResults.Single(item => item.TestName == profile.HeightDiff.TestName).Value);
         Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 2);
         Assert.Contains(plc.Writes, write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 1);
@@ -53,13 +54,14 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.LoadReady && write.Value is ushort value && value == 0));
         Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.CylinderReady && write.Value is ushort value && value == 0));
         Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.PhotoReady && write.Value is ushort value && value == 0));
-        // 正转电压共 3 次：正转空载、加载后负载转速测试、测高伸出切正转停机；
+        // 正转电压共 2 次：正转空载、测高伸出切正转停机；负载改用负载电压。
         // 反转电压 2 次：反转空载、测高伸出反转旋转。
-        Assert.Equal(3, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
+        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
-        // 电压施加顺序：正转空载(+)、反转空载(-)、负载正转(+)、测高伸出反转(-)、切正转停机(+)。
+        Assert.Equal(1, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.LoadVoltageMv));
+        // 电压施加顺序：正转空载(+)、反转空载(-)、负载正转(负载电压)、测高伸出反转(-)、切正转停机(+)。
         Assert.Equal(
-            new[] { profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv },
+            new[] { profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.LoadVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv },
             board.Writes
                 .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value != 0)
                 .Select(write => write.Value)
@@ -79,7 +81,7 @@ public sealed class RightWiperTestEngineTests
         }
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.ProductLayoutControl));
         Assert.DoesNotContain(AdbDjiRegister.OutputTerminalRotationalSpeed, board.Reads);
-        Assert.Equal((profile.SampleTimes * 2) + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
+        Assert.Equal((profile.SampleTimes * 2) + profile.LoadSampleTimes + 1, board.Reads.Count(register => register == AdbDjiRegister.RotatingMotorCurrent));
         // 静态电流在去负载前、测试结束前读取，是整轮最后一次板卡读取。
         Assert.Equal(AdbDjiRegister.RotatingMotorCurrent, board.Reads[^1]);
         Assert.Contains(delays, delay => delay == TimeSpan.FromMilliseconds(profile.SampleIntervalMs));
@@ -289,7 +291,8 @@ public sealed class RightWiperTestEngineTests
             staticCurrent: 50,
             layoutVoltage: 1000,
             takebackCurrent: 1000,
-            takebackVoltage: 1000);
+            takebackVoltage: 1000,
+            loadCurrent: 500);
         RightWiperTestEngine engine = CreateEngine(plc, board, CreateProfile());
 
         RightWiperTestSnapshot result = await engine.RunAsync("SN-003");
@@ -313,7 +316,7 @@ public sealed class RightWiperTestEngineTests
         Assert.False(result.Completed);
         Assert.False(result.OverallOk);
         Assert.NotNull(result.Error);
-        Assert.Equal(8, result.NumericResults.Count);
+        Assert.Equal(9, result.NumericResults.Count);
         Assert.All(result.NumericResults, item => Assert.Null(item.Value));
         Assert.Contains(plc.Writes, write => write.Address == plcAddresses.HeightReady && write.Value is ushort ready && ready == 0);
         Assert.Contains(board.Writes, write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == 0);
@@ -686,11 +689,13 @@ public sealed class RightWiperTestEngineTests
     {
         SampleTimes = 3,
         SampleIntervalMs = 1,
+        LoadVoltageMv = 6000,
+        LoadSampleTimes = 3,
+        LoadSampleIntervalMs = 1,
         SpeedCoefficient = 0.12,
         LayoutPauseSeconds = 0,
         TakebackPauseSeconds = 0,
         HeightReverseSeconds = 0,
-        LoadSpeedReadSeconds = 0,
     };
 
     private static FakePlcTransport CreatePlc(
@@ -739,10 +744,19 @@ public sealed class RightWiperTestEngineTests
         int layoutVoltage = 1350,
         int takebackCurrent = 100,
         int takebackVoltage = 1800,
-        int samples = 3)
+        int loadCurrent = 100,
+        int samples = 3,
+        int loadSamples = 3)
     {
         FakeBoardClient board = new();
-        board.EnqueueRead(AdbDjiRegister.RotatingMotorCurrent, [.. Enumerable.Repeat(forwardCurrent, samples), .. Enumerable.Repeat(reverseCurrent, samples), staticCurrent]);
+        board.EnqueueRead(
+            AdbDjiRegister.RotatingMotorCurrent,
+            [
+                .. Enumerable.Repeat(forwardCurrent, samples),
+                .. Enumerable.Repeat(reverseCurrent, samples),
+                .. Enumerable.Repeat(loadCurrent, loadSamples),
+                staticCurrent,
+            ]);
         board.EnqueueRead(AdbDjiRegister.PotentiometerVoltage, layoutVoltage, takebackVoltage);
         board.EnqueueRead(AdbDjiRegister.SteppingMotorSwingsOutCurrent, takebackCurrent);
 

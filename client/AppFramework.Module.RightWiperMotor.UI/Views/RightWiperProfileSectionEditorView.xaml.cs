@@ -47,10 +47,18 @@ public partial class RightWiperProfileSectionEditorView : System.Windows.Control
             this.Bind(ViewModel, vm => vm.TargetVoltageMv, v => v.TargetVoltageUpDown.Value,
                     value => (double)value, value => (int)value)
                 .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.LoadVoltageMv, v => v.LoadVoltageUpDown.Value,
+                    value => (double)value, value => (int)value)
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SampleTimes, v => v.SampleTimesUpDown.Value,
                     value => (double)value, value => (int)value)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SampleIntervalMs, v => v.SampleIntervalUpDown.Value)
+                .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.LoadSampleTimes, v => v.LoadSampleTimesUpDown.Value,
+                    value => (double)value, value => (int)value)
+                .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.LoadSampleIntervalMs, v => v.LoadSampleIntervalUpDown.Value)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SpeedCoefficient, v => v.SpeedCoefficientUpDown.Value)
                 .DisposeWith(disposables);
@@ -59,8 +67,6 @@ public partial class RightWiperProfileSectionEditorView : System.Windows.Control
             this.Bind(ViewModel, vm => vm.TakebackPauseSeconds, v => v.TakebackPauseUpDown.Value)
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.HeightReverseSeconds, v => v.HeightReverseUpDown.Value)
-                .DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.LoadSpeedReadSeconds, v => v.LoadSpeedReadUpDown.Value)
                 .DisposeWith(disposables);
 
             this.Bind(ViewModel, vm => vm.DriveLetter, v => v.DriveLetterBox.Text)

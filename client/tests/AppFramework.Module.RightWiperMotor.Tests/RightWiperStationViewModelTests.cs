@@ -44,13 +44,13 @@ public sealed class RightWiperStationViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ResultRows_AlwaysContainEightNumberedItems()
+    public void ResultRows_AlwaysContainNineNumberedItems()
     {
         RightWiperContext context = CreateContext();
         using RightWiperStationViewModel viewModel = CreateViewModel(context);
 
-        Assert.Equal(8, viewModel.ResultItems.Count);
-        Assert.Equal(Enumerable.Range(1, 8), viewModel.ResultItems.Select(row => row.RowNumber));
+        Assert.Equal(9, viewModel.ResultItems.Count);
+        Assert.Equal(Enumerable.Range(1, 9), viewModel.ResultItems.Select(row => row.RowNumber));
         Assert.Equal("N/A", viewModel.OverallResultText);
         Assert.Null(viewModel.OverallIsOk);
     }
@@ -75,12 +75,12 @@ public sealed class RightWiperStationViewModelTests : IDisposable
         };
         using RightWiperStationViewModel viewModel = CreateViewModel(context);
 
-        Assert.Equal(8, viewModel.ResultItems.Count);
+        Assert.Equal(9, viewModel.ResultItems.Count);
         Assert.Equal("TakebackCurrent", section.GetNumericItemOrder()[0]);
         Assert.Equal(section.TakebackCurrent.TestName, viewModel.ResultItems[0].ItemName);
         Assert.Equal(section.StaticCurrent.TestName, viewModel.ResultItems[1].ItemName);
         Assert.Equal(section.LoadSpeed.TestName, viewModel.ResultItems[2].ItemName);
-        Assert.Equal(Enumerable.Range(1, 8), viewModel.ResultItems.Select(row => row.RowNumber));
+        Assert.Equal(Enumerable.Range(1, 9), viewModel.ResultItems.Select(row => row.RowNumber));
     }
 
     [Fact]

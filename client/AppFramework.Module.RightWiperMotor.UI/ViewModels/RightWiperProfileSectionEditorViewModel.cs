@@ -58,13 +58,15 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         this.RaisePropertyChanged(nameof(NumericItems));
         this.RaisePropertyChanged(nameof(SelectedAggregation));
         this.RaisePropertyChanged(nameof(TargetVoltageMv));
+        this.RaisePropertyChanged(nameof(LoadVoltageMv));
         this.RaisePropertyChanged(nameof(SampleTimes));
         this.RaisePropertyChanged(nameof(SampleIntervalMs));
+        this.RaisePropertyChanged(nameof(LoadSampleTimes));
+        this.RaisePropertyChanged(nameof(LoadSampleIntervalMs));
         this.RaisePropertyChanged(nameof(SpeedCoefficient));
         this.RaisePropertyChanged(nameof(LayoutPauseSeconds));
         this.RaisePropertyChanged(nameof(TakebackPauseSeconds));
         this.RaisePropertyChanged(nameof(HeightReverseSeconds));
-        this.RaisePropertyChanged(nameof(LoadSpeedReadSeconds));
         this.RaisePropertyChanged(nameof(DriveLetter));
         this.RaisePropertyChanged(nameof(StationId));
         this.RaisePropertyChanged(nameof(StationName));
@@ -112,13 +114,15 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
     }
 
     public int TargetVoltageMv { get => _section.TargetVoltageMv; set => Set(value, _section.TargetVoltageMv, value => _section.TargetVoltageMv = value); }
+    public int LoadVoltageMv { get => _section.LoadVoltageMv; set => Set(value, _section.LoadVoltageMv, value => _section.LoadVoltageMv = value); }
     public int SampleTimes { get => _section.SampleTimes; set => Set(value, _section.SampleTimes, value => _section.SampleTimes = value); }
     public double SampleIntervalMs { get => _section.SampleIntervalMs; set => Set(value, _section.SampleIntervalMs, value => _section.SampleIntervalMs = value); }
+    public int LoadSampleTimes { get => _section.LoadSampleTimes; set => Set(value, _section.LoadSampleTimes, value => _section.LoadSampleTimes = value); }
+    public double LoadSampleIntervalMs { get => _section.LoadSampleIntervalMs; set => Set(value, _section.LoadSampleIntervalMs, value => _section.LoadSampleIntervalMs = value); }
     public double SpeedCoefficient { get => _section.SpeedCoefficient; set => Set(value, _section.SpeedCoefficient, value => _section.SpeedCoefficient = value); }
     public double LayoutPauseSeconds { get => _section.LayoutPauseSeconds; set => Set(value, _section.LayoutPauseSeconds, value => _section.LayoutPauseSeconds = value); }
     public double TakebackPauseSeconds { get => _section.TakebackPauseSeconds; set => Set(value, _section.TakebackPauseSeconds, value => _section.TakebackPauseSeconds = value); }
     public double HeightReverseSeconds { get => _section.HeightReverseSeconds; set => Set(value, _section.HeightReverseSeconds, value => _section.HeightReverseSeconds = value); }
-    public double LoadSpeedReadSeconds { get => _section.LoadSpeedReadSeconds; set => Set(value, _section.LoadSpeedReadSeconds, value => _section.LoadSpeedReadSeconds = value); }
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get => _section.LoadSpeedAggregation; set => Set(value, _section.LoadSpeedAggregation, value => _section.LoadSpeedAggregation = value); }
 
     public string DriveLetter { get => _section.DriveLetter; set => Set(value, _section.DriveLetter, value => _section.DriveLetter = value); }

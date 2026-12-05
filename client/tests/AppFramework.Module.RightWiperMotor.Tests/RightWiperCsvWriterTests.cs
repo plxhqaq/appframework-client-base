@@ -23,16 +23,16 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         Assert.False(singleBytes.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }));
         string[] singleLines = File.ReadAllLines(paths.SingleItemPath);
         Assert.Equal("\"BR,1910\",,,,,,,,,,", singleLines[0]);
-        Assert.Equal(13, singleLines.Length);
+        Assert.Equal(14, singleLines.Length);
         Assert.StartsWith("StationID,StationName,SerialNumber", singleLines[1]);
         Assert.Contains("\"SN,001\"", singleLines[2]);
         Assert.Contains($"{profile.ProjectName},{AppInfoStore.Current.Version},2026/11/27 08:00:01,PC-1,PASS", singleLines[2]);
-        Assert.Equal(8, singleLines.Length - 5);
-        Assert.Contains("测高", singleLines[12]);
-        Assert.Contains("2.1", singleLines[12]);
+        Assert.Equal(9, singleLines.Length - 5);
+        Assert.Contains("测高", singleLines[13]);
+        Assert.Contains("2.1", singleLines[13]);
 
         string summary = File.ReadAllText(paths.SummaryPath);
-        Assert.Equal(30, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
+        Assert.Equal(33, summary[..summary.IndexOf("\r\n", StringComparison.Ordinal)].Split(',').Length);
         Assert.Contains("[-10:10];", summary);
         Assert.DoesNotContain("N/A", summary);
     }
@@ -149,13 +149,13 @@ public sealed class RightWiperCsvWriterTests : IDisposable
         RightWiperCsvWriteResult paths = new RightWiperCsvWriter().Write(snapshot, profile, "tester");
 
         string[] lines = File.ReadAllLines(paths.SingleItemPath);
-        Assert.Equal(13, lines.Length);
+        Assert.Equal(14, lines.Length);
         Assert.Contains("测高", lines[5]);
         Assert.DoesNotContain("测高", lines[6]);
 
         string header = File.ReadAllText(paths.SummaryPath).Split("\r\n")[0];
         string[] columns = header.Split(',');
-        Assert.Equal(30, columns.Length);
+        Assert.Equal(33, columns.Length);
         Assert.Equal(profile.HeightDiff.TestName, columns[6]);
         Assert.Equal(profile.LoadSpeed.TestName, columns[9]);
     }

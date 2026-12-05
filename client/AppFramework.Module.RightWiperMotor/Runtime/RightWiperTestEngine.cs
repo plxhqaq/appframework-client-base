@@ -125,6 +125,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             // 避免档案里电压值符号异常时两个方向都朝同一侧转（现场表现为反转不转）。
             int forwardVoltage = Math.Abs(_profile.TargetVoltageMv);
             int reverseVoltage = -forwardVoltage;
+            int loadVoltage = Math.Abs(_profile.LoadVoltageMv);
             _appliedVoltage = 0;
 
             // 空载优先：气缸不下降（编码器未接触，仍为空载）先分别采样正转、反转空载电流；
@@ -161,35 +162,31 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             Record(_profile.ReverseNoLoadCurrent, Average(reverseCurrents));
 
-            // 负载转速：下降气缸仅接入外置编码器（仍为空载），必须再给 PLC 负载控制信号才进入负载，
-            // 否则 PLC 会卡流程；电机正转后从 PLC 读取转速（编码器接触产品后才有转速）。
+            // 负载测试：下降气缸接入外置编码器后必须再给 PLC 负载控制信号才进入负载，否则 PLC 会卡流程。
+            // 负载期间电机正转，按档案设定的次数/间隔同时采集主板 ADB 负载电流与 PLC 负载转速。
             Report(T("RW_Log_HeightSpeedCylinderDown"));
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
             Report(T("RW_Log_LoadOn"));
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
-            Report(string.Format(T("RW_Log_SampleLoadSpeed"), forwardVoltage));
-            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
+            Report(string.Format(T("RW_Log_SampleLoad"), loadVoltage));
+            await SetMotorVoltageAsync(loadVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
-            // 负载转速读取窗口可配置（对应旧档案 PLCLoadReadTime）：按采样间隔在窗口内连续读取后聚合。
-            // 以窗口时长折算采样次数，避免依赖真实时钟导致模拟时钟下无法收敛。
-            int loadSpeedSamples = Math.Max(
-                1,
-                (int)Math.Round(
-                    _profile.LoadSpeedReadSeconds * 1000.0 / Math.Max(1.0, _profile.SampleIntervalMs),
-                    MidpointRounding.AwayFromZero));
             List<double> loadSpeeds = [];
-            for (int i = 0; i < loadSpeedSamples; i++)
+            List<int> loadCurrents = [];
+            for (int i = 0; i < _profile.LoadSampleTimes; i++)
             {
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
                 loadSpeeds.Add(await ReadLoadSpeedAsync(cancellationToken).ConfigureAwait(false));
-                if (i < loadSpeedSamples - 1)
+                loadCurrents.Add(await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false));
+                if (i < _profile.LoadSampleTimes - 1)
                 {
-                    await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
+                    await _delay(TimeSpan.FromMilliseconds(_profile.LoadSampleIntervalMs), cancellationToken).ConfigureAwait(false);
                 }
             }
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
+            Record(_profile.ForwardLoadCurrent, Average(loadCurrents));
 
-            // 伸出/缩回由 PLC 控制负载伺服完成，软件不驱动旋转电机：负载转速采样结束即停机停稳。
+            // 伸出/缩回由 PLC 控制负载伺服完成，软件不驱动旋转电机：负载采样结束即停机停稳。
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
 

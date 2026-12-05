@@ -9,7 +9,7 @@ namespace AppFramework.Module.RightWiperMotor.Tests;
 public sealed class RightWiperResultProjectionTests
 {
     [Fact]
-    public void Projection_PersistsAllEightItemsAndMarksUnfinishedOnesPending()
+    public void Projection_PersistsAllNineItemsAndMarksUnfinishedOnesPending()
     {
         RightWiperProfileSection profile = new();
         RightWiperTestSnapshot snapshot = RightWiperTestSnapshot.Empty(1, "工位1", "档案", DateTime.Now) with
@@ -20,7 +20,7 @@ public sealed class RightWiperResultProjectionTests
 
         var result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
 
-        Assert.Equal(8, result.ItemResults.Count);
+        Assert.Equal(9, result.ItemResults.Count);
         Assert.All(result.ItemResults, item => Assert.True(item.ShouldPersist));
         Assert.All(result.ItemResults, item => Assert.False(item.IsJudged));
         Assert.All(result.ItemResults, item => Assert.Equal(LanguageManager.Instance["RW_Error_Unfinished"], item.Error));
@@ -73,10 +73,10 @@ public sealed class RightWiperResultProjectionTests
 
         var result = RightWiperResultProjection.ToExecutionResult(snapshot, profile);
 
-        Assert.Equal(8, result.ItemResults.Count);
+        Assert.Equal(9, result.ItemResults.Count);
         Assert.Equal(profile.HeightDiff.TestName, result.ItemResults[0].ItemName);
         Assert.Equal(profile.LoadSpeed.TestName, result.ItemResults[1].ItemName);
-        Assert.Equal(Enumerable.Range(1, 8), result.ItemResults.Select(item => item.SortNumber));
+        Assert.Equal(Enumerable.Range(1, 9), result.ItemResults.Select(item => item.SortNumber));
     }
 
     [Fact]

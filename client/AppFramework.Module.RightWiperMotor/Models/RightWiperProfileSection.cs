@@ -30,6 +30,13 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         RangeText = "[10,70];",
     };
 
+    public RightWiperNumericItemSetting ForwardLoadCurrent { get; set; } = new()
+    {
+        TestName = "正转-负载电流/mA",
+        Unit = "mA",
+        RangeText = "[10,120];",
+    };
+
     public RightWiperNumericItemSetting StaticCurrent { get; set; } = new()
     {
         TestName = "静态电流/mA",
@@ -65,14 +72,27 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         RangeText = "[2.1,2.9];",
     };
 
+    /// <summary>空载（正转/反转）旋转电压（mV）。</summary>
     [ConfigRange(0, 24000, DecimalPlaces = 0, Increment = 100)]
     public int TargetVoltageMv { get; set; } = 7500;
+
+    /// <summary>负载（正转）旋转电压（mV），与空载电压分开设置。</summary>
+    [ConfigRange(0, 24000, DecimalPlaces = 0, Increment = 100)]
+    public int LoadVoltageMv { get; set; } = 7500;
 
     [ConfigRange(3, 1000, DecimalPlaces = 0, Increment = 1)]
     public int SampleTimes { get; set; } = 10;
 
     [ConfigRange(10, 60000)]
     public double SampleIntervalMs { get; set; } = 500;
+
+    /// <summary>负载电流采集次数（负载期间同时采集主板电流与 PLC 转速）。</summary>
+    [ConfigRange(3, 1000, DecimalPlaces = 0, Increment = 1)]
+    public int LoadSampleTimes { get; set; } = 6;
+
+    /// <summary>负载电流采集间隔（ms）。</summary>
+    [ConfigRange(10, 60000)]
+    public double LoadSampleIntervalMs { get; set; } = 500;
 
     /// <summary>PLC 转速原始值到 rpm 的换算系数（rpm = |原始值| × 系数），默认 1 表示直接使用原始值。</summary>
     [ConfigRange(0.000001, 100000, DecimalPlaces = 6, Increment = 0.000001)]
@@ -87,10 +107,6 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     /// <summary>测高伸出时反转旋转电机的持续时间（s），到时先抬升气缸再切正转停止。</summary>
     [ConfigRange(0, 3600)]
     public double HeightReverseSeconds { get; set; } = 3;
-
-    /// <summary>负载转速读取窗口（s）：窗口内按采样间隔连续读 PLC 转速并聚合（对应旧档案 PLCLoadReadTime）。</summary>
-    [ConfigRange(0, 3600)]
-    public double LoadSpeedReadSeconds { get; set; } = 3;
 
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get; set; } = RightWiperLoadSpeedAggregation.Average;
 
@@ -121,6 +137,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         nameof(LoadSpeed),
         nameof(ForwardNoLoadCurrent),
         nameof(ReverseNoLoadCurrent),
+        nameof(ForwardLoadCurrent),
         nameof(StaticCurrent),
         nameof(LayoutVoltage),
         nameof(TakebackVoltage),
@@ -134,6 +151,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         LoadSpeed,
         ForwardNoLoadCurrent,
         ReverseNoLoadCurrent,
+        ForwardLoadCurrent,
         StaticCurrent,
         LayoutVoltage,
         TakebackVoltage,
@@ -146,6 +164,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         nameof(LoadSpeed) => LoadSpeed,
         nameof(ForwardNoLoadCurrent) => ForwardNoLoadCurrent,
         nameof(ReverseNoLoadCurrent) => ReverseNoLoadCurrent,
+        nameof(ForwardLoadCurrent) => ForwardLoadCurrent,
         nameof(StaticCurrent) => StaticCurrent,
         nameof(LayoutVoltage) => LayoutVoltage,
         nameof(TakebackVoltage) => TakebackVoltage,
@@ -154,7 +173,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
         _ => LoadSpeed,
     };
 
-    /// <summary>显示顺序：档案顺序在前，缺失/非法键按默认顺序补足，保证恰好 8 项。</summary>
+    /// <summary>显示顺序：档案顺序在前，缺失/非法键按默认顺序补足，保证恰好 9 项。</summary>
     public IReadOnlyList<string> GetNumericItemOrder() =>
         RightWiperNumericOrder.Resolve(NumericItemOrder, NumericItemKeys);
 
@@ -170,6 +189,11 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
             errors.Add(LanguageManager.Instance["RW_Validation_TargetVoltage"]);
         }
 
+        if (LoadVoltageMv <= 0)
+        {
+            errors.Add(LanguageManager.Instance["RW_Validation_LoadVoltage"]);
+        }
+
         if (SampleTimes < 3)
         {
             errors.Add(LanguageManager.Instance["RW_Validation_SampleTimes"]);
@@ -180,10 +204,19 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
             errors.Add(LanguageManager.Instance["RW_Validation_SampleInterval"]);
         }
 
+        if (LoadSampleTimes < 3)
+        {
+            errors.Add(LanguageManager.Instance["RW_Validation_LoadSampleTimes"]);
+        }
+
+        if (LoadSampleIntervalMs <= 0)
+        {
+            errors.Add(LanguageManager.Instance["RW_Validation_LoadSampleInterval"]);
+        }
+
         if (LayoutPauseSeconds < 0
             || TakebackPauseSeconds < 0
-            || HeightReverseSeconds < 0
-            || LoadSpeedReadSeconds < 0)
+            || HeightReverseSeconds < 0)
         {
             errors.Add(LanguageManager.Instance["RW_Validation_PauseNegative"]);
         }
