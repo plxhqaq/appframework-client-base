@@ -7,6 +7,7 @@
 // ============================================================================
 
 using AppFramework.Data.Processing.Models;
+using AppFramework.Module.Integration;
 using AppFramework.Module.Template.Extensions;
 using AppFramework.Module.Template.Models;
 using AppFramework.Module.Template.UI.ViewModels;
@@ -86,6 +87,24 @@ namespace AppFramework.Module.Template.UI
             ArgumentNullException.ThrowIfNull(request);
             return new TemplateStationRuntime(request);
         }
+
+        // ===== 外部接口绑定（第八面） =====
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// 模块通过这一面声明「本模块要用哪些外部接口、干什么」，宿主据此注入端点与校验实现；
+        /// UI 的「外部接口设置」页、预检路由与上传路由都从这里生成，新增接口无需改设置页/WebApi。
+        /// 本模板默认不接任何外部接口（空声明 = 只走本地档案规则），保留两行示例按需启用：
+        /// <code>
+        /// public IReadOnlyList&lt;ModuleIntegrationBinding&gt; IntegrationBindings { get; } =
+        /// [
+        ///     // 测试前校验走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻电容模块，不要给本模块声明
+        ///     new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation),
+        ///     // 结果上传独占某端点时再加：new(IntegrationEndpointIds.Mes, IntegrationUse.ResultUpload, UploadExclusive: true)
+        /// ];
+        /// </code>
+        /// </remarks>
+        public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } = [];
 
         // ===== 数据链数据源声明 =====
 

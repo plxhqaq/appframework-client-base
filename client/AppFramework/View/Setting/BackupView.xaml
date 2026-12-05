@@ -101,10 +101,16 @@
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TabControl x:Name="InnerTabs" Grid.Row="0" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0"
+        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
+        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
+            <TextBlock Text="{Binding [MW_BackupSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
+        </Border>
+
+        <TabControl x:Name="InnerTabs" Grid.Row="1" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
 
             <!-- ============ 1. 上传备份 ============ -->

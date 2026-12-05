@@ -23,9 +23,18 @@
     <!-- 单格叠放两区：Visibility 按 IsEditing 互斥（编辑时管理区 Collapsed，杜绝透明穿透），
          显现侧由 IsEditing 驱动的 0.2s 淡入 + 滑入动画负责过渡 -->
     <Grid Margin="0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
+        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
+            <TextBlock Text="{Binding [MW_ArchiveSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
+        </Border>
 
         <!-- ==================== 档案管理区（顶部工具栏 + 全宽表格） ==================== -->
-        <Grid x:Name="ManagementArea">
+        <Grid x:Name="ManagementArea" Grid.Row="1">
             <Grid.RenderTransform>
                 <TranslateTransform Y="0"/>
             </Grid.RenderTransform>
@@ -165,7 +174,7 @@
         </Grid>
 
         <!-- ==================== 档案编辑区（进入编辑时淡入；淡出时不接收命中） ==================== -->
-        <Grid x:Name="EditArea">
+        <Grid x:Name="EditArea" Grid.Row="1">
             <Grid.RenderTransform>
                 <TranslateTransform Y="8"/>
             </Grid.RenderTransform>

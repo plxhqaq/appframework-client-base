@@ -1468,26 +1468,22 @@ namespace AppFramework.ViewModels.Setting
         }
 
         /// <summary>
-        /// MesRelay 按模块配置的行来自模块注册表中的绑定声明；内阻使用顶层兼容字段，不出现在行列表。
-        /// 注册表不可用时回退旧固定清单，保证独立运行/旧配置不丢行。
+        /// MesRelay 按模块配置的行只来自模块注册表中的绑定声明；内阻使用顶层兼容字段，不出现在行列表。
+        /// 不在 UI 侧保留硬编码回退清单：宿主总会注册绑定解析器，注册表缺位时行列表为空。
         /// </summary>
         private IReadOnlyList<string> ResolveMesRelayTypeModuleIds()
         {
-            if (_integrationBindings is { } bindings)
+            if (_integrationBindings is not { } bindings)
             {
-                List<string> bound = [.. bindings
-                    .GetModuleIds(IntegrationEndpointIds.MesRelay, IntegrationUse.ResultUpload)
-                    .Where(moduleId => !string.Equals(
-                        moduleId,
-                        MesRelayEndpointResolver.InternalResistanceModuleId,
-                        StringComparison.Ordinal))];
-                if (bound.Count > 0)
-                {
-                    return bound;
-                }
+                return [];
             }
 
-            return MesRelayEndpointResolver.TypeModuleIds;
+            return [.. bindings
+                .GetModuleIds(IntegrationEndpointIds.MesRelay, IntegrationUse.ResultUpload)
+                .Where(moduleId => !string.Equals(
+                    moduleId,
+                    MesRelayEndpointResolver.InternalResistanceModuleId,
+                    StringComparison.Ordinal))];
         }
 
         private string? ResolveModuleDisplayName(string moduleId)

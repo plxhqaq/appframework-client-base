@@ -30,12 +30,18 @@
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="auto"/>
         </Grid.RowDefinitions>
 
+        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
+        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
+            <TextBlock Text="{Binding [MW_ConnectionSetting], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
+        </Border>
+
         <!-- 设置内容区域：四个一级页签。 -->
-        <TabControl Grid.Row="0" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
+        <TabControl Grid.Row="1" Margin="0 15 0 0" TabStripPlacement="Top" BorderThickness="0 1 0 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource TabControlSliding}">
 
             <!-- 通用设置：上传总开关 / 设备名称 / 数据库连接 -->
             <TabItem Height="50" Header="{Binding [CSV_TabGeneral], Source={x:Static lang:LanguageManager.Instance}}">
@@ -391,7 +397,7 @@
 
         <!-- 按钮区域（底部功能栏）：淡色上边框与上方内容分隔，与其他设置页 / 数据管理页底部功能栏一致；
              三个按钮同构（IconButtonControl 家族），尺寸只由 SettingButtonStyle 决定，不再逐个写 FontSize / Padding / Height -->
-        <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+        <Border Grid.Row="2" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
                 <customControls:IconButtonControl x:Name="ResetToDefaultButton"
                                                   IconGlyph="&#xe78b;"

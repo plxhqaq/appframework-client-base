@@ -24,11 +24,17 @@
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="auto"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
+        <!-- 页头：标题统一走 PageHeaderBorderStyle（U5 设置页骨架统一） -->
+        <Border Grid.Row="0" Margin="0 1" Style="{StaticResource PageHeaderBorderStyle}">
+            <TextBlock Text="{Binding [MW_ExternalIntegration], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource PageHeaderTitleStyle}"/>
+        </Border>
+
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="220"/>
                 <ColumnDefinition Width="*"/>
@@ -605,7 +611,7 @@ IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/
         </Grid>
 
         <!-- 底部功能栏：命令与按钮态委托 ConnectionSettingViewModel（不复制保存逻辑） -->
-        <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+        <Border Grid.Row="2" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
                 <customControls:IconButtonControl x:Name="ResetToDefaultButton"
                                                   IconGlyph="&#xe78b;"

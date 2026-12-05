@@ -27,6 +27,7 @@ Grid
 ```
 
 - 页头只用 `PageHeaderBorderStyle` + `PageHeaderTitleStyle`，高度 75 与左上头像区基线对齐，不要自写分隔线。
+- 设置/管理页统一带页头：硬件、连接、外部接口、软件、备份、文档、档案 7 页已于 U5 补齐，版本更新页此前已具备；新增页面照此挂页头，不再用页内大标题代替。
 - 正文外边距统一 `20,10,20,20`；正文列宽需要限制时给 `MaxWidth` + 左对齐，不做全宽拉伸。
 - 页面级操作栏用 `SettingsActionBar`，不自行拼按钮栈；档案页等「编辑区返回管理区」的场景置 `ShowBack="True"`，
   无系统默认值的页面置 `ShowResetToDefault="False"`。
