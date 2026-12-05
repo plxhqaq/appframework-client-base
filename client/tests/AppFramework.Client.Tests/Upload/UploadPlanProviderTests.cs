@@ -12,6 +12,7 @@
 using AppFramework.Data.Processing.Models;
 using AppFramework.Extensions;
 using AppFramework.Module;
+using AppFramework.Module.Integration;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Upload;
 using Microsoft.Extensions.DependencyInjection;
@@ -145,10 +146,73 @@ public sealed class UploadPlanProviderTests
         Assert.Null(provider.Build(Context("Other"), new GraphExecutionResult()));
     }
 
+    // ===== I3：按模块集成绑定收窄上传通道 =====
+
+    [Fact]
+    public void Build_ExclusiveBindingWithoutContribution_AllowsOnlyBoundChannel()
+    {
+        FakeModuleDescriptor module = new("ModA", upload: null,
+            bindings: [new(IntegrationEndpointIds.MesRelay, IntegrationUse.ResultUpload, UploadExclusive: true)]);
+        UploadPlanProvider provider = CreateProvider(module);
+
+        UploadPlan? plan = provider.Build(Context("ModA"), new GraphExecutionResult());
+
+        Assert.NotNull(plan);
+        Assert.Empty(plan.Channels);
+        Assert.Equal(UploadChannelIds.MesRelay, Assert.Single(plan.AllowedChannelIds!));
+    }
+
+    [Fact]
+    public void Build_ExclusiveMesBinding_FiltersContributionToMesChannels()
+    {
+        UploadPlan contributionPlan = new(
+        [
+            new UploadChannelPlan(UploadChannelIds.Mes, []),
+            new UploadChannelPlan(UploadChannelIds.IoT, []),
+            new UploadChannelPlan(UploadChannelIds.MesSendValue, []),
+        ]);
+        FakeModuleDescriptor module = new("ModA", new FakeUploadContribution(_ => contributionPlan),
+            bindings: [new(IntegrationEndpointIds.Mes, IntegrationUse.ResultUpload, UploadExclusive: true)]);
+        UploadPlanProvider provider = CreateProvider(module);
+
+        UploadPlan? plan = provider.Build(Context("ModA"), new GraphExecutionResult());
+
+        Assert.NotNull(plan);
+        Assert.Equal(
+            new[] { UploadChannelIds.Mes, UploadChannelIds.MesSendValue },
+            plan.AllowedChannelIds);
+        Assert.Equal(
+            new[] { UploadChannelIds.Mes, UploadChannelIds.MesSendValue },
+            plan.Channels.Select(channel => channel.ChannelId));
+    }
+
+    [Fact]
+    public void Build_PreTestValidationBinding_DoesNotConstrainUpload()
+    {
+        FakeModuleDescriptor module = new("ModA", upload: null,
+            bindings: [new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation)]);
+        UploadPlanProvider provider = CreateProvider(module);
+
+        Assert.Null(provider.Build(Context("ModA"), new GraphExecutionResult()));
+    }
+
+    [Fact]
+    public void Build_NonExclusiveResultUploadBinding_DoesNotConstrainUpload()
+    {
+        FakeModuleDescriptor module = new("ModA", upload: null,
+            bindings: [new(IntegrationEndpointIds.Mes, IntegrationUse.ResultUpload)]);
+        UploadPlanProvider provider = CreateProvider(module);
+
+        Assert.Null(provider.Build(Context("ModA"), new GraphExecutionResult()));
+    }
+
     // ===== 辅助 =====
 
-    private static UploadPlanProvider CreateProvider(params ITestModuleDescriptor[] modules) =>
-        new(new TestModuleRegistry(modules));
+    private static UploadPlanProvider CreateProvider(params ITestModuleDescriptor[] modules)
+    {
+        TestModuleRegistry registry = new(modules);
+        return new UploadPlanProvider(registry, new UploadRouter(new IntegrationBindingResolver(registry)));
+    }
 
     private static TestResultPersistenceContext Context(string moduleId) => new()
     {
@@ -181,10 +245,12 @@ public sealed class UploadPlanProviderTests
     /// <summary>最小 descriptor（仅补齐各必需面成员；其余 DIM 走默认实现）。</summary>
     private sealed class FakeModuleDescriptor : ITestModuleDescriptor
     {
-        public FakeModuleDescriptor(string moduleId, IModuleUploadContribution? upload)
+        public FakeModuleDescriptor(string moduleId, IModuleUploadContribution? upload,
+            IReadOnlyList<ModuleIntegrationBinding>? bindings = null)
         {
             ModuleId = moduleId;
             UploadContribution = upload;
+            IntegrationBindings = bindings ?? [];
         }
 
         public string ModuleId { get; }
@@ -193,6 +259,8 @@ public sealed class UploadPlanProviderTests
         public Type ProfileSectionType => typeof(object);
 
         public IModuleUploadContribution? UploadContribution { get; }
+
+        public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; }
 
         public Type? StationViewModelType => null;
         public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services) => null;

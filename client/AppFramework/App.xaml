@@ -357,6 +357,97 @@
                 <Setter Property="TextWrapping" Value="Wrap"/>
             </Style>
 
+            <!-- ============ 结果状态文本（ResultStateText）：合格/不合格/空闲/告警四态 ============
+                 工位页、测试结果区过去各自写 Foreground + Bold + 字号，语义色用错（成功却用主色、
+                 告警用 Danger）。这里统一四态：合格/不合格/空闲/告警各一个键，
+                 只换强调色与字重，字号、换行、对齐由基样式定；暗色系画刷保证深色皮肤可读。
+                 布局规范见 docs/wpf-ui-layout-spec.md §4。 -->
+            <Style x:Key="ResultStateTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+                <Setter Property="ui:AutoTrimTooltipBehavior.Enable" Value="True"/>
+                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="ResultStateTextOkStyle" TargetType="TextBlock" BasedOn="{StaticResource ResultStateTextStyle}">
+                <Setter Property="Foreground" Value="{DynamicResource DarkSuccessBrush}"/>
+            </Style>
+            <Style x:Key="ResultStateTextNgStyle" TargetType="TextBlock" BasedOn="{StaticResource ResultStateTextStyle}">
+                <Setter Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
+            </Style>
+            <Style x:Key="ResultStateTextIdleStyle" TargetType="TextBlock" BasedOn="{StaticResource ResultStateTextStyle}">
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                <Setter Property="FontWeight" Value="Normal"/>
+            </Style>
+            <Style x:Key="ResultStateTextWarnStyle" TargetType="TextBlock" BasedOn="{StaticResource ResultStateTextStyle}">
+                <Setter Property="Foreground" Value="{DynamicResource DarkWarningBrush}"/>
+            </Style>
+
+            <!-- ============ StationCard 工位卡（工位主页统一外框） ============
+                 正文直接作为子元素（Content），不走自定义 DP 槽位，保证调用页 x:Name 可用；
+                 Title 与 Status 都为空时标题行自动收起。布局规范见 docs/wpf-ui-layout-spec.md §4.4。 -->
+            <Style TargetType="{x:Type ui:StationCard}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type ui:StationCard}">
+                            <Border Background="{DynamicResource RegionBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="14,12">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid x:Name="HeaderRow" Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}"/>
+                                                            <Condition Binding="{Binding Status, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </MultiDataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" Value=""/>
+                                                            <Condition Binding="{Binding Status, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{TemplateBinding Title}"
+                                                   Style="{StaticResource SettingCardTitleStyle}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"/>
+                                        <ContentPresenter Grid.Column="1"
+                                                          Content="{TemplateBinding Status}"
+                                                          Margin="12,0,0,0"
+                                                          VerticalAlignment="Center"
+                                                          HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <ContentPresenter Grid.Row="1"
+                                                      Margin="0,10,0,0"
+                                                      ContentSource="Content"
+                                                      HorizontalAlignment="Stretch"/>
+                                </Grid>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <!-- ============ LabeledField 统一容器（全应用默认：标签在输入框左上方） ============
                  默认模板固定为顶部标签 + 左侧对齐，避免各页面重复声明 LabelPlacement。
                  Detail 位于输入框下方，null 时自动塌陷；旧页面可显式指定 Left 使用横排布局。 -->

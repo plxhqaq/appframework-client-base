@@ -23,10 +23,13 @@ namespace AppFramework.Services.Integration;
 /// </para>
 /// 实现内不抛异常：网络不可达、超时、MES 明确拒绝都折算成拒绝结论（fail-closed）。
 /// </summary>
-public sealed class MesTestPermitValidator : IPreTestValidator
+public sealed class MesTestPermitValidator : IPreTestValidator, IIntegrationEndpointScopedValidator
 {
     /// <summary>校验器标识（同时是界面提示前缀）</summary>
     public const string ValidatorKey = "MES";
+
+    /// <inheritdoc />
+    public string EndpointId => IntegrationEndpointIds.Mes;
 
     private readonly IMesApiClient _client;
     private readonly IConfigManager _config;

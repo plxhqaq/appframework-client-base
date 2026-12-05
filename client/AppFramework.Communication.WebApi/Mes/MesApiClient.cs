@@ -1,4 +1,3 @@
-using System.Text;
 using AppFramework.Communication.WebApi.Common;
 using AppFramework.Communication.WebApi.Mes.Models;
 using AppFramework.Core.Config.Service;
@@ -19,7 +18,6 @@ namespace AppFramework.Communication.WebApi.Mes
         /// </summary>
         public const string LogSource = "MesApi";
 
-        private const string JsonMediaType = "application/json";
         private const string TokenHeaderName = "token";
         private const string AppIdHeaderName = "appid";
 
@@ -27,6 +25,7 @@ namespace AppFramework.Communication.WebApi.Mes
         private readonly IConfigManager _config;
         private readonly IAppLogger _logger;
         private readonly TokenManager _tokens;
+        private readonly IntegrationHttpExecutor _executor;
         private readonly IDiskCacheService _diskCache;
 
         private const string CacheCategorySendValue = "MesSendValue";
@@ -39,6 +38,7 @@ namespace AppFramework.Communication.WebApi.Mes
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _diskCache = diskCache ?? throw new ArgumentNullException(nameof(diskCache));
             _tokens = new TokenManager(FetchTokenAsync);
+            _executor = new IntegrationHttpExecutor(_httpClient);
         }
 
         #region 异步
@@ -114,16 +114,18 @@ namespace AppFramework.Communication.WebApi.Mes
             // 该接口以 GET + RequestKey 查询参数传递 json。
             // RequestKey 中可能含用户名与密码，因此日志一律只记录去掉查询串的地址。
             string url = BuildTestPermitUrl(settings.TestPermitUrl, request);
-            using HttpRequestMessage httpRequest = new(HttpMethod.Get, url);
 
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, httpRequest, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            ApiResult<MesTestPermitResponse> result = WebApiHttp.ToResult<MesTestPermitResponse>(
-                raw,
+            ApiResult<MesTestPermitResponse> result = await _executor.SendAsync<MesTestPermitResponse>(
+                new IntegrationHttpCall(
+                    "Mes",
+                    "TestPermit",
+                    HttpMethod.Get,
+                    url,
+                    TimeoutSeconds: settings.TimeoutSeconds,
+                    SerialNumber: request.ProductId),
                 isBusinessSuccess: null,
-                businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo);
+                businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo,
+                cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
@@ -186,19 +188,19 @@ namespace AppFramework.Communication.WebApi.Mes
             }
 
             string body = WebApiJson.Serialize(request);
-            using HttpRequestMessage httpRequest = new(HttpMethod.Post, settings.TestUploadUrl)
-            {
-                Content = new StringContent(body, Encoding.UTF8, JsonMediaType)
-            };
 
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, httpRequest, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            ApiResult<MesTestUploadResponse> result = WebApiHttp.ToResult<MesTestUploadResponse>(
-                raw,
+            ApiResult<MesTestUploadResponse> result = await _executor.SendAsync<MesTestUploadResponse>(
+                new IntegrationHttpCall(
+                    "Mes",
+                    "UploadTestResult",
+                    HttpMethod.Post,
+                    settings.TestUploadUrl,
+                    body,
+                    TimeoutSeconds: settings.TimeoutSeconds,
+                    SerialNumber: request.ProductId),
                 isBusinessSuccess: null,
-                businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo);
+                businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo,
+                cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
@@ -298,19 +300,17 @@ namespace AppFramework.Communication.WebApi.Mes
             {
                 try
                 {
-                    using HttpRequestMessage httpRequest = new(HttpMethod.Post, settings.TestUploadUrl)
-                    {
-                        Content = new StringContent(item.PayloadJson, Encoding.UTF8, JsonMediaType)
-                    };
-
-                    RawHttpResponse raw = await WebApiHttp
-                        .SendAsync(_httpClient, httpRequest, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                        .ConfigureAwait(false);
-
-                    ApiResult<MesTestUploadResponse> result = WebApiHttp.ToResult<MesTestUploadResponse>(
-                        raw,
+                    ApiResult<MesTestUploadResponse> result = await _executor.SendAsync<MesTestUploadResponse>(
+                        new IntegrationHttpCall(
+                            "Mes",
+                            "UploadTestResultCache",
+                            HttpMethod.Post,
+                            settings.TestUploadUrl,
+                            item.PayloadJson,
+                            TimeoutSeconds: settings.TimeoutSeconds),
                         isBusinessSuccess: null,
-                        businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo);
+                        businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo,
+                        cancellationToken).ConfigureAwait(false);
 
                     if (result.IsSuccess)
                     {
@@ -338,30 +338,34 @@ namespace AppFramework.Communication.WebApi.Mes
 
         #region 私有
 
-        private async Task<ApiResult<MesSendResponse>> PostSendValueAsync(
+        private Task<ApiResult<MesSendResponse>> PostSendValueAsync(
             MesApiSettings settings,
             string body,
             string? token,
             CancellationToken cancellationToken)
         {
-            using HttpRequestMessage request = new(HttpMethod.Post, settings.SendValuesUrl)
-            {
-                Content = new StringContent(body, Encoding.UTF8, JsonMediaType)
-            };
+            Dictionary<string, string> headers = [];
             if (!string.IsNullOrEmpty(token))
             {
-                request.Headers.TryAddWithoutValidation(TokenHeaderName, token);
+                headers[TokenHeaderName] = token;
             }
             if (!string.IsNullOrEmpty(settings.AppId))
             {
-                request.Headers.TryAddWithoutValidation(AppIdHeaderName, settings.AppId);
+                headers[AppIdHeaderName] = settings.AppId;
             }
 
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, request, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            return WebApiHttp.ToResult<MesSendResponse>(raw, response => response.Success, response => response.Message);
+            return _executor.SendAsync<MesSendResponse>(
+                new IntegrationHttpCall(
+                    "Mes",
+                    "SendValue",
+                    HttpMethod.Post,
+                    settings.SendValuesUrl,
+                    body,
+                    headers,
+                    settings.TimeoutSeconds),
+                response => response.Success,
+                response => response.Message,
+                cancellationToken);
         }
 
         /// <summary>
@@ -377,13 +381,17 @@ namespace AppFramework.Communication.WebApi.Mes
             }
 
             string url = BuildTokenUrl(settings);
-            using HttpRequestMessage request = new(HttpMethod.Get, url);
 
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, request, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            ApiResult<MesTokenResponse> result = WebApiHttp.ToResult<MesTokenResponse>(raw, response => response.Success, response => response.Message);
+            ApiResult<MesTokenResponse> result = await _executor.SendAsync<MesTokenResponse>(
+                new IntegrationHttpCall(
+                    "Mes",
+                    "Token",
+                    HttpMethod.Get,
+                    url,
+                    TimeoutSeconds: settings.TimeoutSeconds),
+                response => response.Success,
+                response => response.Message,
+                cancellationToken).ConfigureAwait(false);
             if (!result.IsSuccess || result.Data?.Data is null)
             {
                 _logger.Error(

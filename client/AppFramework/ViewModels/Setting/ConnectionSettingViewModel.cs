@@ -15,6 +15,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Core.Utils;
 using AppFramework.Entity.SysUserManage.Base;
+using AppFramework.Module.Integration;
 using AppFramework.UI.Controls;
 using AppFramework.UI.Notifications;
 using ReactiveUI;
@@ -27,27 +28,35 @@ namespace AppFramework.ViewModels.Setting
     {
         private readonly Action _configurationChanged;
 
-        public MesRelayTypeEndpointViewModel(string moduleId, Action? configurationChanged = null)
+        public MesRelayTypeEndpointViewModel(
+            string moduleId,
+            Action? configurationChanged = null,
+            string? displayName = null)
         {
-            if (!MesRelayEndpointResolver.IsTypeModule(moduleId))
+            if (string.IsNullOrWhiteSpace(moduleId))
             {
-                throw new ArgumentException("不支持的 MES 中转站测试类型。", nameof(moduleId));
+                throw new ArgumentException("MES 中转站模块标识不能为空。", nameof(moduleId));
             }
 
             ModuleId = moduleId;
             WorkStationCode = moduleId;
+            _displayName = displayName;
             _configurationChanged = configurationChanged ?? (() => { });
         }
 
+        private readonly string? _displayName;
+
         public string ModuleId { get; }
 
-        public string DisplayName => ModuleId switch
-        {
-            MesRelayEndpointResolver.InsulationResistanceModuleId => LanguageManager.Instance["MESR_InsulationResistance"],
-            MesRelayEndpointResolver.CapacitanceModuleId => LanguageManager.Instance["MESR_Capacitance"],
-            MesRelayEndpointResolver.EcgResistanceModuleId => LanguageManager.Instance["MESR_EcgResistance"],
-            _ => ModuleId,
-        };
+        public string DisplayName => !string.IsNullOrWhiteSpace(_displayName)
+            ? _displayName
+            : ModuleId switch
+            {
+                MesRelayEndpointResolver.InsulationResistanceModuleId => LanguageManager.Instance["MESR_InsulationResistance"],
+                MesRelayEndpointResolver.CapacitanceModuleId => LanguageManager.Instance["MESR_Capacitance"],
+                MesRelayEndpointResolver.EcgResistanceModuleId => LanguageManager.Instance["MESR_EcgResistance"],
+                _ => ModuleId,
+            };
 
         private bool _enabled;
         public bool Enabled
@@ -160,6 +169,7 @@ namespace AppFramework.ViewModels.Setting
         private readonly IConfigManager? _configManager;
         private readonly INotificationService _notification;
         private readonly IServerGateway? _serverGateway;
+        private readonly IntegrationBindingResolver? _integrationBindings;
         private ConnectionSettings _connectionSettings = new();
         private MesApiSettings _mesApiSettings = new();
         private MesRelayApiSettings _mesRelayApiSettings = new();
@@ -992,11 +1002,13 @@ namespace AppFramework.ViewModels.Setting
             IConfigManager configManager,
             IPermissionService permissionService,
             INotificationService notification,
-            IServerGateway serverGateway)
+            IServerGateway serverGateway,
+            IntegrationBindingResolver? integrationBindings = null)
         {
             _configManager = configManager;
             _notification = notification;
             _serverGateway = serverGateway;
+            _integrationBindings = integrationBindings;
             LoadSettings();
 
             // 创建命令
@@ -1426,12 +1438,13 @@ namespace AppFramework.ViewModels.Setting
         private void LoadMesRelayTypeEndpoints(List<MesRelayTypeEndpointSettings>? configuredEndpoints)
         {
             MesRelayTypeEndpoints.Clear();
-            foreach (string moduleId in MesRelayEndpointResolver.TypeModuleIds)
+            foreach (string moduleId in ResolveMesRelayTypeModuleIds())
             {
                 MesRelayTypeEndpointSettings? configured = configuredEndpoints?.FirstOrDefault(
                     endpoint => endpoint is not null
                         && string.Equals(endpoint.ModuleId, moduleId, StringComparison.Ordinal));
-                MesRelayTypeEndpointViewModel editor = new(moduleId, RefreshMesRelayConfigurationError);
+                string? displayName = ResolveModuleDisplayName(moduleId);
+                MesRelayTypeEndpointViewModel editor = new(moduleId, RefreshMesRelayConfigurationError, displayName);
                 if (configured is not null)
                 {
                     editor.Enabled = configured.Enabled;
@@ -1452,6 +1465,40 @@ namespace AppFramework.ViewModels.Setting
 
                 MesRelayTypeEndpoints.Add(editor);
             }
+        }
+
+        /// <summary>
+        /// MesRelay 按模块配置的行来自模块注册表中的绑定声明；内阻使用顶层兼容字段，不出现在行列表。
+        /// 注册表不可用时回退旧固定清单，保证独立运行/旧配置不丢行。
+        /// </summary>
+        private IReadOnlyList<string> ResolveMesRelayTypeModuleIds()
+        {
+            if (_integrationBindings is { } bindings)
+            {
+                List<string> bound = [.. bindings
+                    .GetModuleIds(IntegrationEndpointIds.MesRelay, IntegrationUse.ResultUpload)
+                    .Where(moduleId => !string.Equals(
+                        moduleId,
+                        MesRelayEndpointResolver.InternalResistanceModuleId,
+                        StringComparison.Ordinal))];
+                if (bound.Count > 0)
+                {
+                    return bound;
+                }
+            }
+
+            return MesRelayEndpointResolver.TypeModuleIds;
+        }
+
+        private string? ResolveModuleDisplayName(string moduleId)
+        {
+            if (_integrationBindings?.GetDisplayNameKey(moduleId) is not { } displayNameKey)
+            {
+                return null;
+            }
+
+            string displayName = LanguageManager.Instance[displayNameKey];
+            return string.Equals(displayName, displayNameKey, StringComparison.Ordinal) ? null : displayName;
         }
 
         private static bool ServerConnectionChanged(

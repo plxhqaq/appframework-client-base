@@ -51,6 +51,10 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
 
     public IModuleUploadContribution? UploadContribution => RightWiperUploadContribution.Instance;
 
+    /// <summary>扫码外部校验只走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻模块。</summary>
+    public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+        [new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation)];
+
     /// <summary>预览只需测试项；Zip 导出由模块声明固定格式文件与测试项清单。</summary>
     public IModulePersistenceContribution? PersistenceContribution => RightWiperPersistenceContribution.Instance;
 
@@ -104,7 +108,7 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
             board,
             stationSection,
             boardCommandGate,
-            preTestValidation: root.GetService<PreTestValidationPipeline>())
+            externalValidation: root.GetService<IScanExternalValidation>())
         {
             Profile = profile,
             AddressTable = RightWiperPlcAddressTable.Create(request.StationNumber),

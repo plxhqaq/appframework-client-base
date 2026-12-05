@@ -88,8 +88,10 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="4" MinWidth="900">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <controls:DeviceFunctionShell BodyScrollable="False" MinWidth="900">
+        <controls:DeviceFunctionShell.Body>
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Blocks}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -163,10 +165,12 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </ScrollViewer>
+                </ScrollViewer>
 
-        <TextBlock Text="{Binding [DWF_Plc_Empty], Source={x:Static lang:LanguageManager.Instance}}"
-                   Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Visibility="{Binding HasAnyRow, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>
-    </Grid>
+                <TextBlock Text="{Binding [DWF_Plc_Empty], Source={x:Static lang:LanguageManager.Instance}}"
+                           Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding HasAnyRow, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>
+            </Grid>
+        </controls:DeviceFunctionShell.Body>
+    </controls:DeviceFunctionShell>
 </UserControl>

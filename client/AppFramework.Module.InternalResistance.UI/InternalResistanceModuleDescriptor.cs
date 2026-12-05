@@ -16,6 +16,7 @@ using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
+using AppFramework.Module.Integration;
 using AppFramework.Module.InternalResistance.Extensions;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Setting;
@@ -74,6 +75,10 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
     /// <inheritdoc />
     /// <remarks>只允许 MES 中转站上传；两侧子站差异由条码/工位名体现。</remarks>
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
+
+    /// <summary>电阻家族只走 MesRelay：开工检查（校验）+ 完工上传，上传独占。</summary>
+    public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+        [new(IntegrationEndpointIds.MesRelay, IntegrationUse.PreTestValidation | IntegrationUse.ResultUpload, UploadExclusive: true)];
 
     /// <inheritdoc />
     /// <remarks>声明式贡献——在一次性服务集合上跑本模块自有 DI（<c>AddInternalResistanceSystem</c>），

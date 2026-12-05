@@ -19,6 +19,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Extensions;
 using AppFramework.Module.ServoPress.Models;
@@ -80,6 +81,10 @@ namespace AppFramework.Module.ServoPress.UI
         /// <remarks>各通道发什么由模块决定（MQTT/IoT/DataSend 全量、MES 只发判定项、
         /// MESSendValue 只要总结果）；异常由 <c>UploadPlanProvider</c> 隔离并回退全量。</remarks>
         public IModuleUploadContribution? UploadContribution { get; } = ServoPressUploadContribution.Instance;
+
+        /// <summary>扫码外部校验只走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻模块。</summary>
+        public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+            [new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation)];
 
         /// <inheritdoc />
         public Func<int, IPlcAddressTable>? AddressTableFactory => ServoPressPlcAddressTable.Create;

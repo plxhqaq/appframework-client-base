@@ -29,6 +29,7 @@ using AppFramework.View.DataManagement;
 using AppFramework.View.Device;
 using AppFramework.View.History;
 using AppFramework.View.Home;
+using AppFramework.View.Samples;
 using AppFramework.View.Setting;
 using AppFramework.View.SysUser;
 using AppFramework.ViewModels.Logging;
@@ -157,6 +158,7 @@ namespace AppFramework.ViewModels
             ["RecordQueryMenuItem"] = typeof(RecordQueryView),
             ["SoftwareSettingMenuItem"] = typeof(SoftwareSettingView),
             ["ConnectionSettingMenuItem"] = typeof(ConnectionSettingView),
+            ["ExternalIntegrationMenuItem"] = typeof(ExternalIntegrationSettingsView),
             ["HardwareSettingMenuItem"] = typeof(HardwareSettingView),
             ["DataManagementMenuItem"] = typeof(DataManagementView),
             // 宿主统一设备调试页：单一入口同屏聚合全部工位卡片（卡片由各模块描述符贡献）
@@ -168,6 +170,10 @@ namespace AppFramework.ViewModels
             // ST-14 客户端文档页：进导航表并进「系统与帮助」侧栏分组（见 BuildMenuGroups）
             ["DocumentsMenuItem"] = typeof(DocumentsView),
             ["LoginSetting"] = typeof(UserLoginSettingView),
+#if DEBUG
+            // UI 组合组件样例页（仅调试构建）：入口在「系统与帮助」分组
+            ["UiComponentSampleMenuItem"] = typeof(UiComponentSampleView),
+#endif
         };
 
         /// <summary>测试模块注册表（模块页导航/菜单贡献；未注册时为空清单）</summary>
@@ -902,7 +908,9 @@ namespace AppFramework.ViewModels
                     ("ArchiveSettingMenuItem", "MW_ArchiveSetting", "\ue69a", PermissionType.ViewArchiveSetting),
                     ("DeviceDebugMenuItem", "MW_DeviceDebug", "\ueb61", PermissionType.ViewDeviceDebug),
                     ("HardwareSettingMenuItem", "MW_HardwareSetting", "\uec8c", PermissionType.ViewHardwareSetting),
-                    ("ConnectionSettingMenuItem", "MW_ConnectionSetting", "\ue678", PermissionType.ViewConnectionSetting));
+                    ("ConnectionSettingMenuItem", "MW_ConnectionSetting", "\ue678", PermissionType.ViewConnectionSetting),
+                    // 外部接口：MES/MES 中转/IoT/数采的端点配置、模块绑定与诊断（与连接设置同权限）
+                    ("ExternalIntegrationMenuItem", "MW_ExternalIntegration", "\ue774", PermissionType.ViewConnectionSetting));
                 // 数据与备份：看数据 → 查明细 → 清数据 → 备份归档。
                 // 「数据管理」从原「设置」组移入：它是清理/备份动作，不是配置项。
                 AddMenuGroup("DataBackupGroup", "MW_DataBackup", "\ue64c", expandedStates,
@@ -916,7 +924,12 @@ namespace AppFramework.ViewModels
                     // ST-14 文档页：图标用 \ueb91（文档），与页内“查看/打开目录”按钮同一图形口径
                     ("DocumentsMenuItem", "MW_Documents", "\ueb91", PermissionType.ViewDocuments),
                     // ST-12 关于页：应用信息 + 授权信息 + 检查更新（图标 \ued1e 与「帮助」语义一致）
-                    ("VersionUpdateMenuItem", "MW_About", "\ued1e", PermissionType.ViewAbout));
+                    ("VersionUpdateMenuItem", "MW_About", "\ued1e", PermissionType.ViewAbout)
+#if DEBUG
+                    // UI 组合组件样例页：仅调试构建可见（无权限要求）
+                    , ("UiComponentSampleMenuItem", "MW_UiComponentSample", "\ue650", null)
+#endif
+                    );
 
                 AppendModuleMenuGroups(expandedStates);
 

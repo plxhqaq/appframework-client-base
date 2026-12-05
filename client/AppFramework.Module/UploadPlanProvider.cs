@@ -16,18 +16,50 @@ namespace AppFramework.Module
     public sealed class UploadPlanProvider
     {
         private readonly ITestModuleRegistry _registry;
+        private readonly UploadRouter? _uploadRouter;
 
-        public UploadPlanProvider(ITestModuleRegistry registry)
+        public UploadPlanProvider(ITestModuleRegistry registry, UploadRouter? uploadRouter = null)
         {
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+            _uploadRouter = uploadRouter;
         }
 
         /// <summary>
-        /// 产出本此测试的上传编排；无贡献/异常/空编排时返回 null（= 调用方按全量装配）。
+        /// 产出本次测试的上传编排：先取模块贡献，再按模块集成绑定收窄通道
+        /// （<see cref="UploadRouter"/>；未声明独占绑定的模块结果不变）。
+        /// 无贡献/异常/空编排且无绑定约束时返回 null（= 调用方按全量装配）。
         /// </summary>
         /// <param name="context">持久化上下文（落库成功后传入）</param>
         /// <param name="result">本次数据链执行结果</param>
         public UploadPlan? Build(TestResultPersistenceContext context, GraphExecutionResult result)
+            => ApplyRoute(BuildFromContribution(context, result), context.ModuleId);
+
+        /// <summary>按集成绑定收窄模块贡献产出的编排；无独占绑定原样返回。</summary>
+        private UploadPlan? ApplyRoute(UploadPlan? plan, string? moduleId)
+        {
+            UploadRouteConstraint? route = _uploadRouter?.Resolve(moduleId);
+            if (route is null)
+            {
+                return plan;
+            }
+
+            IReadOnlyList<string> routeAllowed = route.AllowedChannelIds;
+            if (plan is null)
+            {
+                return new UploadPlan([], routeAllowed);
+            }
+
+            IReadOnlyList<UploadChannelPlan> channels =
+                [.. plan.Channels.Where(channel => channel is not null
+                    && routeAllowed.Contains(channel.ChannelId, StringComparer.OrdinalIgnoreCase))];
+            IReadOnlyList<string>? allowed = plan.AllowedChannelIds is null
+                ? routeAllowed
+                : [.. plan.AllowedChannelIds.Where(id => routeAllowed.Contains(id, StringComparer.OrdinalIgnoreCase))];
+
+            return plan with { Channels = channels, AllowedChannelIds = allowed };
+        }
+
+        private UploadPlan? BuildFromContribution(TestResultPersistenceContext context, GraphExecutionResult result)
         {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentNullException.ThrowIfNull(result);

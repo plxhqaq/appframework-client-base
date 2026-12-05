@@ -30,22 +30,22 @@ public sealed class HipotTestStateMachineFactory
     private readonly IProfileManager _profileManager;
     private readonly IStateMachineManager _stateMachineManager;
     private readonly IHardwareRegistry _hardwareRegistry;
-    private readonly PreTestValidationPipeline? _preTestValidation;
+    private readonly IScanExternalValidation? _externalValidation;
 
     /// <param name="profileManager">测试档案管理器</param>
     /// <param name="stateMachineManager">状态机管理器</param>
     /// <param name="hardwareRegistry">硬件注册表（工位上下文按类别与 TypeId 解析 TH9110 仪表）</param>
-    /// <param name="preTestValidation">测试前校验流水线（null = 未接入集成层，仅本地档案规则校验）</param>
+    /// <param name="externalValidation">外部准入校验（null = 未接入集成层，仅本地档案规则校验）</param>
     public HipotTestStateMachineFactory(
         IProfileManager profileManager,
         IStateMachineManager stateMachineManager,
         IHardwareRegistry hardwareRegistry,
-        PreTestValidationPipeline? preTestValidation = null)
+        IScanExternalValidation? externalValidation = null)
     {
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
-        _preTestValidation = preTestValidation;
+        _externalValidation = externalValidation;
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public sealed class HipotTestStateMachineFactory
         return new HipotTestContext(stationNumber, stationName, profileName ?? string.Empty, instrumentName ?? string.Empty, _hardwareRegistry)
         {
             Profile = profile,
-            PreTestValidation = _preTestValidation,
+            ExternalValidation = _externalValidation,
         };
     }
 

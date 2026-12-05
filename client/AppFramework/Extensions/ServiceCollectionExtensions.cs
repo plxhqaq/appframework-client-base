@@ -28,6 +28,9 @@ using AppFramework.ViewModels.Home;
 using AppFramework.ViewModels.Logging;
 using AppFramework.ViewModels.Setting;
 using AppFramework.ViewModels.SysUser;
+#if DEBUG
+using AppFramework.View.Samples;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AppFramework.Extensions
@@ -85,6 +88,7 @@ namespace AppFramework.Extensions
             services.AddSingleton<HomeView>();
             services.AddSingleton<DataManagementView>();
             services.AddSingleton<ConnectionSettingView>();
+            services.AddSingleton<ExternalIntegrationSettingsView>();
             services.AddSingleton<HardwareSettingView>();
             services.AddSingleton<SoftwareSettingView>();
             // 宿主统一设备调试页（单入口同屏聚合全部工位卡片；卡片由各模块描述符贡献）
@@ -95,6 +99,10 @@ namespace AppFramework.Extensions
             services.AddSingleton<BackupView>();
             // ST-14 客户端文档页（本地副本 + 服务端清单 + 阅读窗入口），入口在“云服务”侧栏分组
             services.AddSingleton<DocumentsView>();
+#if DEBUG
+            // UI 组合组件样例页：仅调试构建注册，正式包不暴露
+            services.AddSingleton<UiComponentSampleView>();
+#endif
             // ST-14 文档阅读窗（从文档页右侧内嵌阅读区独立出来的非模态单实例窗）：
             // 窗按次新开（AddTransient，靠 DocumentReaderLauncher 做单实例复用），VM 进程级单例——
             // 启动器把同一个 VM 挂到复用的窗口上，页签/列表归页面 VM、正文/标题/遮罩归本 VM
@@ -132,6 +140,7 @@ namespace AppFramework.Extensions
             services.AddSingleton<HomeViewModel>();
             services.AddSingleton<DataManagementViewModel>();
             services.AddSingleton<ConnectionSettingViewModel>();
+            services.AddSingleton<ExternalIntegrationSettingsViewModel>();
             services.AddSingleton<HardwareSettingViewModel>();
             services.AddSingleton<SoftwareSettingViewModel>();
             // 宿主统一设备调试页 ViewModel

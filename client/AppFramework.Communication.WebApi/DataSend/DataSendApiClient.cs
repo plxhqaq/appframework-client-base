@@ -1,4 +1,3 @@
-using System.Text;
 using AppFramework.Communication.WebApi.Common;
 using AppFramework.Communication.WebApi.DataSend.Models;
 using AppFramework.Core.Config.Service;
@@ -25,13 +24,13 @@ namespace AppFramework.Communication.WebApi.DataSend
         /// </summary>
         private const int SuccessStatusCode = 200;
 
-        private const string JsonMediaType = "application/json";
         private const string TokenHeaderName = "token";
 
         private readonly HttpClient _httpClient;
         private readonly IConfigManager _config;
         private readonly IAppLogger _logger;
         private readonly TokenManager _tokens;
+        private readonly IntegrationHttpExecutor _executor;
         private readonly IDiskCacheService _diskCache;
 
         private const string CacheCategory = "DataSend";
@@ -43,6 +42,7 @@ namespace AppFramework.Communication.WebApi.DataSend
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _diskCache = diskCache ?? throw new ArgumentNullException(nameof(diskCache));
             _tokens = new TokenManager(FetchTokenAsync);
+            _executor = new IntegrationHttpExecutor(_httpClient);
         }
 
         #region 异步
@@ -161,29 +161,30 @@ namespace AppFramework.Communication.WebApi.DataSend
 
         #region 私有
 
-        private async Task<ApiResult<DataSendResponse>> PostAsync(
+        private Task<ApiResult<DataSendResponse>> PostAsync(
             DataSendApiSettings settings,
             string body,
             string? token,
             CancellationToken cancellationToken)
         {
-            using HttpRequestMessage request = new(HttpMethod.Post, settings.DataUrl)
-            {
-                Content = new StringContent(body, Encoding.UTF8, JsonMediaType)
-            };
+            Dictionary<string, string> headers = [];
             if (!string.IsNullOrEmpty(token))
             {
-                request.Headers.TryAddWithoutValidation(TokenHeaderName, token);
+                headers[TokenHeaderName] = token;
             }
 
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, request, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            return WebApiHttp.ToResult<DataSendResponse>(
-                raw,
+            return _executor.SendAsync<DataSendResponse>(
+                new IntegrationHttpCall(
+                    "DataSend",
+                    "SendValue",
+                    HttpMethod.Post,
+                    settings.DataUrl,
+                    body,
+                    headers,
+                    settings.TimeoutSeconds),
                 response => response.StatusCode == SuccessStatusCode,
-                response => string.IsNullOrWhiteSpace(response.Message) ? response.StatusDescription : response.Message);
+                response => string.IsNullOrWhiteSpace(response.Message) ? response.StatusDescription : response.Message,
+                cancellationToken);
         }
 
         /// <summary>
@@ -198,15 +199,16 @@ namespace AppFramework.Communication.WebApi.DataSend
                 return default;
             }
 
-            using HttpRequestMessage request = new(HttpMethod.Get, settings.TokenUrl);
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, request, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            ApiResult<DataSendTokenResponse> result = WebApiHttp.ToResult<DataSendTokenResponse>(
-                raw,
+            ApiResult<DataSendTokenResponse> result = await _executor.SendAsync<DataSendTokenResponse>(
+                new IntegrationHttpCall(
+                    "DataSend",
+                    "Token",
+                    HttpMethod.Get,
+                    settings.TokenUrl,
+                    TimeoutSeconds: settings.TimeoutSeconds),
                 response => response.Success,
-                response => string.IsNullOrWhiteSpace(response.Message) ? response.StatusDescription : response.Message);
+                response => string.IsNullOrWhiteSpace(response.Message) ? response.StatusDescription : response.Message,
+                cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess || result.Data?.Data is null)
             {

@@ -24,21 +24,24 @@
 //        默认 4 = 同类型占满整页，混合类型调试页统一按 4 封顶），本用例同步锁死形状。
 //        老档案导入映射下沉模块：新增第七面 IModuleLegacyImportContribution（1 成员：
 //        LegacyImportMapping，默认 null = 框架默认表），本用例同步锁死形状。
+//        外部接口模块绑定：新增第八面 IModuleIntegrationContribution（1 成员：
+//        IntegrationBindings，默认空 = 模块未声明任何外部接口绑定），本用例同步锁死形状。
 //        纯反射、不触碰硬件/UI，属本地确定性单测（G1-7）。
 // ============================================================================
 
 using System.Reflection;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module;
+using AppFramework.Module.Integration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AppFramework.Client.Tests.Modules;
 
 /// <summary>
-/// <see cref="ITestModuleDescriptor"/> 七面分层（<see cref="IModuleIdentity"/> /
+/// <see cref="ITestModuleDescriptor"/> 八面分层（<see cref="IModuleIdentity"/> /
 /// <see cref="IModuleUiContribution"/> / <see cref="IModuleRuntimeFactory"/> / <see cref="IModuleServiceRegistrar"/> /
 /// <see cref="IModulePersistenceContributionProvider"/> / <see cref="IModuleUploadContributionProvider"/> /
-/// <see cref="IModuleLegacyImportContribution"/>）的结构断言。
+/// <see cref="IModuleLegacyImportContribution"/> / <see cref="IModuleIntegrationContribution"/>）的结构断言。
 /// </summary>
 public sealed class ITestModuleDescriptorSurfaceTests
 {
@@ -68,7 +71,7 @@ public sealed class ITestModuleDescriptorSurfaceTests
     }
 
     [Fact]
-    public void Marker_InheritsExactly_SevenFacets()
+    public void Marker_InheritsExactly_EightFacets()
     {
         Type[] inherited = typeof(ITestModuleDescriptor).GetInterfaces();
 
@@ -79,7 +82,8 @@ public sealed class ITestModuleDescriptorSurfaceTests
         Assert.Contains(typeof(IModulePersistenceContributionProvider), inherited);
         Assert.Contains(typeof(IModuleUploadContributionProvider), inherited);
         Assert.Contains(typeof(IModuleLegacyImportContribution), inherited);
-        Assert.Equal(7, inherited.Length);
+        Assert.Contains(typeof(IModuleIntegrationContribution), inherited);
+        Assert.Equal(8, inherited.Length);
     }
 
     [Fact]
@@ -191,6 +195,16 @@ public sealed class ITestModuleDescriptorSurfaceTests
     }
 
     [Fact]
+    public void Facet_IntegrationContribution_HasExactDeclaredMembers()
+    {
+        // 外部接口模块绑定：第八面只含一个绑定声明属性（默认为空 = 模块未声明任何外部接口绑定，
+        // 扫码校验按未声明处理，不得由框架按 ModuleId 猜测）。
+        Assert.Equal(
+            new[] { "IntegrationBindings" },
+            MemberNames(typeof(IModuleIntegrationContribution)));
+    }
+
+    [Fact]
     public void Facets_AreMutuallyDisjoint()
     {
         SortedSet<string> identity = MemberNames(typeof(IModuleIdentity));
@@ -200,6 +214,7 @@ public sealed class ITestModuleDescriptorSurfaceTests
         SortedSet<string> persistence = MemberNames(typeof(IModulePersistenceContributionProvider));
         SortedSet<string> upload = MemberNames(typeof(IModuleUploadContributionProvider));
         SortedSet<string> legacyImport = MemberNames(typeof(IModuleLegacyImportContribution));
+        SortedSet<string> integration = MemberNames(typeof(IModuleIntegrationContribution));
 
         Assert.Empty(identity.Intersect(ui));
         Assert.Empty(identity.Intersect(factory));
@@ -222,6 +237,13 @@ public sealed class ITestModuleDescriptorSurfaceTests
         Assert.Empty(registrar.Intersect(legacyImport));
         Assert.Empty(persistence.Intersect(legacyImport));
         Assert.Empty(upload.Intersect(legacyImport));
+        Assert.Empty(identity.Intersect(integration));
+        Assert.Empty(ui.Intersect(integration));
+        Assert.Empty(factory.Intersect(integration));
+        Assert.Empty(registrar.Intersect(integration));
+        Assert.Empty(persistence.Intersect(integration));
+        Assert.Empty(upload.Intersect(integration));
+        Assert.Empty(legacyImport.Intersect(integration));
     }
 
     [Fact]
@@ -237,6 +259,7 @@ public sealed class ITestModuleDescriptorSurfaceTests
         Assert.IsAssignableFrom<IModulePersistenceContributionProvider>(descriptor);
         Assert.IsAssignableFrom<IModuleUploadContributionProvider>(descriptor);
         Assert.IsAssignableFrom<IModuleLegacyImportContribution>(descriptor);
+        Assert.IsAssignableFrom<IModuleIntegrationContribution>(descriptor);
         Assert.IsAssignableFrom<ITestModuleDescriptor>(descriptor);
     }
 

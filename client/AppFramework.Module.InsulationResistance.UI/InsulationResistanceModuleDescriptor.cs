@@ -4,6 +4,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Module;
+using AppFramework.Module.Integration;
 using AppFramework.Module.ResistanceTest;
 using AppFramework.Module.ResistanceTest.Extensions;
 using AppFramework.Module.ResistanceTest.Models;
@@ -32,6 +33,10 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
     public IModulePersistenceContribution? PersistenceContribution => null;
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
+
+    /// <summary>电阻家族只走 MesRelay：开工检查（校验）+ 完工上传，上传独占。</summary>
+    public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+        [new(IntegrationEndpointIds.MesRelay, IntegrationUse.PreTestValidation | IntegrationUse.ResultUpload, UploadExclusive: true)];
     public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
     public Type? StationViewModelType => typeof(ResistanceTestStationViewModel);
     public bool SupportsDeviceDebug => true;

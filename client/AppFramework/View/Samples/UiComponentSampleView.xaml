@@ -1,0 +1,131 @@
+<UserControl x:Class="AppFramework.View.Samples.UiComponentSampleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
+             mc:Ignorable="d"
+             d:DesignHeight="900" d:DesignWidth="1280">
+    <!-- ======================================================================
+         UI 组合组件样例页（仅 Debug 构建注册菜单）：逐项展示 SettingsCard /
+         CardFooterActions / DeviceFunctionShell / StationCard / ScanCodeControl /
+         SettingsActionBar 与 ResultStateText 四态文本的规范用法。
+         布局规范见 docs/wpf-ui-layout-spec.md；新增页面按本页结构与组件拼装即可。
+         ====================================================================== -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource PageHeaderBorderStyle}">
+            <TextBlock Text="UI 组合组件样例（仅调试构建）" Style="{StaticResource PageHeaderTitleStyle}"/>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,10,20,20" MaxWidth="960" HorizontalAlignment="Left">
+
+                <!-- 1. 设置卡：标题 + 右侧开关 + 内容 + 底部操作（危险操作固定靠左） -->
+                <ui:SettingsCard Title="设置卡：标题 + 开关 + 底部操作">
+                    <ui:SettingsCard.HeaderExtra>
+                        <ToggleButton Style="{StaticResource SettingSwitchStyle}" IsChecked="True"/>
+                    </ui:SettingsCard.HeaderExtra>
+
+                    <ui:SettingsCard.Body>
+                        <StackPanel>
+                            <ui:LabeledField Label="节点名称">
+                                <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="Node-01"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="采集周期（ms）">
+                                <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="500"/>
+                            </ui:LabeledField>
+                            <TextBlock Text="说明：正文写在 SettingsCard.Body 槽位，行间距由 LabeledField 默认 Margin 提供。"
+                                       Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </ui:SettingsCard.Body>
+
+                    <ui:SettingsCard.Footer>
+                        <ui:CardFooterActions>
+                            <ui:CardFooterActions.Danger>
+                                <Button Content="删除设备" Style="{StaticResource SettingDangerButtonStyle}"
+                                        Command="{Binding DangerCommand}"/>
+                            </ui:CardFooterActions.Danger>
+                            <ui:CardFooterActions.Actions>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="测试连接" Style="{StaticResource SettingButtonStyle}" Margin="0,0,10,0"/>
+                                    <Button Content="保存" Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                                </StackPanel>
+                            </ui:CardFooterActions.Actions>
+                        </ui:CardFooterActions>
+                    </ui:SettingsCard.Footer>
+                </ui:SettingsCard>
+
+                <!-- 2. 设置卡：无底部操作区时分隔线自动收起 + 结果状态文本四态 -->
+                <ui:SettingsCard Title="结果状态文本（合格 / 不合格 / 空闲 / 告警）">
+                    <ui:SettingsCard.Body>
+                        <WrapPanel>
+                            <TextBlock Text="合格" Style="{StaticResource ResultStateTextOkStyle}" Margin="0,0,24,0"/>
+                            <TextBlock Text="不合格" Style="{StaticResource ResultStateTextNgStyle}" Margin="0,0,24,0"/>
+                            <TextBlock Text="空闲" Style="{StaticResource ResultStateTextIdleStyle}" Margin="0,0,24,0"/>
+                            <TextBlock Text="告警" Style="{StaticResource ResultStateTextWarnStyle}"/>
+                        </WrapPanel>
+                    </ui:SettingsCard.Body>
+                </ui:SettingsCard>
+
+                <!-- 3. 设备功能壳：内容区自带滚动，底部操作固定 -->
+                <ui:DeviceFunctionShell Title="设备功能壳：标题 + 状态 + 可滚动内容 + 固定操作" Height="320">
+                    <ui:DeviceFunctionShell.HeaderExtra>
+                        <TextBlock Text="已连接" Style="{StaticResource ResultStateTextOkStyle}"/>
+                    </ui:DeviceFunctionShell.HeaderExtra>
+
+                    <ui:DeviceFunctionShell.Body>
+                        <StackPanel>
+                            <TextBlock Text="用于设备调试页内的功能块：上方说明、中间长表单、下方动作。"
+                                       Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,0,0,8"/>
+                            <ui:LabeledField Label="目标位置（mm）">
+                                <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="120.000"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="速度（%）">
+                                <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="30"/>
+                            </ui:LabeledField>
+                            <ui:LabeledField Label="备注">
+                                <TextBox Style="{StaticResource SettingMultilineTextBoxStyle}" Height="90" Text="内容超出高度时仅内容区滚动，按钮始终可见。"/>
+                            </ui:LabeledField>
+                        </StackPanel>
+                    </ui:DeviceFunctionShell.Body>
+
+                    <ui:DeviceFunctionShell.Footer>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="读取当前位置" Style="{StaticResource SettingButtonStyle}" Margin="0,0,10,0"/>
+                            <Button Content="开始移动" Style="{StaticResource SettingPrimaryButtonStyle}"/>
+                        </StackPanel>
+                    </ui:DeviceFunctionShell.Footer>
+                </ui:DeviceFunctionShell>
+
+                <!-- 4. 工位卡 + 扫码输入控件 -->
+                <ui:StationCard Title="工位 1：扫码工位">
+                    <ui:StationCard.Status>
+                        <TextBlock Text="待机" Style="{StaticResource ResultStateTextIdleStyle}"/>
+                    </ui:StationCard.Status>
+
+                    <StackPanel>
+                        <ui:ScanCodeControl Text="{Binding ScanText, Mode=TwoWay}"
+                                            SubmitCommand="{Binding ScanSubmitCommand}"
+                                            ClearCommand="{Binding ScanClearCommand}"
+                                            StatusText="{Binding ScanStatus}"/>
+                        <TextBlock Text="扫码控件只统一版式，不接管扫码枪分发与校验；失败提示由调用点传 StatusBrush=DangerBrush。"
+                                   Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </ui:StationCard>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 5. 设置页底部统一操作栏（本页仅演示，按钮状态随保存命令联动） -->
+        <ui:SettingsActionBar Grid.Row="2"
+                              ResetToDefaultCommand="{Binding ResetCommand}"
+                              ResetCommand="{Binding ResetCommand}"
+                              SaveCommand="{Binding SaveCommand}"
+                              SaveButtonState="{Binding SaveState, Mode=TwoWay}"/>
+    </Grid>
+</UserControl>

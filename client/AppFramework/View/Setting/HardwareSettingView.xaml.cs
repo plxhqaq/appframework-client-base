@@ -53,15 +53,6 @@ namespace AppFramework.View.Setting
                 this.OneWayBind(ViewModel, vm => vm.CanAdd, view => view.AddInstrumentButton.IsEnabled).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.AddAndroidDeviceCommand, view => view.AddAndroidDeviceButton).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.CanAdd, view => view.AddAndroidDeviceButton.IsEnabled).DisposeWith(disposables);
-
-                // 底部功能栏：重置默认/重置/保存 + 权限 + SaveButtonControl.SaveButtonState 双向（自定义 DP 默认双向）
-                this.BindCommand(ViewModel, vm => vm.ResetToDefaultCommand, view => view.ResetToDefaultButton).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanReset, view => view.ResetToDefaultButton.IsEnabled).DisposeWith(disposables);
-                this.BindCommand(ViewModel, vm => vm.ResetCommand, view => view.ResetButton).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanReset, view => view.ResetButton.IsEnabled).DisposeWith(disposables);
-                this.BindCommand(ViewModel, vm => vm.SaveCommand, view => view.SaveButton).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.CanSave, view => view.SaveButton.IsEnabled).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.ButtonState, view => view.SaveButton.SaveButtonState).DisposeWith(disposables);
             });
         }
     }

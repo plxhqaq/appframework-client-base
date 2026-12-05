@@ -10,9 +10,12 @@ namespace AppFramework.Services.Integration;
 /// MES UploadData 开工检查校验器。按请求 ModuleId 精确解析端点；禁用/缺配置放行，
 /// 已启用开工检查但地址缺失/无效，或传输、HTTP、解析、响应字段异常时一律 fail-closed。
 /// </summary>
-public sealed class MesRelayStartworkCheckValidator : IPreTestValidator
+public sealed class MesRelayStartworkCheckValidator : IPreTestValidator, IIntegrationEndpointScopedValidator
 {
     public const string ValidatorKey = "MES_UPLOAD_DATA_STARTWORK";
+
+    /// <inheritdoc />
+    public string EndpointId => IntegrationEndpointIds.MesRelay;
 
     private readonly IMesRelayApiClient _client;
     private readonly IConfigManager _config;

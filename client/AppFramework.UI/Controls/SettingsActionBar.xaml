@@ -1,0 +1,55 @@
+<UserControl x:Class="AppFramework.UI.Controls.SettingsActionBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             mc:Ignorable="d"
+             d:DesignHeight="60" d:DesignWidth="600">
+    <!-- ======================================================================
+         设置页底部统一操作栏：上边框分隔 + 「恢复默认 / 重置 / 保存」三按钮。
+         - 版式与配色沿用既有约定（IconButtonControl / SaveButtonControl +
+           SettingButtonStyle / SettingPrimaryButtonStyle），尺寸只有一个来源；
+         - 命令 / 使能 / 保存态经依赖属性由调用点绑定各自 ViewModel；
+         - 文案内部固定用 CSV_ 语言键，调用点不再逐个传文字；
+         - ShowResetToDefault=false 时收起「恢复默认」按钮（档案页=仅保存+重置）。
+         统一布局规范见 docs/wpf-ui-layout-spec.md §5。
+         ====================================================================== -->
+    <Border BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
+            <!-- 可选「返回」按钮（默认收起）：档案页等需从编辑区回到管理区的页面置 ShowBack=true 启用；
+                 图标用统一的返回码位 e692（不再复用“恢复默认”的 e78b，两个语义不同不能共享） -->
+            <local:IconButtonControl x:Name="BackButton"
+                                     Visibility="Collapsed"
+                                     Command="{Binding BackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     IconGlyph="&#xe692;"
+                                     Content="{Binding [ARC_Back], Source={x:Static lang:LanguageManager.Instance}}"
+                                     MinWidth="100"
+                                     Style="{StaticResource SettingButtonStyle}" />
+            <local:IconButtonControl x:Name="ResetToDefaultButton"
+                                     Command="{Binding ResetToDefaultCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     IconGlyph="&#xe78b;"
+                                     Content="{Binding [CSV_ResetToDefaultButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                     MinWidth="100"
+                                     IsEnabled="{Binding CanReset, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     Style="{StaticResource SettingButtonStyle}" />
+            <local:IconButtonControl x:Name="ResetButton"
+                                     Command="{Binding ResetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     IconGlyph="&#xe78c;"
+                                     Content="{Binding [CSV_ResetButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                     Margin="10,0,5,0"
+                                     MinWidth="100"
+                                     IsEnabled="{Binding CanReset, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     Style="{StaticResource SettingButtonStyle}" />
+            <local:SaveButtonControl x:Name="SaveButton"
+                                     Command="{Binding SaveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     SaveButtonState="{Binding SaveButtonState, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                     Content="{Binding [CSV_SaveButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                     IconGlyph="&#xe63b;"
+                                     CompletedShowTime="500" Margin="5" MinWidth="100"
+                                     Style="{StaticResource SettingPrimaryButtonStyle}"
+                                     IsEnabled="{Binding CanSave, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+        </StackPanel>
+    </Border>
+</UserControl>

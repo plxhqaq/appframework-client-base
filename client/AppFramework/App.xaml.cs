@@ -53,6 +53,7 @@ using AppFramework.Service.Profile.Serialization;
 using AppFramework.Service.Station.Extensions;
 using AppFramework.Service.Statistics;
 using AppFramework.Services.Integration;
+using AppFramework.Services.Integration.Endpoints;
 #if LICENSE_GUARD
 using AppFramework.Services.Licensing;
 #endif
@@ -766,6 +767,15 @@ namespace AppFramework
             // 未注册任何校验器时流水线直接放行，模块可脱离集成层独立运行。
             services.AddSingleton<IPreTestValidator, MesTestPermitValidator>();
             services.AddSingleton<IPreTestValidator, MesRelayStartworkCheckValidator>();
+
+            // 集成端点目录与模块绑定：校验端点只由模块描述符声明，扫码工步按绑定路由。
+            services.AddSingleton<IntegrationBindingResolver>();
+            services.AddSingleton<IScanExternalValidation, ModuleScopedPreTestValidation>();
+            services.AddSingleton<IIntegrationEndpointProvider, MesIntegrationEndpointProvider>();
+            services.AddSingleton<IIntegrationEndpointProvider, MesRelayIntegrationEndpointProvider>();
+            services.AddSingleton<IIntegrationEndpointProvider, IoTIntegrationEndpointProvider>();
+            services.AddSingleton<IIntegrationEndpointProvider, DataSendIntegrationEndpointProvider>();
+            services.AddSingleton<IIntegrationEndpointCatalog, IntegrationEndpointCatalog>();
 
             services.AddViewModel();
         }

@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:vm="clr-namespace:AppFramework.Hardware.Instrument.TH2690.UI.ViewModels"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="960"
              d:DataContext="{d:DesignInstance Type=vm:Th2690DiagnosticsViewModel, IsDesignTimeCreatable=False}"
@@ -26,9 +27,20 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="4">
+    <ui:DeviceFunctionShell Title="{Binding DiagnosticsTitle}" BodyScrollable="False">
+        <ui:DeviceFunctionShell.HeaderExtra>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding DeviceName}" Margin="0,0,12,0" FontSize="16"
+                           TextTrimming="CharacterEllipsis" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <TextBlock Text="{Binding ConnectionStateLabel}" Margin="0,0,8,0"
+                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource Th2690StateTextStyle}"/>
+            </StackPanel>
+        </ui:DeviceFunctionShell.HeaderExtra>
+
+        <ui:DeviceFunctionShell.Body>
+        <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -37,35 +49,19 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
-            <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding DiagnosticsTitle}" FontSize="18" FontWeight="SemiBold"
-                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                    <TextBlock Text="{Binding DeviceName}" Margin="12,0,0,0" FontSize="16"
-                               TextTrimming="CharacterEllipsis" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ConnectionStateLabel}" Margin="0,0,8,0"
-                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource Th2690StateTextStyle}"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Grid.Row="1" Margin="0,8,0,0" Padding="10" CornerRadius="6"
+        <Border Grid.Row="0" Padding="10" CornerRadius="6"
                 Background="{DynamicResource WarningBgBrush}" BorderThickness="2" BorderBrush="{DynamicResource WarningBrush}">
             <TextBlock Text="{Binding WarningText}" Foreground="{DynamicResource PrimaryTextBrush}"
                        FontWeight="Bold" TextWrapping="Wrap" Style="{StaticResource AntTextBlockBaseStyle}"/>
         </Border>
 
-        <Border Grid.Row="2" Margin="0,8,0,0" Padding="10" CornerRadius="6"
+        <Border Grid.Row="1" Margin="0,8,0,0" Padding="10" CornerRadius="6"
                 Background="{DynamicResource SecondaryRegionBrush}" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
             <TextBlock Text="{Binding ProtocolWarningText}" Foreground="{DynamicResource PrimaryTextBrush}"
                        TextWrapping="Wrap" Style="{StaticResource AntTextBlockBaseStyle}"/>
         </Border>
 
-        <Grid Grid.Row="3" Margin="0,12,0,0">
+        <Grid Grid.Row="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
@@ -164,7 +160,7 @@
             </Border>
         </Grid>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
             <Button MinWidth="110" Margin="0,0,8,0" Command="{Binding QueryAllCommand}"
                     Content="{Binding QueryAllButtonText}"
                     Style="{StaticResource SettingPrimaryButtonStyle}"/>
@@ -176,10 +172,10 @@
                     Style="{StaticResource SettingButtonStyle}"/>
         </StackPanel>
 
-        <TextBlock Grid.Row="5" Margin="2,8,2,0" Text="{Binding OperationMessage}" TextWrapping="Wrap"
+        <TextBlock Grid.Row="4" Margin="2,8,2,0" Text="{Binding OperationMessage}" TextWrapping="Wrap"
                    Foreground="{DynamicResource PrimaryTextBrush}" Style="{StaticResource AntTextBlockBaseStyle}"/>
 
-        <Border Grid.Row="6" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+        <Border Grid.Row="5" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
                 CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
             <DockPanel LastChildFill="True">
                 <TextBlock DockPanel.Dock="Top" Margin="10,8" FontWeight="Bold"
@@ -196,5 +192,7 @@
                 </ListBox>
             </DockPanel>
         </Border>
-    </Grid>
+        </Grid>
+        </ui:DeviceFunctionShell.Body>
+    </ui:DeviceFunctionShell>
 </UserControl>

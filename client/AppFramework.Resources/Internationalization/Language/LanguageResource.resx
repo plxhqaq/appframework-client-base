@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
 		Microsoft ResX Schema
@@ -8697,6 +8697,10 @@
     <value>关于 {0}</value>
     <comment>关于页顶部标题：{0} = 产品名（VersionUpdateViewModel.PageTitle）</comment>
   </data>
+  <data name="MW_UiComponentSample" xml:space="preserve">
+    <value>UI 组件样例</value>
+    <comment>Debug 构建专用：侧栏「系统与帮助」分组下的 UI 组合组件样例页菜单名</comment>
+  </data>
   <data name="MW_Documents" xml:space="preserve">
     <value>文档</value>
     <comment>ST-14 「系统与帮助」侧栏分组下的客户端文档页菜单名</comment>
@@ -10733,7 +10737,6 @@
   <data name="RW_LayoutPause" xml:space="preserve"><value>外摆到位等待（s）</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>测高反转伸出时长（s）</value></data>
-  <data name="RW_LoadSpeedReadTime" xml:space="preserve"><value>负载转速测试时间（s）</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>固定格式上传文件路径</value></data>
@@ -12623,13 +12626,19 @@
   <data name="RW_TestItem" xml:space="preserve"><value>测试项</value></data>
   <data name="RW_Log" xml:space="preserve"><value>运行日志</value></data>
   <data name="RW_ClearLog" xml:space="preserve"><value>清空日志</value></data>
-  <data name="RW_TargetVoltage" xml:space="preserve"><value>目标电压（mV）</value></data>
+  <data name="RW_TargetVoltage" xml:space="preserve"><value>空载电压（mV）</value></data>
+  <data name="RW_LoadVoltage" xml:space="preserve"><value>负载电压（mV）</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>采样次数</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>采样间隔（ms）</value></data>
+  <data name="RW_LoadSampleTimes" xml:space="preserve"><value>负载采样次数</value></data>
+  <data name="RW_LoadSampleInterval" xml:space="preserve"><value>负载采样间隔（ms）</value></data>
   <data name="RW_SpeedCoefficient" xml:space="preserve"><value>转速系数</value></data>
-  <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>目标电压必须大于 0</value></data>
+  <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>空载电压必须大于 0</value></data>
+  <data name="RW_Validation_LoadVoltage" xml:space="preserve"><value>负载电压必须大于 0</value></data>
   <data name="RW_Validation_SampleTimes" xml:space="preserve"><value>采样次数至少为 3</value></data>
   <data name="RW_Validation_SampleInterval" xml:space="preserve"><value>采样间隔必须大于 0</value></data>
+  <data name="RW_Validation_LoadSampleTimes" xml:space="preserve"><value>负载采样次数至少为 3</value></data>
+  <data name="RW_Validation_LoadSampleInterval" xml:space="preserve"><value>负载采样间隔必须大于 0</value></data>
   <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>等待与测高时长不能为负数</value></data>
   <data name="RW_Validation_DriveLetter" xml:space="preserve"><value>单件文件保存根目录不能为空</value></data>
   <data name="RW_Validation_RangeFormat" xml:space="preserve"><value>{0} 的范围格式无效</value></data>
@@ -12660,7 +12669,7 @@
   <data name="RW_Log_LoadOn" xml:space="preserve"><value>加载：给 PLC 负载控制信号</value></data>
   <data name="RW_Log_LoadOff" xml:space="preserve"><value>去负载：清除 PLC 负载控制信号并等待到位</value></data>
   <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>等待扫码超时，已回退待机</value></data>
-  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>正转电压 {0} mV，采样负载转速</value></data>
+  <data name="RW_Log_SampleLoad" xml:space="preserve"><value>负载电压 {0} mV，采样负载电流与转速</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>反转电压 {0} mV，采样空载电流</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>设置第一转速 {0} 并采集闭环空载</value></data>
   <data name="RW_Log_VisionSecondSpeed" xml:space="preserve"><value>设置第二转速 {0} 并等待 PLC 空载读取</value></data>
@@ -12792,4 +12801,25 @@
   <data name="ADB_UnclosedQuote" xml:space="preserve"><value>ADB 参数包含未闭合的双引号。</value></data>
   <data name="ADB_EmptyArgument" xml:space="preserve"><value>ADB 参数不能包含空参数。</value></data>
   <data name="ADB_NoSerialArgument" xml:space="preserve"><value>禁止在参数中指定 -s；目标设备由当前设备实例固定。</value></data>
+  <data name="INT_Endpoint_Mes" xml:space="preserve"><value>MES 接口（过漏站 TestPermit193）</value></data>
+  <data name="INT_Endpoint_MesRelay" xml:space="preserve"><value>MES 中转站（UploadData）</value></data>
+  <data name="MW_ExternalIntegration" xml:space="preserve"><value>外部接口</value></data>
+  <data name="INT_Endpoint_IoT" xml:space="preserve"><value>IoT 平台（监控/数采上报）</value></data>
+  <data name="INT_Endpoint_DataSend" xml:space="preserve"><value>数采直传（DataSend）</value></data>
+  <data name="EIS_EndpointListTitle" xml:space="preserve"><value>接口端点</value></data>
+  <data name="EIS_TabBasic" xml:space="preserve"><value>基本</value></data>
+  <data name="EIS_TabOperations" xml:space="preserve"><value>操作</value></data>
+  <data name="EIS_TabBindings" xml:space="preserve"><value>模块绑定</value></data>
+  <data name="EIS_TabDiagnostics" xml:space="preserve"><value>诊断</value></data>
+  <data name="EIS_OperationsHint" xml:space="preserve"><value>端点操作表来自端点描述（只读）；连接参数与开关在「基本」页签编辑。</value></data>
+  <data name="EIS_ModuleBindingsHint" xml:space="preserve"><value>模块与端点的绑定由模块描述符声明（只读）；扫码校验与结果上传按此路由。</value></data>
+  <data name="EIS_DiagnosticsHint" xml:space="preserve"><value>端点元数据（协议、用途、能力）来自端点目录，用于现场排查路由问题。</value></data>
+  <data name="EIS_NoIntegrationBinding" xml:space="preserve"><value>未声明集成绑定</value></data>
+  <data name="EIS_UsePreTestValidation" xml:space="preserve"><value>准入校验</value></data>
+  <data name="EIS_UseResultUpload" xml:space="preserve"><value>结果上传</value></data>
+  <data name="EIS_ScopedPerModule" xml:space="preserve"><value>按模块独立配置</value></data>
+  <data name="EIS_ScopedGlobal" xml:space="preserve"><value>全局配置</value></data>
+  <data name="EIS_OpCategoryValidation" xml:space="preserve"><value>校验</value></data>
+  <data name="EIS_OpCategoryUpload" xml:space="preserve"><value>上传</value></data>
+  <data name="EIS_OpCategoryDataProvider" xml:space="preserve"><value>取数</value></data>
 </root>

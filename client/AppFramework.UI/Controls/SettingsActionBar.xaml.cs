@@ -1,8 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
-using AppFramework.UI.Controls;
 
-namespace AppFramework.View.Shared
+namespace AppFramework.UI.Controls
 {
     /// <summary>
     /// 设置页底部统一操作栏（上边框 + 恢复默认 / 重置 / 保存）。
@@ -10,10 +9,11 @@ namespace AppFramework.View.Shared
     /// 把原先在连接 / 硬件等设置页各写一遍的三按钮栈收敛到一处：版式、图标、文案、
     /// 尺寸只在控件内定义一次；调用点只需把命令 / 使能 / 保存态绑到依赖属性即可。
     /// 档案页无「恢复默认」语义，置 <see cref="ShowResetToDefault"/> 为 false 收起该按钮。
+    /// 布局规范见 docs/wpf-ui-layout-spec.md §5。
     /// </summary>
-    public partial class SettingActionBar : System.Windows.Controls.UserControl
+    public partial class SettingsActionBar : System.Windows.Controls.UserControl
     {
-        public SettingActionBar()
+        public SettingsActionBar()
         {
             InitializeComponent();
         }
@@ -21,7 +21,7 @@ namespace AppFramework.View.Shared
         #region ResetToDefaultCommand
 
         public static readonly DependencyProperty ResetToDefaultCommandProperty = DependencyProperty.Register(
-            nameof(ResetToDefaultCommand), typeof(ICommand), typeof(SettingActionBar), new PropertyMetadata(null));
+            nameof(ResetToDefaultCommand), typeof(ICommand), typeof(SettingsActionBar), new PropertyMetadata(null));
 
         public ICommand? ResetToDefaultCommand
         {
@@ -34,7 +34,7 @@ namespace AppFramework.View.Shared
         #region ResetCommand
 
         public static readonly DependencyProperty ResetCommandProperty = DependencyProperty.Register(
-            nameof(ResetCommand), typeof(ICommand), typeof(SettingActionBar), new PropertyMetadata(null));
+            nameof(ResetCommand), typeof(ICommand), typeof(SettingsActionBar), new PropertyMetadata(null));
 
         public ICommand? ResetCommand
         {
@@ -47,7 +47,7 @@ namespace AppFramework.View.Shared
         #region SaveCommand
 
         public static readonly DependencyProperty SaveCommandProperty = DependencyProperty.Register(
-            nameof(SaveCommand), typeof(ICommand), typeof(SettingActionBar), new PropertyMetadata(null));
+            nameof(SaveCommand), typeof(ICommand), typeof(SettingsActionBar), new PropertyMetadata(null));
 
         public ICommand? SaveCommand
         {
@@ -60,7 +60,7 @@ namespace AppFramework.View.Shared
         #region SaveButtonState
 
         public static readonly DependencyProperty SaveButtonStateProperty = DependencyProperty.Register(
-            nameof(SaveButtonState), typeof(SaveButtonState), typeof(SettingActionBar),
+            nameof(SaveButtonState), typeof(SaveButtonState), typeof(SettingsActionBar),
             new FrameworkPropertyMetadata(SaveButtonState.Default, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         /// <summary>保存按钮的提交状态，与 ViewModel 的 ButtonState 双向联动。</summary>
@@ -75,7 +75,7 @@ namespace AppFramework.View.Shared
         #region CanReset / CanSave
 
         public static readonly DependencyProperty CanResetProperty = DependencyProperty.Register(
-            nameof(CanReset), typeof(bool), typeof(SettingActionBar), new PropertyMetadata(true));
+            nameof(CanReset), typeof(bool), typeof(SettingsActionBar), new PropertyMetadata(true));
 
         public bool CanReset
         {
@@ -84,7 +84,7 @@ namespace AppFramework.View.Shared
         }
 
         public static readonly DependencyProperty CanSaveProperty = DependencyProperty.Register(
-            nameof(CanSave), typeof(bool), typeof(SettingActionBar), new PropertyMetadata(true));
+            nameof(CanSave), typeof(bool), typeof(SettingsActionBar), new PropertyMetadata(true));
 
         public bool CanSave
         {
@@ -97,7 +97,7 @@ namespace AppFramework.View.Shared
         #region ShowResetToDefault
 
         public static readonly DependencyProperty ShowResetToDefaultProperty = DependencyProperty.Register(
-            nameof(ShowResetToDefault), typeof(bool), typeof(SettingActionBar),
+            nameof(ShowResetToDefault), typeof(bool), typeof(SettingsActionBar),
             new PropertyMetadata(true, OnShowResetToDefaultChanged));
 
         /// <summary>是否显示「恢复默认」按钮；档案等无系统默认来源的页面置 false。</summary>
@@ -109,7 +109,7 @@ namespace AppFramework.View.Shared
 
         private static void OnShowResetToDefaultChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (d is SettingActionBar bar && bar.ResetToDefaultButton != null)
+            if (d is SettingsActionBar bar && bar.ResetToDefaultButton != null)
             {
                 bar.ResetToDefaultButton.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -120,7 +120,7 @@ namespace AppFramework.View.Shared
         #region BackCommand / ShowBack
 
         public static readonly DependencyProperty BackCommandProperty = DependencyProperty.Register(
-            nameof(BackCommand), typeof(ICommand), typeof(SettingActionBar), new PropertyMetadata(null));
+            nameof(BackCommand), typeof(ICommand), typeof(SettingsActionBar), new PropertyMetadata(null));
 
         /// <summary>「返回」命令（由调用点绑定各自 ViewModel 的返回操作）。</summary>
         public ICommand? BackCommand
@@ -130,7 +130,7 @@ namespace AppFramework.View.Shared
         }
 
         public static readonly DependencyProperty ShowBackProperty = DependencyProperty.Register(
-            nameof(ShowBack), typeof(bool), typeof(SettingActionBar),
+            nameof(ShowBack), typeof(bool), typeof(SettingsActionBar),
             new PropertyMetadata(false, OnShowBackChanged));
 
         /// <summary>是否显示「返回」按钮；仅需从编辑区回到管理区的页面（如档案页）置 true。</summary>
@@ -142,7 +142,7 @@ namespace AppFramework.View.Shared
 
         private static void OnShowBackChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (d is SettingActionBar bar && bar.BackButton != null)
+            if (d is SettingsActionBar bar && bar.BackButton != null)
             {
                 bar.BackButton.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed;
             }

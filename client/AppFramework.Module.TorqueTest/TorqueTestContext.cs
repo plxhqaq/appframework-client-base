@@ -31,7 +31,7 @@ namespace AppFramework.Module.TorqueTest;
 /// 各状态类通过构造函数共享同一实例（数据天然隔离于其他工位）。
 /// 同时实现 <see cref="IStationRuntime"/>，供编排层/扫码路由/共享主页面向抽象消费。
 /// </summary>
-public sealed class TorqueTestContext : IStationRuntime, IHardwareAlarmProvider
+public sealed class TorqueTestContext : IStationRuntime, IHardwareAlarmProvider, IScanStepHost
 {
     /// <summary>本上下文所属测试模块 ID（运行时抽象与档案分区的归属键）</summary>
     public const string ModuleIdValue = "TorqueTest";
@@ -95,10 +95,10 @@ public sealed class TorqueTestContext : IStationRuntime, IHardwareAlarmProvider
     public TestProfile? Profile { get; set; }
 
     /// <summary>
-    /// 测试前校验流水线（组合根注入；null = 未接入集成层，序列号校验只走本地档案规则）。
-    /// 由工厂在创建上下文时写入。
+    /// 外部准入校验（组合根注入；null = 未接入集成层，序列号校验只走本地档案规则）。
+    /// 端点选择由本模块描述符的绑定声明决定（Mes 过漏站 TestPermit193），由工厂在创建上下文时写入。
     /// </summary>
-    public PreTestValidationPipeline? PreTestValidation { get; init; }
+    public IScanExternalValidation? ExternalValidation { get; init; }
 
     /// <summary>本次测试的数据链图执行结果（完成状态写入）；写入时触发 <see cref="ResultUpdated"/></summary>
     public GraphExecutionResult? CurrentResult
@@ -276,6 +276,154 @@ public sealed class TorqueTestContext : IStationRuntime, IHardwareAlarmProvider
     /// <summary>取走挂起条码（原子清空）</summary>
     public string? TakePendingBarcode()
         => Interlocked.Exchange(ref _pendingBarcode, null);
+
+    #endregion
+
+    #region 扫码工步宿主（IScanStepHost）
+
+    void IScanStepHost.SetError(string? message) => ErrorMessage = message;
+
+    string? IScanStepHost.ValidateProfileRule(string barcode) =>
+        ScanCodeValidationService.MatchesProfileRule(
+            barcode,
+            Profile?.CodeRule,
+            Profile?.CodeRuleRegularExpressionEnable ?? true,
+            StationName,
+            ModuleIdValue)
+            ? null
+            : ScanCodeValidationService.FormatProfileRuleFailure(StationNumber, barcode);
+
+    string IScanStepHost.FormatScanTimeoutMessage()
+        => ScanCodeValidationService.FormatScanTimeout(StationNumber, ScanTimeoutMs);
+
+    async Task<ScanStepOutcome> IScanStepHost.OnScanVerifiedAsync(string barcode, CancellationToken cancellationToken)
+    {
+        SerialNumber = barcode;
+        await TryWriteScanFlagAsync(1, cancellationToken).ConfigureAwait(false);
+
+        // 入口闸门：清零检查只能由 PLC 发送 11 采集标志驱动进入，上位机不得自行推进；
+        // 校验通过后在此留守，被事件打断则不触发任何转换
+        (bool plcStarted, string? rescan) = await WaitForPlcStartFlagAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (plcStarted)
+        {
+            await FireEventAsync(TorqueTestEvents.BarcodeVerified).ConfigureAwait(false);
+            return ScanStepOutcome.Completed;
+        }
+
+        // 等 11 期间来了新码：交回扫码循环按新码重校验并覆盖序列号，本轮不转换
+        if (rescan is not null)
+        {
+            SetPendingBarcode(rescan);
+            return ScanStepOutcome.Retry;
+        }
+
+        // 被清空/重置等转换事件打断
+        return ScanStepOutcome.Aborted;
+    }
+
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    {
+        ErrorMessage = reason;
+
+        // 超时与旧实现一致：不写 PLC，直接回等待
+        if (!isTimeout)
+        {
+            await WriteValidationFailureFlagAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await FireEventAsync(TorqueTestEvents.BarcodeInvalid).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 校验失败回写：抢占领取启动的本轮写采集标志 CollectFlag=5（令 PLC 停止流程，且因回退 Wait 不进清零检查故不会写 TestEndFlag=1）；
+    /// 非抢占失败维持旧语义写扫码标志 ScanFlag=5。
+    /// </summary>
+    private async Task WriteValidationFailureFlagAsync(CancellationToken cancellationToken)
+    {
+        if (IsStartFromPreemptive)
+        {
+            try
+            {
+                await PlcClient.WriteAsync<ushort>(Addresses.CollectFlagAddr, 5, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // PLC 离线/写失败降级：失败结论已定，不阻断回退待机
+            }
+            return;
+        }
+
+        await TryWriteScanFlagAsync(5, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 留守等 PLC 采集标志 11（进清零检查的唯一入口条件，旧程序由 PLC 发起而非上位机推进）：
+    /// <list type="bullet">
+    /// <item>11 → PlcStarted=true，允许触发 <see cref="TorqueTestEvents.BarcodeVerified"/> 进清零检查</item>
+    /// <item>1 → PLC 已跳过清零窗口直接发起去程（对应旧 StateStop 的 1→去程），同样放行，
+    /// 由清零检查状态首轮读到 1 立即转去程</item>
+    /// <item>0 等其它值 → 机器尚未发起，继续留守；PLC 离线/读失败静默重试，不计时不报错</item>
+    /// <item>留守期间到达的新条码 → 原样返回给扫码循环重新校验（“校验期新码覆盖旧码”）</item>
+    /// </list>
+    /// 无超时保护（旧程序语义：机器未发起则一直等），仅由转换事件取消驻留任务而退出。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌（事件到达时由引擎取消驻留）</param>
+    /// <returns>PlcStarted = PLC 已发起本周期，可进清零检查；RescanBarcode = 需重新校验的新条码；
+    /// 两者均空/false = 被取消打断，不触发转换</returns>
+    private async Task<(bool PlcStarted, string? RescanBarcode)> WaitForPlcStartFlagAsync(CancellationToken cancellationToken)
+    {
+        AppLogger.Debug($"[{StationName}] 序列号校验通过，等待 PLC 采集标志(11) 发起清零检查", "TorqueTest", category: LogCategory.Test);
+        bool readFailuresLogged = false;
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            // 新码优先：先取挂起条码再读寄存器，保证 PLC 离线时重扫码也能被即时接手
+            string? rescan = TakePendingBarcode();
+            if (!string.IsNullOrWhiteSpace(rescan))
+            {
+                return (false, rescan);
+            }
+
+            ushort collectFlag;
+            try
+            {
+                collectFlag = await PlcClient
+                    .ReadAsync<ushort>(Addresses.CollectFlagAddr, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (PlcNotConnectedException)
+            {
+                // 离线静默重试：链路恢复后继续判定，不阻断校验结论与状态流转
+                await Task.Delay(PollIntervalMs, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            catch (InvalidOperationException ex)
+            {
+                // 连接后的读失败：只记一次避免刷日志（仍留守等 11，无超时保护）
+                if (!readFailuresLogged)
+                {
+                    readFailuresLogged = true;
+                    AppLogger.Warn($"[{StationName}] 等 11 期间采集标志读取失败，继续重试：{ex.Message}", "TorqueTest", category: LogCategory.Test);
+                }
+
+                await Task.Delay(PollIntervalMs, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (collectFlag == 11 || collectFlag == 1)
+            {
+                AppLogger.Debug($"[{StationName}] 收到 PLC 采集标志 {collectFlag}，进入清零检查", "TorqueTest", category: LogCategory.Test);
+                return (true, null);
+            }
+
+            await Task.Delay(PollIntervalMs, cancellationToken).ConfigureAwait(false);
+        }
+
+        // 被转换事件打断（清空/重置/重设序列号等）：不触发 BarcodeVerified
+        return (false, null);
+    }
 
     #endregion
 

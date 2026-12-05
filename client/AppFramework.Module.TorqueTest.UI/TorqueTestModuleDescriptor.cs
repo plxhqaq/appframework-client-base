@@ -17,6 +17,7 @@ using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.TorqueTest.Case;
 using AppFramework.Module.TorqueTest.Extensions;
 using AppFramework.Module.TorqueTest.Models;
@@ -84,6 +85,10 @@ namespace AppFramework.Module.TorqueTest.UI
         /// <remarks>各通道发什么由模块决定（MES 只发判定项、数采只发关键项、MQTT 补 TestType 常量项）；
         /// 返回 null 的场景不存在（本模块恒有编排），异常由 <c>UploadPlanProvider</c> 隔离并回退全量。</remarks>
         public IModuleUploadContribution? UploadContribution => TorqueUploadContribution.Instance;
+
+        /// <summary>扫码外部校验只走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻模块。</summary>
+        public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+            [new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation)];
 
         /// <inheritdoc />
         public IReadOnlyList<DataSourceDescriptor> DataSources { get; } =

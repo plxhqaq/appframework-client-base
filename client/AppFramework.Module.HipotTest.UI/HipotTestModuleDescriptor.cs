@@ -22,6 +22,7 @@ using AppFramework.Module.HipotTest.Setting;
 using AppFramework.Module.HipotTest.UI.ViewModels;
 using AppFramework.Module.HipotTest.UI.Views;
 using AppFramework.Module.HipotTest.Upload;
+using AppFramework.Module.Integration;
 using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
@@ -77,6 +78,10 @@ namespace AppFramework.Module.HipotTest.UI
         /// <remarks>需求2：各通道发什么由模块决定（MES 只发判定项、数采只发直流耐压/绝缘电阻、
         /// MQTT 补 TestType 常量项）；异常由 <c>UploadPlanProvider</c> 隔离并回退全量。</remarks>
         public IModuleUploadContribution? UploadContribution { get; } = HipotUploadContribution.Instance;
+
+        /// <summary>扫码外部校验只走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻模块。</summary>
+        public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+            [new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation)];
 
         /// <inheritdoc />
         /// <remarks>声明式贡献——在一次性服务集合上跑本模块自有 DI（<c>AddHipotTestSystem</c>），

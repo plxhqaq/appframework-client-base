@@ -1,6 +1,7 @@
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.VirtualPosition.Models;
 using AppFramework.Module.VirtualPosition.States;
 using AppFramework.Service.Profile.Models;
@@ -9,7 +10,7 @@ namespace AppFramework.Module.VirtualPosition.Tests;
 
 /// <summary>
 /// 虚位测试帧数据处理 <see cref="VirtualPositionContext.OnChannelFrame"/>（通道帧回调，纯内存确定性逻辑）
-/// 与条码通配符规则 <see cref="SequenceCheckState.MatchesWildcardFilter"/> 的独立单元测试（执行计划 G6-5）。
+/// 与条码通配符规则 <see cref="ScanCodeValidationService.MatchesWildcardFilter"/> 的独立单元测试（执行计划 G6-5）。
 ///
 /// 与 TorqueTest 的对应实现虽结构近似，但依 R1「模块逻辑完全隔离」本工程各自独立成文：
 /// 自带假 PLC、自带断言、不引用 TorqueTest 工程的任何类型或用例。此处锁定的是虚位模块自己的数据采集中枢——
@@ -323,12 +324,12 @@ public sealed class VirtualPositionChannelFrameProcessingTests
     [InlineData("", "anycity", true)]     // 空规则 → 放行
     public void MatchesWildcardFilter_ReturnsExpected(string pattern, string input, bool expected)
     {
-        Assert.Equal(expected, SequenceCheckState.MatchesWildcardFilter(input, pattern));
+        Assert.Equal(expected, ScanCodeValidationService.MatchesWildcardFilter(input, pattern));
     }
 
     [Fact]
     public void MatchesWildcardFilter_NullInput_WithNonEmptyPattern_Fails()
     {
-        Assert.False(SequenceCheckState.MatchesWildcardFilter(null!, "X*Z"));
+        Assert.False(ScanCodeValidationService.MatchesWildcardFilter(null!, "X*Z"));
     }
 }

@@ -1,4 +1,4 @@
-<UserControl x:Class="AppFramework.Module.InternalResistance.UI.Views.InternalResistanceStationView"
+﻿<UserControl x:Class="AppFramework.Module.InternalResistance.UI.Views.InternalResistanceStationView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -22,10 +22,10 @@
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding OverallText}" Value="OK">
-                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DarkSuccessBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding OverallText}" Value="NG">
-                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -35,127 +35,126 @@
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsOk}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DarkSuccessBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsOk}" Value="False">
-                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
     <!-- 卡片背景 RegionBrush 随明暗主题切换；Margin 与共享主页一致（间隙由 HomeView 外边距控制） -->
-    <Border BorderThickness="1" CornerRadius="8" Padding="10" Margin="2"
-            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <!-- 下方子站结果卡片：填满剩余高度 -->
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
+    <controls:StationCard Margin="2">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <!-- 下方子站结果卡片：填满剩余高度 -->
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-            <!-- 顶栏：左=工位名/工位号/状态徽标，右=PLC 条码缺失时的手动兜底输入 -->
-            <Grid Grid.Row="0" Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+        <!-- 顶栏：左=工位名/工位号/状态徽标，右=PLC 条码缺失时的手动兜底输入 -->
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="{Binding StationName}" FontWeight="Bold" VerticalAlignment="Center"
-                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                    <TextBlock Text="{Binding StationNumberText, StringFormat='#{0}'}" Margin="8,0,0,0"
-                               VerticalAlignment="Center" Opacity="0.6" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                    <!-- 状态徽标：中性描边胶囊（与共享主页同一份 StateBadgeStyle） -->
-                    <ContentControl Content="{Binding StateText}" Margin="10,0,0,0" Style="{StaticResource StateBadgeStyle}"/>
-                </StackPanel>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Text="{Binding StationName}" FontWeight="Bold" VerticalAlignment="Center"
+                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <TextBlock Text="{Binding StationNumberText, StringFormat='#{0}'}" Margin="8,0,0,0"
+                           VerticalAlignment="Center" Opacity="0.6" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                <!-- 状态徽标：中性描边胶囊（与共享主页同一份 StateBadgeStyle） -->
+                <ContentControl Content="{Binding StateText}" Margin="10,0,0,0" Style="{StaticResource StateBadgeStyle}"/>
+            </StackPanel>
 
-                <!-- 手动条码仅作为 PLC 条码为空时的兜底，测试中禁用 -->
-                <hc:TextBox Grid.Column="1" VerticalAlignment="Stretch"
-                            IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
-                            Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            hc:InfoElement.Placeholder="{Binding [IR_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
-            </Grid>
-
-            <!-- 每个启用子站一张结果卡片（双子站并排）：数据驱动，经 ItemsControl 渲染 -->
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding Cards}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="{Binding CardColumns}"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:InternalResistanceSubStationCardViewModel}">
-                        <Border Margin="4" Padding="12" CornerRadius="8"
-                                Background="{DynamicResource SecondaryRegionBrush}"
-                                BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                </Grid.RowDefinitions>
-
-                                <!-- 卡头：子站名 + 本轮判定 -->
-                                <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
-                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold"
-                                               VerticalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding OverallText}"
-                                               Style="{StaticResource CardStatusTextStyle}"/>
-                                </DockPanel>
-
-                                <!-- 条码行：本轮子站条码（PLC 条码区或主页手动条码） -->
-                                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
-                                    <TextBlock VerticalAlignment="Center"
-                                               Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
-                                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                    <TextBlock Text="{Binding Barcode}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                               FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
-                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                </StackPanel>
-
-                                <!-- 通道读数表：只读，行由结果整体替换（表样式与其他新表同一份 AntDataGridBaseStyle） -->
-                                <DataGrid Grid.Row="2" ItemsSource="{Binding Readings}"
-                                          Style="{StaticResource AntDataGridBaseStyle}"
-                                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                                          CanUserSortColumns="False" CanUserReorderColumns="False"
-                                          HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single"
-                                          HorizontalScrollBarVisibility="Auto"
-                                          hc:DataGridAttach.ShowRowNumber="True"
-                                          GridLinesVisibility="Horizontal"
-                                          HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Width="Auto" MinWidth="44"
-                                                            Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}"
-                                                            Binding="{Binding ChannelId}"/>
-                                        <DataGridTextColumn Width="2*" MinWidth="90"
-                                                            Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                                            Binding="{Binding Label}"/>
-                                        <DataGridTextColumn Width="*" MinWidth="56"
-                                                            Header="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}"
-                                                            Binding="{Binding ValueText}"/>
-                                        <DataGridTextColumn Width="*" MinWidth="56"
-                                                            Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                            Binding="{Binding LowerLimitText}"/>
-                                        <DataGridTextColumn Width="*" MinWidth="56"
-                                                            Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                            Binding="{Binding UpperLimitText}"/>
-                                        <DataGridTemplateColumn Width="Auto" MinWidth="44"
-                                                                Header="{Binding [IR_CardResult], Source={x:Static lang:LanguageManager.Instance}}">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding ResultText}"
-                                                               Style="{StaticResource ChannelResultTextStyle}"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <!-- 手动条码仅作为 PLC 条码为空时的兜底，测试中禁用 -->
+            <hc:TextBox Grid.Column="1" VerticalAlignment="Stretch"
+                        IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
+                        Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        hc:InfoElement.Placeholder="{Binding [IR_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
         </Grid>
-    </Border>
+
+        <!-- 每个启用子站一张结果卡片（双子站并排）：数据驱动，经 ItemsControl 渲染 -->
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Cards}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="{Binding CardColumns}"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:InternalResistanceSubStationCardViewModel}">
+                    <Border Margin="4" Padding="12" CornerRadius="8"
+                            Background="{DynamicResource SecondaryRegionBrush}"
+                            BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- 卡头：子站名 + 本轮判定 -->
+                            <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold"
+                                           VerticalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding OverallText}"
+                                           Style="{StaticResource CardStatusTextStyle}"/>
+                            </DockPanel>
+
+                            <!-- 条码行：本轮子站条码（PLC 条码区或主页手动条码） -->
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock VerticalAlignment="Center"
+                                           Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                <TextBlock Text="{Binding Barcode}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                           FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                            </StackPanel>
+
+                            <!-- 通道读数表：只读，行由结果整体替换（表样式与其他新表同一份 AntDataGridBaseStyle） -->
+                            <DataGrid Grid.Row="2" ItemsSource="{Binding Readings}"
+                                      Style="{StaticResource AntDataGridBaseStyle}"
+                                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                      CanUserSortColumns="False" CanUserReorderColumns="False"
+                                      HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      hc:DataGridAttach.ShowRowNumber="True"
+                                      GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Width="Auto" MinWidth="44"
+                                                        Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Binding="{Binding ChannelId}"/>
+                                    <DataGridTextColumn Width="2*" MinWidth="90"
+                                                        Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Binding="{Binding Label}"/>
+                                    <DataGridTextColumn Width="*" MinWidth="56"
+                                                        Header="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Binding="{Binding ValueText}"/>
+                                    <DataGridTextColumn Width="*" MinWidth="56"
+                                                        Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Binding="{Binding LowerLimitText}"/>
+                                    <DataGridTextColumn Width="*" MinWidth="56"
+                                                        Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        Binding="{Binding UpperLimitText}"/>
+                                    <DataGridTemplateColumn Width="Auto" MinWidth="44"
+                                                            Header="{Binding [IR_CardResult], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding ResultText}"
+                                                           Style="{StaticResource ChannelResultTextStyle}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+    </controls:StationCard>
 </UserControl>

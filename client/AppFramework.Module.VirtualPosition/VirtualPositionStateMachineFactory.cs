@@ -37,7 +37,7 @@ public sealed class VirtualPositionStateMachineFactory
     private readonly IProfileManager _profileManager;
     private readonly ProcessingGraphEngine _graphEngine;
     private readonly IStateMachineManager _stateMachineManager;
-    private readonly PreTestValidationPipeline? _preTestValidation;
+    private readonly IScanExternalValidation? _externalValidation;
 
     /// <summary>工位状态机使用的 PLC 客户端名称</summary>
     public string PlcClientName { get; set; } = "ModbusTcpPlc";
@@ -49,7 +49,7 @@ public sealed class VirtualPositionStateMachineFactory
     public Func<int, IPlcAddressTable>? AddressTableFactory { get; set; } = VirtualPositionPlcAddressTable.Create;
 
     /// <summary>工厂构造（依赖采集器管理器/通道数据源/PLC 管理器/档案管理器/数据链引擎/状态机管理器）。</summary>
-    /// <param name="preTestValidation">测试前校验流水线（null = 未接入集成层，仅本地档案规则校验）</param>
+    /// <param name="externalValidation">外部准入校验（null = 未接入集成层，仅本地档案规则校验）</param>
     public VirtualPositionStateMachineFactory(
         IDataCollectorManager collectorManager,
         IEnumerable<ICollectorChannelSource> channelSources,
@@ -57,7 +57,7 @@ public sealed class VirtualPositionStateMachineFactory
         IProfileManager profileManager,
         ProcessingGraphEngine graphEngine,
         IStateMachineManager stateMachineManager,
-        PreTestValidationPipeline? preTestValidation = null)
+        IScanExternalValidation? externalValidation = null)
     {
         _collectorManager = collectorManager ?? throw new ArgumentNullException(nameof(collectorManager));
         _channelSources = channelSources ?? throw new ArgumentNullException(nameof(channelSources));
@@ -65,7 +65,7 @@ public sealed class VirtualPositionStateMachineFactory
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _graphEngine = graphEngine ?? throw new ArgumentNullException(nameof(graphEngine));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
-        _preTestValidation = preTestValidation;
+        _externalValidation = externalValidation;
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public sealed class VirtualPositionStateMachineFactory
             Profile = profile,
             Addresses = VirtualPositionPlcAddresses.CreateForStation(stationNumber),
             AddressTable = AddressTableFactory?.Invoke(stationNumber),
-            PreTestValidation = _preTestValidation,
+            ExternalValidation = _externalValidation,
         };
 
         if (collectorBinding is not null)

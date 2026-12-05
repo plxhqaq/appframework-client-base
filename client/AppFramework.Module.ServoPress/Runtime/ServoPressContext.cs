@@ -37,7 +37,7 @@ namespace AppFramework.Module.ServoPress.Runtime;
 /// 伺服压机工位上下文。由 <see cref="ServoPressStateMachineFactory.CreateStationContext"/> 按工位创建
 /// （经编排层的每工位 DI 状态容器以 Scoped 服务激活），各状态类通过构造函数共享同一实例。
 /// </summary>
-public sealed class ServoPressContext : IStationRuntime
+public sealed class ServoPressContext : IStationRuntime, IScanStepHost
 {
     /// <summary>本上下文所属测试模块 ID（运行时抽象与档案分区的归属键）</summary>
     public const string ModuleIdValue = "ServoPress";
@@ -129,8 +129,11 @@ public sealed class ServoPressContext : IStationRuntime
     /// <summary>当前测试档案（工厂创建时加载，档案切换时刷新）</summary>
     public TestProfile? Profile { get; set; }
 
-    /// <summary>测试前校验流水线（组合根注入；null = 仅本地档案规则校验）</summary>
-    public PreTestValidationPipeline? PreTestValidation { get; init; }
+    /// <summary>
+    /// 外部准入校验（组合根注入；null = 未接入集成层，序列号校验只走本地档案规则）。
+    /// 端点选择由本模块描述符的绑定声明决定（Mes 过漏站 TestPermit193），由工厂在创建上下文时写入。
+    /// </summary>
+    public IScanExternalValidation? ExternalValidation { get; init; }
 
     /// <summary>当前档案的步序段（无档案/无段时为 null）</summary>
     public ServoPressProfileSection? RunSettings => Profile?.ModuleSection as ServoPressProfileSection;
@@ -408,6 +411,40 @@ public sealed class ServoPressContext : IStationRuntime
 
     /// <summary>取走挂起条码（原子清空）</summary>
     public string? TakePendingBarcode() => Interlocked.Exchange(ref _pendingBarcode, null);
+
+    #endregion
+
+    #region 扫码工步宿主（IScanStepHost）
+
+    void IScanStepHost.SetError(string? message) => ErrorMessage = message;
+
+    string? IScanStepHost.ValidateProfileRule(string barcode) =>
+        ScanCodeValidationService.MatchesProfileRule(
+            barcode,
+            RunSettings?.SerialNumberPattern,
+            useRegex: true,
+            StationName,
+            ModuleIdValue)
+            ? null
+            : ScanCodeValidationService.FormatProfileRuleFailure(StationNumber, barcode);
+
+    string IScanStepHost.FormatScanTimeoutMessage()
+        => ScanCodeValidationService.FormatScanTimeout(StationNumber, ScanTimeoutMs);
+
+    async Task<ScanStepOutcome> IScanStepHost.OnScanVerifiedAsync(string barcode, CancellationToken cancellationToken)
+    {
+        // 一条产品一条码：校验通过即记录序列号并进参数下发
+        SerialNumber = barcode;
+        await FireEventAsync(ServoPressEvents.ScanVerified).ConfigureAwait(false);
+        return ScanStepOutcome.Completed;
+    }
+
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    {
+        // 超时与校验拒绝同路径：记错误并回待机
+        ErrorMessage = reason;
+        await FireEventAsync(ServoPressEvents.ScanInvalid).ConfigureAwait(false);
+    }
 
     #endregion
 

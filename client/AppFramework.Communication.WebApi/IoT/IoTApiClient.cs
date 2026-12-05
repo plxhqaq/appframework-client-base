@@ -1,4 +1,3 @@
-using System.Text;
 using AppFramework.Communication.WebApi.Common;
 using AppFramework.Communication.WebApi.IoT.Models;
 using AppFramework.Core.Config.Service;
@@ -25,11 +24,10 @@ namespace AppFramework.Communication.WebApi.IoT
         /// </summary>
         private const int SuccessCode = 200;
 
-        private const string JsonMediaType = "application/json";
-
         private readonly HttpClient _httpClient;
         private readonly IConfigManager _config;
         private readonly IAppLogger _logger;
+        private readonly IntegrationHttpExecutor _executor;
         private readonly IDiskCacheService _diskCache;
 
         private const string CacheCategoryMonitor = "IoTMonitor";
@@ -41,6 +39,7 @@ namespace AppFramework.Communication.WebApi.IoT
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _diskCache = diskCache ?? throw new ArgumentNullException(nameof(diskCache));
+            _executor = new IntegrationHttpExecutor(_httpClient);
         }
 
         #region 异步
@@ -154,16 +153,18 @@ namespace AppFramework.Communication.WebApi.IoT
             }
 
             string body = WebApiJson.Serialize(payload);
-            using HttpRequestMessage request = new(HttpMethod.Post, url)
-            {
-                Content = new StringContent(body, Encoding.UTF8, JsonMediaType)
-            };
 
-            RawHttpResponse raw = await WebApiHttp
-                .SendAsync(_httpClient, request, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                .ConfigureAwait(false);
-
-            ApiResult<IoTResponse> result = WebApiHttp.ToResult<IoTResponse>(raw, isBusinessSuccess: null, response => response.Message);
+            ApiResult<IoTResponse> result = await _executor.SendAsync<IoTResponse>(
+                new IntegrationHttpCall(
+                    "IoT",
+                    urlSettingName,
+                    HttpMethod.Post,
+                    url,
+                    body,
+                    TimeoutSeconds: settings.TimeoutSeconds),
+                isBusinessSuccess: null,
+                businessMessage: response => response.Message,
+                cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
@@ -210,16 +211,17 @@ namespace AppFramework.Communication.WebApi.IoT
             {
                 try
                 {
-                    using HttpRequestMessage httpRequest = new(HttpMethod.Post, url)
-                    {
-                        Content = new StringContent(item.PayloadJson, Encoding.UTF8, JsonMediaType)
-                    };
-
-                    RawHttpResponse raw = await WebApiHttp
-                        .SendAsync(_httpClient, httpRequest, WebApiHttp.ResolveTimeout(settings.TimeoutSeconds), cancellationToken)
-                        .ConfigureAwait(false);
-
-                    ApiResult<IoTResponse> result = WebApiHttp.ToResult<IoTResponse>(raw, isBusinessSuccess: null, response => response.Message);
+                    ApiResult<IoTResponse> result = await _executor.SendAsync<IoTResponse>(
+                        new IntegrationHttpCall(
+                            "IoT",
+                            $"{urlSettingName}Cache",
+                            HttpMethod.Post,
+                            url,
+                            item.PayloadJson,
+                            TimeoutSeconds: settings.TimeoutSeconds),
+                        isBusinessSuccess: null,
+                        businessMessage: response => response.Message,
+                        cancellationToken).ConfigureAwait(false);
                     if (result.IsSuccess)
                     {
                         _diskCache.Delete(category, item.FileName);

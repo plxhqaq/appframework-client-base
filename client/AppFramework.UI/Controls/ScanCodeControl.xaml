@@ -1,0 +1,71 @@
+<UserControl x:Class="AppFramework.UI.Controls.ScanCodeControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:AppFramework.UI.Controls"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
+             xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
+             mc:Ignorable="d"
+             d:DesignHeight="80" d:DesignWidth="480">
+    <!-- ======================================================================
+         扫码输入控件：条码输入框 + 确认/清空 + 状态提示。
+         只统一「输入 + 两个固定语义按钮 + 提示行」的视觉，不接管扫码枪分发与各模块
+         的校验流程（校验仍走模块状态 / ScanCodeValidationService）。
+         - 图标码位与站页既有约定一致：确认 e689、清空 e685；
+         - SubmitContent / ClearContent / Placeholder 留空时内部用 CSV 语言键兜底，
+           切换语言自动跟随；
+         - StatusText 非空才显示，StatusBrush 留空用次级文字色，失败态调用点传 DangerBrush。
+         布局规范见 docs/wpf-ui-layout-spec.md §4。
+         ====================================================================== -->
+    <UserControl.Resources>
+        <!-- 状态行：空文案（null 或 ""）整行收起；StatusBrush 未提供时回落次级文字色。
+             非空 StatusBrush 由控件代码写本地 Foreground，优先级高于本样式触发器。 -->
+        <Style x:Key="ScanStatusTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontSize" Value="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusBrush, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="{x:Null}">
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <DockPanel LastChildFill="True">
+            <local:IconButtonControl x:Name="ClearButton"
+                                     DockPanel.Dock="Right"
+                                     IconGlyph="&#xe685;"
+                                     MinWidth="60"
+                                     VerticalAlignment="Stretch"
+                                     Command="{Binding ClearCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     Style="{StaticResource SettingButtonStyle}"/>
+            <local:IconButtonControl x:Name="SubmitButton"
+                                     DockPanel.Dock="Right"
+                                     IconGlyph="&#xe689;"
+                                     MinWidth="70"
+                                     Margin="6,0"
+                                     VerticalAlignment="Stretch"
+                                     Command="{Binding SubmitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     Style="{StaticResource SettingPrimaryButtonStyle}"/>
+            <hc:TextBox x:Name="CodeTextBox"
+                        VerticalAlignment="Stretch"
+                        Text="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </DockPanel>
+
+        <TextBlock x:Name="StatusTextBlock"
+                   Margin="0,6,0,0"
+                   Style="{StaticResource ScanStatusTextStyle}"
+                   Text="{Binding StatusText, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+    </StackPanel>
+</UserControl>

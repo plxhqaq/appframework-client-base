@@ -39,7 +39,7 @@ public sealed class TorqueTestStateMachineFactory
     private readonly IProfileManager _profileManager;
     private readonly ProcessingGraphEngine _graphEngine;
     private readonly IStateMachineManager _stateMachineManager;
-    private readonly PreTestValidationPipeline? _preTestValidation;
+    private readonly IScanExternalValidation? _externalValidation;
 
     /// <summary>工位状态机使用的 PLC 客户端名称（须与 AddModbusTcpPlcClient 配置的 Name 一致）</summary>
     public string PlcClientName { get; set; } = "ModbusTcpPlc";
@@ -57,7 +57,7 @@ public sealed class TorqueTestStateMachineFactory
     /// <param name="profileManager">测试档案管理器</param>
     /// <param name="graphEngine">数据链图执行引擎</param>
     /// <param name="stateMachineManager">状态机管理器</param>
-    /// <param name="preTestValidation">测试前校验流水线（null = 未接入集成层，仅本地档案规则校验）</param>
+    /// <param name="externalValidation">外部准入校验（null = 未接入集成层，仅本地档案规则校验）</param>
     public TorqueTestStateMachineFactory(
         IDataCollectorManager collectorManager,
         IEnumerable<ICollectorChannelSource> channelSources,
@@ -65,7 +65,7 @@ public sealed class TorqueTestStateMachineFactory
         IProfileManager profileManager,
         ProcessingGraphEngine graphEngine,
         IStateMachineManager stateMachineManager,
-        PreTestValidationPipeline? preTestValidation = null)
+        IScanExternalValidation? externalValidation = null)
     {
         _collectorManager = collectorManager ?? throw new ArgumentNullException(nameof(collectorManager));
         _channelSources = channelSources ?? throw new ArgumentNullException(nameof(channelSources));
@@ -73,7 +73,7 @@ public sealed class TorqueTestStateMachineFactory
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _graphEngine = graphEngine ?? throw new ArgumentNullException(nameof(graphEngine));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
-        _preTestValidation = preTestValidation;
+        _externalValidation = externalValidation;
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ public sealed class TorqueTestStateMachineFactory
             Profile = profile,
             Addresses = TorqueTestPlcAddresses.CreateForStation(stationNumber),
             AddressTable = AddressTableFactory?.Invoke(stationNumber),
-            PreTestValidation = _preTestValidation,
+            ExternalValidation = _externalValidation,
         };
 
         // 通道绑定非空时：校验采集器已注册 → 按插件类型匹配通道数据源 → 订阅

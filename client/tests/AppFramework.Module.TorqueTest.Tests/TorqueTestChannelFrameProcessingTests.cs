@@ -1,6 +1,7 @@
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.TorqueTest.Models;
 using AppFramework.Module.TorqueTest.States;
 using AppFramework.Service.Profile.Models;
@@ -9,7 +10,7 @@ namespace AppFramework.Module.TorqueTest.Tests;
 
 /// <summary>
 /// 扭力测试帧数据处理 <see cref="TorqueTestContext.OnChannelFrame"/>（通道帧回调，纯内存确定性逻辑）
-/// 与条码通配符规则 <see cref="SequenceCheckState.MatchesWildcardFilter"/> 的独立单元测试（执行计划 G6-5）。
+/// 与条码通配符规则 <see cref="ScanCodeValidationService.MatchesWildcardFilter"/> 的独立单元测试（执行计划 G6-5）。
 ///
 /// 为什么值得测（编码规范「可测性优先本地确定性」/ K1）：
 /// OnChannelFrame 是曲线数据的采集中枢——原点过滤、角度突变过滤、传感器超量程保护、
@@ -246,13 +247,13 @@ public sealed class TorqueTestChannelFrameProcessingTests
     [InlineData("", "whatever", true)]    // 空规则 → 放行
     public void MatchesWildcardFilter_ReturnsExpected(string pattern, string input, bool expected)
     {
-        Assert.Equal(expected, SequenceCheckState.MatchesWildcardFilter(input, pattern));
+        Assert.Equal(expected, ScanCodeValidationService.MatchesWildcardFilter(input, pattern));
     }
 
     [Fact]
     public void MatchesWildcardFilter_NullInput_WithNonEmptyPattern_Fails()
     {
         // 非空规则下 input 为 null → 长度校验前判负（防御分支）
-        Assert.False(SequenceCheckState.MatchesWildcardFilter(null!, "A*C"));
+        Assert.False(ScanCodeValidationService.MatchesWildcardFilter(null!, "A*C"));
     }
 }

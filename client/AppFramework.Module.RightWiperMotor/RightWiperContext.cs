@@ -16,7 +16,7 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.RightWiperMotor;
 
-public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, IHardwareAlarmProvider, IStartSignalAutoScan
+public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, IHardwareAlarmProvider, IStartSignalAutoScan, IScanStepHost
 {
     public const string ModuleIdValue = "RightWiperMotor";
     public const string VisionModuleIdValue = "RightWiperVision";
@@ -43,10 +43,10 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         RightWiperStationSection? stationSection = null,
         AndroidBoardCommandGate? boardCommandGate = null,
         string? moduleId = null,
-        PreTestValidationPipeline? preTestValidation = null)
+        IScanExternalValidation? externalValidation = null)
     {
         _moduleId = string.IsNullOrWhiteSpace(moduleId) ? ModuleIdValue : moduleId;
-        PreTestValidation = preTestValidation;
+        ExternalValidation = externalValidation;
         StationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName;
@@ -79,8 +79,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
     public TestProfile? Profile { get; set; }
 
-    /// <summary>测试前外部校验流水线（档案规则通过后执行 MES 等校验）；null = 仅本地档案规则。</summary>
-    public PreTestValidationPipeline? PreTestValidation { get; }
+    /// <summary>外部准入校验（按模块声明端点执行，如 MES 过漏站）；null = 仅本地档案规则。</summary>
+    public IScanExternalValidation? ExternalValidation { get; }
 
     public object? ModuleProfileSection => Profile?.ModuleSection;
 
@@ -357,23 +357,15 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             return ruleRejected;
         }
 
-        if (PreTestValidation is { } pipeline)
+        if (ExternalValidation is { } externalValidation)
         {
-            PreTestValidationResult decision = await pipeline.ValidateAsync(
-                new PreTestValidationRequest(
-                    $"{StationNumber}#工位",
-                    StationName,
-                    barcode)
-                {
-                    ModuleId = _moduleId,
-                },
-                cancellationToken).ConfigureAwait(false);
-            if (!decision.IsPermitted)
+            string? rejection = await externalValidation
+                .ValidateAsync(barcode, StationNumber, StationName, _moduleId, cancellationToken)
+                .ConfigureAwait(false);
+            if (rejection is not null)
             {
                 await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
-                return string.IsNullOrWhiteSpace(decision.ValidatorId)
-                    ? decision.Message ?? string.Empty
-                    : $"{decision.ValidatorId}: {decision.Message}";
+                return rejection;
             }
         }
 
@@ -468,6 +460,39 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
     /// <summary>取走挂起条码（原子清空）：等待扫码态/待机轮询消费。</summary>
     internal string? TakePendingBarcode() => Interlocked.Exchange(ref _pendingBarcode, null);
+
+    int IScanStepHost.PollIntervalMs => 50;
+
+    string? IScanStepHost.TakePendingBarcode() => TakePendingBarcode();
+
+    void IScanStepHost.SetError(string? message) => ErrorMessage = message;
+
+    string? IScanStepHost.ValidateProfileRule(string barcode) => ValidateProfileCodeRule(barcode);
+
+    string IScanStepHost.FormatScanTimeoutMessage() => LanguageManager.Instance["RW_Log_ScanTimeout"];
+
+    async Task<ScanStepOutcome> IScanStepHost.OnScanVerifiedAsync(string barcode, CancellationToken cancellationToken)
+    {
+        BindSerialNumber(barcode);
+        await FireEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
+        return ScanStepOutcome.Completed;
+    }
+
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    {
+        if (isTimeout)
+        {
+            // 超时只回退待机，不写 PLC Start=0（与旧 StateScan 一致）。
+            ReportProgress(reason);
+            await FireEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
+        await FireEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
+        // ResetForWait 会清空错误信息；提示放在回待机之后，确保操作员能看到校验失败原因。
+        ErrorMessage = reason;
+    }
 
     /// <summary>绑定本轮序列号（等待扫码态消费到条码后调用）。</summary>
     internal void BindSerialNumber(string serialNumber) => SerialNumber = serialNumber;

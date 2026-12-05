@@ -7,6 +7,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:vm="clr-namespace:AppFramework.Hardware.DataAcquisition.UI.ViewModels"
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              d:DesignHeight="420" d:DesignWidth="720"
              d:DataContext="{d:DesignInstance Type=vm:CollectorDeviceWindowViewModel, IsDesignTimeCreatable=False}"
@@ -14,63 +15,61 @@
     <UserControl.Resources>
         <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
     </UserControl.Resources>
-    <Grid Margin="4">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <ui:DeviceFunctionShell Title="{Binding [DWF_Collector_SampleRate], Source={x:Static lang:LanguageManager.Instance}}"
+                            BodyScrollable="False">
+        <ui:DeviceFunctionShell.HeaderExtra>
+            <TextBlock Text="{Binding SampleRateText}" FontSize="18" FontWeight="SemiBold"/>
+        </ui:DeviceFunctionShell.HeaderExtra>
 
-        <!-- 采样率 -->
-        <Border Grid.Row="0" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Left" Text="{Binding [DWF_Collector_SampleRate], Source={x:Static lang:LanguageManager.Instance}}"
-                           Opacity="0.6" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBlock Text="{Binding SampleRateText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           FontSize="18" FontWeight="SemiBold"/>
-            </DockPanel>
-        </Border>
+        <ui:DeviceFunctionShell.Body>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-        <!-- 无原始值取数实现提示 -->
-        <TextBlock Grid.Row="1" Margin="2,12" HorizontalAlignment="Center"
-                   Text="{Binding [DWF_Collector_NoSource], Source={x:Static lang:LanguageManager.Instance}}"
-                   Visibility="{Binding HasRawSource, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"
-                   Opacity="0.6"/>
+                <!-- 无原始值取数实现提示 -->
+                <TextBlock Grid.Row="0" Margin="0,0,0,10" HorizontalAlignment="Center"
+                           Text="{Binding [DWF_Collector_NoSource], Source={x:Static lang:LanguageManager.Instance}}"
+                           Visibility="{Binding HasRawSource, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"
+                           Opacity="0.6"/>
 
-        <!-- 通道原始值表 -->
-        <Border Grid.Row="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6"
-                Visibility="{Binding HasRawSource, Converter={StaticResource Boolean2VisibilityConverter}}">
-            <DockPanel>
-                <!-- 表头 -->
-                <Grid DockPanel.Dock="Top" Margin="12,8" Height="28">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto" MinWidth="160"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{Binding [DWF_Collector_Channel], Source={x:Static lang:LanguageManager.Instance}}"
-                               FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding [DWF_Collector_RawValue], Source={x:Static lang:LanguageManager.Instance}}"
-                               FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                </Grid>
-                <Separator DockPanel.Dock="Top"/>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding Channels}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="12,7" Height="30">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto" MinWidth="160"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding RawValueText}" HorizontalAlignment="Right"
-                                               VerticalAlignment="Center" FontFamily="Consolas" FontWeight="SemiBold"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
-    </Grid>
+                <!-- 通道原始值表 -->
+                <Border Grid.Row="1" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6"
+                        Visibility="{Binding HasRawSource, Converter={StaticResource Boolean2VisibilityConverter}}">
+                    <DockPanel>
+                        <!-- 表头 -->
+                        <Grid DockPanel.Dock="Top" Margin="12,8" Height="28">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" MinWidth="160"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding [DWF_Collector_Channel], Source={x:Static lang:LanguageManager.Instance}}"
+                                       FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding [DWF_Collector_RawValue], Source={x:Static lang:LanguageManager.Instance}}"
+                                       FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Separator DockPanel.Dock="Top"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Channels}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="12,7" Height="30">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto" MinWidth="160"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding RawValueText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" FontFamily="Consolas" FontWeight="SemiBold"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </ui:DeviceFunctionShell.Body>
+    </ui:DeviceFunctionShell>
 </UserControl>

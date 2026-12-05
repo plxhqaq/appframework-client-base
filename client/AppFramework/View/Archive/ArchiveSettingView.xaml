@@ -10,7 +10,6 @@
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
              xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
-             xmlns:shared="clr-namespace:AppFramework.View.Shared"
              mc:Ignorable="d"
              FontSize="20"
              d:DesignHeight="900" d:DesignWidth="1280"
@@ -322,7 +321,7 @@
 
             <!-- 底部统一操作栏：分隔线贯穿整行；右侧 返回/放弃修改/保存，左侧放档案名 + 未保存标记 + 版本 -->
             <Grid Grid.Row="1">
-                <shared:SettingActionBar x:Name="ActionBar" ShowResetToDefault="False" ShowBack="True" />
+                <customControls:SettingsActionBar x:Name="ActionBar" ShowResetToDefault="False" ShowBack="True" />
                 <!-- 档案名 + 未保存标记 + 版本：从顶部标签行移入操作栏左侧 -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
                     <TextBlock x:Name="TitleProfileNameTextBlock" Style="{StaticResource SettingTitleTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxWidth="280"/>

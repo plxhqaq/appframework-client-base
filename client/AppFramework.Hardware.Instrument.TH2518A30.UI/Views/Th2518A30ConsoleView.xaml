@@ -6,6 +6,7 @@
              xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:vm="clr-namespace:AppFramework.Hardware.Instrument.TH2518A30.UI.ViewModels"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              d:DesignHeight="480" d:DesignWidth="760"
              d:DataContext="{d:DesignInstance Type=vm:Th2518A30ConsoleViewModel, IsDesignTimeCreatable=False}"
@@ -24,29 +25,24 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="4">
+    <ui:DeviceFunctionShell Title="{Binding DeviceName}" BodyScrollable="False">
+        <ui:DeviceFunctionShell.HeaderExtra>
+            <TextBlock Text="{Binding StatusText}" Style="{StaticResource ConnectionStateTextStyle}"/>
+        </ui:DeviceFunctionShell.HeaderExtra>
+
+        <ui:DeviceFunctionShell.Body>
+        <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 状态栏：设备名 + 连接状态 -->
-        <Border Grid.Row="0" Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
-            <DockPanel LastChildFill="False">
-                <TextBlock DockPanel.Dock="Left" Text="{Binding DeviceName}" VerticalAlignment="Center"
-                           FontSize="18" FontWeight="SemiBold" Margin="0,0,10,0"
-                           TextTrimming="CharacterEllipsis" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Style="{StaticResource ConnectionStateTextStyle}"/>
-            </DockPanel>
-        </Border>
-
         <!-- 自由命令标签与输入 -->
-        <TextBlock Grid.Row="1" Margin="2,12,2,4" FontWeight="Bold"
+        <TextBlock Grid.Row="0" Margin="0,0,0,6" FontWeight="Bold"
                    Text="{Binding [DWF_Th9110_Command], Source={x:Static lang:LanguageManager.Instance}}"
                    Style="{StaticResource AntTextBlockBaseStyle}"/>
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -71,7 +67,7 @@
         </Grid>
 
         <!-- 最近响应与已下达命令历史 -->
-        <Grid Grid.Row="3" Margin="0,12,0,0">
+        <Grid Grid.Row="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="220"/>
                 <ColumnDefinition Width="*" MinWidth="220"/>
@@ -109,5 +105,7 @@
             </Border>
         </Grid>
 
-    </Grid>
+        </Grid>
+        </ui:DeviceFunctionShell.Body>
+    </ui:DeviceFunctionShell>
 </UserControl>

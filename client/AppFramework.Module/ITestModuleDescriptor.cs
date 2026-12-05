@@ -18,6 +18,7 @@ namespace AppFramework.Module
     //    · IModulePersistenceContributionProvider 1 成员：持久化贡献声明（返回 null = 框架默认全量行为）
     //    · IModuleUploadContributionProvider    1 成员：上传编排贡献声明（返回 null = 框架全量上传行为）
     //    · IModuleLegacyImportContribution      1 成员：老档案测试类型映射声明（返回 null = 框架默认表）
+    //    · IModuleIntegrationContribution       1 成员：外部集成端点绑定声明（默认空 = 不接入新路由）
     //
     //  迁移策略：
     //   ① marker `ITestModuleDescriptor : 七面` 保持向后兼容，descriptor 实现类与消费者零改动；
@@ -253,10 +254,11 @@ namespace AppFramework.Module
     /// G6-6/G6-7 契约分层后本接口只做聚合，自身不再声明成员；宿主/消费者按角色依赖具体分面：
     /// <see cref="IModuleIdentity"/>、<see cref="IModuleUiContribution"/>、<see cref="IModuleRuntimeFactory"/>、
     /// <see cref="IModuleServiceRegistrar"/>、<see cref="IModulePersistenceContributionProvider"/>、
-    /// <see cref="IModuleUploadContributionProvider"/>、<see cref="IModuleLegacyImportContribution"/>。
+    /// <see cref="IModuleUploadContributionProvider"/>、<see cref="IModuleLegacyImportContribution"/>、
+    /// <see cref="Integration.IModuleIntegrationContribution"/>。
     /// 保留 marker 是为向后兼容：既有 descriptor 实现与整包依赖方零改动；新代码可优先依赖窄面。
     /// </summary>
-    public interface ITestModuleDescriptor : IModuleIdentity, IModuleUiContribution, IModuleRuntimeFactory, IModuleServiceRegistrar, IModulePersistenceContributionProvider, IModuleUploadContributionProvider, IModuleLegacyImportContribution
+    public interface ITestModuleDescriptor : IModuleIdentity, IModuleUiContribution, IModuleRuntimeFactory, IModuleServiceRegistrar, IModulePersistenceContributionProvider, IModuleUploadContributionProvider, IModuleLegacyImportContribution, Integration.IModuleIntegrationContribution
     {
     }
 

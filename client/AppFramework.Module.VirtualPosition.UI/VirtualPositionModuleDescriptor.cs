@@ -17,6 +17,7 @@ using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.VirtualPosition.Case;
 using AppFramework.Module.VirtualPosition.Extensions;
 using AppFramework.Module.VirtualPosition.Models;
@@ -79,6 +80,10 @@ namespace AppFramework.Module.VirtualPosition.UI
         /// <remarks>各通道发什么由模块决定（MES 只发判定项、数采只发关键项、MQTT 补 TestType 常量项）；
         /// 异常由 <c>UploadPlanProvider</c> 隔离并回退全量。</remarks>
         public IModuleUploadContribution? UploadContribution => VirtualPositionUploadContribution.Instance;
+
+        /// <summary>扫码外部校验只走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻模块。</summary>
+        public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
+            [new(IntegrationEndpointIds.Mes, IntegrationUse.PreTestValidation)];
 
         /// <inheritdoc />
         public IReadOnlyList<DataSourceDescriptor> DataSources { get; } =

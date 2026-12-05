@@ -263,28 +263,29 @@
                         <ItemsControl x:Name="StationsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:StationSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_StationModule], Source={x:Static lang:LanguageManager.Instance}}"
-                                                                          ToolTip="{Binding [HSW_StationModuleTip], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableModules}" SelectedValuePath="TypeId"
-                                                                 DisplayMemberPath="DisplayName" SelectedValue="{Binding ModuleId, Mode=TwoWay}"/>
-                                                </customControls:LabeledField>
-                                            <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                      Label="{Binding [HSW_StationName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                <TextBox Text="{Binding StationName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </customControls:LabeledField>
-                                            </Grid>
-                                            <!-- 硬件绑定行（采集器/通道/PLC/扫码枪/仪器/图表）由共享模板渲染。
-                                                 模块归属只决定能力过滤与工位运行模块；模块参数统一在档案设置中维护，
-                                                 工位页不再内嵌模块专属参数面板（避免与档案重复）。 -->
-                                            <ContentControl Content="{Binding}"
-                                                            ContentTemplate="{StaticResource StationHardwareBindingTemplate}"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_StationModule], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                              ToolTip="{Binding [HSW_StationModuleTip], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableModules}" SelectedValuePath="TypeId"
+                                                                     DisplayMemberPath="DisplayName" SelectedValue="{Binding ModuleId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                              Label="{Binding [HSW_StationName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding StationName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
+                                                <!-- 硬件绑定行（采集器/通道/PLC/扫码枪/仪器/图表）由共享模板渲染。
+                                                     模块归属只决定能力过滤与工位运行模块；模块参数统一在档案设置中维护，
+                                                     工位页不再内嵌模块专属参数面板（避免与档案重复）。 -->
+                                                <ContentControl Content="{Binding}"
+                                                                ContentTemplate="{StaticResource StationHardwareBindingTemplate}"/>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -301,61 +302,65 @@
                         <ItemsControl x:Name="CollectorsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:CollectorSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_CollectorName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                </customControls:LabeledField>
-                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                          Label="{Binding [HSW_CollectorType], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
-                                                                 SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
-                                                </customControls:LabeledField>
-                                            </Grid>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_CollectorName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                              Label="{Binding [HSW_CollectorType], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
+                                                                     SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
 
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
 
-                                            <!-- 连接参数动态表单（由插件描述符声明） -->
-                                            <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
+                                                <!-- 连接参数动态表单（由插件描述符声明） -->
+                                                <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
 
-                                            <!-- 每通道显示名/单位编辑（自定义名留空 = 使用默认名；单位留空 = 回退插件默认；仅设备调试页优先显示名称，卡片摘要始终显示原始名称） -->
-                                            <ItemsControl ItemsSource="{Binding ChannelNames}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="{x:Type vm:ChannelNameItemViewModel}">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                            <customControls:LabeledField Label="{Binding DefaultName}">
-                                                                <TextBox hc:InfoElement.Placeholder="{Binding [HSW_ChannelDisplayName], Source={x:Static lang:LanguageManager.Instance}}"
-                                                                         Text="{Binding CustomName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                            </customControls:LabeledField>
-                                                            <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                                      Label="{Binding [HSW_ChannelUnit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                                                      ToolTip="{Binding [HSW_ChannelUnitTip], Source={x:Static lang:LanguageManager.Instance}}">
-                                                                <TextBox MaxLength="16" hc:InfoElement.Placeholder="{Binding DefaultUnit}"
-                                                                         ToolTip="{Binding [HSW_ChannelUnitTip], Source={x:Static lang:LanguageManager.Instance}}"
-                                                                         Text="{Binding UnitText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                            </customControls:LabeledField>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                                <!-- 每通道显示名/单位编辑（自定义名留空 = 使用默认名；单位留空 = 回退插件默认；仅设备调试页优先显示名称，卡片摘要始终显示原始名称） -->
+                                                <ItemsControl ItemsSource="{Binding ChannelNames}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="{x:Type vm:ChannelNameItemViewModel}">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                                <customControls:LabeledField Label="{Binding DefaultName}">
+                                                                    <TextBox hc:InfoElement.Placeholder="{Binding [HSW_ChannelDisplayName], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                             Text="{Binding CustomName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                                </customControls:LabeledField>
+                                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                                          Label="{Binding [HSW_ChannelUnit], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                                          ToolTip="{Binding [HSW_ChannelUnitTip], Source={x:Static lang:LanguageManager.Instance}}">
+                                                                    <TextBox MaxLength="16" hc:InfoElement.Placeholder="{Binding DefaultUnit}"
+                                                                             ToolTip="{Binding [HSW_ChannelUnitTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                             Text="{Binding UnitText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                                </customControls:LabeledField>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
 
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <customControls:LabeledField Label="{Binding [HSW_CollectorChannels], Source={x:Static lang:LanguageManager.Instance}}">
                                                     <TextBlock Text="{Binding ChannelsSummary}" Opacity="0.8" VerticalAlignment="Center"/>
                                                 </customControls:LabeledField>
-                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveCollector], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Style="{StaticResource SettingDangerButtonStyle}"
-                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        Command="{Binding DataContext.RemoveCollectorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                        <customControls:SettingsCard.Footer>
+                                            <customControls:CardFooterActions>
+                                                <customControls:CardFooterActions.Danger>
+                                                    <Button Content="{Binding [HSW_RemoveCollector], Source={x:Static lang:LanguageManager.Instance}}"
+                                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                                            IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            Command="{Binding DataContext.RemoveCollectorCommand, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </customControls:CardFooterActions.Danger>
+                                            </customControls:CardFooterActions>
+                                        </customControls:SettingsCard.Footer>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -377,39 +382,39 @@
                         <ItemsControl x:Name="PlcsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:PlcSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_PlcName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                </customControls:LabeledField>
-                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                          Label="{Binding [HSW_PlcType], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
-                                                                 SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
-                                                </customControls:LabeledField>
-                                            </Grid>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_PlcName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                              Label="{Binding [HSW_PlcType], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
+                                                                     SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
 
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
 
-                                            <!-- 连接参数动态表单（由插件描述符声明） -->
-                                            <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
-
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Button Grid.Column="1" Content="{Binding [HSW_RemovePlc], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Style="{StaticResource SettingDangerButtonStyle}"
-                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        Command="{Binding DataContext.RemovePlcCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                                <!-- 连接参数动态表单（由插件描述符声明） -->
+                                                <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                        <customControls:SettingsCard.Footer>
+                                            <customControls:CardFooterActions>
+                                                <customControls:CardFooterActions.Danger>
+                                                    <Button Content="{Binding [HSW_RemovePlc], Source={x:Static lang:LanguageManager.Instance}}"
+                                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                                            IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            Command="{Binding DataContext.RemovePlcCommand, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </customControls:CardFooterActions.Danger>
+                                            </customControls:CardFooterActions>
+                                        </customControls:SettingsCard.Footer>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -431,88 +436,88 @@
                         <ItemsControl x:Name="ScannersItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ScanSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_ScanName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_ScanName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                              Label="{Binding [CSV_ScannerType], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
+                                                                     SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
+
+                                                <customControls:LabeledField Label="{Binding [HSW_CodeRoutingMode], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <hc:ComboBox HorizontalAlignment="Stretch" MinWidth="240" Style="{StaticResource SettingComboBoxStyle}"
+                                                                 ItemsSource="{Binding AvailableCodeRoutingModes}"
+                                                                 DisplayMemberPath="DisplayName" SelectedValuePath="Mode"
+                                                                 SelectedValue="{Binding CodeRoutingMode, Mode=TwoWay}"/>
                                                 </customControls:LabeledField>
-                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                          Label="{Binding [CSV_ScannerType], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
-                                                                 SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
+
+                                                <!-- 自动扫码（仅串口/网口枪支持，能力由插件描述符声明） -->
+                                                <Border Margin="0,5" Padding="10,5" CornerRadius="6"
+                                                        BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                                                        Visibility="{Binding SupportsAutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                                                                      Content="{Binding [HSW_AutoScan], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                      IsChecked="{Binding AutoScan, Mode=TwoWay}"/>
+                                                        </Grid>
+                                                        <customControls:LabeledField Label="{Binding [HSW_AutoScanCommand], Source={x:Static lang:LanguageManager.Instance}}"
+                                                              Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                              <TextBox hc:InfoElement.Placeholder="{Binding [HSW_AutoScanCommandPlaceholder], Source={x:Static lang:LanguageManager.Instance}}" Text="{Binding AutoScanCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                        </customControls:LabeledField>
+                                                        <customControls:LabeledField Label="{Binding [HSW_ScanTriggerInterval], Source={x:Static lang:LanguageManager.Instance}}"
+                                                              Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                                              <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerIntervalMs, Field=Maximum}" Value="{Binding ScanTriggerIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                        </customControls:LabeledField>
+                                                        <customControls:LabeledField Label="{Binding [HSW_ScanTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}"
+                                                              Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                              ToolTip="{Binding [HSW_ScanTriggerTimeoutTip], Source={x:Static lang:LanguageManager.Instance}}">
+                                                              <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerTimeoutMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerTimeoutMs, Field=Maximum}" ToolTip="{Binding [HSW_ScanTriggerTimeoutTip], Source={x:Static lang:LanguageManager.Instance}}" Value="{Binding ScanTriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                        </customControls:LabeledField>
+                                                        <!-- 触发连接参数（插件标记 AutoScanSection 的参数，如网口枪独立触发通道） -->
+                                                        <ItemsControl ItemsSource="{Binding AutoScanTriggerEditors}"
+                                                                      ItemTemplate="{StaticResource ConnectionEditorTemplate}"
+                                                                      Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- 出码判定间隔（仅 USB 键盘仿真枪：底层是全局键盘钩子，靠相邻按键间隔判定是否一次出码；
+                                                     调小可减少人工快速录入被误判成扫码，调大可容忍出码慢的枪型号） -->
+                                                <customControls:LabeledField Margin="0,5,0,5"
+                                                        Visibility="{Binding IsKeyboardWedge, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                        Label="{Binding [HSW_WedgeBurstInterval], Source={x:Static lang:LanguageManager.Instance}}"
+                                                        ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}">
+                                                    <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Maximum}" ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}" Value="{Binding WedgeBurstIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                                 </customControls:LabeledField>
-                                            </Grid>
 
-                                            <customControls:LabeledField Label="{Binding [HSW_CodeRoutingMode], Source={x:Static lang:LanguageManager.Instance}}">
-                                                <hc:ComboBox HorizontalAlignment="Stretch" MinWidth="240" Style="{StaticResource SettingComboBoxStyle}"
-                                                             ItemsSource="{Binding AvailableCodeRoutingModes}"
-                                                             DisplayMemberPath="DisplayName" SelectedValuePath="Mode"
-                                                             SelectedValue="{Binding CodeRoutingMode, Mode=TwoWay}"/>
-                                            </customControls:LabeledField>
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
-
-                                            <!-- 自动扫码（仅串口/网口枪支持，能力由插件描述符声明） -->
-                                            <Border Margin="0,5" Padding="10,5" CornerRadius="6"
-                                                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
-                                                    Visibility="{Binding SupportsAutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                                <StackPanel>
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Lbl"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
-                                                                  Content="{Binding [HSW_AutoScan], Source={x:Static lang:LanguageManager.Instance}}"
-                                                                  IsChecked="{Binding AutoScan, Mode=TwoWay}"/>
-                                                    </Grid>
-                                                    <customControls:LabeledField Label="{Binding [HSW_AutoScanCommand], Source={x:Static lang:LanguageManager.Instance}}"
-                                                          Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                                          <TextBox hc:InfoElement.Placeholder="{Binding [HSW_AutoScanCommandPlaceholder], Source={x:Static lang:LanguageManager.Instance}}" Text="{Binding AutoScanCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                    </customControls:LabeledField>
-                                                    <customControls:LabeledField Label="{Binding [HSW_ScanTriggerInterval], Source={x:Static lang:LanguageManager.Instance}}"
-                                                          Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                                          <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerIntervalMs, Field=Maximum}" Value="{Binding ScanTriggerIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                    </customControls:LabeledField>
-                                                    <customControls:LabeledField Label="{Binding [HSW_ScanTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}"
-                                                          Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}"
-                                                          ToolTip="{Binding [HSW_ScanTriggerTimeoutTip], Source={x:Static lang:LanguageManager.Instance}}">
-                                                          <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerTimeoutMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=ScanTriggerTimeoutMs, Field=Maximum}" ToolTip="{Binding [HSW_ScanTriggerTimeoutTip], Source={x:Static lang:LanguageManager.Instance}}" Value="{Binding ScanTriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                    </customControls:LabeledField>
-                                                    <!-- 触发连接参数（插件标记 AutoScanSection 的参数，如网口枪独立触发通道） -->
-                                                    <ItemsControl ItemsSource="{Binding AutoScanTriggerEditors}"
-                                                                  ItemTemplate="{StaticResource ConnectionEditorTemplate}"
-                                                                  Visibility="{Binding AutoScan, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-                                                </StackPanel>
-                                            </Border>
-
-                                            <!-- 出码判定间隔（仅 USB 键盘仿真枪：底层是全局键盘钩子，靠相邻按键间隔判定是否一次出码；
-                                                 调小可减少人工快速录入被误判成扫码，调大可容忍出码慢的枪型号） -->
-                                            <customControls:LabeledField Margin="0,5,0,5"
-                                                    Visibility="{Binding IsKeyboardWedge, Converter={StaticResource Boolean2VisibilityConverter}}"
-                                                    Label="{Binding [HSW_WedgeBurstInterval], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}">
-                                                <hc:NumericUpDown HorizontalAlignment="Stretch" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:ScanInstanceConfig}, Property=WedgeBurstIntervalMs, Field=Maximum}" ToolTip="{Binding [HSW_WedgeBurstIntervalTip], Source={x:Static lang:LanguageManager.Instance}}" Value="{Binding WedgeBurstIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </customControls:LabeledField>
-
-                                            <!-- 连接参数动态表单（由插件描述符声明） -->
-                                            <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
-
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveScanner], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Style="{StaticResource SettingDangerButtonStyle}"
-                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        Command="{Binding DataContext.RemoveScannerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                                <!-- 连接参数动态表单（由插件描述符声明） -->
+                                                <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                        <customControls:SettingsCard.Footer>
+                                            <customControls:CardFooterActions>
+                                                <customControls:CardFooterActions.Danger>
+                                                    <Button Content="{Binding [HSW_RemoveScanner], Source={x:Static lang:LanguageManager.Instance}}"
+                                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                                            IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            Command="{Binding DataContext.RemoveScannerCommand, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </customControls:CardFooterActions.Danger>
+                                            </customControls:CardFooterActions>
+                                        </customControls:SettingsCard.Footer>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -534,39 +539,39 @@
                         <ItemsControl x:Name="InstrumentsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:InstrumentSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_InstrumentName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                </customControls:LabeledField>
-                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                          Label="{Binding [HSW_InstrumentType], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
-                                                                 SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
-                                                </customControls:LabeledField>
-                                            </Grid>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_InstrumentName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                              Label="{Binding [HSW_InstrumentType], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
+                                                                     SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
 
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
 
-                                            <!-- 连接参数动态表单（由插件描述符声明） -->
-                                            <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
-
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveInstrument], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Style="{StaticResource SettingDangerButtonStyle}"
-                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        Command="{Binding DataContext.RemoveInstrumentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                                <!-- 连接参数动态表单（由插件描述符声明） -->
+                                                <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                        <customControls:SettingsCard.Footer>
+                                            <customControls:CardFooterActions>
+                                                <customControls:CardFooterActions.Danger>
+                                                    <Button Content="{Binding [HSW_RemoveInstrument], Source={x:Static lang:LanguageManager.Instance}}"
+                                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                                            IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            Command="{Binding DataContext.RemoveInstrumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </customControls:CardFooterActions.Danger>
+                                            </customControls:CardFooterActions>
+                                        </customControls:SettingsCard.Footer>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -587,30 +592,36 @@
                         <ItemsControl x:Name="AndroidDevicesItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:AndroidDeviceSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_AndroidName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                </customControls:LabeledField>
-                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                          Label="{Binding [HSW_AndroidType], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
-                                                                 SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
-                                                </customControls:LabeledField>
-                                            </Grid>
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
-                                            <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
-                                            <Button HorizontalAlignment="Right" Margin="0,10,0,0"
-                                                    Content="{Binding [HSW_RemoveAndroid], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Style="{StaticResource SettingDangerButtonStyle}"
-                                                    IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    Command="{Binding DataContext.RemoveAndroidDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_AndroidName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                              Label="{Binding [HSW_AndroidType], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
+                                                                     SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
+                                                <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                        <customControls:SettingsCard.Footer>
+                                            <customControls:CardFooterActions>
+                                                <customControls:CardFooterActions.Danger>
+                                                    <Button Content="{Binding [HSW_RemoveAndroid], Source={x:Static lang:LanguageManager.Instance}}"
+                                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                                            IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            Command="{Binding DataContext.RemoveAndroidDeviceCommand, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </customControls:CardFooterActions.Danger>
+                                            </customControls:CardFooterActions>
+                                        </customControls:SettingsCard.Footer>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -634,44 +645,44 @@
                         <ItemsControl x:Name="ServoPressesItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ServoPressSettingItemViewModel}">
-                                    <Border BorderThickness="1" CornerRadius="6" Margin="0,5" Padding="10"
-                                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <customControls:LabeledField Label="{Binding [HSW_ServoPressName], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                </customControls:LabeledField>
-                                                <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
-                                                                          Label="{Binding [HSW_ServoPressType], Source={x:Static lang:LanguageManager.Instance}}">
-                                                    <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
-                                                                 SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
-                                                </customControls:LabeledField>
-                                            </Grid>
+                                    <customControls:SettingsCard>
+                                        <customControls:SettingsCard.Body>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <customControls:LabeledField Label="{Binding [HSW_ServoPressName], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </customControls:LabeledField>
+                                                    <customControls:LabeledField Grid.Column="1" Margin="16,4,0,4"
+                                                                              Label="{Binding [HSW_ServoPressType], Source={x:Static lang:LanguageManager.Instance}}">
+                                                        <hc:ComboBox ItemsSource="{Binding AvailableTypes}" DisplayMemberPath="DisplayName"
+                                                                     SelectedValuePath="TypeId" SelectedValue="{Binding TypeId, Mode=TwoWay}"/>
+                                                    </customControls:LabeledField>
+                                                </Grid>
 
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HardwareConnectionTemplate}"/>
 
-                                            <!-- 连接参数动态表单（由插件描述符声明；与 RTU PLC 同构） -->
-                                            <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
+                                                <!-- 连接参数动态表单（由插件描述符声明；与 RTU PLC 同构） -->
+                                                <ItemsControl ItemsSource="{Binding SettingsEditors}" ItemTemplate="{StaticResource ConnectionEditorTemplate}"/>
 
-                                            <!-- 设备参数区（模块面板，如采样/IO/系统/校正补偿/触发）：
-                                                 隐式 DataTemplate 由模块 UI 资源字典提供，宿主不引用模块类型 -->
-                                            <ContentControl Margin="0,10,0,0" Content="{Binding ParametersPanel}"
-                                                            Visibility="{Binding ShowsParametersPanel, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Button Grid.Column="1" Content="{Binding [HSW_RemoveServoPress], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Style="{StaticResource SettingDangerButtonStyle}"
-                                                        IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        Command="{Binding DataContext.RemoveServoPressCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                                <!-- 设备参数区（模块面板，如采样/IO/系统/校正补偿/触发）：
+                                                     隐式 DataTemplate 由模块 UI 资源字典提供，宿主不引用模块类型 -->
+                                                <ContentControl Margin="0,10,0,0" Content="{Binding ParametersPanel}"
+                                                                Visibility="{Binding ShowsParametersPanel, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                            </StackPanel>
+                                        </customControls:SettingsCard.Body>
+                                        <customControls:SettingsCard.Footer>
+                                            <customControls:CardFooterActions>
+                                                <customControls:CardFooterActions.Danger>
+                                                    <Button Content="{Binding [HSW_RemoveServoPress], Source={x:Static lang:LanguageManager.Instance}}"
+                                                            Style="{StaticResource SettingDangerButtonStyle}"
+                                                            IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            Command="{Binding DataContext.RemoveServoPressCommand, RelativeSource={RelativeSource AncestorType={x:Type local:HardwareSettingView}}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </customControls:CardFooterActions.Danger>
+                                            </customControls:CardFooterActions>
+                                        </customControls:SettingsCard.Footer>
+                                    </customControls:SettingsCard>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -685,26 +696,13 @@
             </TabItem>
         </TabControl>
 
-        <!-- 按钮区域（底部功能栏）：淡色上边框与上方内容分隔，与其他设置页 / 数据管理页底部功能栏一致；
-             三个按钮同构（IconButtonControl 家族），尺寸只由 SettingButtonStyle 决定，不再逐个写 FontSize / Padding / Height -->
-        <Border Grid.Row="1" BorderThickness="0 1 0 0" BorderBrush="{DynamicResource SplitBrush}">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,20,20">
-                <customControls:IconButtonControl x:Name="ResetToDefaultButton"
-                                                  IconGlyph="&#xe78b;"
-                                                  Content="{Binding [CSV_ResetToDefaultButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                  MinWidth="100"
-                                                  Style="{StaticResource SettingButtonStyle}" />
-                <customControls:IconButtonControl x:Name="ResetButton" Margin="10,0,5,0"
-                                                  IconGlyph="&#xe78c;"
-                                                  Content="{Binding [CSV_ResetButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                  MinWidth="100"
-                                                  Style="{StaticResource SettingButtonStyle}" />
-                <customControls:SaveButtonControl x:Name="SaveButton"
-                                                  Content="{Binding [CSV_SaveButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                                  IconGlyph="&#xe63b;"
-                                                  CompletedShowTime="500" Margin="5" MinWidth="100"
-                                                  Style="{StaticResource SettingPrimaryButtonStyle}" />
-            </StackPanel>
-        </Border>
+        <!-- 底部功能栏：统一使用 SettingsActionBar（恢复默认 / 重置 / 保存），版式与尺寸只在控件内定义 -->
+        <customControls:SettingsActionBar Grid.Row="1"
+                                          ResetToDefaultCommand="{Binding ResetToDefaultCommand}"
+                                          ResetCommand="{Binding ResetCommand}"
+                                          SaveCommand="{Binding SaveCommand}"
+                                          CanReset="{Binding CanReset}"
+                                          CanSave="{Binding CanSave}"
+                                          SaveButtonState="{Binding ButtonState, Mode=TwoWay}"/>
     </Grid>
 </UserControl>

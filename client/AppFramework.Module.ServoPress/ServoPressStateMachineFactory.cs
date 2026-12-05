@@ -33,25 +33,25 @@ public sealed class ServoPressStateMachineFactory
     private readonly IStateMachineManager _stateMachineManager;
     private readonly IPlcManager _plcManager;
     private readonly IConfigManager _configManager;
-    private readonly PreTestValidationPipeline? _preTestValidation;
+    private readonly IScanExternalValidation? _externalValidation;
 
     /// <param name="profileManager">测试档案管理器</param>
     /// <param name="stateMachineManager">状态机管理器</param>
     /// <param name="plcManager">PLC 管理器（按工位绑定的连接名解析客户端）</param>
     /// <param name="configManager">配置管理器（读工位设备级设置段 ModuleSectionJson）</param>
-    /// <param name="preTestValidation">测试前校验流水线（null = 未接入集成层，仅本地档案规则校验）</param>
+    /// <param name="externalValidation">外部准入校验（null = 未接入集成层，仅本地档案规则校验）</param>
     public ServoPressStateMachineFactory(
         IProfileManager profileManager,
         IStateMachineManager stateMachineManager,
         IPlcManager plcManager,
         IConfigManager configManager,
-        PreTestValidationPipeline? preTestValidation = null)
+        IScanExternalValidation? externalValidation = null)
     {
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _plcManager = plcManager ?? throw new ArgumentNullException(nameof(plcManager));
         _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
-        _preTestValidation = preTestValidation;
+        _externalValidation = externalValidation;
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public sealed class ServoPressStateMachineFactory
             _configManager)
         {
             Profile = profile,
-            PreTestValidation = _preTestValidation,
+            ExternalValidation = _externalValidation,
         };
 
         // 装地址权限表：模块声明的读写白名单（表外地址由网关默认放行，保留调试入口）

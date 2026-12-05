@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -8178,6 +8178,10 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>About {0}</value>
     <comment>About page header: {0} = product name (VersionUpdateViewModel.PageTitle)</comment>
   </data>
+  <data name="MW_UiComponentSample" xml:space="preserve">
+    <value>UI Components Sample</value>
+    <comment>Debug builds only: UI component sample page menu name under the System &amp; Help group</comment>
+  </data>
   <data name="MW_Documents" xml:space="preserve">
     <value>Documents</value>
     <comment>ST-14 client documents page menu name under the System &amp; Help group</comment>
@@ -10212,7 +10216,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse extend duration (s)</value></data>
-  <data name="RW_LoadSpeedReadTime" xml:space="preserve"><value>Load speed test duration (s)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>Fixed-Format Upload File Path</value></data>
@@ -12102,13 +12105,19 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_TestItem" xml:space="preserve"><value>Test Item</value></data>
   <data name="RW_Log" xml:space="preserve"><value>Runtime Log</value></data>
   <data name="RW_ClearLog" xml:space="preserve"><value>Clear Log</value></data>
-  <data name="RW_TargetVoltage" xml:space="preserve"><value>Target voltage (mV)</value></data>
+  <data name="RW_TargetVoltage" xml:space="preserve"><value>No-load voltage (mV)</value></data>
+  <data name="RW_LoadVoltage" xml:space="preserve"><value>Load voltage (mV)</value></data>
   <data name="RW_SampleTimes" xml:space="preserve"><value>Sample count</value></data>
   <data name="RW_SampleInterval" xml:space="preserve"><value>Sample interval (ms)</value></data>
+  <data name="RW_LoadSampleTimes" xml:space="preserve"><value>Load sample count</value></data>
+  <data name="RW_LoadSampleInterval" xml:space="preserve"><value>Load sample interval (ms)</value></data>
   <data name="RW_SpeedCoefficient" xml:space="preserve"><value>Speed coefficient</value></data>
-  <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>Target voltage must be greater than 0</value></data>
+  <data name="RW_Validation_TargetVoltage" xml:space="preserve"><value>No-load voltage must be greater than 0</value></data>
+  <data name="RW_Validation_LoadVoltage" xml:space="preserve"><value>Load voltage must be greater than 0</value></data>
   <data name="RW_Validation_SampleTimes" xml:space="preserve"><value>Sample count must be at least 3</value></data>
   <data name="RW_Validation_SampleInterval" xml:space="preserve"><value>Sample interval must be greater than 0</value></data>
+  <data name="RW_Validation_LoadSampleTimes" xml:space="preserve"><value>Load sample count must be at least 3</value></data>
+  <data name="RW_Validation_LoadSampleInterval" xml:space="preserve"><value>Load sample interval must be greater than 0</value></data>
   <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>Wait and height durations cannot be negative</value></data>
   <data name="RW_Validation_DriveLetter" xml:space="preserve"><value>Single-item file root directory cannot be empty</value></data>
   <data name="RW_Validation_RangeFormat" xml:space="preserve"><value>Invalid range format for {0}</value></data>
@@ -12139,7 +12148,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_LoadOn" xml:space="preserve"><value>Loading: sending PLC load control signal</value></data>
   <data name="RW_Log_LoadOff" xml:space="preserve"><value>Unloading: clearing PLC load control signal and waiting for confirmation</value></data>
   <data name="RW_Log_ScanTimeout" xml:space="preserve"><value>Scan waiting timed out, returned to idle</value></data>
-  <data name="RW_Log_SampleLoadSpeed" xml:space="preserve"><value>Forward voltage {0} mV; sampling load speed</value></data>
+  <data name="RW_Log_SampleLoad" xml:space="preserve"><value>Load voltage {0} mV; sampling load current and speed</value></data>
   <data name="RW_Log_ReverseVoltage" xml:space="preserve"><value>Reverse voltage {0} mV; sampling no-load current</value></data>
   <data name="RW_Log_VisionFirstSpeed" xml:space="preserve"><value>Setting first speed {0} and sampling closed-loop no-load</value></data>
   <data name="RW_Log_VisionSecondSpeed" xml:space="preserve"><value>Setting second speed {0} and waiting for PLC no-load read</value></data>
@@ -12271,4 +12280,25 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="ADB_UnclosedQuote" xml:space="preserve"><value>ADB arguments contain an unclosed double quote.</value></data>
   <data name="ADB_EmptyArgument" xml:space="preserve"><value>ADB arguments cannot contain an empty argument.</value></data>
   <data name="ADB_NoSerialArgument" xml:space="preserve"><value>The -s argument is not allowed; the target device is fixed by the current device instance.</value></data>
+  <data name="INT_Endpoint_Mes" xml:space="preserve"><value>MES (TestPermit193)</value></data>
+  <data name="INT_Endpoint_MesRelay" xml:space="preserve"><value>MES Relay (UploadData)</value></data>
+  <data name="MW_ExternalIntegration" xml:space="preserve"><value>ExternalInterfaces</value></data>
+  <data name="INT_Endpoint_IoT" xml:space="preserve"><value>IoT Platform (Monitor / Data Collect)</value></data>
+  <data name="INT_Endpoint_DataSend" xml:space="preserve"><value>DataSend (direct)</value></data>
+  <data name="EIS_EndpointListTitle" xml:space="preserve"><value>Endpoints</value></data>
+  <data name="EIS_TabBasic" xml:space="preserve"><value>Basic</value></data>
+  <data name="EIS_TabOperations" xml:space="preserve"><value>Operations</value></data>
+  <data name="EIS_TabBindings" xml:space="preserve"><value>Module Bindings</value></data>
+  <data name="EIS_TabDiagnostics" xml:space="preserve"><value>Diagnostics</value></data>
+  <data name="EIS_OperationsHint" xml:space="preserve"><value>Operation table comes from the endpoint description (read-only); connection parameters and switches are edited on the Basic tab.</value></data>
+  <data name="EIS_ModuleBindingsHint" xml:space="preserve"><value>Module-to-endpoint bindings are declared by module descriptors (read-only); scan validation and result upload route by them.</value></data>
+  <data name="EIS_DiagnosticsHint" xml:space="preserve"><value>Endpoint metadata (protocol, operations, capabilities) comes from the endpoint catalog for on-site routing troubleshooting.</value></data>
+  <data name="EIS_NoIntegrationBinding" xml:space="preserve"><value>No integration binding declared</value></data>
+  <data name="EIS_UsePreTestValidation" xml:space="preserve"><value>Pre-test validation</value></data>
+  <data name="EIS_UseResultUpload" xml:space="preserve"><value>Result upload</value></data>
+  <data name="EIS_ScopedPerModule" xml:space="preserve"><value>Per-module configuration</value></data>
+  <data name="EIS_ScopedGlobal" xml:space="preserve"><value>Global configuration</value></data>
+  <data name="EIS_OpCategoryValidation" xml:space="preserve"><value>Validation</value></data>
+  <data name="EIS_OpCategoryUpload" xml:space="preserve"><value>Upload</value></data>
+  <data name="EIS_OpCategoryDataProvider" xml:space="preserve"><value>Data provider</value></data>
 </root>
