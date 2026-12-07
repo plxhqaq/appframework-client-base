@@ -127,12 +127,13 @@
             </Style>
             <!-- ============ 设置页固定骨架（2026-12 起，设置页不再有标题页头） ============
                  顶部固定区只有页签条或操作按钮，分割线在共享样式内一次对齐：
-                 页签：上边距 20 + 页签高 50 + 内容区上边距 6 = 76（页面内 Y）＝ 窗口 Y 81
-                 （内容浮卡上边距 5 + 76），与左侧菜单头像行下边框同一水平线。
+                 页签：上边距 19 + 页签高 50 + 内容区上边距 6 = 75（页面内 Y），
+                 1px 分割线占 [75,76) ＝ 窗口 [80,81)，与侧栏头像行下边框（[80,81)）逐像素重合。
+                 注意 75 是分割线上沿：SettingsPageShell 的 76px 带把 1px 线画在带内，两者落点一致。
                  页面只引用本组键，不再逐页写 Margin="0 15 0 0" / BorderThickness / TabItem Height。
                  PageHeaderBorderStyle 仅保留给非设置内容页（首页 / 设备调试 / 数据统计）。 -->
             <Style x:Key="SettingsTabControlStyle" TargetType="TabControl" BasedOn="{StaticResource TabControlSliding}">
-                <Setter Property="Margin" Value="0,20,0,0"/>
+                <Setter Property="Margin" Value="0,19,0,0"/>
                 <Setter Property="BorderThickness" Value="0,1,0,0"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -414,13 +415,15 @@
                                     BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="8"
-                                    Padding="14,12">
+                                    Padding="14">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-                                    <Grid x:Name="HeaderRow" Grid.Row="0">
+                                    <!-- 标题行与正文的 10px 间距挂在标题行自身：无标题时整行收起，正文上留白
+                                         就等于 Padding（14），与左右一致；此前固定 10 会让无标题卡顶部多出 10px -->
+                                    <Grid x:Name="HeaderRow" Grid.Row="0" Margin="0,0,0,10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -458,7 +461,6 @@
                                                           HorizontalAlignment="Right"/>
                                     </Grid>
                                     <ContentPresenter Grid.Row="1"
-                                                      Margin="0,10,0,0"
                                                       ContentSource="Content"
                                                       HorizontalAlignment="Stretch"/>
                                 </Grid>

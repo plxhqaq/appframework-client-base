@@ -16,8 +16,9 @@
 ## 2. 页面骨架
 
 设置页顶部固定区只有**页签条或操作按钮**，不再有标题页头（U5 页头方案已废止）。
-分割线由共享样式/组件落在页面内 Y=76（窗口 Y=81，与左侧菜单头像行下边框同一水平线）：
-内容浮卡上边距 5 + 76 = 81；页签侧 = 上边距 20 + 页签高 50 + 内容区上边距 6。
+分割线由共享样式/组件落在页面内 Y=75（1px 线占 [75,76)，窗口 [80,81)，与左侧菜单头像行下边框
+逐像素重合）：内容浮卡上边距 5；页签侧 = 上边距 19 + 页签高 50 + 内容区上边距 6；
+无页签的 76px 带（`SettingsPageShell` / 档案工具栏）把 1px 线画在带内，落点相同。
 
 **有页签的设置页**（参考 `TemplateTabbedPageSkeletonView.xaml`）：
 
@@ -73,8 +74,8 @@ SettingsPageShell
 位置：`App.xaml`（`SettingsTabControlStyle` / `SettingsTabItemStyle` / `SettingsPageContentStyle`）与
 `AppFramework.UI/Controls/SettingsPageShell.cs`（隐式样式在 `App.xaml`）。
 
-- 页签页三段式：`SettingsTabControlStyle`（Margin 20 + 1px 底线）+ `SettingsTabItemStyle`（高 50）
-  + `SettingsPageContentStyle`（`30,12,30,0`），页签下分割线在页面 Y=76。
+- 页签页三段式：`SettingsTabControlStyle`（Margin 19 + 1px 底线）+ `SettingsTabItemStyle`（高 50）
+  + `SettingsPageContentStyle`（`30,12,30,0`），页签下分割线在页面 [75,76)（窗口 [80,81)）。
 - 无页签页用 `SettingsPageShell`：`Top`（76px 操作区）/ `Content`（正文）/ `Footer`（可选 `SettingsActionBar`）。
   继承 `ContentControl`，三个槽位里的 `x:Name` 仍留在页面命名域。
 - 页面不得自写页头、页签外边距或底部三按钮栈。

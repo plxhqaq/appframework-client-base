@@ -59,8 +59,10 @@
                 </Style>
             </Grid.Style>
             <DockPanel>
-                <!-- 顶部工具栏：高度与左侧用户信息区(80)同高，底部分割线在窗口内与侧栏下边框水平贯通 -->
-                <Border DockPanel.Dock="Top" Margin="0 23" Background="{DynamicResource RegionBrush}"
+                <!-- 顶部工具栏：定高 76 与页签带同规格，1px 底部分割线画在带内（页面内 [75,76)），
+                     与侧栏头像行下边框、编辑区页签分割线同一条水平线 -->
+                <Border DockPanel.Dock="Top" Height="76" VerticalAlignment="Top"
+                        Background="{DynamicResource RegionBrush}"
                         BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0 0 0 1">
                 <Grid Margin="12 0">
                     <Grid.ColumnDefinitions>

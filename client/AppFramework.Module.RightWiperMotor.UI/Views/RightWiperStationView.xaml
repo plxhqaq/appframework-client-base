@@ -241,33 +241,32 @@
             </Grid>
         </Grid>
 
-        <!-- 结果表行数随测试类型变化（高度 9 项 / 视觉 11 项）：显式紧凑行高、表头高、Padding 与字号，避免四列主页纵向溢出。 -->
-        <Border Grid.Row="3" Margin="0,0,0,4" CornerRadius="4" ClipToBounds="True"
-                BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-            <DataGrid x:Name="ResultGrid" Style="{StaticResource CompactDataGridStyle}"
-                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                      CanUserSortColumns="False" CanUserReorderColumns="False"
-                      HeadersVisibility="All" SelectionMode="Single"
-                      hc:DataGridAttach.ShowRowNumber="True" GridLinesVisibility="Horizontal"
-                      HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Width="1.5*" MinWidth="72" Header="{Binding [RW_TestItem], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ItemName}">
-                        <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-                    <DataGridTextColumn Width="*" MinWidth="60" Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ValueText}">
-                        <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource ResultValueStyle}"/></DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-                    <DataGridTemplateColumn Width="Auto" MinWidth="48" Header="{Binding [STV_Result], Source={x:Static lang:LanguageManager.Instance}}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate><TextBlock Text="{Binding ResultText}" Style="{StaticResource ResultTextStyle}"/></DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Width="*" MinWidth="55" Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RangeText}">
-                        <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-        </Border>
+        <!-- 结果表行数随测试类型变化（高度 9 项 / 视觉 11 项）：显式紧凑行高、表头高、Padding 与字号，避免四列主页纵向溢出。
+             不再外套 Border：表格样式自带 8px 圆角边框与背景，外套 4px 圆角会与表格圆角错位成割裂的“双边框”。 -->
+        <DataGrid x:Name="ResultGrid" Grid.Row="3" Margin="0,0,0,4"
+                  Style="{StaticResource CompactDataGridStyle}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  CanUserSortColumns="False" CanUserReorderColumns="False"
+                  HeadersVisibility="All" SelectionMode="Single"
+                  hc:DataGridAttach.ShowRowNumber="True" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="1.5*" MinWidth="72" Header="{Binding [RW_TestItem], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ItemName}">
+                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Width="*" MinWidth="60" Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding ValueText}">
+                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource ResultValueStyle}"/></DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTemplateColumn Width="Auto" MinWidth="48" Header="{Binding [STV_Result], Source={x:Static lang:LanguageManager.Instance}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><TextBlock Text="{Binding ResultText}" Style="{StaticResource ResultTextStyle}"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Width="*" MinWidth="55" Header="{Binding [RW_Range], Source={x:Static lang:LanguageManager.Instance}}" Binding="{Binding RangeText}">
+                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CompactGridTextStyle}"/></DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+            </DataGrid.Columns>
+        </DataGrid>
 
         <!-- 最近 500 条进度日志，最新的在下方；限制高度避免挤压上方结果表。 -->
         <Border Grid.Row="4" CornerRadius="4" BorderThickness="1"
