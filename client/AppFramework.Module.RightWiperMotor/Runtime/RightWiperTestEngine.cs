@@ -122,9 +122,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             _currentStepName = name;
             _currentStepStartedAt = _clock();
             _currentStepTimeoutSeconds = _profile.StepTimeoutSeconds;
+            // 必须链接外部令牌：外部取消（操作员/急停）要能立即打断当前步骤，
+            // 仅靠计时器令牌会把外部取消吞掉（现场表现为点了停止测试还在跑）。
             _stepCts = _currentStepTimeoutSeconds > 0
-                ? new CancellationTokenSource(TimeSpan.FromSeconds(_currentStepTimeoutSeconds))
+                ? CancellationTokenSource.CreateLinkedTokenSource(runToken)
                 : null;
+            _stepCts?.CancelAfter(TimeSpan.FromSeconds(_currentStepTimeoutSeconds));
             cancellationToken = _stepCts?.Token ?? runToken;
         }
 
