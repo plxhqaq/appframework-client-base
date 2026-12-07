@@ -1,3 +1,4 @@
+using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
@@ -89,7 +90,7 @@ internal sealed class FakeInstrument(string payload, string typeId, string? name
 
 /// <summary>最小 PLC 假客户端：仅实现共享协议使用的整字读写。</summary>
 internal sealed class FakePlcClient()
-    : HardwareDeviceBase("PLC1", "TestPlc", "TestPlc", HardwareCategory.Plc), IPlcClient
+    : HardwareDeviceBase("PLC1", HardwareDeviceTypes.KeyenceMc, "TestPlc", HardwareCategory.Plc), IPlcClient
 {
     public Dictionary<string, ushort> Words { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> Strings { get; } = new(StringComparer.Ordinal);

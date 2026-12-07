@@ -1,3 +1,4 @@
+using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 
@@ -9,8 +10,8 @@ public sealed class InternalResistancePlcHandshakeTests
     public async Task ReadAsync_MapsBitsAndWordAddresses()
     {
         FakeWordAccess plc = new();
-        plc.Words[InternalResistanceAddressTable.Word(300, 1)] = 0b11;
-        plc.Words[InternalResistanceAddressTable.Word(300, 10)] = 2;
+        plc.Words[InternalResistanceAddressTable.Word(HardwareDeviceTypes.KeyenceMc, 300, 1)] = 0b11;
+        plc.Words[InternalResistanceAddressTable.Word(HardwareDeviceTypes.KeyenceMc, 300, 10)] = 2;
         InternalResistancePlcHandshake handshake = new(plc, 300);
 
         InternalResistancePlcSnapshot snapshot = await handshake.ReadAsync(CancellationToken.None);
@@ -102,12 +103,26 @@ public sealed class InternalResistancePlcHandshakeTests
     public void AddressTable_BuildsAllPointsFromAddressStart()
     {
         IReadOnlyList<InternalResistanceAddressEntry> points =
-            InternalResistanceAddressTable.ForSubStation(new InternalResistanceSubStation { AddressStart = 700 });
+            InternalResistanceAddressTable.ForSubStation(
+                new InternalResistanceSubStation { AddressStart = 700 },
+                HardwareDeviceTypes.KeyenceMc);
 
         Assert.Equal("DM701", points.Single(p => p.Key == "StartRequest").Address);
         Assert.Equal("DM710", points.Single(p => p.Key == "AckWord").Address);
         Assert.Equal("DM713", points.Single(p => p.Key == "ResultWord").Address);
         Assert.Equal("DM720", points.Single(p => p.Key == "Barcode").Address);
+    }
+
+    [Fact]
+    public void AddressTable_UsesPlainDecimalForModbus()
+    {
+        IReadOnlyList<InternalResistanceAddressEntry> points =
+            InternalResistanceAddressTable.ForSubStation(
+                new InternalResistanceSubStation { AddressStart = 700 },
+                HardwareDeviceTypes.ModbusTcp);
+
+        Assert.Equal("701", points.Single(p => p.Key == "StartRequest").Address);
+        Assert.Equal("720", points.Single(p => p.Key == "Barcode").Address);
     }
 
     private sealed class FakeWordAccess : IPlcWordAccess

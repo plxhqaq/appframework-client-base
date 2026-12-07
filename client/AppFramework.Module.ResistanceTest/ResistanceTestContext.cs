@@ -203,16 +203,11 @@ public sealed class ResistanceTestContext : IStationRuntime
         bool instrumentNeedsResolve = _instrument is null
             || !Definition.SupportedInstrumentTypeIds.Contains(_instrument.TypeId, StringComparer.OrdinalIgnoreCase)
             || !string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
-        if (!instrumentNeedsResolve && _testWordAccess is not null) return;
+        bool plcReplaced = RefreshPlcBinding();
+        if (!instrumentNeedsResolve && !plcReplaced && _testWordAccess is not null) return;
         DateTime now = _clock().UtcDateTime;
         if ((now - _lastResolveAttempt).TotalSeconds < 1) return;
         _lastResolveAttempt = now;
-        if (_testWordAccess is null && PlcName.Length > 0
-            && _hardwareRegistry.Get(HardwareCategory.Plc, PlcName) is IPlcClient plc)
-        {
-            _plc = plc;
-            _testWordAccess = new PlcClientWordAccess(plc);
-        }
         if (!instrumentNeedsResolve) return;
         _deviceResolutionError = null;
         _instrument = InstrumentDeviceResolver.Resolve(_hardwareRegistry, InstrumentName, expectedTypeId);
@@ -228,7 +223,8 @@ public sealed class ResistanceTestContext : IStationRuntime
             && !ReferenceEquals(_hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName), _instrument);
         bool instrumentReady = _instrument is not null
             && string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
-        if (!engineChanged && !bindingReplaced && instrumentReady && _testWordAccess is not null)
+        bool plcReplaced = RefreshPlcBinding();
+        if (!engineChanged && !bindingReplaced && instrumentReady && !plcReplaced && _testWordAccess is not null)
         {
             _deviceResolutionError = null;
             return;
@@ -236,13 +232,25 @@ public sealed class ResistanceTestContext : IStationRuntime
         DateTime now = _clock().UtcDateTime;
         if (!engineChanged && !bindingReplaced && (now - _lastResolveAttempt).TotalSeconds < 1) return;
         _lastResolveAttempt = now;
-        if (_testWordAccess is null && PlcName.Length > 0
-            && _hardwareRegistry!.Get(HardwareCategory.Plc, PlcName) is IPlcClient plc)
-        {
-            _plc = plc;
-            _testWordAccess = new PlcClientWordAccess(plc);
-        }
         ResolveSafetyInstrument(expectedTypeId, profile.EngineKind);
+    }
+
+    /// <summary>
+    /// 按工位绑定名对齐当前 PLC 客户端实例。硬件热重载会 Dispose 旧实例并注册新实例，
+    /// 只在首次解析时缓存会让工位继续读写已释放的客户端；本方法每次解析前对齐一次。
+    /// 返回是否发生了实例替换（含绑定被移除）。
+    /// </summary>
+    private bool RefreshPlcBinding()
+    {
+        if (PlcName.Length == 0) return false;
+        IPlcClient? bound = _hardwareRegistry!.Get(HardwareCategory.Plc, PlcName) as IPlcClient;
+        if (ReferenceEquals(bound, _plc)) return false;
+        _plc = bound;
+        _testWordAccess = bound is null ? null : new PlcClientWordAccess(bound);
+        lock (_pendingLock) _pollBackoff.Clear();
+        // 地址权限表按实际绑定的 PLC 类型生成地址串（基恩士 DM / Modbus 数字）。
+        ResistanceTestPlcAddressTables.Publish(StationNumber, StationSettings, bound?.TypeId);
+        return true;
     }
 
     private void ResolveSafetyInstrument(string expectedTypeId, ResistanceTestEngineKind engineKind)
@@ -280,7 +288,11 @@ public sealed class ResistanceTestContext : IStationRuntime
     public async Task PollIdleAsync(CancellationToken cancellationToken = default)
     {
         if (Machine is { } machine && !string.Equals(machine.CurrentState, ResistanceTestStates.Wait, StringComparison.Ordinal)) return;
-        if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false)) return;
+        if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        {
+            ReportPollErrorOnce("上一轮待机轮询尚未结束，本轮跳过");
+            return;
+        }
         try
         {
             IPlcWordAccess? plc = ResolveWordAccess();
@@ -311,33 +323,33 @@ public sealed class ResistanceTestContext : IStationRuntime
                 ResistanceTestPlcHandshake handshake = new(plc, sub.AddressStart);
                 try
                 {
-                    ResistanceTestPlcSnapshot snapshot = await handshake.ReadAsync(cancellationToken).ConfigureAwait(false);
+                    ResistanceTestPlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                     if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站 {sub.Name} 应答字非法：{snapshot.AckWord}");
                     bool hasAck;
                     lock (_pendingLock) hasAck = _acknowledged.ContainsKey(sub.Name);
                     if (snapshot.ResetRequest)
                     {
-                        await handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken).ConfigureAwait(false);
-                        await handshake.WriteResultAsync(0, cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
                         ForgetAcknowledgement(sub.Name);
                     }
                     else if (!snapshot.StartRequest)
                     {
                         if (hasAck)
                         {
-                            await handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken).ConfigureAwait(false);
-                            await handshake.WriteResultAsync(0, cancellationToken).ConfigureAwait(false);
+                            await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+                            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
                             ForgetAcknowledgement(sub.Name);
                         }
                     }
                     else if (!hasAck && !snapshot.IsBusy && !snapshot.IsResultReady
                              && string.Equals(Machine?.CurrentState, ResistanceTestStates.Wait, StringComparison.Ordinal))
                     {
-                        string barcode = await handshake.ReadBarcodeAsync(StationSettings.BarcodeLength, cancellationToken).ConfigureAwait(false);
+                        string barcode = await BoundedAsync(() => handshake.ReadBarcodeAsync(StationSettings.BarcodeLength, cancellationToken), cancellationToken).ConfigureAwait(false);
                         if (barcode.Length == 0) barcode = TakePendingBarcode() ?? string.Empty;
                         if (barcode.Length == 0 && StationSettings.TimestampFallbackWhenBarcodeEmpty)
                             barcode = _clock().ToString("yyyyMMddHHmmssfff");
-                        await handshake.WriteAckAsync(ResistanceTestAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteAckAsync(ResistanceTestAddressTable.AckTesting, cancellationToken), cancellationToken).ConfigureAwait(false);
                         lock (_pendingLock)
                         {
                             _acknowledged[sub.Name] = new(barcode.Length == 0 ? PlcAcknowledgementStage.ResultOwed : PlcAcknowledgementStage.Testing);
@@ -450,13 +462,29 @@ public sealed class ResistanceTestContext : IStationRuntime
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(CleanupIoTimeout);
-        await operation().WaitAsync(cts.Token).ConfigureAwait(false);
+        try
+        {
+            await operation().WaitAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // 超时必须表现为 TimeoutException：若按取消异常外抛，StandbyPollMonitor 会当作停止信号
+            // 退出整个待机轮询循环，等于一次 PLC 读超时就让全部工位停止轮询。
+            throw new TimeoutException($"PLC 写操作超过 {CleanupIoTimeout.TotalSeconds:0.#}s 未完成");
+        }
     }
     private static async Task<T> BoundedAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(CleanupIoTimeout);
-        return await operation().WaitAsync(cts.Token).ConfigureAwait(false);
+        try
+        {
+            return await operation().WaitAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"PLC 读操作超过 {CleanupIoTimeout.TotalSeconds:0.#}s 未完成");
+        }
     }
 
     private void ForgetAcknowledgement(string name)
@@ -525,7 +553,16 @@ public sealed class ResistanceTestContext : IStationRuntime
     public IPlcClient? PlcClient => ResolvePlc();
     public Task PushRunParametersAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public void RebindCollector(StationCollectorBinding binding) { }
-    public void RebindPlc(IPlcClient plc, int stationNumber) { }
+    public void RebindPlc(IPlcClient plc, int stationNumber)
+    {
+        ArgumentNullException.ThrowIfNull(plc);
+        // 站号不参与本模块地址计算（地址 = DM{AddressStart + 偏移}），只需换掉客户端实例。
+        _plc = plc;
+        _testWordAccess = new PlcClientWordAccess(plc);
+        _lastResolveAttempt = DateTime.MinValue;
+        lock (_pendingLock) _pollBackoff.Clear();
+        ResistanceTestPlcAddressTables.Publish(StationNumber, StationSettings, plc.TypeId);
+    }
     public bool IsScanAwaitingState(string stateName) => false;
     public Task SignalPreemptiveScanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ClearPreemptiveScanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;

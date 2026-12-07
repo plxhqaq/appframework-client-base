@@ -252,6 +252,12 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         get => _section.Th2690.SourceStartDelaySeconds;
         set => SetTh2690(Math.Clamp(value, 0, 3600), v => _section.Th2690.SourceStartDelaySeconds = v);
     }
+    /// <summary>源量程为 2（0~1000V）时必须由现场确认联锁电路已接入，否则禁止加压。</summary>
+    public bool Th2690InterlockConfirmed
+    {
+        get => _section.Th2690.InterlockConfirmed;
+        set => SetTh2690(value, v => _section.Th2690.InterlockConfirmed = v);
+    }
 
     public void Load(IModuleProfileSection? section, Action changed)
     {
@@ -281,6 +287,7 @@ public class ResistanceTestProfileSectionEditorViewModel : INotifyPropertyChange
         Raise(nameof(Th2690CurrentLimitResistor));
         Raise(nameof(Th2690TriggerDelaySeconds));
         Raise(nameof(Th2690SourceStartDelaySeconds));
+        Raise(nameof(Th2690InterlockConfirmed));
     }
 
     private void ResizeChannels()

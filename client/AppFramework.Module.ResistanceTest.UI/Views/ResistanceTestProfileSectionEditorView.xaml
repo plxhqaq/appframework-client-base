@@ -58,11 +58,11 @@
                 </Grid>
             </ui:CollapsibleSettingCard>
 
-            <!-- TH2690 参数：自动测量在协议样本确认前保持禁用，仅用于档案与诊断配置。 -->
+            <!-- TH2690 参数：测量序列已按手册实现，回包格式仍需实机确认。 -->
             <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowTh2690, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{Binding [RT_ProfileTh2690], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
-                    <TextBlock Text="{Binding [RT_Th2690ProtocolLocked], Source={x:Static lang:LanguageManager.Instance}}"
+                    <TextBlock Text="{Binding [RT_Th2690ResponseUnconfirmed], Source={x:Static lang:LanguageManager.Instance}}"
                                Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -75,6 +75,12 @@
                         <Label Content="{Binding [RT_Th2690SourceRange], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
                         <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="2" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Value="{Binding Th2690SourceRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690Interlock], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ToggleButton Grid.Column="1" Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
+                                      IsChecked="{Binding Th2690InterlockConfirmed, Mode=TwoWay}"/>
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

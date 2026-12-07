@@ -31,7 +31,7 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IHardwareRegistry>(),
             provider.GetRequiredKeyedService<ResistanceTestSubStationRunner>(definition.ModuleId),
             definition,
-            provider.GetService<PreTestValidationPipeline>()));
+            ScopedPreTestValidation.Create(provider, definition.ModuleId)));
         return services;
     }
 }

@@ -9,7 +9,7 @@ namespace AppFramework.Module.ResistanceTest.Tests;
 public sealed class Th2690InsulationEngineTests
 {
     [Fact]
-    public async Task Run_FailsClosedWithoutInstrumentCommands()
+    public async Task Run_FailsClosedWhenInstrumentIsNotTh2690DriverInstance()
     {
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("*IDN?", HardwareDeviceTypes.TH2690);
         ResistanceTestProfileSection profile = Th2690Profile();
@@ -19,7 +19,7 @@ public sealed class Th2690InsulationEngineTests
 
         Assert.Equal(ResistanceTestOutcome.Invalid, result.Outcome);
         Assert.False(result.SafetyConfirmed);
-        Assert.Contains("协议尚未确认", result.Error);
+        Assert.Contains("驱动实例", result.Error);
         Assert.Empty(instrument.SentCommands);
         Assert.Empty(instrument.QueriedCommands);
     }
@@ -48,7 +48,10 @@ public sealed class Th2690InsulationEngineTests
         Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690SourceRange");
         profile.Th2690.SourceRange = 2;
         Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690HighImpedanceRange");
+        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690Interlock");
         profile.Th2690.SourceOffState = Th2690SourceOffState.Normal;
+        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690Interlock");
+        profile.Th2690.InterlockConfirmed = true;
         Assert.Empty(Validate(profile));
 
         profile.Th2690.SourceVoltageV = 1001;
@@ -107,7 +110,7 @@ public sealed class Th2690InsulationEngineTests
         ResistanceTestProfileSection keithley = InsulationResistanceDefinition.Instance.CreateProfile();
 
         Assert.True(dispatcher.RequiresSafetyConfirmationFor(th2690));
-        Assert.False(dispatcher.LatchesSafetyFaultFor(th2690));
+        Assert.True(dispatcher.LatchesSafetyFaultFor(th2690));
         Assert.True(dispatcher.IsSafetyFixtureConfiguredFor(th2690));
         Assert.True(await dispatcher.IsSafetyRecoveredAsync(th2690));
         Assert.True(dispatcher.RequiresSafetyConfirmationFor(keithley));

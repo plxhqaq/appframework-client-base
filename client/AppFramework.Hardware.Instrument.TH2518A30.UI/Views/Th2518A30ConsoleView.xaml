@@ -71,6 +71,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="220"/>
                 <ColumnDefinition Width="*" MinWidth="220"/>
+                <ColumnDefinition Width="*" MinWidth="260"/>
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" Margin="0,0,6,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
@@ -93,6 +94,25 @@
                                Text="{Binding [DWF_Scanner_History], Source={x:Static lang:LanguageManager.Instance}}"
                                Style="{StaticResource AntTextBlockBaseStyle}"/>
                     <ListBox Margin="8,0,8,8" ItemsSource="{Binding History}" Background="Transparent"
+                             BorderThickness="0" Foreground="{DynamicResource PrimaryTextBrush}"
+                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- 原始收发报文：现场核对 SCPI 拼写、回显与响应格式用 -->
+            <Border Grid.Column="2" Margin="6,0,0,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                    CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}">
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Top" Margin="10,8" FontWeight="Bold"
+                               Text="{Binding [DWF_SerialRawTraffic], Source={x:Static lang:LanguageManager.Instance}}"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <ListBox Margin="8,0,8,8" ItemsSource="{Binding RawTraffic}" Background="Transparent"
                              BorderThickness="0" Foreground="{DynamicResource PrimaryTextBrush}"
                              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Auto">
                         <ListBox.ItemTemplate>

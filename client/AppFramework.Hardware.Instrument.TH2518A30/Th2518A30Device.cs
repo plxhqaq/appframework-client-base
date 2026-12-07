@@ -34,6 +34,7 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _transport = new Th2518A30Transport();
         _transport.DataReceived += OnTransportDataReceived;
+        _transport.Trace += OnTransportTrace;
     }
 
     /// <inheritdoc />
@@ -74,7 +75,7 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
     public IDisposable SuppressHeartbeat()
     {
         int prior = Interlocked.Increment(ref _heartbeatSuppressCount);
-        if (prior == 0)
+        if (prior == 1)
         {
             AppendLog(HardwareLogLevel.Info, "心跳探测已挂起（测试流程中仪表不响应探测指令）");
         }
@@ -134,7 +135,24 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
     }
 
     private void OnTransportDataReceived(object? sender, InstrumentDataReceivedEventArgs e)
-        => DataReceived?.Invoke(this, e);
+    {
+        TouchDataReceived();
+        DataReceived?.Invoke(this, e);
+    }
+
+    private void OnTransportTrace(object? sender, Th2518A30TraceEventArgs e)
+    {
+        string direction = e.Direction == Th2518A30TraceDirection.Transmit ? "TX" : "RX";
+        string text = System.Text.Encoding.ASCII.GetString(e.Data);
+        string hex = Convert.ToHexString(e.Data);
+        AppendLog(HardwareLogLevel.Info, $"[{direction}] text=\"{Escape(text)}\" hex={hex}");
+    }
+
+    private static string Escape(string value) => value
+        .Replace("\\", "\\\\", StringComparison.Ordinal)
+        .Replace("\r", "\\r", StringComparison.Ordinal)
+        .Replace("\n", "\\n", StringComparison.Ordinal)
+        .Replace("\0", "\\0", StringComparison.Ordinal);
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
@@ -142,6 +160,7 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
         if (disposing)
         {
             _transport.DataReceived -= OnTransportDataReceived;
+            _transport.Trace -= OnTransportTrace;
             _transport.Dispose();
         }
         base.Dispose(disposing);

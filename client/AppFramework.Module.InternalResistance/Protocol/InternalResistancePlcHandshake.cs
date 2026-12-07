@@ -27,10 +27,10 @@ public sealed class InternalResistancePlcHandshake
 
     public int AddressStart { get; }
 
-    public string StartRequestAddress => InternalResistanceAddressTable.Word(AddressStart, InternalResistanceAddressTable.StartRequestWordOffset);
-    public string AckWordAddress => InternalResistanceAddressTable.Word(AddressStart, InternalResistanceAddressTable.AckWordOffset);
-    public string ResultWordAddress => InternalResistanceAddressTable.Word(AddressStart, InternalResistanceAddressTable.ResultWordOffset);
-    public string BarcodeAddress => InternalResistanceAddressTable.Word(AddressStart, InternalResistanceAddressTable.BarcodeWordOffset);
+    public string StartRequestAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.StartRequestWordOffset);
+    public string AckWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.AckWordOffset);
+    public string ResultWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.ResultWordOffset);
+    public string BarcodeAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.BarcodeWordOffset);
 
     public async Task<InternalResistancePlcSnapshot> ReadAsync(CancellationToken cancellationToken = default)
     {

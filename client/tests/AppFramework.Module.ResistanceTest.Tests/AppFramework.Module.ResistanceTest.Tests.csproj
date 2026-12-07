@@ -19,6 +19,8 @@
     <ProjectReference Include="..\..\AppFramework.Module.InsulationResistance.UI\AppFramework.Module.InsulationResistance.UI.csproj" />
     <ProjectReference Include="..\..\AppFramework.Module.Capacitance.UI\AppFramework.Module.Capacitance.UI.csproj" />
     <ProjectReference Include="..\..\AppFramework.Module.EcgResistance.UI\AppFramework.Module.EcgResistance.UI.csproj" />
+    <!-- 仅供 Th2518A30CommandParityTests 护栏比对两份命令表，不构成生产期模块依赖。 -->
+    <ProjectReference Include="..\..\AppFramework.Module.InternalResistance\AppFramework.Module.InternalResistance.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj" />
   </ItemGroup>
   <ItemGroup>

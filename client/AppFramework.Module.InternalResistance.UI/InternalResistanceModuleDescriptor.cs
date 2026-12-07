@@ -16,9 +16,11 @@ using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.Integration;
 using AppFramework.Module.InternalResistance.Extensions;
 using AppFramework.Module.InternalResistance.Models;
+using AppFramework.Module.InternalResistance.Protocol;
 using AppFramework.Module.InternalResistance.Setting;
 using AppFramework.Module.InternalResistance.Testing;
 using AppFramework.Module.InternalResistance.UI.ViewModels;
@@ -51,7 +53,12 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
         // 内腔电阻为仪器 + PLC 自动化测试：不使用采集器通道（空集合=无可选采集器）；
         // PLC 限基恩士 MC（整字握手 + 条码区）；仪器限 TH2518A-30；扫码枪不限制（本模块不走扫码管理器）。
         AllowedCollectorTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-        AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.KeyenceMc },
+        AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            HardwareDeviceTypes.KeyenceMc,
+            HardwareDeviceTypes.ModbusTcp,
+            HardwareDeviceTypes.ModbusRtu
+        },
         AllowedScanTypeIds = null,
         AllowedInstrumentTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.TH2518A30 },
         Channels = [],
@@ -67,6 +74,9 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
     /// <remarks>无数据链：结果由 <c>InternalResistanceSubStationRunner</c> 逐通道采集合成，
     /// 默认图为空图（档案页数据链编辑区无节点可编辑）。</remarks>
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
+
+    /// <summary>PLC 地址权限表按工位发布（地址来自子站 AddressStart），供 PLC 设备功能页调试。</summary>
+    public Func<int, IPlcAddressTable>? AddressTableFactory => InternalResistancePlcAddressTables.Create;
 
     /// <inheritdoc />
     /// <remarks>无落库贡献：结果记录沿用框架默认（通道/判定/条码由持久化上下文直接落库）。</remarks>

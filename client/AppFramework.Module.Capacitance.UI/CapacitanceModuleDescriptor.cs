@@ -3,11 +3,13 @@ using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module;
 using AppFramework.Module.Integration;
 using AppFramework.Module.ResistanceTest;
 using AppFramework.Module.ResistanceTest.Extensions;
 using AppFramework.Module.ResistanceTest.Models;
+using AppFramework.Module.ResistanceTest.Protocol;
 using AppFramework.Module.ResistanceTest.Testing;
 using AppFramework.Module.ResistanceTest.UI.ViewModels;
 using AppFramework.Module.ResistanceTest.UI.Views;
@@ -31,6 +33,9 @@ public sealed class CapacitanceModuleDescriptor : ITestModuleDescriptor
     public Type ProfileSectionType => typeof(ResistanceTestProfileSection);
     public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
+
+    /// <summary>PLC 地址权限表按工位发布（地址来自子站 AddressStart），供 PLC 设备功能页调试。</summary>
+    public Func<int, IPlcAddressTable>? AddressTableFactory => ResistanceTestPlcAddressTables.Create;
     public IModulePersistenceContribution? PersistenceContribution => null;
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
 
@@ -52,7 +57,12 @@ public sealed class CapacitanceModuleDescriptor : ITestModuleDescriptor
     public ModuleCapabilities Capabilities { get; } = new()
     {
         AllowedCollectorTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-        AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HardwareDeviceTypes.KeyenceMc },
+        AllowedPlcTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            HardwareDeviceTypes.KeyenceMc,
+            HardwareDeviceTypes.ModbusTcp,
+            HardwareDeviceTypes.ModbusRtu
+        },
         AllowedScanTypeIds = null,
         AllowedInstrumentTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { TestDefinition.InstrumentTypeId },
         Channels = [],

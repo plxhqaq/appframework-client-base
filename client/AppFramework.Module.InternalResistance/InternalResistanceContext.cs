@@ -230,6 +230,22 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         {
             return;
         }
+
+        // PLC 绑定每次都对齐：硬件热重载会 Dispose 旧实例并注册新实例，
+        // 只在首次解析时缓存会让工位继续读写已释放的客户端。
+        if (PlcName.Length > 0)
+        {
+            IPlcClient? bound = _hardwareRegistry.Get(HardwareCategory.Plc, PlcName) as IPlcClient;
+            if (!ReferenceEquals(bound, _plc))
+            {
+                _plc = bound;
+                _testWordAccess = bound is null ? null : new PlcClientWordAccess(bound);
+                lock (_pendingLock) _pollBackoff.Clear();
+                // 地址权限表按实际绑定的 PLC 类型生成地址串（基恩士 DM / Modbus 数字）。
+                InternalResistancePlcAddressTables.Publish(StationNumber, StationSettings, bound?.TypeId);
+            }
+        }
+
         if (_testWordAccess is not null && _instrument is not null)
         {
             return;
@@ -241,14 +257,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
             return;
         }
         _lastResolveAttempt = now;
-
-        if (_testWordAccess is null
-            && PlcName.Length > 0
-            && _hardwareRegistry.Get(HardwareCategory.Plc, PlcName) is IPlcClient plc)
-        {
-            _plc = plc;
-            _testWordAccess = new PlcClientWordAccess(plc);
-        }
 
         _instrument ??= InstrumentDeviceResolver.Resolve(
             _hardwareRegistry, InstrumentName, HardwareDeviceTypes.TH2518A30);
@@ -268,6 +276,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         }
         if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
+            ReportPollErrorOnce("上一轮待机轮询尚未结束，本轮跳过");
             return;
         }
 
@@ -310,7 +319,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                 try
                 {
                     InternalResistancePlcHandshake handshake = new(plc, sub.AddressStart);
-                    InternalResistancePlcSnapshot snapshot = await handshake.ReadAsync(cancellationToken).ConfigureAwait(false);
+                    InternalResistancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                     if (!snapshot.IsValidAck)
                     {
                         throw new InvalidOperationException($"子站「{sub.Name}」应答字非法：{snapshot.AckWord}");
@@ -319,8 +328,8 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                     bool completed = false;
                     if (snapshot.ResetRequest)
                     {
-                        await handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken).ConfigureAwait(false);
-                        await handshake.WriteResultAsync(0, cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
                         ForgetAcknowledgement(sub.Name);
                         completed = true;
                     }
@@ -328,8 +337,8 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                     {
                         if (_awaitingReset.Contains(sub.Name) || _acknowledged.ContainsKey(sub.Name))
                         {
-                            await handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken).ConfigureAwait(false);
-                            await handshake.WriteResultAsync(0, cancellationToken).ConfigureAwait(false);
+                            await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+                            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
                             ForgetAcknowledgement(sub.Name);
                         }
                         completed = true;
@@ -523,14 +532,30 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(CleanupIoTimeout);
-        await operation().WaitAsync(timeout.Token).ConfigureAwait(false);
+        try
+        {
+            await operation().WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // 超时必须表现为 TimeoutException：若按取消异常外抛，StandbyPollMonitor 会当作停止信号
+            // 退出整个待机轮询循环，等于一次 PLC 读超时就让全部工位停止轮询。
+            throw new TimeoutException($"PLC 写操作超过 {CleanupIoTimeout.TotalSeconds:0.#}s 未完成");
+        }
     }
 
     private static async Task<T> BoundedAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(CleanupIoTimeout);
-        return await operation().WaitAsync(timeout.Token).ConfigureAwait(false);
+        try
+        {
+            return await operation().WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"PLC 读操作超过 {CleanupIoTimeout.TotalSeconds:0.#}s 未完成");
+        }
     }
 
     private void ForgetAcknowledgement(string sideName)
@@ -758,7 +783,13 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     /// <inheritdoc />
     public void RebindPlc(IPlcClient plc, int stationNumber)
     {
-        // PLC 客户端按工位绑定由编排层热重载整体重建，重绑为空操作
+        ArgumentNullException.ThrowIfNull(plc);
+        // 站号不参与本模块地址计算（地址 = DM{AddressStart + 偏移}），只需换掉客户端实例。
+        _plc = plc;
+        _testWordAccess = new PlcClientWordAccess(plc);
+        _lastResolveAttempt = DateTime.MinValue;
+        lock (_pendingLock) _pollBackoff.Clear();
+        InternalResistancePlcAddressTables.Publish(StationNumber, StationSettings, plc.TypeId);
     }
 
     /// <inheritdoc />

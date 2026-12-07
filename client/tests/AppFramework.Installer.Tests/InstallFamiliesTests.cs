@@ -55,8 +55,8 @@ public class InstallFamiliesTests
         }, resistance.ModuleIds);
         Assert.Equal(new[]
         {
-            "KeyenceMc", "TH2518A30", "Keithley2602", "TH2690", "LcrSerial", "ScanUsb", "ScanSerial",
-            "ScanEthernetClient", "ScanEthernetServer"
+            "KeyenceMc", "TH2518A30", "Keithley2602", "TH2690", "LcrSerial", "ModbusTcp", "ModbusRtu",
+            "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"
         }, resistance.HardwareIds);
         Assert.DoesNotContain(resistance.RecommendedComponents,
             c => c.StartsWith("drv_", StringComparison.OrdinalIgnoreCase));

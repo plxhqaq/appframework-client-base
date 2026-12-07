@@ -9,6 +9,7 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.Modbus.Models;
 using AppFramework.Hardware.PLC.Plugins;
+using HslCommunication.Core;
 
 namespace AppFramework.Hardware.PLC.Modbus.Plugins;
 
@@ -74,7 +75,52 @@ public sealed class ModbusTcpPlcPlugin : IPlcPluginDescriptor
             DefaultValue = "1000",
             Min = 100,
             Max = 60000
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "HeartbeatAddress",
+            DisplayNameKey = "HSW_HeartbeatAddress",
+            DefaultValue = "100"
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "StringLength",
+            DisplayNameKey = "HSW_PlcStringLength",
+            Kind = PropertyEditorKind.Integer,
+            DefaultValue = "32",
+            Min = 1,
+            Max = 255
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "DataFormat",
+            DisplayNameKey = "HSW_PlcDataFormat",
+            Kind = PropertyEditorKind.Choice,
+            DefaultValue = nameof(HslCommunication.Core.DataFormat.CDAB),
+            ChoicesProvider = static () => DataFormatChoices
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "IsStringReverse",
+            DisplayNameKey = "HSW_PlcStringReverse",
+            Kind = PropertyEditorKind.Choice,
+            DefaultValue = "true",
+            ChoicesProvider = static () => BoolChoices
         }
+    ];
+
+    private static IReadOnlyList<ChoiceOption> DataFormatChoices { get; } =
+    [
+        new(nameof(HslCommunication.Core.DataFormat.ABCD), "ABCD"),
+        new(nameof(HslCommunication.Core.DataFormat.BADC), "BADC"),
+        new(nameof(HslCommunication.Core.DataFormat.CDAB), "CDAB"),
+        new(nameof(HslCommunication.Core.DataFormat.DCBA), "DCBA")
+    ];
+
+    private static IReadOnlyList<ChoiceOption> BoolChoices { get; } =
+    [
+        new("true", "true"),
+        new("false", "false")
     ];
 
     /// <inheritdoc />
@@ -90,7 +136,11 @@ public sealed class ModbusTcpPlcPlugin : IPlcPluginDescriptor
             Port = GetInt(config, "Port"),
             Station = (byte)GetInt(config, "Station"),
             ConnectTimeoutMs = GetInt(config, "ConnectTimeoutMs"),
-            ReceiveTimeoutMs = GetInt(config, "ReceiveTimeoutMs")
+            ReceiveTimeoutMs = GetInt(config, "ReceiveTimeoutMs"),
+            HeartbeatAddress = GetString(config, "HeartbeatAddress"),
+            StringLength = (ushort)Math.Clamp(GetInt(config, "StringLength"), 1, 255),
+            DataFormat = GetDataFormat(config),
+            IsStringReverse = GetBool(config, "IsStringReverse")
         };
 
         var client = new ModbusTcpPlcClient(options);
@@ -117,5 +167,24 @@ public sealed class ModbusTcpPlcPlugin : IPlcPluginDescriptor
         return config.Settings.TryGetValue(key, out string? value) && int.TryParse(value, out int parsed)
             ? parsed
             : int.Parse(descriptor.DefaultValue);
+    }
+
+    /// <summary>按描述符读取布尔参数（缺失/非法回退默认值）</summary>
+    private bool GetBool(PlcConnectionConfig config, string key)
+    {
+        ConnectionPropertyDescriptor descriptor = ConnectionProperties.First(p => p.Key == key);
+        return config.Settings.TryGetValue(key, out string? value) && bool.TryParse(value, out bool parsed)
+            ? parsed
+            : bool.Parse(descriptor.DefaultValue);
+    }
+
+    /// <summary>按描述符读取 32 位字序（缺失/非法回退默认值）</summary>
+    private HslCommunication.Core.DataFormat GetDataFormat(PlcConnectionConfig config)
+    {
+        ConnectionPropertyDescriptor descriptor = ConnectionProperties.First(p => p.Key == "DataFormat");
+        return config.Settings.TryGetValue("DataFormat", out string? value)
+            && Enum.TryParse(value, ignoreCase: true, out HslCommunication.Core.DataFormat parsed)
+            ? parsed
+            : Enum.Parse<HslCommunication.Core.DataFormat>(descriptor.DefaultValue);
     }
 }

@@ -1,3 +1,4 @@
+using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Manager;
 using AppFramework.Hardware.Abstractions;
@@ -687,7 +688,7 @@ public sealed class InternalResistanceStateMachineTests
     /// <summary>最小假 PLC：整字读写落字典，业务方法一律占位。</summary>
     private sealed class FakePlcClient : HardwareDeviceBase, IPlcClient
     {
-        public FakePlcClient() : base("PLC1", "TestPlc", "TestPlc", HardwareCategory.Plc)
+        public FakePlcClient() : base("PLC1", HardwareDeviceTypes.KeyenceMc, "TestPlc", HardwareCategory.Plc)
         {
         }
 

@@ -7,6 +7,8 @@ public sealed class PlcClientWordAccess(IPlcClient plc) : IPlcWordAccess
 {
     private readonly IPlcClient _plc = plc ?? throw new ArgumentNullException(nameof(plc));
 
+    public string Word(int addressStart, int offset) => PlcAddressFormat.Word(_plc.TypeId, addressStart, offset);
+
     public Task<ushort> ReadWordAsync(string address, CancellationToken cancellationToken = default)
         => _plc.ReadAsync<ushort>(address, cancellationToken);
 

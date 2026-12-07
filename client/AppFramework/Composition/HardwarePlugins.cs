@@ -58,10 +58,10 @@ namespace AppFramework.Composition
         /// <summary>PLC 插件清单（hipot 分支无 PLC，编译期裁剪为空；servopress 仅串口 RTU）</summary>
         public static IReadOnlyList<IPlcPluginDescriptor> PlcPlugins { get; } =
         [
-#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_MOTOR
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_MOTOR || BRANCH_RESISTANCE
             ModbusTcpPlcPlugin.Instance,
 #endif
-#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_RESISTANCE
             ModbusRtuPlcPlugin.Instance,
 #endif
 #if BRANCH_FULL || BRANCH_RESISTANCE

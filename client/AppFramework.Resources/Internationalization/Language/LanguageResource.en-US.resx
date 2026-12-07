@@ -147,6 +147,28 @@
     <value>General</value>
     <comment>General tab section title (upload master switch)</comment>
   </data>
+  <data name="CSV_UploadRetry" xml:space="preserve">
+    <value>Upload failure cache and resend</value>
+    <comment>General tab section title (upload failure cache and resend)</comment>
+  </data>
+  <data name="CSV_UploadRetryEnabled" xml:space="preserve">
+    <value>Enable failure cache and resend</value>
+  </data>
+  <data name="CSV_UploadRetryEnabledTip" xml:space="preserve">
+    <value>When off, upload failures are only logged. When on, enrolled channels queue the result for automatic resend on network errors, timeouts or server 5xx; payloads the server explicitly rejects are never resent.</value>
+  </data>
+  <data name="CSV_UploadRetryMesRelay" xml:space="preserve">
+    <value>Enroll the MES relay channel</value>
+  </data>
+  <data name="CSV_UploadRetryInterval" xml:space="preserve">
+    <value>Resend interval (seconds)</value>
+  </data>
+  <data name="CSV_UploadRetryMaxAttempts" xml:space="preserve">
+    <value>Maximum attempts</value>
+  </data>
+  <data name="CSV_UploadRetryNotify" xml:space="preserve">
+    <value>Raise an alarm on final failure</value>
+  </data>
   <data name="CSV_Enable" xml:space="preserve">
     <value>Enable</value>
     <comment>Card header enable switch label (same across the page)</comment>
@@ -2896,6 +2918,18 @@
   <data name="HSW_HeartbeatAddress" xml:space="preserve">
     <value>Heartbeat Address</value>
     <comment>Modbus RTU PLC settings - heartbeat probe register address</comment>
+  </data>
+  <data name="HSW_PlcStringLength" xml:space="preserve">
+    <value>String Length (characters)</value>
+    <comment>Modbus PLC settings - fixed string length in characters</comment>
+  </data>
+  <data name="HSW_PlcDataFormat" xml:space="preserve">
+    <value>32-bit Word Order</value>
+    <comment>Modbus PLC settings - 32-bit word order</comment>
+  </data>
+  <data name="HSW_PlcStringReverse" xml:space="preserve">
+    <value>Reverse String Byte Order</value>
+    <comment>Modbus PLC settings - reverse string byte order</comment>
   </data>
   <data name="HSW_StationCollector" xml:space="preserve">
     <value>Collector</value>
@@ -10216,6 +10250,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse extend duration (s)</value></data>
+  <data name="RW_StepTimeout" xml:space="preserve"><value>Per-step timeout (s, 0 = unlimited)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>Fixed-Format Upload File Path</value></data>
@@ -11874,6 +11909,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Err_Th2690TriggerDelay" xml:space="preserve"><value>TH2690 trigger delay must be between 0 and 3600 seconds</value></data>
   <data name="RT_Err_Th2690SourceDelay" xml:space="preserve"><value>TH2690 source-start delay must be between 0 and 3600 seconds</value></data>
   <data name="RT_Err_Th2690Timeout" xml:space="preserve"><value>TH2690 trigger timeout must cover both delays plus a 1-second communication allowance</value></data>
+  <data name="RT_Err_Th2690Interlock" xml:space="preserve"><value>TH2690 requires confirming the interlock circuit is wired when the 0-1000 V source range is used (above ±21 V the interlock is mandatory)</value></data>
   <data name="RT_Err_Th2690DebugCommandNotAllowed" xml:space="preserve"><value>TH2690 allows only predefined safe diagnostic commands; free-form commands are disabled</value></data>
   <data name="RT_Err_BarcodeLength" xml:space="preserve">
     <value>Barcode length must be between 1 and 24</value>
@@ -11912,6 +11948,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_ProfileEngine" xml:space="preserve"><value>Insulation instrument</value></data>
   <data name="RT_ProfileTh2690" xml:space="preserve"><value>TH Hui TH2690 measurement</value></data>
   <data name="RT_Th2690ProtocolLocked" xml:space="preserve"><value>The TH2690 automatic measurement protocol is not confirmed. Energizing is blocked; configuration and safe diagnostics only.</value></data>
+  <data name="RT_Th2690ResponseUnconfirmed" xml:space="preserve"><value>The TH2690 measurement sequence follows the manual, but the manual gives no FETCH response sample: delimiter, invalid markers and fresh-sample criteria must be confirmed on the bench before production use.</value></data>
+  <data name="RT_Th2690Interlock" xml:space="preserve"><value>Interlock circuit confirmed wired (mandatory above ±21 V)</value></data>
   <data name="RT_Th2690Voltage" xml:space="preserve"><value>DC test voltage (V)</value></data>
   <data name="RT_Th2690SourceRange" xml:space="preserve"><value>Source range (1 ≤ 20 V, 2 ≤ 1000 V)</value></data>
   <data name="RT_Th2690Speed" xml:space="preserve"><value>Test speed</value></data>
@@ -12127,6 +12165,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Validation_PlcReadSeconds" xml:space="preserve"><value>PLC read duration cannot be negative</value></data>
   <data name="RW_Error_StationRange" xml:space="preserve"><value>Right side brush test supports stations 1-4 only</value></data>
   <data name="RW_Error_TestCancelled" xml:space="preserve"><value>Test cancelled</value></data>
+  <data name="RW_Error_StepTimeout" xml:space="preserve"><value>Test flow step "{0}" did not complete within {1:0.#}s; treated as stuck and aborted (see log)</value></data>
   <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC alarm, test aborted</value></data>
   <data name="RW_Error_BoardNotFound" xml:space="preserve"><value>No available ADB mainboard device found</value></data>
   <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>Timed out waiting for PLC ready signal ({0}ms)</value></data>

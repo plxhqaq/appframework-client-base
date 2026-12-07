@@ -75,6 +75,19 @@ public static class InstrumentDeviceResolver
             {
                 return bound;
             }
+
+            // 绑定了名字却找不到：仍按既有行为回退到同类型首台，但必须留痕——
+            // 静默回退会让工位用到另一台同型仪表，现场几乎无法归因。
+            IInstrumentDevice? fallback = matches.FirstOrDefault();
+            if (fallback is not null)
+            {
+                AppFramework.Core.LogHelper.AppLogger.Warn(
+                    $"未找到绑定仪表「{boundName}」，已回退到同类型仪表「{fallback.Name}」；请核对工位硬件绑定。",
+                    "Hardware",
+                    category: AppFramework.Core.LogHelper.Model.LogCategory.Device);
+            }
+
+            return fallback;
         }
 
         return matches.FirstOrDefault();

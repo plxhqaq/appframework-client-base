@@ -1,10 +1,11 @@
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.ResistanceTest.Models;
 
 namespace AppFramework.Module.ResistanceTest.Protocol;
 
 /// <summary>
-/// 基恩士 MC 整字协议唯一地址表：DM{b+1}.0 启动、.1 复位，DM{b+10}=0/1/2，
-/// DM{b+13}=结果，DM{b+20} 条码。站号不参与任何地址计算。
+/// 整字协议唯一地址表：偏移 +1 启动（bit0）/复位（bit1）、+10 应答 0/1/2、+13 结果、+20 条码；
+/// 地址串按 PLC 类型生成（基恩士 <c>DM{b+偏移}</c>，Modbus 纯数字）。站号不参与任何地址计算。
 /// </summary>
 public static class ResistanceTestAddressTable
 {
@@ -20,15 +21,18 @@ public static class ResistanceTestAddressTable
     public const ushort ResultOk = 1;
     public const ushort ResultNg = 2;
 
-    public static string Word(int addressStart, int offset) => $"DM{addressStart + offset}";
+    /// <summary>按 PLC 类型生成地址串（基恩士 DM / Modbus 纯数字）。</summary>
+    public static string Word(string? plcTypeId, int addressStart, int offset)
+        => PlcAddressFormat.Word(plcTypeId, addressStart, offset);
 
-    public static IReadOnlyList<ResistanceTestAddressEntry> ForSubStation(ResistanceTestSubStation sub) =>
+    public static IReadOnlyList<ResistanceTestAddressEntry> ForSubStation(
+        ResistanceTestSubStation sub, string? plcTypeId = null) =>
     [
-        new("StartRequest", "RT_Addr_StartRequest", Word(sub.AddressStart, 1), "bit0"),
-        new("ResetRequest", "RT_Addr_ResetRequest", Word(sub.AddressStart, 1), "bit1"),
-        new("AckWord", "RT_Addr_AckWord", Word(sub.AddressStart, 10), "ushort"),
-        new("ResultWord", "RT_Addr_ResultWord", Word(sub.AddressStart, 13), "ushort"),
-        new("Barcode", "RT_Addr_Barcode", Word(sub.AddressStart, 20), "string24")
+        new("StartRequest", "RT_Addr_StartRequest", Word(plcTypeId, sub.AddressStart, 1), "bit0"),
+        new("ResetRequest", "RT_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, 1), "bit1"),
+        new("AckWord", "RT_Addr_AckWord", Word(plcTypeId, sub.AddressStart, 10), "ushort"),
+        new("ResultWord", "RT_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, 13), "ushort"),
+        new("Barcode", "RT_Addr_Barcode", Word(plcTypeId, sub.AddressStart, 20), "string24")
     ];
 }
 
@@ -54,10 +58,10 @@ public sealed class ResistanceTestPlcHandshake
     }
 
     public int AddressStart => _addressStart;
-    public string RequestAddress => ResistanceTestAddressTable.Word(_addressStart, 1);
-    public string AckWordAddress => ResistanceTestAddressTable.Word(_addressStart, 10);
-    public string ResultWordAddress => ResistanceTestAddressTable.Word(_addressStart, 13);
-    public string BarcodeAddress => ResistanceTestAddressTable.Word(_addressStart, 20);
+    public string RequestAddress => _plc.Word(_addressStart, 1);
+    public string AckWordAddress => _plc.Word(_addressStart, 10);
+    public string ResultWordAddress => _plc.Word(_addressStart, 13);
+    public string BarcodeAddress => _plc.Word(_addressStart, 20);
 
     public async Task<ResistanceTestPlcSnapshot> ReadAsync(CancellationToken cancellationToken = default)
     {

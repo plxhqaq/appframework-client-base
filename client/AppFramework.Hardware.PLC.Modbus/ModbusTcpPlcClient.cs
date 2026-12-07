@@ -29,7 +29,7 @@ namespace AppFramework.Hardware.PLC.Modbus;
 /// Modbus-TCP PLC 通讯客户端。
 /// 地址格式为 HSL Modbus 风格的数字字符串（如 "100"、"D200"），由 HSL 解析。
 /// </summary>
-public sealed class ModbusTcpPlcClient : HardwareDeviceBase, IPlcClient
+public sealed class ModbusTcpPlcClient : HardwareDeviceBase, IPlcClient, IPlcStringReader
 {
     /// <summary>JOG 启动时写入速度后等待方向位的延时（对齐旧程序 Thread.Sleep(100)）</summary>
     private const int JogStartDelayMs = 100;
@@ -232,6 +232,18 @@ public sealed class ModbusTcpPlcClient : HardwareDeviceBase, IPlcClient
         }
 
         throw new NotSupportedException(string.Format(LanguageManager.Instance["EXC_ModbusReadType"], type.Name));
+    }
+
+    /// <summary>
+    /// 按字符数读取定长字符串（模块条码区用）。
+    /// 通用 <see cref="ReadAsync{T}"/> 的字符串分支按插件配置的固定长度读，
+    /// 这里按调用方给的字符数读，避免条码被截断或读进多余字符。
+    /// </summary>
+    public Task<string> ReadStringAsync(string address, int length, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, ushort.MaxValue);
+        return ExecuteReadAsync(() => _client.ReadString(address, (ushort)length), cancellationToken);
     }
 
     /// <inheritdoc />

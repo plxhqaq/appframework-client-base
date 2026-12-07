@@ -305,7 +305,7 @@ public sealed class ResistanceTestStateMachineTests
     }
 
     [Fact]
-    public async Task Th2690StateMachine_FailsClosedWithoutCommandsOrSafetyFault()
+    public async Task Th2690StateMachine_FailsClosedWithoutCommandsAndLatchesSafetyFault()
     {
         FakePlcClient plc = ResistanceTestFakes.CreatePlc();
         FakeInstrument instrument = ResistanceTestFakes.CreateInstrument("", HardwareDeviceTypes.TH2690);
@@ -332,7 +332,8 @@ public sealed class ResistanceTestStateMachineTests
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(0, fixture.SafeChecks);
         Assert.Equal(0, fixture.ConnectCount);
-        Assert.False(context.IsSafetyFaulted);
+        // TH2690 现在会真实加压，测量未确认安全时必须锁存安全故障并阻断后续轮次。
+        Assert.True(context.IsSafetyFaulted);
         Assert.Equal(ResistanceTestAddressTable.AckTesting, plc.Words["DM310"]);
     }
 

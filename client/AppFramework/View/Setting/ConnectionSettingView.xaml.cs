@@ -31,6 +31,11 @@ namespace AppFramework.View.Setting
 
                 // —— Tab1 通用设置：上传总开关 + 设备名称（MES/IoT/内部线体/MQTT 两通道）+ 数据库连接串 ——
                 this.Bind(ViewModel, vm => vm.EnableResultUpload, view => view.EnableResultUploadSwitch.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.UploadRetryEnabled, view => view.UploadRetryEnabledSwitch.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.UploadRetryMesRelayEnabled, view => view.UploadRetryMesRelaySwitch.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.UploadRetryNotifyOnFinalFailure, view => view.UploadRetryNotifySwitch.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.UploadRetryIntervalSeconds, view => view.UploadRetryIntervalUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.UploadRetryMaxAttempts, view => view.UploadRetryMaxAttemptsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesDeviceName, view => view.MesDeviceNameBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDeviceName, view => view.IoTDeviceNameBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.DataSendDeviceName, view => view.DataSendDeviceNameBox.Text).DisposeWith(disposables);

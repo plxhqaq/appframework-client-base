@@ -164,8 +164,9 @@
     <ProjectReference Include="..\AppFramework.Module.VirtualPosition.UI\AppFramework.Module.VirtualPosition.UI.csproj" />
   </ItemGroup>
 
-  <!-- Modbus PLC 家族（full + torque + servopress + motor）：TCP/RTU 同一工程，功能页共用 -->
-  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'torque' or '$(BranchFamily)' == 'servopress' or '$(BranchFamily)' == 'motor'">
+  <!-- Modbus PLC 家族（full + torque + servopress + motor + resistance）：TCP/RTU 同一工程，功能页共用。
+       resistance 也需要它：四个电容/电阻模块的 PLC 类型已开放到 Modbus TCP/RTU。 -->
+  <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'torque' or '$(BranchFamily)' == 'servopress' or '$(BranchFamily)' == 'motor' or '$(BranchFamily)' == 'resistance'">
     <ProjectReference Include="..\AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj" />
   </ItemGroup>

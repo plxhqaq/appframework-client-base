@@ -1,3 +1,4 @@
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Protocol;
@@ -18,15 +19,18 @@ public static class InternalResistanceAddressTable
     public const ushort ResultOk = 1;
     public const ushort ResultNg = 2;
 
-    public static string Word(int addressStart, int offset) => $"DM{addressStart + offset}";
+    /// <summary>按 PLC 类型生成地址串（基恩士 DM / Modbus 纯数字）。</summary>
+    public static string Word(string? plcTypeId, int addressStart, int offset)
+        => PlcAddressFormat.Word(plcTypeId, addressStart, offset);
 
-    public static IReadOnlyList<InternalResistanceAddressEntry> ForSubStation(InternalResistanceSubStation sub) =>
+    public static IReadOnlyList<InternalResistanceAddressEntry> ForSubStation(
+        InternalResistanceSubStation sub, string? plcTypeId = null) =>
     [
-        new("StartRequest", "IR_Addr_StartRequest", Word(sub.AddressStart, StartRequestWordOffset), "bit0"),
-        new("ResetRequest", "IR_Addr_ResetRequest", Word(sub.AddressStart, StartRequestWordOffset), "bit1"),
-        new("AckWord", "IR_Addr_AckWord", Word(sub.AddressStart, AckWordOffset), "ushort"),
-        new("ResultWord", "IR_Addr_ResultWord", Word(sub.AddressStart, ResultWordOffset), "ushort"),
-        new("Barcode", "IR_Addr_Barcode", Word(sub.AddressStart, BarcodeWordOffset), "string24")
+        new("StartRequest", "IR_Addr_StartRequest", Word(plcTypeId, sub.AddressStart, StartRequestWordOffset), "bit0"),
+        new("ResetRequest", "IR_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, StartRequestWordOffset), "bit1"),
+        new("AckWord", "IR_Addr_AckWord", Word(plcTypeId, sub.AddressStart, AckWordOffset), "ushort"),
+        new("ResultWord", "IR_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, ResultWordOffset), "ushort"),
+        new("Barcode", "IR_Addr_Barcode", Word(plcTypeId, sub.AddressStart, BarcodeWordOffset), "string24")
     ];
 }
 

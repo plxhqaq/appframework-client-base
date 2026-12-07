@@ -45,6 +45,9 @@ public sealed class Th2518A30Transport : IDisposable
     /// <summary>收到设备主动返回的数据帧（非查询响应）时触发；可能任意线程</summary>
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
 
+    /// <summary>原始收发报文事件（现场排查用；设备层转成 [TX]/[RX] 日志）。</summary>
+    public event EventHandler<Th2518A30TraceEventArgs>? Trace;
+
     /// <summary>是否处于已打开状态</summary>
     public bool IsOpen
     {
@@ -310,6 +313,7 @@ public sealed class Th2518A30Transport : IDisposable
         try
         {
             byte[] payload = Encoding.ASCII.GetBytes(command + "\n");
+            Trace?.Invoke(this, new Th2518A30TraceEventArgs(Th2518A30TraceDirection.Transmit, payload, DateTimeOffset.Now));
             await stream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
             await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -428,6 +432,9 @@ public sealed class Th2518A30Transport : IDisposable
     /// <summary>行分发：整行回显优先过滤；存在等待查询时完成查询，否则作为主动帧上报。</summary>
     private void DispatchLine(string line, int generation)
     {
+        Trace?.Invoke(this, new Th2518A30TraceEventArgs(
+            Th2518A30TraceDirection.Receive, Encoding.ASCII.GetBytes(line), DateTimeOffset.Now));
+
         string? content;
         lock (_sync)
         {

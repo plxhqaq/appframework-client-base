@@ -1,5 +1,9 @@
+using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Instrument;
+using AppFramework.Hardware.Manager;
+using AppFramework.Module.Integration;
 using AppFramework.Module.InternalResistance.Testing;
+using AppFramework.Service.Profile.Manager;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AppFramework.Module.InternalResistance.Extensions;
@@ -18,7 +22,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(InstrumentCommandCoordinator.Shared);
         services.AddSingleton(provider => new InternalResistanceSubStationRunner(
             provider.GetRequiredService<InstrumentCommandCoordinator>()));
-        services.AddSingleton<InternalResistanceStateMachineFactory>();
+        services.AddSingleton(provider => new InternalResistanceStateMachineFactory(
+            provider.GetRequiredService<IProfileManager>(),
+            provider.GetRequiredService<IStateMachineManager>(),
+            provider.GetRequiredService<IHardwareRegistry>(),
+            provider.GetRequiredService<InternalResistanceSubStationRunner>(),
+            ScopedPreTestValidation.Create(provider, InternalResistanceContext.ModuleIdValue)));
         return services;
     }
 }

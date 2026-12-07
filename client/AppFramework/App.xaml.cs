@@ -7,6 +7,7 @@ using AppFramework.Communication.Mqtt.Extensions;
 using AppFramework.Communication.Server;
 using AppFramework.Communication.Server.Extensions;
 using AppFramework.Communication.Upload.Extensions;
+using AppFramework.Communication.Upload.UploadRetry;
 using AppFramework.Communication.WebApi.Extensions;
 using AppFramework.Composition;
 using AppFramework.Core.AppInfo;
@@ -1534,6 +1535,43 @@ namespace AppFramework
                 catch (Exception ex)
                 {
                     AppLogger.Error("后台清理服务启动失败：" + ex.Message, ex, "System", category: LogCategory.System);
+                }
+            });
+
+            // 上传失败缓存重发：后台扫描失败队列并重放；最终失败（转入死信）时抛粘滞告警卡片。
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    IServiceProvider? provider = RootServiceProvider;
+                    if (provider is null)
+                    {
+                        return;
+                    }
+
+                    UploadRetryService retry = provider.GetRequiredService<UploadRetryService>();
+                    INotificationService notifications = provider.GetRequiredService<INotificationService>();
+                    IConfigManager config = provider.GetRequiredService<IConfigManager>();
+                    retry.EntryFailed += (_, e) =>
+                    {
+                        if (!config.Get<UploadRetrySettings>().NotifyOnFinalFailure)
+                        {
+                            return;
+                        }
+
+                        notifications.RaiseCard(
+                            key: $"UPLOAD|{e.ChannelId}|{e.SerialNumber}",
+                            level: AppMessageLevel.Error,
+                            title: "上传失败",
+                            message: $"{e.ChannelId} 上传最终失败（已重试 {e.Attempt} 次）：SN={e.SerialNumber}，{e.Error}",
+                            ack: true,
+                            sticky: true);
+                    };
+                    retry.Start();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error("上传失败重发服务启动失败：" + ex.Message, ex, "System", category: LogCategory.System);
                 }
             });
         }

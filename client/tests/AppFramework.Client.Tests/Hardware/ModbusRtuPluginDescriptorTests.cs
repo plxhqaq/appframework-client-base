@@ -43,9 +43,11 @@ public sealed class ModbusRtuPluginDescriptorTests
     public void ConnectionProperties_DeclareFullSerialParameterSet()
     {
         // 端口/波特率/数据位/校验位/停止位 + 站号 + 超时 + RTS + 静默延时 + 心跳地址
+        // + 字符串长度 / 32 位字序 / 字符串字节序（电阻模块条码定长读取需要）
         Assert.Equal(
             ["PortName", "BaudRate", "DataBits", "Parity", "StopBits", "Station",
-             "ConnectTimeoutMs", "ReceiveTimeoutMs", "RtsEnable", "SleepTimeMs", "HeartbeatAddress"],
+             "ConnectTimeoutMs", "ReceiveTimeoutMs", "RtsEnable", "SleepTimeMs", "HeartbeatAddress",
+             "StringLength", "DataFormat", "IsStringReverse"],
             ModbusRtuPlcPlugin.Instance.ConnectionProperties.Select(property => property.Key).ToArray());
     }
 
@@ -61,6 +63,9 @@ public sealed class ModbusRtuPluginDescriptorTests
     [InlineData("RtsEnable", "false")]
     [InlineData("SleepTimeMs", "20")]
     [InlineData("HeartbeatAddress", "5376")]
+    [InlineData("StringLength", "32")]
+    [InlineData("DataFormat", "CDAB")]
+    [InlineData("IsStringReverse", "false")]
     public void ConnectionProperties_CarryFieldDefaults(string key, string expectedDefault)
     {
         // 默认值即「新建 PLC 实例」的落库初值：与老程序 PLCUtils 初始化口径逐项一致

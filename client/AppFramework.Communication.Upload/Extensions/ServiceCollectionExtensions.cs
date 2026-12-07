@@ -26,6 +26,11 @@ public static class ServiceCollectionExtensions
         // 通道目录：依赖上面的通道集合，必须用 AddSingleton（否则集合被追加的实现会被 TryAdd 吃掉）
         services.AddSingleton<IUploadChannelCatalog, UploadChannelCatalog>();
 
+        // 上传失败缓存重发（框架级能力）：存储 + 后台重发服务。
+        // 是否生效由 UploadRetry.json 的 Enabled 与 ChannelIds 决定，默认不接管任何通道。
+        services.AddSingleton<UploadRetry.IUploadRetryStore, UploadRetry.FileUploadRetryStore>();
+        services.AddSingleton<UploadRetry.UploadRetryService>();
+
         return services;
     }
 }

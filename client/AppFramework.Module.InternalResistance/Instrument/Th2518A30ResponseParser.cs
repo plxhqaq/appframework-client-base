@@ -27,7 +27,8 @@ public static class Th2518A30ResponseParser
             if (!parts[0].StartsWith("CH", StringComparison.OrdinalIgnoreCase)
                 || !int.TryParse(parts[0][2..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int channelId)
                 || channelId < 1
-                || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || !double.IsFinite(value))
             {
                 continue;
             }

@@ -50,6 +50,7 @@ public sealed class Th2518A30ConsoleViewModel : ViewModelBase, IDisposable
         ClearCommand = ReactiveCommand.Create(Clear);
 
         _device.StateChanged += OnStateChanged;
+        _device.LogAppended += OnLogAppended;
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
     }
 
@@ -99,6 +100,9 @@ public sealed class Th2518A30ConsoleViewModel : ViewModelBase, IDisposable
 
     /// <summary>已下达命令历史（不含显示前缀）</summary>
     public ObservableCollection<string> History { get; } = [];
+
+    /// <summary>原始收发报文（[TX]/[RX]，最多保留 500 条）；现场排查仪表协议用。</summary>
+    public ObservableCollection<string> RawTraffic { get; } = [];
 
     /// <summary>查询自由命令（发送并等待一条响应）</summary>
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
@@ -280,7 +284,31 @@ public sealed class Th2518A30ConsoleViewModel : ViewModelBase, IDisposable
         }
 
         _device.StateChanged -= OnStateChanged;
+        _device.LogAppended -= OnLogAppended;
         LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
         ExecuteOnUIThread(() => this.RaisePropertyChanged(nameof(CanEditCommand)));
+    }
+
+    private void OnLogAppended(object? sender, HardwareLogEntry entry)
+    {
+        if (_disposed || (!entry.Message.StartsWith("[TX]", StringComparison.Ordinal)
+            && !entry.Message.StartsWith("[RX]", StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        ExecuteOnUIThread(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            RawTraffic.Add($"{entry.Timestamp:HH:mm:ss.fff} {entry.Message}");
+            while (RawTraffic.Count > 500)
+            {
+                RawTraffic.RemoveAt(0);
+            }
+        });
     }
 }

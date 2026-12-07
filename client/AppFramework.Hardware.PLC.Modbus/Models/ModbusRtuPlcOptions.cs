@@ -7,6 +7,7 @@
 // ============================================================================
 
 using System.IO.Ports;
+using HslCommunication.Core;
 
 namespace AppFramework.Hardware.PLC.Modbus.Models;
 
@@ -58,6 +59,15 @@ public sealed class ModbusRtuPlcOptions
     /// 心跳写地址（双向心跳设备的喂狗/下发寄存器；默认 null = 不启用写向）
     /// </summary>
     public string? HeartbeatWriteAddress { get; set; }
+
+    /// <summary>字符串读写的固定长度（字符数）；条码等定长读取按请求长度覆盖本值。</summary>
+    public ushort StringLength { get; set; } = 32;
+
+    /// <summary>32 位数据字序（老程序固定 CDAB）。</summary>
+    public DataFormat DataFormat { get; set; } = DataFormat.CDAB;
+
+    /// <summary>字符串字节序反转（老程序固定 false）。</summary>
+    public bool IsStringReverse { get; set; }
 
     /// <summary>
     /// 串口初始化参数串（HSL PipeSerialPort.SerialPortInni 接受的

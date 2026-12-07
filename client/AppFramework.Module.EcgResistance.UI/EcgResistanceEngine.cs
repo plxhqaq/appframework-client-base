@@ -63,6 +63,10 @@ public sealed class EcgResistanceEngine : IResistanceTestEngine
 
             string raw = await adapter.QueryAsync(Th2518A30Commands.Trigger,
                 TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
+            AppFramework.Core.LogHelper.AppLogger.Info(
+                $"[EcgResistance] TRIG 原始响应：{raw}",
+                "EcgResistance",
+                category: AppFramework.Core.LogHelper.Model.LogCategory.Device);
             IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
             List<ResistanceTestReading> readings = [.. channels.Select(c =>
             {

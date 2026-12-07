@@ -26,6 +26,12 @@ public sealed class Th2690ProfileSettings
 
     [ConfigRange(0, 3600, DecimalPlaces = 3, Increment = 0.1)]
     public double SourceStartDelaySeconds { get; set; }
+
+    /// <summary>
+    /// 源量程为 2（0~1000V）时必须为 true：手册要求施加超过 ±21V 必须把联锁端子接入联锁电路，
+    /// 软件无法确认硬件联锁，故由现场显式确认后才允许加压。
+    /// </summary>
+    public bool InterlockConfirmed { get; set; }
 }
 
 public enum Th2690TestSpeed { Fast, Mid, Slow }

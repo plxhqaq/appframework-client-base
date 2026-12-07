@@ -67,6 +67,10 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
                 await adapter.SendAsync("*TRG", cancellationToken).ConfigureAwait(false);
                 string raw = await adapter.QueryAsync(profile.QueryCommand.Trim(),
                     TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
+                AppFramework.Core.LogHelper.AppLogger.Info(
+                    $"[Capacitance] CH{channel.ChannelId} 查询「{profile.QueryCommand.Trim()}」原始响应：{raw}",
+                    "Capacitance",
+                    category: AppFramework.Core.LogHelper.Model.LogCategory.Device);
                 if (!LcrResponseParser.TryParseFarads(raw, out double value, out string? parseError))
                     throw new InvalidOperationException(parseError);
                 double compensated = ResistanceTestEngineSupport.Compensate(profile, channel, value);

@@ -1,0 +1,1052 @@
+# 电容/电阻四模块现场开发指南（无网络环境）
+
+> 适用模块：`InternalResistance`（内腔电阻）、`InsulationResistance`（绝缘电阻）、`Capacitance`（电容）、`EcgResistance`（ECG 电阻）
+> 目标：在**现场无网络**条件下完成四模块的主逻辑、PLC 通讯与交互、仪表功能、UI 页面、MES 中转站校验/上传的改造，并能自己打出 `resistance` 分支安装包。
+> 编写日期：2026-12-07。仓库：`appframework-client-base`。下文路径均相对仓库根，行号以当前工作区为准（**符号名优先于行号**，改前先按类名/方法名搜索）。
+
+---
+
+## 目录
+
+- [0. 怎么用这份文档](#0-怎么用这份文档)
+- [1. 全景速查](#1-全景速查)
+- [2. 开工前必读：6 个阻断项](#2-开工前必读6-个阻断项)
+- [3. 模块主逻辑修改](#3-模块主逻辑修改)
+- [4. PLC 通讯接入与交互修改](#4-plc-通讯接入与交互修改)
+- [5. 仪表功能修改](#5-仪表功能修改)
+- [6. UI 页面修改](#6-ui-页面修改)
+- [7. MES 中转站校验与上传](#7-mes-中转站校验与上传)
+- [8. 现场打安装包（离线）](#8-现场打安装包离线)
+- [9. 优化建议（按出发前 / 现场 / 回来后分级）](#9-优化建议按出发前--现场--回来后分级)
+- [10. 现场调试最短路径与故障速查](#10-现场调试最短路径与故障速查)
+- [11. 附录](#11-附录)
+
+---
+
+## 0. 怎么用这份文档
+
+| 你要做的事 | 直接跳到 |
+| --- | --- |
+| 先看这四个模块到底是什么、彼此共享什么 | [§1](#1-全景速查) |
+| 现场一开机就报错 / 测不了 | [§2 阻断项](#2-开工前必读6-个阻断项)、[§10 故障速查](#10-现场调试最短路径与故障速查) |
+| 改测试流程、判定、重测、档案字段 | [§3](#3-模块主逻辑修改) |
+| 改 PLC 地址、握手、条码、加子站 | [§4](#4-plc-通讯接入与交互修改) |
+| 加仪表命令、改量程、改解析、换仪表 | [§5](#5-仪表功能修改) |
+| 改工位主页 / 调试面板 / 档案编辑器 / 工位设置面板 | [§6](#6-ui-页面修改) |
+| 改 MES 校验、放行、上传字段 | [§7](#7-mes-中转站校验与上传) |
+| 现场编译、打包、替换 DLL | [§8](#8-现场打安装包离线) |
+| 出发前想把坑填掉 | [§9](#9-优化建议按出发前--现场--回来后分级) |
+
+**通用约定**
+
+- 仓库根 = `appframework-client-base/`，客户端代码全在 `client/` 下。
+- 构建与测试**必须分成两条独立命令**执行；构建带 `--disable-build-servers`，构建后执行 `dotnet build-server shutdown`。
+- 客户端 `docs/*.md` 与 `web/src` 为 **LF、无 BOM**；手写 `.cs` 无 BOM。新建/改写文件后跑格式门。
+- 现场改动优先落在**各模块自己的 `.UI` 工程**；必须动共享内核时，改完要跑三个共享模块的测试（见 [§1.3](#13-两套内核模块独立性现状)）。
+
+---
+
+## 1. 全景速查
+
+### 1.1 四个模块的身份
+
+| 模块 | ModuleId | Order | 仪表（TypeId） | 业务内核 | 单位 | 定义/描述符 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 内腔电阻 | `InternalResistance` | 3 | `TH2518A30` | **独立** `AppFramework.Module.InternalResistance` | Ω | `client/AppFramework.Module.InternalResistance.UI/InternalResistanceModuleDescriptor.cs:39` |
+| 绝缘电阻 | `InsulationResistance` | 4 | `Keithley2602` / `TH2690`（唯一可切换） | 共享 `AppFramework.Module.ResistanceTest` | Ω | `client/AppFramework.Module.InsulationResistance.UI/InsulationResistanceProfile.cs:9` |
+| 电容 | `Capacitance` | 5 | `LcrSerial` | 共享 | F | `client/AppFramework.Module.Capacitance.UI/CapacitanceProfile.cs:8` |
+| ECG 电阻 | `EcgResistance` | 6 | `TH2518A30` | 共享 | Ω | `client/AppFramework.Module.EcgResistance.UI/EcgResistanceProfile.cs:8` |
+
+`AppFramework.Module.ResistanceTest(.UI)` **不是模块**（无 `[TestModule]` 标记、不被宿主直接引用），它是前三个模块的共享内核 + 共享 UI。
+
+> 注意：`client/AppFramework.Module.Capacitance`、`AppFramework.Module.InsulationResistance`、`AppFramework.Module.EcgResistance` 三个**目录是空的**（无 csproj），历史残留，不要当成有效工程。
+
+### 1.2 「改什么 → 改哪里」总表
+
+| 需求 | 内阻（独立内核） | 电容 / 绝缘 / ECG（共享内核） |
+| --- | --- | --- |
+| 测试主流程 | `client/AppFramework.Module.InternalResistance/States/TestingState.cs`（`ExecuteAsync` / `RunSidesAsync` / `RunSideAsync` / `CompleteAsync`） | `client/AppFramework.Module.ResistanceTest/ResistanceTestStates.cs`（`ResistanceTestTestingState.ExecuteAsync` / `CompleteAsync`） |
+| 待机轮询 / 条码 / 入队 | `.../InternalResistanceContext.cs`（`PollIdleAsync` / `ReconcileSideAsync`） | `.../ResistanceTest/ResistanceTestContext.cs`（同名方法） |
+| PLC 地址表 | `.../InternalResistance/Protocol/InternalResistanceAddressTable.cs` | `.../ResistanceTest/Protocol/ResistanceTestPlcHandshake.cs`（地址常量在文件头部） |
+| PLC 握手读写 | `.../InternalResistance/Protocol/InternalResistancePlcHandshake.cs` | `.../ResistanceTest/Protocol/ResistanceTestPlcHandshake.cs` |
+| 仪表命令表 | `.../InternalResistance/Instrument/Th2518A30Commands.cs` | 各模块 `.UI` 里的 Engine（见 [§5.2](#52-四台仪表与引擎速查)） |
+| 仪表响应解析 | `.../InternalResistance/Instrument/Th2518A30ResponseParser.cs` | 各模块 Engine 旁的 Parser |
+| 子站执行 / NG 重测 | `.../InternalResistance/Testing/InternalResistanceSubStationRunner.cs` | `.../ResistanceTest/Testing/ResistanceTestSubStationRunner.cs` |
+| 结果合成 | `.../InternalResistance/Testing/InternalResistanceResultComposer.cs` | `.../ResistanceTest/Testing/ResistanceTestResultComposer.cs` |
+| 档案段字段 | `.../InternalResistance/Models/InternalResistanceProfileSection.cs` | `.../ResistanceTest/Models/ResistanceTestProfileSection.cs`（+ `Th2690ProfileSettings.cs`） |
+| 工位段字段 | `.../InternalResistance/Models/InternalResistanceStationSection.cs` | `.../ResistanceTest/Models/ResistanceTestStationSection.cs` |
+| 配置校验 | `.../InternalResistance/Models/InternalResistanceSectionValidator.cs` | `.../ResistanceTest/Models/ResistanceTestSectionValidator.cs` + 各 Engine 的 `ValidateProfile` |
+| 工位主页 UI | `client/AppFramework.Module.InternalResistance.UI/Views|ViewModels/InternalResistanceStation*.{xaml,cs}` | `client/AppFramework.Module.ResistanceTest.UI/Views|ViewModels/ResistanceTestStation*.{xaml,cs}` |
+| 调试面板 | `...InternalResistance.UI/.../InternalResistanceDebugPanel*` | `...ResistanceTest.UI/.../ResistanceTestDebugPanel*` |
+| 档案编辑器 | `...InternalResistance.UI/.../InternalResistanceProfileSectionEditorView*`（VM 在逻辑工程 `Setting/`） | `...ResistanceTest.UI/.../ResistanceTestProfileSectionEditorView*` |
+| 工位设置面板 | `...InternalResistance.UI/.../InternalResistanceStationSettingsPanelView*`（VM 在逻辑工程 `Setting/`） | `...ResistanceTest.UI/.../ResistanceTestStationSettingsPanelView*` |
+| DI 注册 | `.../InternalResistance/Extensions/ServiceCollectionExtensions.cs` | `.../ResistanceTest/Extensions/ServiceCollectionExtensions.cs` |
+
+### 1.3 两套内核（模块独立性现状）
+
+| 维度 | 内阻 `InternalResistance` | 电容/绝缘/ECG 共享 `ResistanceTest` |
+| --- | --- | --- |
+| 状态机 | 2 状态（`Wait` / `Testing`），转换 `Wait.Start` / `Testing.Reset` | 同构 |
+| DI | 非 keyed；上下文按工位 Scoped | 全部 **keyed**（key = ModuleId），引擎由模块工厂提供 |
+| 握手台账 | 四阶段 `PlcAcknowledgementStage { Testing, ResultOwed, ResultWritten, AwaitingReset }`，可断点续做 | 有台账但无阶段恢复，只有 `_resultReadyBlocked` 做安全抑制 |
+| 仪器命令通道 | `IInstrumentCommandChannel` 接口（超时进签名） | `InstrumentCommandAdapter` 具体类（内联在 `IResistanceTestEngine.cs`） |
+| 补偿公式 | `Math.Abs(raw) + channel.Compensation` | `raw + profile.Compensation + channel.Compensation` |
+| 结果 `IsSuccess` | **恒 true** | 校验 `SafetyConfirmed` / `Outcome != Invalid` / 值有限 / 无 Error |
+| 引擎位置 | 逻辑工程内 | 物理在各 `.UI` 工程，但**命名空间统一是 `AppFramework.Module.ResistanceTest.Testing`** |
+
+**独立性结论（现场务必记住）**
+
+1. **引擎已经独立**：`LcrSerialEngine`、`Keithley2602InsulationEngine`、`Th2690InsulationEngine`、`EcgResistanceEngine` 都在各自 `.UI` 工程里，改它们互不影响。
+2. **但档案段类型、工位段模型、全部 UI（主页/调试面板/档案编辑器/设置面板）仍是三个模块共享**。改 `ResistanceTest.UI` 的任何一个 XAML/VM，**电容、绝缘、ECG 三个模块同时变**。
+3. **内阻完全独立**，改它不影响另外三个；反之亦然。
+4. 同一台 TH2518A-30 的命令表与解析器**存在两份**（ECG 一份、内阻一份），已发生漂移——改命令必须同步两处（见 [§9](#9-优化建议按出发前--现场--回来后分级) P0-8）。
+
+---
+
+## 2. 开工前必读：6 个阻断项
+
+> **2026-12-07 变更**：下列 B1–B6 已在代码中处理，保留本节是为了说明「原本的问题」与「现在的行为」。
+> 逐项现状见每条末尾的**现状**。
+
+### B1 🔴 绝缘电阻（Keithley）没有安全夹具实现 → 永远拒绝加压
+
+- `IInsulationSafetyFixture`（`client/AppFramework.Module.InsulationResistance.UI/IInsulationSafetyFixture.cs:7`）**全仓只有测试假实现**（`client/tests/AppFramework.Module.ResistanceTest.Tests/ResistanceTestFakes.cs:190`），没有任何生产实现或 DI 注册。
+- 描述符用 `provider.GetService<IInsulationSafetyFixture>()`（可空）构造引擎：`InsulationResistanceModuleDescriptor.cs:66`。
+- 两道拦截都会命中：
+  - `ResistanceTestSubStationRunner.cs:74-76` → `"未配置真实安全夹具，禁止加压测试"`
+  - `Keithley2602InsulationEngine.RunAsync` 内 `if (!IsSafetyFixtureConfigured) return Failure(...)`
+- **后果**：现场跑绝缘电阻（Keithley 2602）时，每个条码都会得到 NG + 这句报错，**一次都测不了**。
+- **处置**：已确认现场**不使用 Keithley**（见 B2）；若将来要启用，必须实现真实夹具适配（联锁确认 / 连接 / 断开放电，且**不得用软件延时代替硬件放电**）。**不要**为了跑通把 `RequiresSafetyFixture` 改成 false。
+- **现状**：仍未修（按现场只用 TH2690 的决定搁置）。Keithley 路径依旧 fail-closed。
+
+### B2 🔴 绝缘电阻（TH2690）自动测量被永久禁用
+
+- 原实现 `Th2690InsulationEngine.RunAsync` 无条件返回 `Unavailable(...)`（"协议尚未确认，禁止加压输出"）。
+- **现状：已实现测量链路**。见 [§5.2.1](#521-th2690-手册核对速查实现测量序列用) 与 [§5.2.3](#523-th2690-测量链路实现现状2026-12-07-落地)。
+  加压命令仍**不在通用白名单内**，只能经 `Th2690Device.ExecuteMeasurementAsync` 的受控序列下发；
+  任何退出路径都用独立超时做安全停止，未全部生效时锁存安全故障并阻断 PLC 结果就绪。
+  **仍未确认**：SCPI 回包分隔符、无效值标记、新样本判据——手册未给回包样例，必须现场抓一次再冻结解析器。
+
+### B3 🔴 电容 LCR 的频率/电压/测量功能只校验、不下发
+
+- `client/AppFramework.Module.Capacitance.UI/LcrSerialEngine.cs:14-17` 校验 `FrequencyHz` / `AcVoltage` / `MeasurementFunction`，但 `RunAsync`（`:61-69`）只发：`profile.SetupCommands` → `CHAN{通道号}` → `*TRG` → `profile.QueryCommand`。
+- 也就是说：**现场在档案里改频率/电压/功能，仪表不会变**，必须由操作员把对应 SCPI 手写进 `SetupCommands`。
+- 通道选择 `CHAN{n}` 与触发 `*TRG` 是**硬编码**，换 LCR 型号可能不适用。
+- 解析器 `LcrResponseParser.cs:8-9` 只认带 `F` 后缀的电容值；`MeasurementFunction` 允许 `Z/D/Q/Lp/Ls` 但解析器**只解析电容**；不认 `OVER` / `-----` / `INF` / 无单位裸数。
+- **处置**：出发前把现场 LCR 型号的「通道选择 + 触发 + 频率/电压/功能设置 + 查询」四条命令确认下来，写进默认档案的 `SetupCommands` / `QueryCommand`，并按实机响应样本校准解析器。
+- **现状**：未改（属 P1，需现场型号确认后再定命令）。
+
+### B4 🔴 改 PLC 参数后，四个工位仍用已释放的旧客户端
+
+- 原实现：`RebindPlc` 是空实现，`EnsureDevices` 解析成功后永不重解析；而硬件热重载会 `Unregister` + `Dispose` 旧客户端。
+- **现状：已修**。两套内核都实现了 `RebindPlc`，且 `EnsureDevices` 每次按绑定名对齐注册表里的当前实例
+  （实例被替换或移除都会立即换绑/置空），换绑时清空轮询退避。现场改 PLC 参数后**不再需要重启**。
+
+### B5 🟠 MES 校验走的是全局流水线，会额外跑 MES 直连
+
+- 原实现：四个模块注入全局 `PreTestValidationPipeline`，会连 `MesTestPermitValidator`（MES 直连过漏站）一起执行。
+- **现状：已修**。新增 `client/AppFramework.Module/Integration/ScopedPreTestValidation.cs`，
+  按模块声明的端点过滤校验器；未声明不做外部校验，声明了却没有校验实现则恒拒绝（fail-closed）。
+  四个模块现在只跑 MesRelay 开工检查。
+
+### B6 🟠 上传失败静默丢弃；开工检查失败也会落库并上传 NG
+
+- 原实现：MesRelay 通道丢弃 `FinishworkAsync` 返回值；无重试、无落盘、无告警。
+- **现状：已修**。见 [§7.5 上传失败缓存重发](#75-上传失败缓存重发框架能力2026-12-07-落地)。
+  失败一律记日志；框架级失败缓存重发（开关 + 通道白名单 + 周期/次数 + 死信 + 最终失败告警卡片）已接入 MesRelay。
+- **仍未改**：开工检查被拒时仍会落库并上传 NG（`workStationResult=20`），内阻仍用全 0 读数伪造结果。
+  这是产品口径问题，需与 MES 侧约定断网期间的数据处理方式。
+
+### 附带：四个模块没有 PLC 地址权限表 → 现场无法用 PLC 功能页调寄存器
+
+- 四个模块都没覆盖 `AddressTableFactory`（`client/AppFramework.Module/ITestModuleDescriptor.cs:207` 默认 null），也没装 `PlcAccessGuard`。
+- 结果：PLC 设备功能窗显示「无声明地址」（`client/AppFramework.Hardware.PLC.UI/ViewModels/PlcDeviceWindowViewModel.cs:112-119`），现场**不能用它读写/验证寄存器**。
+- 建议出发前补上（可直接复用 `ResistanceTestPlcHandshake.ForSubStation` / `InternalResistanceAddressTable.ForSubStation`），既解锁调试又加权限网关。
+
+---
+
+## 3. 模块主逻辑修改
+
+### 3.1 执行链路（两套内核同构）
+
+```
+PLC 启动请求（DM+1 bit0）
+  → 上下文 PollIdleAsync（待机轮询，由 StandbyPollMonitor 每 100ms 调）
+      读 DM+1 / DM+10 → 读条码 DM+20 → 写 AckTesting=2 → 入队 → FireEvent(Start)
+  → Testing 状态 ExecuteAsync
+      逐子站：取条码 → MES 开工检查 → 解析仪器 → Runner.RunAsync（NG 重测循环）
+      → CompleteAsync：写结果字 DM+13 → 写 AckResultReady=1 → 合成结果 → PublishSubStationCompleted
+  → 工位 VM OnSubStationCompleted → 落库 → 上传
+  → finally：FireEvent(Reset) 回 Wait
+```
+
+关键点：
+
+- **待机本身不轮询**。`Wait` 状态的 `ExecuteAsync` 是空的；轮询由编排层 `StandbyPollMonitor`（默认 100ms，并发 2）调 `IStationRuntime.PollIdleAsync` 完成（`client/AppFramework.Orchestration/Stations/StandbyPollMonitor.cs`）。
+- **没有扫码状态**。四个模块 `IsScanAwaitingState` 恒 false、抢占取码三方法全是空实现。条码来自 PLC 条码区，扫码枪只是「PLC 条码为空时的兜底」，且**必须把枪的取码模式配成 `IdentifySwitch`，配成 `FirstIdle` 会静默丢码**（`ScanManager` 的抢占池没人领取）。
+- **不支持手动启动**。`StartFromIdleAsync` 在无待测队列时直接抛「仅支持 PLC 启动」。主页的手动条码框只是「PLC 条码为空时的兜底」，不是启动按钮。
+- 配置非法 / 开工检查拒绝 / 仪器未连接 → **逐子站回 NG，绝不触发仪器**。
+
+### 3.2 改测试流程
+
+| 步骤 | 内阻 | 共享内核 |
+| --- | --- | --- |
+| 主循环 | `States/TestingState.cs` `ExecuteAsync` → `RunSidesAsync` → `RunSideAsync` | `ResistanceTestStates.cs` `ResistanceTestTestingState.ExecuteAsync` |
+| 单子站收尾 | `TestingState.CompleteAsync`（顺序：**先回写 PLC，再发布结果**；订阅者异常不得吞掉 PLC 结果） | `ResistanceTestTestingState.CompleteAsync`（同样先写 PLC 结果字再 `PublishSubStationCompleted`） |
+| 子站执行 | `Testing/InternalResistanceSubStationRunner.cs` | `Testing/ResistanceTestSubStationRunner.cs` |
+| 配置下发 | `Runner.ConfigureAsync`（每次测试配一次，重测不重配） | 各 Engine 的 `RunAsync` 内部 |
+
+**改流程时的硬约束**
+
+1. `CompleteAsync` 里 **PLC 回写必须先于结果发布**，且 PLC 回写失败只报错、不得中断下一子站——否则 PLC 永远等不到结果。
+2. 异常路径必须仍然走 `ReconcilePlcAcknowledgementsAsync()`（有界 2s），停机期间也要对账。
+3. 取消（`OperationCanceledException`）逐层 rethrow，不要吞成 NG。
+4. 需要安全确认的模块（绝缘），取消/异常时必须 `BlockResultReady`，**安全未确认前不得给 PLC 发「结果就绪」**。
+
+### 3.3 改判定 / 补偿 / 重测
+
+| 项 | 位置 | 现状 |
+| --- | --- | --- |
+| 上下限判定 | 共享：`Testing/IResistanceTestEngine.cs` 的 `ResistanceTestEngineSupport.InRange`；内阻：`InternalResistanceSubStationRunner.BuildReadings` | **闭区间** `lower <= v <= upper`；限值为 null 时该侧不设限（内阻）/ 返回 false（共享） |
+| 补偿 | 共享：`raw + profile.Compensation + channel.Compensation`；内阻：`Math.Abs(raw) + channel.Compensation` | 内阻取绝对值、共享不取；ECG 引擎自己又取了一次 `Math.Abs` |
+| NG 重测 | 共享：`ResistanceTestSubStationRunner`（`maximumAttempts = Clamp(ngRetryCount,0,10)+1`）；内阻：`InternalResistanceSubStationRunner` | **只有 `Outcome == Ng && SafetyConfirmed && !IsSafetyFaulted` 才继续重测**；通讯异常返回 `Invalid` **不重试** |
+| 结果项 | `ResistanceTestResultComposer.Compose` / `InternalResistanceResultComposer.Compose` | `ItemName = "{子站名}-{通道Label}"`、`IsJudged = true`、`SortNumber = ChannelId`、`NodeId = "RT_{ModuleId}_{子站名}_CH{通道号}"` / `"IR_{子站名}_CH{通道号}"` |
+| 单位 | 共享：`definition.Unit`（电容 `F`、电阻 `Ω`）；内阻：**硬编码 `"Ω"`**（`InternalResistanceResultComposer.cs:19`） | 改单位：共享改 `*Profile.cs`，内阻改 Composer |
+
+**现场常见诉求**
+
+- **要采样次数 / 采样间隔**：目前**没有任何「采样次数」参数**。Keithley 每通道只采 1 次、ECG 只 TRIG 1 次、内阻只有 NG 重测。采样间隔只有 Keithley 的 `SoakSeconds` / `SampleOffsetSeconds` 可配。需要新增字段 + 循环（见 [§3.4](#34-新增档案字段完整清单)）。
+- **要开区间判定**：改 `InRange` / `BuildReadings` 的比较符，注意两个内核要分别改。
+- **要 Invalid 也重试**：改重测条件，注意安全语义（绝缘不得在安全未确认时重测）。
+
+### 3.4 新增档案字段完整清单
+
+以共享内核为例（内阻把路径换成 `InternalResistance/Models/*` + `InternalResistance.UI/Setting/*`）：
+
+1. **模型**：`client/AppFramework.Module.ResistanceTest/Models/ResistanceTestProfileSection.cs` 加属性 + `[ConfigRange]`（范围/小数位/步进都写在这里，UI 会反射读取）。TH2690 专用参数加 `Models/Th2690ProfileSettings.cs`。
+2. **校验**：
+   - 通用结构：`Models/ResistanceTestSectionValidator.ValidateProfile`（键名形如 `RT_Err_xxx`）。
+   - 引擎业务：`对应 Engine.ValidateProfile`（电容 `LcrSerialEngine.cs:10-29`、Keithley `Keithley2602InsulationEngine.cs:75-91`、TH2690 `Th2690InsulationEngine.cs:12-58`、ECG `EcgResistanceEngine.cs:9-13` 目前**返回空**）。
+3. **UI VM**：`client/AppFramework.Module.ResistanceTest.UI/ViewModels/ResistanceTestProfileSectionEditorViewModel.cs` 加绑定属性（setter 里做钳制 + `SetSection`）+ 在 `Load()` 里 `Raise(nameof(...))`。
+4. **UI View**：`.../Views/ResistanceTestProfileSectionEditorView.xaml` 加输入控件（数值用 `hc:NumericUpDown` + `{utils:ConfigRange}`，不要写死上下限）。
+5. **默认值**：`client/AppFramework.Module.{Capacitance,InsulationResistance,EcgResistance}.UI/*Profile.cs`。
+6. **实际下发**：在对应 Engine 的 `RunAsync` 里加命令；只加字段不下发 = 现场以为生效了其实没生效（这正是 B3 的坑）。
+7. **i18n**：新增 `RT_Err_*` / 字段名等键要同步中英文 resx。
+8. **序列化**：档案段走 `ProfileJson`（**camelCase**、忽略 null、判别器 `moduleId`）；**未注册 `JsonStringEnumConverter`，枚举落盘为数字**——新增枚举成员时不要插入到中间改变已有数值。
+
+> 工位段（`ModuleSectionJson`）是 **PascalCase**（`ResistanceTestStationSectionSerializer` 无命名策略），与档案段不同，别搞混。
+
+---
+
+## 4. PLC 通讯接入与交互修改
+
+### 4.1 四个模块的 PLC 约束
+
+> **2026-12-07 变更**：四个模块的 PLC 类型已从「只允许基恩士 MC」**开放到 Keyence MC + Modbus TCP + Modbus RTU**。
+
+- 能力白名单：`AllowedPlcTypeIds = { KeyenceMc, ModbusTcp, ModbusRtu }`（四个描述符一致）。
+- **地址串按 PLC 类型生成**：`PlcAddressFormat.Word(plcTypeId, addressStart, offset)`
+  （`client/AppFramework.Hardware.PLC/Abstractions/PlcAddressFormat.cs`）——
+  基恩士 `DM{起始+偏移}`，Modbus 纯数字 `{起始+偏移}`。
+  握手类不再自己拼地址，统一经 `IPlcWordAccess.Word(...)`；模块代码里**不得再出现 `DM` 字面量**。
+- 全部**不使用采集器**（`AllowedCollectorTypeIds` 空集 → 工位设置页不显示采集器行）。
+- `PlcStationNumber` 对四个模块**无效**（地址 = 起始 + 偏移，站号不参与计算），但编排层仍在传——现场改工位号不会改地址，别误判。
+  Modbus 的**站号**由 PLC 实例自己的 `Station` 连接参数决定，与工位号无关。
+
+**Modbus 特有的现场注意事项**
+
+- 条码区按**请求的字符数**读取（两个 Modbus 客户端都实现了 `IPlcStringReader`），
+  不再回退到插件固定长度；但**字序与字节序必须按仪表实际配置**：
+  TCP 默认 `CDAB` + 字符串反转 `true`，RTU 默认 `CDAB` + 反转 `false`（与各自老程序一致）。
+  设置页新增 `字符串长度 / 32 位字序 / 字符串字节序反转` 三个参数（TCP 另补了 `心跳地址`）。
+- 条码读出来乱码 → 先怀疑字序/字节序，再怀疑起始地址。
+- Modbus 没有位寻址语义：请求字/复位位仍在同一个 16 位字里按掩码解析（bit0 启动 / bit1 复位），
+  现场 PLC 侧必须把这两个标志放在同一个保持寄存器里。
+- `resistance` 安装包已带上 Modbus TCP/RTU 插件（csproj 条件组、`HardwarePlugins` 的 `#if`、
+  `components.manifest.json` 与两个打包脚本的裁剪断言四处已同步）。
+
+### 4.2 地址表（两套内核逐字相同）
+
+块宽 **32 字**（`PlcBlockWords = 32`，两套都在校验器里）。地址 = `AddressStart + 偏移`；
+**基恩士带 `DM` 前缀，Modbus 为纯数字**（下表示例按基恩士写法）。
+
+| 寄存器 | 偏移 | 示例（AddressStart=300） | 类型 | 方向 | 含义 |
+| --- | --- | --- | --- | --- | --- |
+| StartRequest | +1 bit0 | DM301.0 | bit | PLC → 上位机 | 请求启动（掩码 `0b01`） |
+| ResetRequest | +1 bit1 | DM301.1 | bit | PLC → 上位机 | 请求复位（掩码 `0b10`） |
+| AckWord | +10 | DM310 | ushort | 上位机 → PLC | `0`=Idle / `1`=ResultReady / `2`=Testing |
+| ResultWord | +13 | DM313 | ushort | 上位机 → PLC | `1`=OK / `2`=NG |
+| Barcode | +20 | DM320 | string(24) | PLC → 上位机 | 条码区，上限 24 字符 |
+
+定义位置：内阻 `client/AppFramework.Module.InternalResistance/Protocol/InternalResistanceAddressTable.cs:6-31`；共享 `client/AppFramework.Module.ResistanceTest/Protocol/ResistanceTestPlcHandshake.cs:9-33`。
+
+**校验规则**（两套都有）：`AddressStart + 32 - 1 <= 65535`；子站之间**地址块不得重叠**、**通道窗口不得重叠**、子站名不得重复。任一不满足 → `RT_Err_AddressRange` / `RT_Err_AddressOverlap` / `RT_Err_ChannelOverlap` 等。
+
+> ⚠️ 条码上限两边不一致：模块侧 `BarcodeLength` 上限 24 字符（=12 字），Keyence 驱动侧上限 32 字（`client/AppFramework.Hardware.PLC.Keyence/KeyenceMcPlcClient.cs:25`）。把条码长度调大可能撞 `ArgumentOutOfRangeException`。
+
+### 4.3 握手时序（完整一轮）
+
+1. 轮询读 `DM+1` 与 `DM+10`（两次独立读）。
+2. 首次请求（`StartRequest && !hasAck && !IsBusy && !IsResultReady && 状态==Wait`）→ 读条码 `DM+20`，长度取工位段 `BarcodeLength`。
+3. 条码为空 → 取主页手动输入 → 仍空且 `TimestampFallbackWhenBarcodeEmpty` → 用 `yyyyMMddHHmmssfff` 时间戳。
+4. 写 `AckTesting = 2`，记账并入队，`FireEvent(Start)`。
+5. 测完写 `ResultWord = 1/2` → 写 `AckResultReady = 1` → 记账为待复位。
+6. PLC 拉低启动请求或置复位位 → 对账写 `AckIdle = 0` + `ResultWord = 0` 并遗忘台账。
+
+**异常路径**
+
+- 条码读不到（且不允许时间戳兜底）→ 需安全确认的模块 `BlockResultReady`，立即回 NG，报「已阻断 PLC 结果就绪 / 已回写 NG」。
+- 复位请求（bit1）→ 立即收敛为 `AckIdle` + 结果 0。
+- 已应答但启动请求撤销 → 回 `AckIdle` 并遗忘。
+- 轮询失败 → 该子站 1s 退避（`PollBackoff`），同消息去重上报。
+- 清理类 IO 一律 `BoundedAsync` 2s。
+
+### 4.4 改地址 / 改握手 / 加子站
+
+| 需求 | 做法 |
+| --- | --- |
+| 改偏移或取值 | 改地址表常量（**两套内核要各改一次**，见 [§9](#9-优化建议按出发前--现场--回来后分级) P0-8） |
+| 改握手顺序 / 条码清洗 | 改 `*PlcHandshake.cs` 的 `ReadAsync` / `WriteAckAsync` / `ReadBarcodeAsync`；恢复路径在 `*Context.ReconcileSideAsync` |
+| 加一个子站 | 不用改代码：工位设置面板 → 子站列表 → 新增（自动按 `max(AddressStart)+32`、首通道 `max(LastChannel)+1` 分配）；内阻的增删按钮**视图未暴露**，需在 XAML 加按钮或直接改 `ModuleSectionJson` |
+| 换 PLC 型号 | 已内置 `KeyenceMc` / `ModbusTcp` / `ModbusRtu` 三种；换用其他协议需新增 PLC 插件，并在 `PlcAddressFormat.Word` 里补该类型的地址串写法、把类型加进 `AllowedPlcTypeIds` |
+| 加 PLC 调试能力 | 覆盖描述符的 `AddressTableFactory`（见 [§2 附带](#附带四个模块没有-plc-地址权限表--现场无法用-plc-功能页调寄存器)） |
+
+### 4.5 现场加/改一台 PLC 的完整步骤
+
+1. **硬件设置 → PLC**：新增实例。`Name` 全局唯一，`TypeId` 选 `KeyenceMc` / `ModbusTcp` / `ModbusRtu`，
+   按类型填连接参数（基恩士：IP/端口 5000/心跳地址如 `DM0`；Modbus TCP：IP/端口 502/站号/心跳地址/字符串长度/字序/字节序；
+   Modbus RTU：串口参数/站号/心跳地址/字符串长度/字序/字节序），勾 `AutoStart`（`AutoReconnect` 默认 **false**）。
+2. **硬件设置 → 工位**：给工位选该 PLC 名 + 仪器名。
+3. **工位模块面板**：配 `BarcodeLength`(1–24) / `NgRetryCount`(0–10) / `TimestampFallbackWhenBarcodeEmpty` / **子站 `AddressStart`**（32 字一块，不得重叠）。
+4. **保存**（必须经设置页保存才会触发硬件热重载；**手改 JSON 只会刷新配置缓存，不会创建/连接/重绑设备**）。
+5. **⚠️ 改 PLC 连接参数后必须重启客户端**（直到 B4 修好）。
+6. 工位数量 / 工位名 / 测试类型变化 → 本来就需要重启。
+7. 心跳与报警节奏在 `HardwareWatchdog.json`，不进设置页，**重启生效**。
+
+**待机轮询压力**：默认 100ms 一轮，每子站 2 次读 + 每轮对账再读，2 子站约 40–80 次/秒，全部串行挤在同一个 `SemaphoreSlim(1,1)` 上。现场建议把 `SoftwareSettings.StandbyPollIntervalMs` 调到 200–300ms。
+
+---
+
+## 5. 仪表功能修改
+
+### 5.1 抽象层与命令闸
+
+- `IInstrumentDevice`（`client/AppFramework.Hardware/Instrument/IInstrumentDevice.cs:18-43`）：`QueryAsync` / `SendAsync` / `DataReceived` 事件。命令文本**不含结束符**（传输层追加）；响应已去结束符；未连接抛 `InvalidOperationException`，响应超时抛 `TimeoutException`。
+- `IInstrumentHeartbeatControl.SuppressHeartbeat()`：测试忙期挂起心跳，避免误判失联。
+- `InstrumentCommandCoordinator`（`.../InstrumentCommandCoordinator.cs:9-79`）：**按仪器实例隔离闸**——同一台仪表串行，不同仪表可并行；整个逻辑命令期间持闸并挂起心跳。
+- 注册链路：静态清单 `client/AppFramework/Composition/HardwarePlugins.cs:82-93`（`#if BRANCH_FULL || BRANCH_RESISTANCE`）→ `BranchComposition` 裁剪 → `App.xaml.cs:662-666` 注册 → `HardwareBootstrapService.CreateInstrumentDevice` 创建 → 模块按 TypeId 白名单解析。
+- **解析陷阱**：`InstrumentDeviceResolver.Resolve` 在绑定名匹配失败时**静默回落同类型第一台**（`.../InstrumentDeviceResolver.cs:80`）。现场绑错名字会拿到另一台同型仪表且无告警。
+
+**闸争用现状**
+
+| 入口 | 闸等待超时 |
+| --- | --- |
+| 自动化测试（子站执行 + NG 重测 + Prepare/Run/Release） | **无超时 → 无限等** |
+| 电阻家族调试面板 | 10s（另加命令 10s、冷却 2s） |
+| 各仪表设备功能窗控制台 | 无超时 |
+
+→ 测试跑起来时调试面板基本不可用（10s 必超时）；反之若调试面板先占闸，自动化测试会无限等待。
+
+### 5.2 四台仪表与引擎速查
+| 仪表 | 传输 | 终止符/分帧 | 连接参数 | 引擎实现 | 现场可用的调试入口 |
+| --- | --- | --- | --- | --- | --- |
+| `LcrSerial`（电容） | 串口 | 写 `CRLF`；**CR 或 LF 任一分帧**；回显过滤 `OrdinalIgnoreCase` | 端口/波特率/数据位/停止位/校验/流控 + 3 个超时 | `client/AppFramework.Module.Capacitance.UI/LcrSerialEngine.cs` | 设备功能窗控制台（**有 RawTraffic**） |
+| `Keithley2602`（绝缘） | 串口 | 同上（传输层是 LCR 的逐行拷贝） | 同上（`ResponseTimeoutMs` 默认 5000） | `.../InsulationResistance.UI/Keithley2602InsulationEngine.cs` | 控制台（有 RawTraffic） |
+| `TH2690`（绝缘） | 串口 **或** LAN | 写 `LF`；**仅 LF 分帧**；回显过滤 **大小写敏感**；**查询超时会主动拆链** | `Mode`(Com/Lan) + 端口/波特率（白名单 9600/38400/57600/115200）或 IP/端口 | `.../InsulationResistance.UI/Th2690InsulationEngine.cs` | 只读诊断页（**只有 7 条白名单命令**，无自由命令） |
+| `TH2518A30`（ECG + 内阻） | TCP | 写 `LF`；仅 LF 分帧；**写入无超时**；**无行长上限**；**无 Trace / ConnectionLost 事件**；读循环异常**完全静默** | 仅 IP / 端口 / 连接超时 / 响应超时（默认 30s），**无 `Validate()`** | ECG：`.../EcgResistance.UI/EcgResistanceEngine.cs` + `Th2518A30Protocol.cs`；内阻：`.../InternalResistance/Instrument/Th2518A30Commands.cs` + `Th2518A30ResponseParser.cs` + `Testing/InternalResistanceSubStationRunner.cs` | 控制台（**无 RawTraffic 面板**） |
+
+**四个引擎的现状要点**
+
+- **LCR**：`SetupCommands` → `CHAN{n}` → `*TRG` → `QueryCommand`；`FrequencyHz`/`AcVoltage`/`MeasurementFunction` 只校验不下发（B3）；调试用 `offCommand()` 用 `Environment.NewLine` 拼多行命令，与「禁止 `\r\n`」的校验规则自相矛盾。
+- **Keithley**：`Keithley2602Commands` 集中表（文件头注明「现场调整拼写只改这里」）；**测试电压硬编码 5V**（引擎 2 处 + 模型 `[ConfigRange(5,5)]` + 编辑器 setter 强制写 5，共 4 处联动）；`Configure()` 用 `Environment.NewLine` 拼 8 行 TSP 作为一条 `SendAsync`；关输出命令模块侧 `smua.output = smua.OUTPUT_OFF` 与驱动侧 `smua.source.output=smua.OUTPUT_OFF` **拼写不一致**（都合法但排查易误判）。
+- **TH2690**：`ValidateProfile` 已完整（单通道强制、源量程与电压联动、`SourceRange==2` 与 `HighImpedance` 互斥、触发超时 ≥ 两延时之和 + 1s）；**`RunAsync` 永不测量**（B2）。
+- **ECG**：硬编码 `COMP:MODE ABS` 与 `SYST:MEASMODE SCAN`（内阻按 `profile.ForceScanMode` 二选一）；**逐个复位全部 16 路**（内阻只在本子站窗口内复位）；取 `Math.Abs(raw)` 丢符号；`attempts` 硬编码为 1；`ValidateProfile` 返回空。
+- **内阻**：无任何量程/速度下发命令（仪器保持现场当前设置，量程异常只能在仪表面板手工设）；每次 TRIG 原始响应写 `AppLogger.Info`（现场可查）；TRIG 无响应时 **rethrow 而非继续重试**（整轮直接失败）。
+
+### 5.2.1 TH2690 手册核对速查（实现测量序列用）
+
+来源：`C:\Users\winadmin\workspace\project\docs\TH2690使用说明书.pdf`（V1.8@2026.09，140 页）。命令结束符 **LF**。
+
+| 用途 | 命令 | 手册章节 |
+| --- | --- | --- |
+| 型号 | `*IDN?` | 5.6.2 |
+| 功能选择 | `FUNC:FUNC RES` / `FUNC:FUNC?` | 5.6.4.1 |
+| 电压源开关 | `FUNC:SRC ON\|OFF` / `FUNC:SRC?` | 5.6.4.2 |
+| 电流表开关 | `FUNC:AMMET ON\|OFF` / `FUNC:AMMET?` | 5.6.4.3 |
+| 清零 | `FUNC:ZERO ON\|OFF` / `FUNC:ZERO?` | 5.6.4.4 |
+| 打开 / 关闭测试 | `FUNC:RUN` / `FUNC:STOP` | 5.6.4.5 / 5.6.4.6 |
+| 自动返回 | `FUNC:AUTORETURN ON\|OFF` / `FUNC:AUTORETURN?` | 5.6.4.7 |
+| 高阻量程 | `RES:RANGE 1..11` / `RES:RANGE?` | 5.6.7.1 |
+| 测试速度 | `RES:SPEED FAST\|MID\|SLOW` / `RES:SPEED?` | 5.6.7.2 |
+| 高阻计算模式 | `RES:COMP VM\|VS` / `RES:COMP?` | 5.6.7.6 |
+| 电压源量程 | `SRC:RANGE 1\|2\|3` / `SRC:RANGE?` | 5.6.9.1 |
+| 电压源输出值 | `SRC:VALUE <float>` / `SRC:VALUE?` | 5.6.9.2 |
+| 源关闭状态 | `SRC:OFFS HIGHZ\|NORMAL\|ZERO` / `SRC:OFFS?` | 5.6.9.3 |
+| 接地模式 | `SRC:GND CCOM\|FLOAT` / `SRC:GND?` | 5.6.9.4 |
+| 限流电阻 | `SRC:RES HIGH\|ZERO` / `SRC:RES?`（HIGH = 20MΩ） | 5.6.9.5 |
+| 测试模式 | `SYS:MEAS:MODE SING\|CONT` / `SYS:MEAS:MODE?` | 5.6.15.5 |
+| 触发延时 | `SYS:TRIG:DELAY <秒>` / `?` | 5.6.15.6 |
+| 触发间隔 | `SYS:TRIG:SPACE <秒>` / `?` | 5.6.15.7 |
+| 源启动延时 | `SYS:SOUR:DELAY <秒>` / `?` | 5.6.15.8 |
+| 量程切换速度 | `SYS:RANGE:SPEED STAND\|QUICK` / `?` | 5.6.15.9 |
+| 联锁开关 | `SYS:INTERLOCK ON\|OFF` / `?` | 5.6.15.12 |
+| 错误处理模式 | `SYS:HANDERROR ON\|OFF` / `?` | 5.6.15.14 |
+| 取数 | `FETCH:RES?` / `FETCH:VOLT?` / `FETCH:CURR?` / `FETCH:ALL?` / `FETCH:ALL_S?` | 5.6.17 |
+| 清错误码 | `HAND:ERROR` | 5.6.17.12 |
+
+**取值语义**
+
+- `RES:RANGE`：1=自动，2=100TΩ，3=10TΩ，4=1TΩ，5=100GΩ，6=10GΩ，7=1GΩ，8=100MΩ，9=10MΩ，10=1MΩ，11=手动。
+- `SRC:RANGE`：1=−20~20V，2=0~1000V，3=−1000~0V（负压不在本期）。
+- `FETCH:ALL_S?`（TH2690）**10 字段顺序**：1 电压、2 电流、3 电量、4 高阻、5 时间日期、6 电压源设定值、7 MATH、8 温度、9 湿度、10 错误码。`FETCH:ALL?` 是前 9 个。
+- 自动返回（`FUNC:AUTORETURN ON`）是 **13 字段**（多出电压表/电流表/静电计量程），**不能与 `FETCH:ALL_S?` 共用解析器**。
+- U 盘 CSV 样例显示：数值用科学计数、**电阻以 Ω 为单位且无单位后缀**、无效值显示 `--.--`。
+- 错误码非 0 表示有错，需 `HAND:ERROR` 清除；**不得自动清错后把同一测量当合格**。
+
+**量程与电压联动（手册表 4-3）**
+
+- 1MΩ~100GΩ 档：电压源 20V，电流量程 200uA~2nA。
+- 1TΩ~100TΩ 档：电压源 200V，电流量程 2nA~20pA。
+- 手动档：电流自动或锁定，电压手动设定。
+- → **不能同时放任「自动量程」和「档案指定电压」而不实机验证**。
+
+**安全（手册 4.7 安装联锁电路）**
+
+- 联锁开关：打开 = 输出大于 20V 时需短接联锁端子；关闭 = 无需短接。
+- **施加超过 ±21V 必须把联锁端子接入联锁电路**；联锁端子断开时仪器无法施加超过 ±21V。
+- 联锁闭合时电压源高端与低端间可能高达 ±1000V。
+- `FUNC:STOP` 只停测试，**不等于关源**，必须单独 `FUNC:SRC OFF`。
+
+**手册未给出、必须实机确认的三件事**
+
+1. `FETCH:*?` 的**实际回包格式**（字段分隔符、是否带单位后缀、`--.--` 是否出现在 SCPI 回包里）。
+2. **新样本判据**：手册只说 FETCH 查询「当前值」，未证明每次查询都产生新样本；可用 `FETCH:TIME?` 前后对比作为候选判据。
+3. **超量程表示**（OVERFLOW / `--.--` / 特定大数）——不得把超量程自动判为合格。
+
+### 5.2.2 TH2518A-30 老程序核对结论（已核对，未发现迁移错误）
+
+内阻模块的 TH2518 命令表来自现场正在使用的设备软件。已与老程序
+`AppFrameworkCS\other\EquipmentHostComputer\EquipmentHostComputer.Drive\TH2518A-30\TH2518_SCPI.cs`
+逐条比对：
+
+- **9 条命令字符串逐字符一致**：`*IDN?`、`TRIG`、`DISP:PAGE MEAS`、`DISP:PAGE?`、`COMP:STAT ON`、
+  `COMP:STAT?`、`COMP:MODE {ATOL|PTOL|ABS}`、`SYST:MEASMODE {SCAN|SEQ}`、`SYST:MEASMODE?`、
+  `CHAN{n}:STAT {ON|OFF}`、`CHAN{n}:RES:{mode}:{UPP|LOW} {value}`。
+- **解析规则完全吻合**：`;` 分段、`,` 分字段、`CH` 前缀去 2 字符、状态位 `+01` 判 OK、
+  取绝对值后加通道补偿。
+- **传输约定一致**：TCP 端口 8000、命令结束符 LF。
+- **不下发量程/速度与老程序实际行为一致**（老程序里 `FUNC:RANG` / `APER` / `APER:AVER` 等只有定义、
+  无调用点），不是迁移遗漏。
+
+**工作区内没有 TH2518 手册**，以下三条**无法用手册判定**，现场需用调试面板自由命令框实测：
+
+| 项 | 现状 | 老程序依据 |
+| --- | --- | --- |
+| `SYST:MEASMODE SCAN` **写入** | 新客户端每次测试都会下发 | 老程序**从未写入**，只在读回时判断 `== "SCAN"` |
+| `SYST:MEASMODE SEQ` | 内阻在 `ForceScanMode=false` 时下发 | 老程序里**完全查不到**（无调用、无 `SEQ` 字面量） |
+| `CHAN{n}:RES:{mode}:LOW {value}` **写入** | 新客户端用 `LOW` + `double` + `0.###` | 老程序写用 `:Low`（混合大小写）、形参 `int`，且**该写入被注释掉从未执行** |
+
+**老程序在用、新客户端缺失的两条**（功能缺口，非抄错）：
+
+- `COMP:RES:{mode}:UPP/Low` —— 老程序**非扫描（SEQ）路径**用它下发全局比较器上下限；
+  新客户端两版命令表都没有 → **SEQ 模式下全局比较器上下限无处下发**。
+- `FUNC:ADJ:EXE` —— 老程序设置页「ADJ 校准」按钮在用。
+
+> 结论：**内阻命令表没有迁移出错**，可以按内阻口径统一 ECG。两份命令表/解析器由
+> `client/tests/AppFramework.Module.ResistanceTest.Tests/Th2518A30CommandParityTests.cs` 护栏比对，
+> 改一处必须同步另一处。
+
+### 5.2.3 TH2690 测量链路实现现状（2026-12-07 落地）
+
+**分层与安全边界**
+
+- 加压命令 `FUNC:SRC ON` / `FUNC:AMMET ON` / `FUNC:RUN` **不在通用命令白名单内**——
+  `Th2690Commands.ValidateSend` 一律拒绝，调试页与自由命令**无法加压**。
+- 只能经 `Th2690Device.ExecuteMeasurementAsync(Th2690MeasurementRequest)` 的受控序列下发，
+  序列固定为：源必须处于关闭态 → 下发配置（源仍关闭）→ 读回 `SRC:VALUE?` 校验 →
+  联锁校验 → `FETCH:TIME?` 取前置时间 → 加压触发 → 稳定等待（期间**不发任何命令**，
+  因为传输层查询超时会主动拆链）→ `FETCH:ALL_S?` 取数 → `FETCH:TIME?` 取后置时间 →
+  **finally 用独立超时做安全停止**。
+- 安全停止未全部生效时抛异常，引擎返回 `SafetyConfirmed=false`，执行器锁存安全故障并阻断 PLC 结果就绪。
+- 稳定等待 = `SYS:TRIG:DELAY + SYS:SOUR:DELAY`，**不下发命令**，避免拆链。
+- 联锁一律发 `SYS:INTERLOCK ON`；源量程为 2（0~1000V）时档案必须勾选「已确认接入联锁电路」，
+  否则校验失败、禁止加压（`RT_Err_Th2690Interlock`）。
+
+**配置命令（源关闭态下发，通用白名单放行）**
+
+`FUNC:FUNC RES`、`SYS:MEAS:MODE SING`、`FUNC:AUTORETURN OFF`、`FUNC:ZERO OFF`、`SYS:INTERLOCK ON`、
+`SRC:GND`、`SRC:RES`、`SRC:OFFS`、`SRC:RANGE`、`SRC:VALUE`、`RES:RANGE`、`RES:SPEED`、`RES:COMP`、
+`SYS:TRIG:DELAY`、`SYS:SOUR:DELAY`。参数取值由白名单按前缀 + 取值范围校验。
+
+**解析（`client/AppFramework.Module.InsulationResistance.UI/Th2690MeasurementParser.cs`）**
+
+- 按手册 10 字段顺序：第 4 个是高阻（Ω），第 10 个是错误码。
+- **只按逗号切分**；拿不到 10 段、数值非法、错误码非数字一律判失败（fail-closed）。
+  刻意不做空白回退——时间日期字段本身含空格，按空白切会静默错位取到别的字段。
+- `--.--` / `OVERFLOW` / `OVER` / `INF` / `NaN` 视为**无有效读数**，判 Invalid，**不得判为合格**。
+- 错误码非 0 → Invalid，并提示需 `HAND:ERROR` 清除后由人工确认；**不自动清错后把同一测量当合格**。
+- **新样本判据**：取数前后各读一次 `FETCH:TIME?`，时间戳未变化即判「疑似未产生新样本」→ Invalid。
+  若实机发现时间戳不随测量更新，需改判据（原始前后值会写进设备日志）。
+
+**现场必须确认的三件事**（手册未给回包样例）
+
+1. `FETCH:ALL_S?` 的**实际分隔符**（当前按逗号）。
+2. **无效值/超量程**在 SCPI 回包里的表示（当前按 `--.--` 等标记）。
+3. **时间戳是否随单次测量更新**（当前作为新样本判据）。
+
+抓法：跑一次测量后看设备日志里的
+`TH2690 measurement captured; timeBefore=... timeAfter=... raw=...`（`Th2690Device` 会打原始回包）。
+
+**相关测试**
+
+- `client/tests/AppFramework.Module.ResistanceTest.Tests/Th2690MeasurementParserTests.cs`（解析 fail-closed）
+- `client/tests/AppFramework.Hardware.Instrument.Serial.Tests/Th2690MeasurementSequenceTests.cs`
+  （命令顺序、源未关/读回不符/联锁未开时拒绝加压、末尾必为安全停止、通用 Send 仍拒绝加压命令）
+
+### 5.3 现场改动场景
+
+**A. 加一条命令**
+
+| 仪表 | 必改文件 |
+| --- | --- |
+| LCR | `.../Capacitance.UI/LcrSerialEngine.cs`（`GetDebugCommands()` 或 `RunAsync` 序列） |
+| Keithley | `.../InsulationResistance.UI/Keithley2602InsulationEngine.cs` 的 `Keithley2602Commands` + `GetDebugCommands()` |
+| TH2690 | ① **必须先加进** `client/AppFramework.Hardware.Instrument.TH2690/Th2690Commands.cs` 的白名单（不加直接 `ArgumentException`）；② `Th2690InsulationEngine.GetDebugCommands()`；③ 可选：诊断页 VM/View |
+| TH2518（ECG） | `.../EcgResistance.UI/Th2518A30Protocol.cs` + `EcgResistanceEngine.cs` |
+| TH2518（内阻） | `.../InternalResistance/Instrument/Th2518A30Commands.cs` + `Testing/InternalResistanceSubStationRunner.cs` |
+
+> ⚠️ **TH2518 的命令表和解析器有两份**（ECG 一份、内阻一份），已漂移（内阻版有 `NormalizeMode` 白名单 + 3 条额外查询命令，ECG 版没有；ECG 版解析器多一个 `double.IsFinite` 检查）。改命令**必须同步两处**。
+
+**B. 加可配参数（量程 / 采样次数 / 容差 / 超时）**
+
+1. 模型加属性 + `[ConfigRange]`（共享：`ResistanceTestProfileSection.cs`；TH2690：`Th2690ProfileSettings.cs`；内阻：`InternalResistanceProfileSection.cs`）。
+2. 对应 Engine 的 `ValidateProfile`。
+3. 编辑器 VM 属性 + `Load()` 的 `Raise`。
+4. 编辑器 View。
+5. 各 `*Profile.cs` 默认值。
+6. **在 `RunAsync` / `ConfigureAsync` 里真正下发**（只加字段不下发 = 假生效）。
+
+**C. 改解析 / 判定**
+
+| 目标 | 位置 |
+| --- | --- |
+| 电容单位/正则 | `.../Capacitance.UI/LcrResponseParser.cs`（正则 + 单位倍率表） |
+| Keithley 采样对解析 | `Keithley2602InsulationEngine.cs`（`SamplePair` 正则 + `TryParseSample`） |
+| Keithley 电压容差/限流/最小可报告电流 | 同上 `RunAsync` 内三道校验 |
+| TH2518 状态位判定（`"+01"`） | ECG：`Th2518A30Protocol.cs`；内阻：`Th2518A30ResponseParser.cs` |
+| TH2518 限值格式化精度 | 两份命令表的 `ChannelLimit`（`"0.###"` = **仅 3 位小数**，毫欧级限值会被舍） |
+
+**D. 换仪表型号**
+
+1. 同型不同台 → 只改硬件设置页配置，不改代码。
+2. 同族不同型号（命令不同）→ 改命令表 + 解析器；若终止符/分帧不同，还要改对应 `*Transport.cs`。
+3. 全新 TypeId → `HardwareDeviceTypes` 加常量 → 新驱动工程（Options / Transport / Device / Plugin）→ `HardwarePlugins.cs` 追加 → `DeviceFunctionWindows.cs` 追加功能窗 → 模块 `Capabilities.AllowedInstrumentTypeIds`（或 `ResistanceTestDefinition.SupportedInstrumentTypeIds` + `SupportedEngineKinds`）→ `ResistanceTestEngineKind` 枚举 → 绝缘的 `InsulationResistanceEngineDispatcher.Select` → 新 Engine → 描述符 `ContributeServices()`。
+
+**E. 现场抓原始报文**
+
+- LCR / Keithley / TH2690：设备功能窗有 `RawTraffic` 面板。
+- **TH2518：没有 RawTraffic**（控制台 VM 只订阅 `StateChanged`，不订阅 `LogAppended`）。内阻路径只能靠 `InternalResistanceSubStationRunner` 的 `AppLogger.Info` 原始响应日志；**ECG 路径连这个都没有**。出发前建议给 TH2518 控制台补上 `LogAppended` 订阅（见 [§9](#9-优化建议按出发前--现场--回来后分级) P0-6）。
+
+### 5.4 现场调试面板
+
+- 四个模块的工位调试面板：共享 `ResistanceTestDebugPanelViewModel` / 内阻 `InternalResistanceDebugPanelViewModel`。
+- 预置命令来自 `Engine.GetDebugCommands()`；面板会按 `EngineKind` 缓存并在切换时刷新。
+- **TH2690 引擎下禁止自由命令**（`CanEditFreeCommand = false`，非白名单直接报 `RT_Err_Th2690DebugCommandNotAllowed`）。
+- 面板与自动化测试**共用同一把仪器闸**；面板有 10s 闸等待 + 10s 命令超时 + 2s 冷却。
+
+---
+
+## 6. UI 页面修改
+
+### 6.1 UI 贡献契约
+
+模块通过描述符向宿主贡献四类 UI：
+
+| 贡献 | 描述符成员 | 共享内核类型 | 内阻类型 |
+| --- | --- | --- | --- |
+| 工位主页 | `StationViewModelType` + `CreateStationViewModel` | `ResistanceTestStationViewModel` / `ResistanceTestStationView` | `InternalResistanceStationViewModel` / `View` |
+| 设备调试卡 | `SupportsDeviceDebug` + `CreateDeviceDebugPanel` | `ResistanceTestDebugPanelViewModel` / `View` | `InternalResistanceDebugPanelViewModel` / `View` |
+| 档案段编辑器 | `ProfileSectionEditor` | `ResistanceTestProfileSectionEditorViewModel`（三个模块各自派生子类）/ `View` | `InternalResistanceProfileSectionEditorViewModel` / `View` |
+| 工位设置面板 | `StationSettingsPanel` + `CreateStationSettingsPanel` | `ResistanceTestStationSettingsPanelViewModel` / `View` | `InternalResistanceStationSettingsPanelViewModel` / `View` |
+| 隐式模板 | `ResourceDictionaryUri` | `ResistanceTestModuleResourceDictionary.xaml`（4 条隐式 `DataTemplate`） | `InternalResistanceModuleResourceDictionary.xaml` |
+
+宿主侧：主页 VM 由 `client/AppFramework/Services/StationViewModelFactory.cs:48-56` 创建（模块自定义优先，null 回退共享默认页）；模块 UI 资源字典由宿主合并。
+
+> **改共享 UI = 三个模块同时变**。若只想改一个模块，必须在模块 `.UI` 工程里派生自己的 View/VM 并在描述符里改指向，不要直接改 `ResistanceTest.UI`。
+
+### 6.2 四类页面各改哪里
+
+| 页面 | 共享（电容/绝缘/ECG） | 内阻 |
+| --- | --- | --- |
+| 工位主页：卡片集合、列数、状态、手动条码 | `ResistanceTest.UI/ViewModels/ResistanceTestStationViewModel.cs` + `Views/ResistanceTestStationView.xaml` | `InternalResistance.UI/ViewModels/InternalResistanceStationViewModel.cs` + `Views/...StationView.xaml` |
+| 子站卡片 / 通道行 | `ResistanceTestSubStationCardViewModel.cs` / `ResistanceTestChannelReadViewModel` | `InternalResistanceSubStationCardViewModel.cs` / `InternalResistanceChannelReadViewModel` |
+| 调试面板 | `ResistanceTestDebugPanelViewModel.cs` + `Views/ResistanceTestDebugPanelView.xaml` | `InternalResistanceDebugPanelViewModel.cs` + `View` |
+| 档案编辑器 | `ResistanceTestProfileSectionEditorViewModel.cs` + `Views/...EditorView.xaml` | VM 在逻辑工程 `Setting/InternalResistanceProfileSectionEditorViewModel.cs`，View 在 `.UI` |
+| 工位设置面板 | `ResistanceTestStationSettingsPanelViewModel.cs` + `Views/...SettingsPanelView.xaml` | VM 在 `Setting/InternalResistanceStationSettingsPanelViewModel.cs`，View 在 `.UI` |
+
+**主页行为要点**
+
+- 卡片按 `StationSettings.SubStations.Where(Enabled)` 生成；**子站集合变更需要重装工位才生效**。
+- `CardColumns`：`Cards.Count <= 1 ? 1 : 2`（1 个子站铺满）。
+- 手动条码 setter 直接写 `SetPendingBarcode`（仅作 PLC 条码为空的兜底），测试中禁用。
+- `OnSubStationCompleted` 在状态机线程收结果 → **切 UI 线程刷卡片** → 跟踪保存/上传任务。
+- 落库与上传在 VM 里（`SaveAndUploadAsync`）：`if (saveResult.DatabaseSaved && assembler != null && dispatcher != null)` 才上传；落库失败进 Spool（只补数据库，不补 MES）。
+
+### 6.3 布局规范硬约束
+
+改任何 XAML 前先读 `docs/wpf-ui-layout-spec.md`。要点：
+
+- 设置页**没有标题页头**：有页签用 `SettingsTabControlStyle` / `SettingsTabItemStyle` / `SettingsPageContentStyle`；无页签用 `SettingsPageShell`。
+- 分组一律用 `ui:SettingsCard`，**正文必须写在 `<ui:SettingsCard.Body>` 槽位**（直接写子元素会替换掉整个卡片外壳）。
+- 卡片底部操作用 `ui:CardFooterActions`：破坏性操作在 `Danger`（左），常规在 `Actions`（右）。
+- 工位卡用 `controls:StationCard`，**正文是直接子元素**（不要用 `Body` 槽位，否则 `x:Name` 会报 MC3093）。
+- 扫码输入用 `ui:ScanCodeControl`（它只统一视觉，不接管分发与校验）。
+- 状态文本用 `ResultStateText*Style`；前景色用 `Dark*` 变体。
+- **不新增颜色键、不写死字号/间距/十六进制色**；样式只引用 `App.xaml` 既有键。
+- 护栏测试：`UiLayoutConventionTests`；XAML 绑定检查：`client/tools/check-xaml-bindings.ps1`。
+
+### 6.4 国际化
+
+- 资源在 `client/AppFramework.Resources/Internationalization/Language/LanguageResource.resx` 与 `.en-US.resx`，**中英文键集合必须一致**。
+- 校验错误键前缀：共享 `RT_Err_*` / `RT_*`，内阻 `IR_Err_*` / `IR_*`。
+- 模块显示名键：`MOD_Capacitance` / `MOD_InsulationResistance` / `MOD_EcgResistance` / `MOD_InternalResistance`。
+- 编辑器要订阅 `LanguageManager.PropertyChanged` 并在切换时 `RaisePropertyChanged`，否则切语言不刷新。
+- 曾踩过的坑：XAML 里写 `Text="{Binding [ModuleTitleKey]}"` 是拿**字面量**去查资源，不是 VM 属性值——必须用 `{Binding ModuleTitle}`。
+
+---
+
+## 7. MES 中转站校验与上传
+
+### 7.1 绑定与配置
+
+四个模块统一声明：
+
+```csharp
+IntegrationBindings = [new(IntegrationEndpointIds.MesRelay,
+    IntegrationUse.PreTestValidation | IntegrationUse.ResultUpload, UploadExclusive: true)];
+UploadContribution => MesRelayOnlyUploadContribution.Instance;
+```
+
+- `UploadExclusive: true` 的含义：该模块上传**只发绑定端点映射到的通道**（`MesRelay` → `MESRelay`），MES 直连 / IoT / DataSend / MQTT 一律被白名单排除（`client/AppFramework.Module/UploadRouter.cs:31-35,45-79`）。
+- 配置页：**连接设置**（外部接口已并入，不再有独立页面）→ MES 中转站分区。
+- 配置文件：`%LocalAppData%\AppFramework\{branch}\Config\MesRelayApi.json`（**改完热更新生效，不用重启**）。
+- `UploadUrl` 是**四个模块共用**的 Base URL，客户端追加 `/UploadData/StartworkCheck` 与 `/UploadData/Finishwork`。
+- 按模块行（`TypeEndpoints`）：`ModuleId` / `Enabled` / `StartworkCheckEnabled` / `FinishworkEnabled` / `LineCode` / `WorkStationCode` / `TimeoutSeconds`(1–300)。
+- 顶层字段等价于**内阻专用**；另三个模块查 `TypeEndpoints` 精确匹配 `ModuleId`；**空/未知 ModuleId → `Enabled=false`，绝不跨模块回退**。
+- `WorkStationCode` 留空 → 回退成 ModuleId。
+- 工位码查重对**全部四个模块（含已禁用）**生效（`MesRelayApiSettings.cs:183-192`），一处配错会连带阻断其它模块。
+
+### 7.2 开工检查（校验）链路
+
+触发点**不是扫码工步，而是 Testing 状态里每个子站开测前**：
+
+```
+逐子站：取条码（PLC → 手动 → 时间戳兜底）
+  → PreTestValidationPipeline.ValidateAsync(request{ StationNumber="{n}#工位", StationName, SerialNumber, ModuleId })
+  → 通过才解析仪器；拒绝 → CompleteAsync(Failure) 回 NG + 落库 + 上传 NG
+```
+
+请求体：`{ "lineCode", "workStationCode", "sn" }`
+响应体：`{ "httpStatusCode", "isSuccess", "backResult": { "startCode", "ngType", "ngTypeDesc" }, "errorMsg", "exceptionMsg" }`
+
+判定（`client/AppFramework/Services/Integration/MesRelayStartworkCheckValidator.cs`）：
+
+| 情况 | 结果 |
+| --- | --- |
+| 该模块 `!Enabled \|\| !StartworkCheckEnabled` | **Permit（这就是离线放行开关）** |
+| 配置读取失败 / 工位码重复 / URL 空 / URL 非法 | `MES_STARTWORK_CONFIG_ERROR` 拒绝 |
+| 网络不通 / 超时 / HTTP 非 2xx / 解析失败 | `MES_STARTWORK_UNREACHABLE` 拒绝 |
+| `isSuccess != true` / 缺 `startCode` | `MES_STARTWORK_INVALID_RESPONSE` 拒绝 |
+| `startCode != 10` | `MES_STARTWORK_NG_{ngType}_{startCode}` 拒绝（**NG 也是拒绝**） |
+| `startCode == 10` | Permit |
+
+流水线语义（`client/AppFramework.Module/Integration/PreTestValidationPipeline.cs`）：**fail-closed**——异常 / 超时 / 无结论一律拒绝；单校验器超时 **30s（硬编码，不可配）**。
+
+> ⚠️ **双重超时**：`TimeoutSeconds` 配 > 30 时，流水线会先于 HTTP 超时（报 `VALIDATOR_TIMEOUT`），用户配的 300 秒**永远不生效**。
+
+### 7.3 完工上传链路与字段映射
+
+```
+子站完工 → PublishSubStationCompleted → 工位 VM OnSubStationCompleted
+  → 落库（SaveAsync）→ 成功才上传
+  → UploadPlanProvider.Build → ResultUploadPayloadAssembler.Assemble → ResultUploadDispatcher.DispatchAsync
+  → MesRelayResultUploadChannel → MesRelayTestUploadMapper → POST /UploadData/Finishwork
+```
+
+**全局总开关**：`SoftwareSettings.EnableResultUpload`（**默认 false**）为 false 时全部通道不上传。
+
+**Finishwork 请求体**
+
+```json
+{ "lineCode":"…", "workStationCode":"…", "sn":"…",
+  "workStationResult": 10 | 20,
+  "checkDetailList":[ { "itemCode","itemName","itemValue","itemResult",
+                        "itemTime","upperLimit","lowerLimit","standardValue" } ] }
+```
+
+| MES 字段 | 来源 | 说明 |
+| --- | --- | --- |
+| `lineCode` / `workStationCode` | 配置（空则回填） | |
+| `sn` | 子站条码 | |
+| `workStationResult` | `payload.OverallOk` | **OK=10 / NG=20** |
+| `itemCode` / `itemName` | `"{子站名}-{通道Label}"` | **无稳定编码**，改档案标签就改了 itemCode |
+| `itemValue` | `item.Value`，`G17` 格式 | **单位不进 payload**（电容 `F` / 电阻 `Ω` 在 MES 侧无法区分量纲） |
+| `itemResult` | `item.IsOk` | **OK=10 / NG=20**；**只发 `IsJudged` 的项** |
+| `itemTime` | `payload.FinishedAt` | 整批同一时间，逐项时间丢失 |
+| `upperLimit` / `lowerLimit` | `MaxValue` / `MinValue` | `G17` |
+| `standardValue` | **恒为上下限中点** | `TestItemResult` 没有 `StandardValue`，装配器也不填 → MES 收到的是编造值 |
+| `isOk`（总/明细） | **恒 null，不出现在 JSON** | |
+
+**上传失败**：只记 Error 日志，**不重试、不落盘、不告警**（B6）。
+
+### 7.4 新增上传字段
+
+| 场景 | 要改的文件 |
+| --- | --- |
+| 把已有规范字段（如 `Unit`、`Remark`）加进 MES 明细 | `client/AppFramework.Communication.Upload/Mappers/MesRelayTestUploadMapper.cs`（+ 需要新 JSON 名时改 `client/AppFramework.Communication.WebApi/MesRelay/Models/MesRelayTestUploadRequest.cs`） |
+| 加规范模型里没有的字段（`RawValue` / `Attempts` / `SafetyConfirmed` / 单位） | ① `client/AppFramework.Data.Processing/Models/GraphExecutionResult.cs` 的 `TestItemResult`（或各模块 Composer）；② `client/AppFramework.Communication.Upload/Models/TestResultUploadPayload.cs` 的 `UploadTestItem`；③ `ResultUploadPayloadAssembler.cs`（全量映射 + 编排投影映射两处）；④ `client/AppFramework.Service/Upload/UploadPlan.cs` 的 `UploadItemProjection`；⑤ Mapper + Request |
+| 只让某模块发特定项/常量项 | 该模块描述符换用自己的 `IModuleUploadContribution`，用 `UploadChannelPlan.Items` / `ExtraItems` / `Header`（注意 `UploadItemProjection.From` **不搬 `StandardValue`**，要显式构造） |
+| 加头部字段（工单号、操作员） | `UploadHeaderProjection` + 模块 Contribution + `MesRelayFinishworkRequest` + Mapper |
+| 改单位 | 共享改 `ResistanceTestDefinition.Unit` 或各 `*Profile.cs`；内阻改 `InternalResistanceResultComposer.cs:19`（硬编码） |
+
+### 7.5 上传失败缓存重发（框架能力，2026-12-07 落地）
+
+这是**框架级**能力，不只服务 MES 中转站：任何实现 `IResultUploadChannelWithOutcome` 的通道都能按白名单纳入。
+
+**契约**
+
+- `client/AppFramework.Communication.Upload/IResultUploadChannelWithOutcome.cs`：
+  在既有 `UploadAsync`（不抛异常、失败只记日志）之外，额外提供
+  `TryUploadAsync` 返回 `UploadAttemptOutcome { Success | Retryable | Rejected }`。
+  **未实现该接口的通道行为完全不变。**
+- 调度器 `ResultUploadDispatcher` 对实现了该接口的通道：
+  失败一律记日志；`Retryable` 且通道已纳入白名单时把**整个载荷**写入重发队列；
+  `Rejected`（业务明确拒绝 / 4xx）**不重试**，避免对同一报文无限重放。
+  汇总日志现在会正确统计失败（原先通道不抛异常，汇总永远显示「均无异常」）。
+
+**配置**：`%LocalAppData%\AppFramework\{branch}\Config\UploadRetry.json`（热更新生效）
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `Enabled` | `false` | 总开关；关闭时失败只记日志 |
+| `RetryIntervalSeconds` | 30 | 重发扫描周期（5–3600） |
+| `MaxAttempts` | 10 | 超过后转入死信，不再重发 |
+| `ChannelIds` | `[]` | 纳入的通道标识集合（空 = 不接管任何通道） |
+| `NotifyOnFinalFailure` | `true` | 最终失败时弹粘滞告警卡片 |
+
+设置页入口：**连接设置 → 通用设置 → 上传失败缓存重发**（总开关 / 纳入 MES 中转站 / 周期 / 最大次数 / 最终失败告警）。
+
+**存储**：`{AppRoot}\UploadRetry\pending\{channelId}\*.json`，一条一个文件，写临时文件后原子替换；
+死信在 `{AppRoot}\UploadRetry\dead\{channelId}\`。
+刻意**不用** Temp 目录（卸载清理会丢待发数据），也**不用**整文件重写的 JSONL（中途崩溃会丢整批）。
+
+**后台服务**：`UploadRetryService`（`App.xaml.cs` 启动时 `Start()`）
+按周期扫描到期记录 → 反序列化载荷 → 调通道 `TryUploadAsync` →
+成功即删；可重试失败累加次数并推迟；超过上限或被拒绝则转死信并抛告警卡片（key `UPLOAD|{通道}|{SN}`）。
+
+**已知边界（务必知悉）**
+
+- **没有服务端幂等键**：响应丢失/超时后重发可能造成重复上报。同一结果在进程内只入队一次（幂等键 = 通道+模块+条码+完成时间）。
+- **与 Spool 是两条独立链路**：数据库入库失败进 Spool 且当次完全不上传；Spool 补传成功后**不会**触发上传派发。
+  即「DB 挂过一次的那批结果永远不上传」——这是产品口径问题，需要单独决定。
+- 进程退出时「发送失败 → 落盘」之间仍可能丢数据（派发在部分工位是 fire-and-forget）。
+
+### 7.6 无网络时的行为与离线放行开关
+
+| 目的 | 操作 | 效果 |
+| --- | --- | --- |
+| **只关校验（离线生产最常用）** | 连接设置 → MES 中转站 → 关该模块「开工检查」 | 校验直接 Permit，**上传保留** |
+| 整个模块不接 MES | 关该模块「启用」 | 校验放行 + 上传直接 return |
+| 全局不传任何通道 | 连接设置 → 通用 → 关「测试结果上传」 | 6 个通道全关 |
+| 缩短断网等待 | `TimeoutSeconds` 调到 1–5（**>30 无效**，见 7.2） | |
+| 免改代码临时放行 | 直接编辑 `MesRelayApi.json`，热更新生效 | |
+
+**注意副作用**
+
+- 关掉某模块的「启用/开工检查」后，`MesRelayStartworkCheckValidator.IsEnabled` 仍可能为 true（只要其它模块开着），流水线不会跳过但 `ValidateAsync` 会 Permit——语义正确，只是多一次配置读取。
+- `IsEnabled` 里 `catch { return true; }`：配置系统任何异常都会让流水线**执行**该校验器，随后返回 `MES_STARTWORK_CONFIG_ERROR` 拒绝 → **配置损坏 = 全线停机**。
+- 断网 + `TimestampFallbackWhenBarcodeEmpty` 开启时，会生成假条码（时间戳）并被 MES 拒。
+- 四个模块**都没有本地档案条码规则校验**（未用 `ScanCodeValidationService.MatchesProfileRule`），MES 开工检查是唯一闸门。
+
+---
+
+## 8. 现场打安装包（离线）
+
+### 8.1 出发前准备清单（在有网环境逐项验证）
+
+| # | 准备项 | 为什么 | 验证命令 |
+| --- | --- | --- | --- |
+| 1 | .NET SDK **10.0.4xx** | `global.json` 要求 `10.0.401` + `rollForward: latestFeature` | `dotnet --version` |
+| 2 | **NuGet 全局缓存预热** | `nuget.config` 用 `<clear/>` 只留 nuget.org + 本地源，52 个包版本由 `Directory.Packages.props` 钉死 | `dotnet restore client/AppFramework.sln`（有网跑一次，把 `~/.nuget/packages` 整个拷走） |
+| 3 | **同级 `appframework-platform` 仓库的 `artifacts/packages`** | `nuget.config` 里是**相对路径**源（`../appframework-platform/artifacts/packages`），解析基准是 `nuget.config` 所在目录 | `ls ../appframework-platform/artifacts/packages` |
+| 4 | **自包含运行时包** | 打包用 `--self-contained true -r win-x64` | `ls ~/.nuget/packages \| grep -i "runtime.win-x64"`；⚠️ `microsoft.netcore.app.host.win-x64` 若只有 8.x，**10.0.x 需现场补下**（这是最易漏的一项） |
+| 5 | `dotnet tool restore`（`gitversion.tool 6.8.2`） | 打包硬依赖 | 仓库根执行 `dotnet tool restore`；**离线兜底：给打包脚本传 `-Version` 完全绕过 git/gitversion** |
+| 6 | **驱动素材根 `other/驱动`（约 1.1 GB）** | `.gitignore` 忽略 `other/`，**不入库**；全量包构建强制校验 | `ls -R other/驱动`，逐文件核对 `client/installer/media-manifest.json` |
+| 7 | 完整 git 历史（非浅克隆） | GitVersion 需要 | `git rev-parse --is-shallow-repository` → `false`；⚠️ **离线建议直接用 `-Version`** |
+| 8 | PowerShell 5.1 + 脚本 BOM | 脚本必须 UTF-8 **with BOM**，否则中文报「意外的标记」 | |
+| 9 | 签发公钥（仅带授权包） | `client/installer/license-public-key.txt` 已在库内 | 指纹自检见 `client/installer/RELEASE-GUIDE.md` |
+
+> ⚠️ **素材校验是双向的**：清单内文件缺失 / 大小 / sha256 不符 → throw；**素材根出现清单外文件也 throw**。别把 `other/驱动-archive` 混进去。
+
+### 8.2 现场构建与打包命令（resistance 独立包）
+
+**版本号规则**：`Major.Minor.Patch.CommitsSinceVersionSource`（`client/tools/resolve-gitversion.ps1:113-117`）。本仓无 tag → 形如 `1.0.0.<提交数>`。**离线强烈建议用 `-Version` 显式指定**，脚本会走覆盖模式、完全不碰 git。
+
+```powershell
+# 1) 构建（与测试分开两条命令）
+dotnet build client/AppFramework.sln -c Release -p:BranchFamily=resistance --disable-build-servers
+
+# 2) 相关测试（单独执行）
+dotnet test client/tests/AppFramework.Module.ResistanceTest.Tests/AppFramework.Module.ResistanceTest.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Module.InternalResistance.Tests/AppFramework.Module.InternalResistance.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Client.Tests/AppFramework.Client.Tests.csproj -c Release --disable-build-servers
+
+# 3) 收尾清理 CLI 侧 .NET Host（不要误杀 VS 常驻 MSBuild 节点）
+dotnet build-server shutdown
+```
+
+```powershell
+# 4) 打全量包（工作目录必须是 client\installer）
+cd client\installer
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1 `
+  -Branch resistance -Version 1.0.0.99 -BuildDate 2026-12-07 `
+  -MediaRoot "D:\media\驱动"
+```
+
+产物：
+
+```
+client\installer\Output\resistance\Setup-resistance-1.0.0.99.exe
+client\installer\Output\resistance\build-manifest.json
+client\installer\Output\resistance\components.manifest.json
+```
+
+**增量包**（新平台唯一发布入口，不给 `-ServerUrl` 就不发网络请求）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-platform-package.ps1 `
+  -Kind incremental -Branch resistance -Version 1.0.0.99
+```
+
+> ⚠️ 旧脚本 `build-update-package.ps1` 只产 `manifest.json` + `build-info.json`，平台会判「旧版协议」；要发新平台必须走 `build-platform-package.ps1`。
+
+**`-SkipPublish`**：复用 `client\installer\publish\`（全量）或 `update-publish\`（增量）。**改了应用代码却加 `-SkipPublish` 会打进旧程序**。另：`-SkipPublish` 复用另一 `-LicenseGuard` 形态的旧产物会直接报断言失败。
+
+### 8.3 离线构建的确定性失败场景
+
+| 报错 | 原因 | 处置 |
+| --- | --- | --- |
+| `素材根不存在：…other\驱动` | 未传 `-MediaRoot` 或路径不对 | 传绝对路径 |
+| `素材缺失` / `大小不符` / `sha256 不符` / `素材根存在清单外文件` | 素材与 `media-manifest.json` 不一致 | 补齐 / 重取 / 删多余文件 |
+| `版本解析失败：当前目录不是 git 仓库` / `GitVersion 执行失败` | 无 git 或工具未还原 | 加 `-Version 1.0.0.N` |
+| `分支裁剪断言失败：resistance 包缺少 xxx` | family 与 csproj 条件引用不匹配 | 确认 `-p:BranchFamily=resistance` |
+| `授权裁剪断言失败` | `-SkipPublish` 复用了另一形态的 `publish/` | 删 `publish/` 重跑 |
+| `带授权打包必须提供签发公钥` | 找不到公钥文件 | 放 `client\installer\license-public-key.txt` 或传 `-LicensePublicKeyFile` |
+| `Cannot convert … System.String to System.Boolean` | **bool 参数不能走 `-File`** | 改用 `-Command "& './build-installer.ps1' -LicenseGuard $true"` |
+
+`resistance` 包的裁剪断言要求包含（`client/installer/build-installer.ps1:446`）：
+`AppFramework.Module.ResistanceTest.dll`、`ResistanceTest.UI.dll`、`InternalResistance.UI.dll`、`InsulationResistance.UI.dll`、`Capacitance.UI.dll`、`EcgResistance.UI.dll`，以及 Keyence MC / TH2518A30 / Keithley2602 / TH2690 / LcrSerial 及其 `.UI`。
+
+`resistance` family 的安装器清单（`client/installer/scripts/components.manifest.json`）：
+`moduleIds = [InternalResistance, InsulationResistance, Capacitance, EcgResistance]`，
+`hardwareIds = [KeyenceMc, TH2518A30, Keithley2602, TH2690, LcrSerial, ScanUsb, ScanSerial, ScanEthernetClient, ScanEthernetServer]`。
+
+### 8.4 现场快速迭代
+
+| 方案 | 适用 | 风险 |
+| --- | --- | --- |
+| **A. 直接替换模块 DLL** | 只改某个模块的代码/UI | 依赖 DLL 版本不一致、`deps.json` 不匹配 |
+| **B. 重打增量包** | 需要留档/分发 | 需完整 `dotnet publish` |
+| **C. `-SkipPublish` 重打包** | 只改组件清单/品牌/素材 | 改了代码会打进旧程序 |
+| **D. 调试模式直跑** | 现场边改边验 | 不经过安装器；`LicenseGuard` 默认 true |
+
+**方案 A 做法**（模块发现走 `AppContext.BaseDirectory` 目录扫描，是权威清单）：
+
+```powershell
+dotnet build client\AppFramework.Module.Capacitance.UI\AppFramework.Module.Capacitance.UI.csproj `
+  -c Release -p:ProductVersion=1.0.0.99
+Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows10.0.19041.0\AppFramework.Module.Capacitance.UI.dll `
+  "%ProgramFiles%\AppFramework\resistance\" -Force
+```
+
+注意事项：
+
+1. **必须连带替换依赖 DLL**：电容/绝缘/ECG 的 `.UI` 都依赖 `ResistanceTest(.UI)`；绝缘还额外依赖 `Hardware.Instrument.TH2690`。**改了共享内核就三个模块一起换**。
+2. **显式传与现场包相同的 `-p:ProductVersion`**（不传会掉回 `1.0.0`）。
+3. **保持 `-p:LicenseGuard` 与现场包一致**（默认 true）。
+4. **绝不替换 `AppFramework.dll`**（身份/配置目录/授权证据位置都可能变）。
+5. 不要在 `publish/` 目录里手改（会破坏裁剪与授权断言）。
+
+**方案 D**：`dotnet run --project client\AppFramework\AppFramework.csproj -c Debug`（默认 `BranchFamily=full`，四个模块都在；模块可见性由输出目录里的 `AppFramework.Module.*.UI.dll` 决定）。
+
+### 8.5 授权两条线
+
+- **不带授权（默认）**：`build-installer.ps1 -Branch resistance` → `productKey = resistance`，物理裁剪 `Services\Licensing\**` / `View\Licensing\**`，发布目录写 `license-guard.disabled` 标记。
+- **带授权**：`-LicenseGuard $true`（**必须走 `-Command`，不能走 `-File`**）→ `productKey = resistance-lic`；公钥查找顺序 `server\keys\license-public-key.txt` → `client\installer\license-public-key.txt`。
+- 两条线是**两种独立软件**（独立安装目录/配置目录/ARP/更新分支/互斥量），不可互相替代。
+- **同一产品线的全量与增量必须同 `-LicenseGuard` + 同公钥**。
+
+---
+
+## 9. 优化建议（按出发前 / 现场 / 回来后分级）
+
+### P0 — 出发前必做（否则现场会卡住或误判）
+
+> **2026-12-07 现状**：1、2、4、5、6、7、8 已落地并通过构建与测试；3（绝缘仪表决策）已定为 TH2690 并实现测量链路，
+> 但回包格式仍需现场确认；9、10（LCR 命令与默认档案）需现场型号确认后再定。
+
+| # | 项 | 位置 | 为什么 | 状态 |
+| --- | --- | --- | --- | --- |
+| 1 | **实现 `RebindPlc` + 允许 `EnsureDevices` 重解析 PLC** | `ResistanceTestContext.cs` / `InternalResistanceContext.cs` | 否则现场改 PLC 参数后工位继续用已 Dispose 的旧客户端（B4） | ✅ 已修 |
+| 2 | **握手读加超时 + 轮询闸跳过记日志** | 两处 `PollIdleAsync` | 原先超时抛的是**取消异常**，会被 `StandbyPollMonitor` 当停止信号，一次 PLC 读超时就让**所有工位**停止待机轮询 | ✅ 已修（超时统一转 `TimeoutException`） |
+| 3 | **决定绝缘电阻走哪台仪表并补齐前置** | B1（Keithley 无夹具实现）/ B2（TH2690） | 现状下两种仪表都测不了 | ✅ 已定 TH2690 并实现；⚠️ 回包格式待现场确认 |
+| 4 | **校验链路改走按绑定过滤** | `ScopedPreTestValidation` | 否则打开 MES 直连过漏站会双倍阻断（B5） | ✅ 已修 |
+| 5 | **上传失败可见化** | `MesRelayResultUploadChannel` + 重发框架 | 断网期间结果永久丢失且操作员无感（B6） | ✅ 已修（失败日志 + 框架级缓存重发） |
+| 6 | **给 TH2518 控制台补 `LogAppended` 订阅 + RawTraffic** | `Th2518A30ConsoleViewModel.cs` | TH2518 同时服务 ECG + 内阻，现场抓不到原始报文 | ✅ 已做（传输层补 Trace 事件 → 设备日志 → 控制台原始报文面板） |
+| 7 | **给四个模块补 `AddressTableFactory`** | 各描述符 | 解锁 PLC 功能页读写寄存器 | ✅ 已做（由上下文按实际子站地址发布） |
+| 8 | **消除「同一语义两份实现」的漂移风险** | TH2518 命令表/解析器 | 改一处漏一处是必然的 | ✅ 已加跨模块一致性护栏测试 |
+| 9 | **补 LCR 的频率/电压/功能下发** | `LcrSerialEngine.RunAsync` | 现在这三个字段只校验不下发（B3） | ⬜ 未做（需现场型号命令） |
+| 10 | **确认 LCR 型号的四条命令并写进默认档案** | `CapacitanceProfile.cs` | 通道选择与触发目前硬编码 | ⬜ 待现场确认 |
+
+### P1 — 现场按需（看当天遇到什么）
+
+> **2026-12-07 已顺手落地的三项**（都属「现场可观测性」，不改判定语义）：
+> - 四个模块的引擎现在把**原始响应**写进日志：电容 `Capacitance`、ECG `EcgResistance`、内阻原本就有。
+> - `InstrumentDeviceResolver` 在**绑定了名字却找不到**时记 Warn（仍按原行为回退同型首台，但不再静默）。
+> - TH2518 传输层补了 Trace 事件，设备日志与控制台都能看到 `[TX]/[RX]` 原始报文。
+>
+> 其余项需要现场信息或产品口径，出发前不宜定死。
+
+| 项 | 位置 |
+| --- | --- |
+| 加「采样次数 / 采样间隔」参数 | 目前**完全没有**；Keithley/ECG/内阻都是单次采样 |
+| 加量程/速度下发命令 | 内阻 `Th2518A30Commands` 无 RANGE/SPD，量程异常只能手工设 |
+| ECG 的 `ABS` / `SCAN` 改为可配 | `EcgResistanceEngine.cs:46-47` 硬编码（内阻已按 `ForceScanMode` 二选一） |
+| ECG 的 `Math.Abs` 丢符号 | `EcgResistanceEngine.cs:71`；若仪表用负号表示极性/开路会误判通过 |
+| ECG `attempts` 硬编码 1 | `EcgResistanceEngine.cs:76` |
+| TH2518 限值精度 `"0.###"` | 两份命令表；毫欧级限值会被舍 |
+| Keithley 5V 硬编码（4 处联动） | 引擎 2 处 + 模型 `[ConfigRange(5,5)]` + 编辑器 setter |
+| Keithley 关输出命令两处拼写不一致 | 模块 `smua.output = …` vs 驱动 `smua.source.output=…` |
+| `InRange` 闭区间 / 边界判定 | 共享 `IResistanceTestEngine.cs` + 内阻 `BuildReadings` |
+| 通讯异常不重试 | 三个引擎 `catch → Failure(Invalid)`，只有 `Ng` 才重测 |
+| `InstrumentDeviceResolver` 绑错名静默回落首台 | `client/AppFramework.Hardware/Instrument/InstrumentDeviceResolver.cs:80` |
+| 解析失败静默 `continue` | 两份 TH2518 解析器；响应格式变化会静默变「响应缺失」 |
+| LCR 解析器只认 `F` 后缀 | `LcrResponseParser.cs`；不认 `OVER`/`-----`/`INF`/裸数 |
+| 串口参数解析未知值静默回落默认 | `LcrSerialConnectionOptions.cs:32-55`（Keithley 同） |
+| `StandardValue` 恒为上下限中点 | `MesRelayTestUploadMapper.cs:60-64`（`TestItemResult` 无该属性） |
+| 单位不进 MES payload | `MesRelayFinishworkCheckDetail` 无 unit 字段 |
+| `itemCode` 无稳定编码 | 直接用 `"{子站名}-{通道Label}"`，改档案标签就改 MES 编码 |
+
+### P2 — 回来再议（结构性重构，不建议现场做）
+
+- `Keithley2602Transport` / `LcrSerialTransport` 是 400+ 行**逐行拷贝**（Plugin / Options 同样同构）。
+- 两个 `InstrumentCommandAdapter` 逻辑相同、错误文案不同。
+- 五个引擎文件物理分散在 3 个 `.UI` 工程，但命名空间统一为 `AppFramework.Module.ResistanceTest.Testing`——IDE 按命名空间找会漏，按工程找也会漏。
+- 死代码 / 陈旧注释：`InternalResistanceInstrumentGate`（已被 `InstrumentCommandCoordinator` 取代）、`ResistanceTestSectionValidator` 两个私有助手无调用、`InternalResistanceContext` 声明 `partial` 但只有单文件、未使用的 i18n 键 `IR_Err_NoEnabledChannel` / `IR_Start`。
+- `InstrumentCommandCoordinator._gates` 字典只增不删（仪表热重载后旧 key 泄漏）。
+- 心跳探测是「软超时」（客户端层 `Task.Run(同步 HSL)` 不观察 token），重连与握手协调器多处 `CancellationToken.None`。
+- `ScanManager.StopAll` 在调用线程同步等待（UI 线程调用会卡界面）。
+- `ConfigManager.Get<T>()` 每次深拷贝（单条码约 10+ 次 JSON 往返）。
+
+---
+
+## 10. 现场调试最短路径与故障速查
+
+### 10.1 最短路径
+
+1. **确认包与分支**：日志里搜「测试模块扫描装配」，确认四个 ModuleId 都在（`client/AppFramework/Extensions/TestModules.cs:69`）。
+2. **确认硬件绑定**：硬件设置 → 工位行 → PLC / 仪器都已选且类型在白名单内。
+3. **确认 PLC 通讯**：设备功能窗看 PLC 连接态；四个模块目前**无地址声明**，只能靠日志（`LogCategory.Device`）。
+4. **确认仪表通讯**：设备功能窗 → 各仪表控制台发 `*IDN?`（TH2690 只能发白名单 7 条）。
+5. **确认 MES**：连接设置 → MES 中转站；离线先关「开工检查」。
+6. **跑一轮**：PLC 发启动请求 → 看工位主页卡片 → 看日志（`Integration` / `MesRelay` / `Upload` / `Http` 源）。
+7. **抓原始报文**：LCR / Keithley / TH2690 用设备功能窗 RawTraffic；TH2518 只能靠内阻的 `AppLogger.Info`（ECG 路径没有）。
+
+### 10.2 故障速查
+
+| 现象 | 最可能原因 | 处置 |
+| --- | --- | --- |
+| 「未配置真实安全夹具，禁止加压测试」 | `IInsulationSafetyFixture` 无生产实现 | B1；必须补真实夹具适配，不得改 `RequiresSafetyFixture` |
+| 「TH2690 自动测量协议尚未确认…禁止加压输出」 | TH2690 引擎 fail-closed | B2；需从零实现测量序列 |
+| 「LCR 配置无效或本子站无启用测试项」 | 档案校验失败或通道窗口内无启用通道 | 看错误串里的 `RT_Err_*` 键；检查子站 `FirstChannel`/`ChannelCount` 与档案启用通道是否对得上 |
+| 「LCR 响应没有可识别的数值/电容单位」 | 解析器只认 `F` 后缀 | 抓 RawTraffic，按实机格式改 `LcrResponseParser` |
+| 「仪器未连接」 | 仪器实例未创建 / 未连接 / TypeId 不匹配 | 硬件设置确认绑定；注意 `InstrumentDeviceResolver` 会静默回落同型首台 |
+| 仪表读数不随档案频率/电压变化 | LCR 三字段只校验不下发 | B3；把 SCPI 写进 `SetupCommands` |
+| 改 PLC 参数后工位报 `ObjectDisposedException` 或假死 | `RebindPlc` 空实现 + 不重解析 | B4；**重启客户端**（修好前） |
+| 待机轮询全部停摆且无日志 | 握手读无超时 + 闸门静默跳过 | P0-2；先把 `StandbyPollIntervalMs` 调到 200–300 |
+| 扫码枪扫了没反应 | 取码模式配成 `FirstIdle`（四个模块不参与抢占池，条码静默丢） | 改配 `IdentifySwitch` |
+| 手动点开始没反应 | 四个模块**不支持手动启动** | 必须由 PLC 发启动请求；手动条码只是兜底 |
+| 开工检查一直拒绝 | 网络不通 / URL 未配 / 工位码重复（含已禁用模块） | 看拒绝码：`MES_STARTWORK_UNREACHABLE` / `MES_STARTWORK_CONFIG_ERROR`；离线可关「开工检查」 |
+| 配了 300s 超时但 30s 就断 | 流水线 30s 硬编码先触发 | `TimeoutSeconds` 配 ≤30 |
+| 结果没上传但也没报错 | 上传失败静默丢弃 | 查 `Upload` / `Http` 日志；`SoftwareSettings.EnableResultUpload` 默认 false |
+| 断网期间 MES 收到一堆 NG | 开工检查拒绝也会落库 + 上传 NG | 与 MES 侧约定口径；或离线关「开工检查」 |
+| 调试面板点不动 / 10s 超时 | 自动化测试正持有仪器闸（无超时） | 等测试结束；或改闸等待策略 |
+| 跑测试时仪表被判失联 | 持闸期间心跳被挂起；TH2518 因死代码 bug **不会打**「心跳探测已挂起」日志 | 属预期；别误判 |
+| 打包报 `素材根存在清单外文件` | 素材根多了 `media-manifest.json` 之外的文件 | 删掉或先登记进清单 |
+| 打包报缺 `microsoft.netcore.app.host.win-x64` 10.x | 自包含发布缺 apphost 包 | 出发前预热缓存（8.1 第 4 项） |
+
+---
+
+## 11. 附录
+
+### 11.1 验证命令
+
+```powershell
+# 构建（按 family）
+dotnet build client/AppFramework.sln -c Release -p:BranchFamily=resistance --disable-build-servers
+dotnet build client/AppFramework.sln -c Release -p:BranchFamily=full --disable-build-servers
+
+# 测试（与构建分开）
+dotnet test client/tests/AppFramework.Module.ResistanceTest.Tests/AppFramework.Module.ResistanceTest.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Module.InternalResistance.Tests/AppFramework.Module.InternalResistance.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Hardware.Instrument.TH2518A30.Tests/AppFramework.Hardware.Instrument.TH2518A30.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Hardware.Instrument.Serial.Tests/AppFramework.Hardware.Instrument.Serial.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Client.Tests/AppFramework.Client.Tests.csproj -c Release --disable-build-servers
+dotnet test client/tests/AppFramework.Installer.Tests/AppFramework.Installer.Tests.csproj -c Release --disable-build-servers
+
+# 静态检查
+powershell -File client/tools/check-xaml-bindings.ps1
+powershell -File client/tools/check-project-references.ps1
+powershell -File client/tools/check-repo-hygiene.ps1
+powershell -File client/tools/check-assembly-version.ps1
+
+# 收尾
+dotnet build-server shutdown
+```
+
+> 切换 family 前先 `dotnet restore`，不要复用跨 family 的 `obj/project.assets.json`。
+
+### 11.2 相关测试工程
+
+| 工程 | 覆盖 |
+| --- | --- |
+| `client/tests/AppFramework.Module.ResistanceTest.Tests` | 共享内核状态机 / 子站执行 / 引擎 / 仪表协调器 / TH2690 绝缘引擎 |
+| `client/tests/AppFramework.Module.InternalResistance.Tests` | 内阻状态机 / PLC 握手 / 结果合成 / Runner / 档案编辑器 / 设置面板 / MES 完整性 / TH2518 |
+| `client/tests/AppFramework.Hardware.Instrument.TH2518A30.Tests` | TH2518 传输层 |
+| `client/tests/AppFramework.Hardware.Instrument.Serial.Tests` | 串口仪表传输层 |
+| `client/tests/AppFramework.Client.Tests` | 模块发现 / 契约面 / 上传编排 / 集成绑定 / UI 布局护栏 |
+
+### 11.3 相关文档
+
+| 文档 | 内容 |
+| --- | --- |
+| `docs/wpf-module-decoupling-improvement-plan.md` | 四模块解耦与 MES 中转站上传的批次计划与验收标准 |
+| `docs/wpf-ui-layout-spec.md` | WPF 页面与组件布局规范（改 XAML 前必读） |
+| `docs/tasks/2026-11-30-resistance-tr155-connection-optimization-plan.md` | 四模块 UI/i18n 快修、连接设置重构的交付记录 |
+| `docs/tasks/TR155-right-wiper-wpf-migration-plan.md` | 「新增/改名模块必改的 6 类文件」权威清单 |
+| `client/installer/RELEASE-GUIDE.md` | 安装器发布指南（前置条件、标准流程、`-SkipPublish`、授权、故障排查） |
+| `client/installer/README.md` | 安装器构建、授权、产品身份键、素材目录约定 |
+| `C:\Users\winadmin\workspace\project\docs\th2690-insulation-resistance-integration-plan.md` | TH2690 接入方案（含手册页码、协议缺口、阶段门槛、实机验收矩阵） |
+| `C:\Users\winadmin\workspace\project\docs\TH2690使用说明书.pdf` | TH2690 仪表手册（V1.8@2026.09） |
+
+### 11.4 新增/改名一个模块要改的地方
+
+1. `client/AppFramework/AppFramework.csproj` — 对应 family 条件组加 `ProjectReference`，并加 `BRANCH_XXX` 常量。
+2. `client/AppFramework/Extensions/TestModules.cs` — 加进 `FallbackModuleAssemblyNames`。
+3. `client/installer/scripts/components.manifest.json` — `families[].moduleIds` / `hardwareIds`。
+4. `client/installer/build-installer.ps1` 与 `build-update-package.ps1` — 裁剪断言数组（两处同口径）。
+5. `client/AppFramework.sln` — 加入工程 + GUID。
+6. `client/AppFramework/Composition/HardwarePlugins.cs` / `DeviceFunctionWindows.cs` — `#if BRANCH_*` 同步。
+7. 若接 MesRelay：`MesRelayEndpointResolver` 加常量与分支（否则 `Resolve` 落到「未知模块」→ `Enabled=false`，设置页行能存但**永不生效**）。
+
+护栏：`client/tools/check-project-references.ps1`、`client/tools/check-repo-hygiene.ps1`。

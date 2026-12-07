@@ -55,6 +55,40 @@
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
+                        <!-- 上传失败缓存重发：框架级能力；上传失败一律记日志，开关打开后进入重发队列 -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [CSV_UploadRetry], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_UploadRetryEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="UploadRetryEnabledSwitch" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                    <controls:LabeledField.Detail>
+                                        <TextBlock Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                   Text="{Binding [CSV_UploadRetryEnabledTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </controls:LabeledField.Detail>
+                                </controls:LabeledField>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_UploadRetryMesRelay], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="UploadRetryMesRelaySwitch" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                </controls:LabeledField>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_UploadRetryInterval], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="UploadRetryIntervalUpDown" Minimum="5" Maximum="3600"
+                                                      Style="{StaticResource SettingNumberUpDownStyle}" Margin="0"/>
+                                </controls:LabeledField>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_UploadRetryMaxAttempts], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="UploadRetryMaxAttemptsUpDown" Minimum="1" Maximum="100"
+                                                      Style="{StaticResource SettingNumberUpDownStyle}" Margin="0"/>
+                                </controls:LabeledField>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_UploadRetryNotify], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="UploadRetryNotifySwitch" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
+                                </controls:LabeledField>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
+
                         <!-- 设备名称：各接口 / 通道的身份字段集中在此设置，随各自接口配置一起落盘 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
                             <StackPanel>

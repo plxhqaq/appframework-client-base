@@ -129,6 +129,28 @@
     <value>通用设置</value>
     <comment>通用设置页分区标题（上传总开关）</comment>
   </data>
+  <data name="CSV_UploadRetry" xml:space="preserve">
+    <value>上传失败缓存重发</value>
+    <comment>通用设置页分区标题（上传失败缓存重发）</comment>
+  </data>
+  <data name="CSV_UploadRetryEnabled" xml:space="preserve">
+    <value>启用失败缓存重发</value>
+  </data>
+  <data name="CSV_UploadRetryEnabledTip" xml:space="preserve">
+    <value>关闭时上传失败只记日志；打开后，纳入的通道在网络不通、超时或服务端 5xx 时会把结果写入重发队列，按周期自动重发，业务明确拒绝的报文不重发。</value>
+  </data>
+  <data name="CSV_UploadRetryMesRelay" xml:space="preserve">
+    <value>纳入 MES 中转站通道</value>
+  </data>
+  <data name="CSV_UploadRetryInterval" xml:space="preserve">
+    <value>重发周期（秒）</value>
+  </data>
+  <data name="CSV_UploadRetryMaxAttempts" xml:space="preserve">
+    <value>最大尝试次数</value>
+  </data>
+  <data name="CSV_UploadRetryNotify" xml:space="preserve">
+    <value>最终失败时弹告警</value>
+  </data>
   <data name="CSV_Enable" xml:space="preserve">
     <value>启用</value>
     <comment>卡片头启用开关文案（全页统一）</comment>
@@ -3397,6 +3419,18 @@
   <data name="HSW_HeartbeatAddress" xml:space="preserve">
     <value>心跳地址</value>
     <comment>Modbus RTU PLC settings - heartbeat probe register address</comment>
+  </data>
+  <data name="HSW_PlcStringLength" xml:space="preserve">
+    <value>字符串长度（字符数）</value>
+    <comment>Modbus PLC settings - fixed string length in characters</comment>
+  </data>
+  <data name="HSW_PlcDataFormat" xml:space="preserve">
+    <value>32 位字序</value>
+    <comment>Modbus PLC settings - 32-bit word order</comment>
+  </data>
+  <data name="HSW_PlcStringReverse" xml:space="preserve">
+    <value>字符串字节序反转</value>
+    <comment>Modbus PLC settings - reverse string byte order</comment>
   </data>
   <data name="HSW_StationCollector" xml:space="preserve">
     <value>数据采集器</value>
@@ -10737,6 +10771,7 @@
   <data name="RW_LayoutPause" xml:space="preserve"><value>外摆到位等待（s）</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
   <data name="RW_HeightReverse" xml:space="preserve"><value>测高反转伸出时长（s）</value></data>
+  <data name="RW_StepTimeout" xml:space="preserve"><value>单步流程超时（s，0=不限）</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>固定格式上传文件路径</value></data>
@@ -12395,6 +12430,7 @@
   <data name="RT_Err_Th2690TriggerDelay" xml:space="preserve"><value>TH2690 触发延时必须在 0 到 3600 秒之间</value></data>
   <data name="RT_Err_Th2690SourceDelay" xml:space="preserve"><value>TH2690 源启动延时必须在 0 到 3600 秒之间</value></data>
   <data name="RT_Err_Th2690Timeout" xml:space="preserve"><value>TH2690 触发超时不足以覆盖延时与 1 秒通信余量</value></data>
+  <data name="RT_Err_Th2690Interlock" xml:space="preserve"><value>TH2690 源量程为 0~1000V 时必须先确认联锁电路已接入（超过 ±21V 必须接联锁）</value></data>
   <data name="RT_Err_Th2690DebugCommandNotAllowed" xml:space="preserve"><value>TH2690 仅允许执行预置的安全诊断命令，自由命令已禁用</value></data>
   <data name="RT_Err_BarcodeLength" xml:space="preserve">
     <value>条码长度必须在 1 到 24 之间</value>
@@ -12433,6 +12469,8 @@
   <data name="RT_ProfileEngine" xml:space="preserve"><value>绝缘测试仪表</value></data>
   <data name="RT_ProfileTh2690" xml:space="preserve"><value>同惠 TH2690 测量参数</value></data>
   <data name="RT_Th2690ProtocolLocked" xml:space="preserve"><value>TH2690 自动测量协议尚未确认，当前禁止加压；仅可用于档案配置与安全诊断。</value></data>
+  <data name="RT_Th2690ResponseUnconfirmed" xml:space="preserve"><value>TH2690 测量序列已按手册实现，但手册未给出 FETCH 回包样例：分隔符、无效值与新样本判据必须在实机确认后再投产。</value></data>
+  <data name="RT_Th2690Interlock" xml:space="preserve"><value>已确认接入联锁电路（超过 ±21V 必须接联锁）</value></data>
   <data name="RT_Th2690Voltage" xml:space="preserve"><value>直流测试电压 (V)</value></data>
   <data name="RT_Th2690SourceRange" xml:space="preserve"><value>源量程（1≤20V，2≤1000V）</value></data>
   <data name="RT_Th2690Speed" xml:space="preserve"><value>测试速度</value></data>
@@ -12648,6 +12686,7 @@
   <data name="RW_Validation_PlcReadSeconds" xml:space="preserve"><value>PLC 读取时间不能为负数</value></data>
   <data name="RW_Error_StationRange" xml:space="preserve"><value>右边刷测试仅支持 1–4 工位</value></data>
   <data name="RW_Error_TestCancelled" xml:space="preserve"><value>测试已取消</value></data>
+  <data name="RW_Error_StepTimeout" xml:space="preserve"><value>测试流程步骤「{0}」超过 {1:0.#}s 未完成，判定卡死并已中止（详见日志）</value></data>
   <data name="RW_Error_PlcAlarm" xml:space="preserve"><value>PLC 报警，测试中止</value></data>
   <data name="RW_Error_BoardNotFound" xml:space="preserve"><value>未找到可用的 ADB 主板设备</value></data>
   <data name="RW_Error_PlcReadyTimeout" xml:space="preserve"><value>等待 PLC 就绪信号超时（{0}ms）</value></data>

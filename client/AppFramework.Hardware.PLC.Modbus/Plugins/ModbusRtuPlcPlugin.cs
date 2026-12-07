@@ -12,6 +12,7 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.Modbus.Models;
 using AppFramework.Hardware.PLC.Plugins;
+using HslCommunication.Core;
 
 namespace AppFramework.Hardware.PLC.Modbus.Plugins;
 
@@ -178,7 +179,40 @@ public sealed class ModbusRtuPlcPlugin : IPlcPluginDescriptor
             Key = "HeartbeatAddress",
             DisplayNameKey = "HSW_HeartbeatAddress",
             DefaultValue = "5376"
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "StringLength",
+            DisplayNameKey = "HSW_PlcStringLength",
+            Kind = PropertyEditorKind.Integer,
+            DefaultValue = "32",
+            Min = 1,
+            Max = 255
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "DataFormat",
+            DisplayNameKey = "HSW_PlcDataFormat",
+            Kind = PropertyEditorKind.Choice,
+            DefaultValue = nameof(DataFormat.CDAB),
+            ChoicesProvider = static () => DataFormatChoices
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "IsStringReverse",
+            DisplayNameKey = "HSW_PlcStringReverse",
+            Kind = PropertyEditorKind.Choice,
+            DefaultValue = "false",
+            ChoicesProvider = static () => BoolChoices
         }
+    ];
+
+    private static IReadOnlyList<ChoiceOption> DataFormatChoices { get; } =
+    [
+        new(nameof(DataFormat.ABCD), "ABCD"),
+        new(nameof(DataFormat.BADC), "BADC"),
+        new(nameof(DataFormat.CDAB), "CDAB"),
+        new(nameof(DataFormat.DCBA), "DCBA")
     ];
 
     /// <inheritdoc />
@@ -200,7 +234,10 @@ public sealed class ModbusRtuPlcPlugin : IPlcPluginDescriptor
             ReceiveTimeoutMs = GetInt(config, "ReceiveTimeoutMs"),
             RtsEnable = GetBool(config, "RtsEnable"),
             SleepTimeMs = GetInt(config, "SleepTimeMs"),
-            HeartbeatAddress = GetString(config, "HeartbeatAddress")
+            HeartbeatAddress = GetString(config, "HeartbeatAddress"),
+            StringLength = (ushort)Math.Clamp(GetInt(config, "StringLength"), 1, 255),
+            DataFormat = GetDataFormat(config),
+            IsStringReverse = GetBool(config, "IsStringReverse")
         };
 
         var client = new ModbusRtuPlcClient(options);
@@ -236,5 +273,15 @@ public sealed class ModbusRtuPlcPlugin : IPlcPluginDescriptor
         return config.Settings.TryGetValue(key, out string? value) && bool.TryParse(value, out bool parsed)
             ? parsed
             : bool.Parse(descriptor.DefaultValue);
+    }
+
+    /// <summary>按描述符读取 32 位字序（缺失/非法回退默认值）</summary>
+    private DataFormat GetDataFormat(PlcConnectionConfig config)
+    {
+        ConnectionPropertyDescriptor descriptor = ConnectionProperties.First(p => p.Key == "DataFormat");
+        return config.Settings.TryGetValue("DataFormat", out string? value)
+            && Enum.TryParse(value, ignoreCase: true, out DataFormat parsed)
+            ? parsed
+            : Enum.Parse<DataFormat>(descriptor.DefaultValue);
     }
 }
