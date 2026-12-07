@@ -91,7 +91,17 @@ namespace AppFramework.View.Archive
 
                 // Tab2 测试参数（模块段编辑器宿主；TabItem 显隐 + Content 对象绑定）
                 this.OneWayBind(ViewModel, vm => vm.HasModuleSectionEditor, view => view.TestRunTabItem.Visibility, value => value ? Visibility.Visible : Visibility.Collapsed).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.SectionEditor, view => view.SectionEditorContent.Content).DisposeWith(disposables);
+                // 段编辑器视图必须随 VM 重建，不能直连 Content：ContentPresenter 对同一 DataTemplate 的内容变更
+                // 只替换 DataContext、复用模板根，而 ReactiveUI 在 WhenActivated 里建立的绑定认的是首次装载的 VM。
+                // 复用后果：切档案后仍显示上一档案的参数，编辑也写回旧 VM 的段实例（保存到新档案的内容不含这些修改），
+                // 现场表现为「保存了但参数不生效」「打开档案2的内容和档案1一样」。先置 null 丢弃模板根，再挂新 VM 强制新建视图。
+                this.WhenAnyValue(x => x.ViewModel!.SectionEditor)
+                    .Subscribe(editor =>
+                    {
+                        SectionEditorContent.Content = null;
+                        SectionEditorContent.Content = editor;
+                    })
+                    .DisposeWith(disposables);
 
                 // Tab3 数据链（按需启用：模块声明数据源时可见；无图表检测需求模块隐藏）
                 this.OneWayBind(ViewModel, vm => vm.HasDataGraph, view => view.GraphTabItem.Visibility, value => value ? Visibility.Visible : Visibility.Collapsed).DisposeWith(disposables);

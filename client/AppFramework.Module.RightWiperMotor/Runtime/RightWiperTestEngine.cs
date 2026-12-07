@@ -677,8 +677,17 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         while (DateTime.UtcNow < deadline)
         {
             await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
+            // 读报警可能耗时数十毫秒：剩余时间可能在读完后变成负数，
+            // 直接传给 Task.Delay 会抛 ArgumentOutOfRangeException，必须先判非正。
             TimeSpan remaining = deadline - DateTime.UtcNow;
-            await _delay(remaining < TimeSpan.FromMilliseconds(PollIntervalMs) ? remaining : TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+            if (remaining <= TimeSpan.Zero)
+            {
+                return;
+            }
+
+            await _delay(
+                remaining < TimeSpan.FromMilliseconds(PollIntervalMs) ? remaining : TimeSpan.FromMilliseconds(PollIntervalMs),
+                cancellationToken).ConfigureAwait(false);
         }
     }
 
