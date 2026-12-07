@@ -108,6 +108,13 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 3600)]
     public double HeightReverseSeconds { get; set; } = 3;
 
+    /// <summary>
+    /// 测试流程单步统一超时（s，0 = 不限制）：测试流程的每个步骤超过该时长即判定卡死，
+    /// 中止本轮并写详细诊断日志（步骤名/耗时/最近进度/PLC 与主板快照）。
+    /// </summary>
+    [ConfigRange(0, 7200)]
+    public double StepTimeoutSeconds { get; set; } = 120;
+
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get; set; } = RightWiperLoadSpeedAggregation.Average;
 
     public string DriveLetter { get; set; } = @"C:\TestReport_ForDTAS";

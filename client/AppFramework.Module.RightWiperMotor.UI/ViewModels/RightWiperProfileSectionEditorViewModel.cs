@@ -67,6 +67,7 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         this.RaisePropertyChanged(nameof(LayoutPauseSeconds));
         this.RaisePropertyChanged(nameof(TakebackPauseSeconds));
         this.RaisePropertyChanged(nameof(HeightReverseSeconds));
+        this.RaisePropertyChanged(nameof(StepTimeoutSeconds));
         this.RaisePropertyChanged(nameof(DriveLetter));
         this.RaisePropertyChanged(nameof(StationId));
         this.RaisePropertyChanged(nameof(StationName));
@@ -123,6 +124,7 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
     public double LayoutPauseSeconds { get => _section.LayoutPauseSeconds; set => Set(value, _section.LayoutPauseSeconds, value => _section.LayoutPauseSeconds = value); }
     public double TakebackPauseSeconds { get => _section.TakebackPauseSeconds; set => Set(value, _section.TakebackPauseSeconds, value => _section.TakebackPauseSeconds = value); }
     public double HeightReverseSeconds { get => _section.HeightReverseSeconds; set => Set(value, _section.HeightReverseSeconds, value => _section.HeightReverseSeconds = value); }
+    public double StepTimeoutSeconds { get => _section.StepTimeoutSeconds; set => Set(value, _section.StepTimeoutSeconds, value => _section.StepTimeoutSeconds = value); }
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get => _section.LoadSpeedAggregation; set => Set(value, _section.LoadSpeedAggregation, value => _section.LoadSpeedAggregation = value); }
 
     public string DriveLetter { get => _section.DriveLetter; set => Set(value, _section.DriveLetter, value => _section.DriveLetter = value); }

@@ -1,3 +1,4 @@
+using System.Text;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -33,6 +34,15 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     private readonly Action<RightWiperNumericTestResult> _resultReported;
     private readonly TimeSpan _boardCommandWatchdog;
     private int _appliedVoltage;
+
+    /// <summary>最近一条进度消息（卡死诊断用，现场据此定位卡在哪个环节）</summary>
+    private string? _lastProgressMessage;
+
+    /// <summary>当前流程步骤的单步超时上下文（每步重建；0 = 不限时则不创建）</summary>
+    private CancellationTokenSource? _stepCts;
+    private string? _currentStepName;
+    private DateTime _currentStepStartedAt;
+    private double _currentStepTimeoutSeconds;
 
     public RightWiperTestEngine(
         IServoPressTransport plc,
@@ -86,6 +96,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
         void Report(string message)
         {
+            _lastProgressMessage = message;
             messages.Add(message);
             _progress(message);
         }
@@ -100,15 +111,43 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
         string T(string key) => LanguageManager.Instance[key];
 
+        // 外部取消令牌（区分“操作员/系统取消”与“单步超时”）：单步超时只取消步骤级令牌。
+        CancellationToken runToken = cancellationToken;
+
+        // 单步超时：每进入一个流程步骤重建计时，步骤内所有等待都用步骤令牌，到点即中断并诊断。
+        // 步骤超时值来自档案（统一一个值），0 = 不限时。
+        void Step(string name)
+        {
+            _stepCts?.Dispose();
+            _currentStepName = name;
+            _currentStepStartedAt = _clock();
+            _currentStepTimeoutSeconds = _profile.StepTimeoutSeconds;
+            _stepCts = _currentStepTimeoutSeconds > 0
+                ? new CancellationTokenSource(TimeSpan.FromSeconds(_currentStepTimeoutSeconds))
+                : null;
+            cancellationToken = _stepCts?.Token ?? runToken;
+        }
+
+        void EndStep()
+        {
+            cancellationToken = runToken;
+            _stepCts?.Dispose();
+            _stepCts = null;
+            _currentStepName = null;
+        }
+
         try
         {
             Report(T("RW_Log_WriteStart"));
-            await WritePlcAsync(_addresses.Start, 2, cancellationToken).ConfigureAwait(false);
             started = true;
+            Step("写启动信号");
+            await WritePlcAsync(_addresses.Start, 2, cancellationToken).ConfigureAwait(false);
+            EndStep();
 
             // 主板上电后 ADB 要约 10-30 秒才能识别：PLC 启动后循环重连直到成功（连接期间同样受
             // 报警看门狗保护，单次连接异常滞留不会把工位永远困在测试中）。
             Report(T("RW_Log_WaitBoard"));
+            Step("等待安卓主板就绪（ADB 连接）");
             while (true)
             {
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
@@ -119,6 +158,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
                 await _delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
             }
+            EndStep();
             Report(T("RW_Log_BoardReady"));
 
             // 正反转以施加电压的符号区分：始终把配置值取绝对值作正转、取反作反转，
@@ -132,6 +172,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             // 之后再下降气缸接入外置编码器并给 PLC 负载控制信号，采样负载转速。
             // 先空载后负载可避免负载测试后电流异常把空载判定拉成 NG。
             Report(string.Format(T("RW_Log_ForwardVoltage"), forwardVoltage));
+            Step("正转空载电流采样");
             await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<int> forwardCurrents = [];
@@ -145,9 +186,11 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 }
             }
             Record(_profile.ForwardNoLoadCurrent, Average(forwardCurrents));
+            EndStep();
 
             // 反转空载电流：此时气缸仍不下降，电机反向空载运转。
             Report(string.Format(T("RW_Log_ReverseVoltage"), reverseVoltage));
+            Step("反转空载电流采样");
             await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<int> reverseCurrents = [];
@@ -161,14 +204,19 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 }
             }
             Record(_profile.ReverseNoLoadCurrent, Average(reverseCurrents));
+            EndStep();
 
             // 负载测试：下降气缸接入外置编码器后必须再给 PLC 负载控制信号才进入负载，否则 PLC 会卡流程。
             // 负载期间电机正转，按档案设定的次数/间隔同时采集主板 ADB 负载电流与 PLC 负载转速。
             Report(T("RW_Log_HeightSpeedCylinderDown"));
+            Step("气缸下降与负载使能");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
             Report(T("RW_Log_LoadOn"));
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, true, cancellationToken).ConfigureAwait(false);
+            EndStep();
+
             Report(string.Format(T("RW_Log_SampleLoad"), loadVoltage));
+            Step("负载转速/电流采样");
             await SetMotorVoltageAsync(loadVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             List<double> loadSpeeds = [];
@@ -185,20 +233,26 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
             Record(_profile.ForwardLoadCurrent, Average(loadCurrents));
+            EndStep();
 
             // 伸出/缩回由 PLC 控制负载伺服完成，软件不驱动旋转电机：负载采样结束即停机停稳。
+            Step("负载采样后停机整定");
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            EndStep();
 
             // 外摆/收回必须在电机静止时测：这两条指令执行期间主板会暂停旋转电机、结束后再恢复之前的状态，
             // 若与旋转并行，伸出会被推迟到指令结束（实测表现为该伸出时不转、该停止时才开始反转）。
             Report(T("RW_Log_SwingOut"));
+            Step("外摆到位检测");
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 1, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LayoutPauseSeconds), cancellationToken).ConfigureAwait(false);
             int layoutVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
             Record(_profile.LayoutVoltage, layoutVoltage);
+            EndStep();
 
             Report(T("RW_Log_SwingIn"));
+            Step("收回与收回电流采样");
             await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, cancellationToken).ConfigureAwait(false);
             // 收回过程电流只在步进电机运动期间有效：在收回到位等待窗口内尽早多次采样，取绝对值最大的一次，
             // 避免单次读取落在运动结束后得到 0。
@@ -212,46 +266,73 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             }
             int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
             Record(_profile.TakebackVoltage, takebackVoltage);
+            EndStep();
 
             // 缩回高度：缩回到位并停稳后抬升气缸进拍照位（握手必须走，结果由 PLC 计算）。
             Report(T("RW_Log_HeightCylinderUpRetracted"));
+            Step("缩回到位与缩回测高");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
+            EndStep();
 
             // 再测伸出：气缸下降后反转旋转电机使其伸出（负载正转复用为缩回）。
             Report(T("RW_Log_HeightCylinderDownRetract"));
+            Step("伸出准备（气缸下降与反转伸出）");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
 
             Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
             await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
+            EndStep();
 
             // 主板反向停止拖沓：先抬升气缸（反转保持旋转中），再切到正转后立即停止，最后才发测高位信号。
             Report(T("RW_Log_HeightCylinderUpExtend"));
+            Step("气缸抬升与切正转停机");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            EndStep();
 
+            Step("伸出测高");
             double extendHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
+            EndStep();
 
             Record(_profile.HeightDiff, extendHeight);
 
             // 去负载后 PLC 随即断电，静态电流必须在此之前读取：读取前再补发一次停止并等停稳，确保读数准确。
             Report(T("RW_Log_StaticCurrent"));
+            Step("静态电流采集");
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             int staticCurrent = await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false);
             Record(_profile.StaticCurrent, staticCurrent);
+            EndStep();
 
             Report(T("RW_Log_LoadOff"));
+            Step("去负载与测试收尾");
             await SetOutputAsync(_addresses.LoadControl, _addresses.LoadReady, false, cancellationToken).ConfigureAwait(false);
             await WritePlcAsync(_addresses.Start, 0, cancellationToken).ConfigureAwait(false);
+            EndStep();
             completed = true;
         }
         catch (OperationCanceledException)
         {
-            error = T("RW_Error_TestCancelled");
+            // 外部取消（操作员/系统）与单步超时要区分开：只有外部未取消、且确有当前步骤时才算卡死超时。
+            if (!runToken.IsCancellationRequested && _currentStepName is { } stuckStep)
+            {
+                error = string.Format(T("RW_Error_StepTimeout"), stuckStep, _currentStepTimeoutSeconds);
+                string diagnostics = await BuildStepTimeoutDiagnosticsAsync(
+                    stuckStep,
+                    _currentStepStartedAt,
+                    _currentStepTimeoutSeconds,
+                    serialNumber).ConfigureAwait(false);
+                AppLogger.Error(diagnostics, "RightWiperMotor", category: LogCategory.Test);
+            }
+            else
+            {
+                error = T("RW_Error_TestCancelled");
+            }
         }
         catch (RightWiperPlcAlarmException ex)
         {
@@ -270,6 +351,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         }
         finally
         {
+            EndStep();
             if (started && !completed)
             {
                 await SafeCleanupAsync().ConfigureAwait(false);
@@ -304,6 +386,73 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             results,
             messages.ToArray(),
             AlarmAborted: alarmAborted);
+    }
+
+    /// <summary>
+    /// 单步超时的卡死诊断：步骤、耗时、最近进度，附 PLC 寄存器快照与主板探测。
+    /// 快照自身有 2 秒硬上限——诊断不能反过来把流程再拖住。
+    /// </summary>
+    private async Task<string> BuildStepTimeoutDiagnosticsAsync(
+        string stepName,
+        DateTime stepStartedAt,
+        double timeoutSeconds,
+        string serialNumber)
+    {
+        DateTime now = _clock();
+        StringBuilder builder = new();
+        builder.AppendLine(
+            $"测试流程步骤「{stepName}」超过 {timeoutSeconds:0.#}s 未完成，判定卡死并中止");
+        builder.AppendLine(
+            $"工位: {_stationName} / 档案: {_profileName} / 序列号: {serialNumber}");
+        builder.AppendLine(
+            $"步骤起始: {stepStartedAt:HH:mm:ss.fff}，判定时刻: {now:HH:mm:ss.fff}，" +
+            $"已耗时: {(now - stepStartedAt).TotalSeconds:0.0}s");
+        builder.AppendLine($"最近进度: {_lastProgressMessage ?? "-"}");
+        builder.AppendLine($"已施加电机电压: {_appliedVoltage} mV");
+        builder.AppendLine($"PLC: {_plc.Name} 状态={_plc.State} 已连接={_plc.IsConnected}");
+
+        string[] registers =
+        [
+            _addresses.Start,
+            _addresses.CylinderControl, _addresses.CylinderReady,
+            _addresses.LoadControl, _addresses.LoadReady,
+            _addresses.PhotoControl, _addresses.PhotoReady,
+            _addresses.HeightTrigger, _addresses.HeightReady,
+            _addresses.Alarm,
+        ];
+        try
+        {
+            using CancellationTokenSource snapshotCts = new(TimeSpan.FromSeconds(2));
+            IReadOnlyDictionary<string, object> snapshot = await _plc
+                .ReadManyAsync(registers, snapshotCts.Token)
+                .ConfigureAwait(false);
+            builder.AppendLine("PLC 快照: " + string.Join(", ", registers.Select(address =>
+                $"{address}={(snapshot.TryGetValue(address, out object? value) ? value : "读取失败")}")));
+        }
+        catch (Exception ex)
+        {
+            builder.AppendLine($"PLC 快照读取失败: {ex.Message}");
+        }
+
+        try
+        {
+            using CancellationTokenSource probeCts = new(TimeSpan.FromSeconds(2));
+            Task<int> probe = Task.Run(
+                () => _board.ReadInt32Async(AdbDjiRegister.RotatingMotorCurrent, probeCts.Token),
+                CancellationToken.None);
+            int current = await probe.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            builder.AppendLine($"主板探测: RotatingMotorCurrent={current}");
+        }
+        catch (TimeoutException)
+        {
+            builder.AppendLine("主板探测: RotatingMotorCurrent 2s 内无响应（ADB 链路可能滞留）");
+        }
+        catch (Exception ex)
+        {
+            builder.AppendLine($"主板探测失败: {ex.Message}");
+        }
+
+        return builder.ToString().TrimEnd();
     }
 
     private async Task<double> ReadLoadSpeedAsync(CancellationToken cancellationToken)

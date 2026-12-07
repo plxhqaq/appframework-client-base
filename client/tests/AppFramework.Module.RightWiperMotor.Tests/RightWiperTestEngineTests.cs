@@ -268,6 +268,29 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
+    public async Task RunAsync_StepTimeout_AbortsStuckStepAndCleansUp()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        // 测高反馈永远不来：此前只能无限等待（PLC 不报警就永远卡住），单步超时必须兜底退出。
+        plc.ReadOverride = address => address == addresses.HeightReady ? (object)(ushort)0 : null;
+        RightWiperProfileSection profile = CreateProfile();
+        profile.StepTimeoutSeconds = 2;
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), profile, realDelay: true);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-STEP-TIMEOUT").WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.False(result.Completed);
+        Assert.False(result.AlarmAborted);
+        // 错误信息指明卡在哪个步骤（含超时值），现场据此定位。
+        Assert.Equal(
+            string.Format(LanguageManager.Instance["RW_Error_StepTimeout"], "缩回到位与缩回测高", 2d),
+            result.Error);
+        // 超时仍按受控失败清理：停机、Start=0，工位可回到待机。
+        Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
+    }
+
+    [Fact]
     public async Task RunAsync_LoadSpeed_ConvertsWithProfileCoefficient()
     {
         FakePlcTransport plc = CreatePlc(speed: 1125f);
@@ -663,8 +686,18 @@ public sealed class RightWiperTestEngineTests
         RightWiperProfileSection profile,
         List<TimeSpan>? delays = null,
         int readyTimeoutMs = 1000,
-        TimeSpan? boardCommandWatchdog = null)
-        => new(
+        TimeSpan? boardCommandWatchdog = null,
+        bool realDelay = false)
+    {
+        Func<TimeSpan, CancellationToken, Task> delay = realDelay
+            ? (timeSpan, token) => Task.Delay(timeSpan, token)
+            : (timeSpan, _) =>
+            {
+                delays?.Add(timeSpan);
+                return Task.CompletedTask;
+            };
+
+        return new(
             plc,
             board,
             profile,
@@ -677,13 +710,10 @@ public sealed class RightWiperTestEngineTests
             1,
             "工位1",
             "测试档案",
-            delay: (delay, _) =>
-            {
-                delays?.Add(delay);
-                return Task.CompletedTask;
-            },
+            delay: delay,
             clock: () => new DateTime(2026, 11, 27, 8, 0, 0),
             boardCommandWatchdog: boardCommandWatchdog);
+    }
 
     private static RightWiperProfileSection CreateProfile() => new()
     {
