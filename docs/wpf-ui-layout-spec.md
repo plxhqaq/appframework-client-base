@@ -20,6 +20,13 @@
 逐像素重合）：内容浮卡上边距 5；页签侧 = 上边距 19 + 页签高 50 + 内容区上边距 6；
 无页签的 76px 带（`SettingsPageShell` / 档案工具栏）把 1px 线画在带内，落点相同。
 
+> 页签落点依赖 `AntTabs.xaml` 模板里 `<hc:SlidingTabContainer Padding="0">` 显式归零：
+> HandyControl `Theme.xaml` 给该容器的隐式样式带 2px 内边距，不归零时页签下移 2、分割线落到 Y=79。
+>
+> 唯一例外：关于页（`VersionUpdateView`）在 76px 带内用 `PageHeaderTitleStyle` 放页面标题
+> 「关于此应用程序」（`VU_AboutAppTitle`），检查更新按钮仍在卡片内；旧版整条标题页头
+> （`PageHeaderBorderStyle`）照旧禁止（护栏：`UiLayoutConventionTests` 仅对关于页放行标题样式）。
+
 **有页签的设置页**（参考 `TemplateTabbedPageSkeletonView.xaml`）：
 
 ```
@@ -149,6 +156,8 @@ SettingsPageShell
 - 只统一外框与标题行；工位内具体信息/图表/按钮仍由各工位视图决定。
 - `Status` 槽位放状态徽标或 `ResultStateText*Style` 文本。
 - `Title`/`Status` 都不设时标题行自动折叠，正文占满卡片；工位主页普遍只保留外框，页面标题仍在页头。
+- 模板正文行是 `*`（吃剩余高度）：卡片被压矮时正文随卡片收缩、内部星号行让位，不得改成 `Auto`——
+  `Auto` 会按正文自然高度排布，多行多列布局（如设备调试页两行两列）里下部操作区会被顶出卡片裁掉。
 - 已套用的 7 个视图：宿主 `StationView`、内阻/耐压/电阻/伺服四个工位页、右雨刮工位页与右雨刮调试面板；
   正文一律作为直接子元素，不再在根节点手写卡片 `Border`。
 
@@ -208,6 +217,7 @@ SettingsPageShell
 
 - [ ] 设置页没有标题页头：有页签用 `SettingsTabControlStyle` / `SettingsTabItemStyle`，无页签用 `SettingsPageShell`；
       `PageHeaderBorderStyle` 只用于首页 / 设备调试 / 数据统计等非设置内容页。
+      唯一例外是关于页顶部带内的页面标题（`PageHeaderTitleStyle` + `VU_AboutAppTitle`），其余设置页不得引用。
 - [ ] 设置页正文使用 `SettingsPageContentStyle`，未再逐页写 15/50/6 这组页签数值。
 - [ ] 页面级保存/重置使用 `SettingsActionBar`，未自拼按钮栈。
 - [ ] 每个分组用 `SettingsCard`，没有再手写 `Border` + 标题 + 分隔线。

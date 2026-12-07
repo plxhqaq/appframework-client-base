@@ -8501,6 +8501,10 @@
     <value>应用信息</value>
     <comment>ST-12 版本与更新页（VersionUpdateView.xaml/VersionUpdateViewModel.cs）</comment>
   </data>
+  <data name="VU_AboutAppTitle" xml:space="preserve">
+    <value>关于此应用程序</value>
+    <comment>关于页顶部标题（VersionUpdateView.xaml）</comment>
+  </data>
   <data name="VU_ProductName" xml:space="preserve">
     <value>产品名称</value>
   </data>
@@ -12612,6 +12616,7 @@
   <data name="RW_FailCount" xml:space="preserve"><value>FAIL</value></data>
   <data name="RW_Yield" xml:space="preserve"><value>良率</value></data>
   <data name="RW_ResetStatistics" xml:space="preserve"><value>统计清零</value></data>
+  <data name="RW_ResetStatisticsConfirmMessage" xml:space="preserve"><value>确定将本工位的统计数据清零吗？清零后无法恢复。</value></data>
   <data name="RW_Elapsed" xml:space="preserve"><value>运行时间</value></data>
   <data name="RW_PlcStatus" xml:space="preserve"><value>PLC</value></data>
   <data name="RW_AndroidStatus" xml:space="preserve"><value>安卓</value></data>

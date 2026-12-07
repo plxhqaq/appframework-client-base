@@ -157,10 +157,13 @@
                             <RowDefinition x:Name="RowDefinition0" Height="Auto" />
                             <RowDefinition x:Name="RowDefinition1" Height="*" />
                         </Grid.RowDefinitions>
+                        <!-- Padding=0 必须显式写：HandyControl Theme.xaml 给页签容器的隐式样式带 2px 内边距，
+                             不归零时页签整体下移 2、容器高 4，分割线落到页内 Y=79 而不是 75（与侧栏线错位）。 -->
                         <hc:SlidingTabContainer x:Name="TabContainer" Grid.Row="0" Grid.Column="0"
                                                 Background="Transparent"
                                                 BorderBrush="{DynamicResource SplitBrush}"
-                                                BorderThickness="0">
+                                                BorderThickness="0"
+                                                Padding="0">
                             <StackPanel x:Name="headerPanel" KeyboardNavigation.TabNavigation="Once"
                                         KeyboardNavigation.DirectionalNavigation="Cycle"
                                         Orientation="Horizontal" Background="Transparent" Margin="0,0,0,0" IsItemsHost="True" />

@@ -419,7 +419,9 @@
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
+                                        <!-- 正文必须吃剩余高度（*）：Auto 行会把正文按自然高度排布，
+                                             卡片被压矮时（如设备调试页两行两列）正文溢出卡片、下部操作区被裁掉 -->
+                                        <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
                                     <!-- 标题行与正文的 10px 间距挂在标题行自身：无标题时整行收起，正文上留白
                                          就等于 Padding（14），与左右一致；此前固定 10 会让无标题卡顶部多出 10px -->

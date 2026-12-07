@@ -141,6 +141,20 @@ public sealed class RightWiperStationViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ResetStatistics_DoesNothing_WhenConfirmationCancelled()
+    {
+        RightWiperContext context = CreateContext();
+        RightWiperStatisticsService statistics = new(_config);
+        statistics.RecordResult("工位1", passed: true);
+        using RightWiperStationViewModel viewModel = CreateViewModel(context, statistics, () => false);
+
+        viewModel.ResetStatisticsCommand.Execute().Subscribe(new VoidObserver());
+
+        Assert.Equal(1, viewModel.TotalCount);
+        Assert.Equal(1, statistics.Get("工位1").Total);
+    }
+
+    [Fact]
     public void SelectedProfile_UpdatesContextAndStationSettings()
     {
         _config.Set(new StationSettings
@@ -222,14 +236,16 @@ public sealed class RightWiperStationViewModelTests : IDisposable
 
     private RightWiperStationViewModel CreateViewModel(
         RightWiperContext context,
-        RightWiperStatisticsService? statistics = null) =>
+        RightWiperStatisticsService? statistics = null,
+        Func<bool>? confirmResetStatistics = null) =>
         new(
             context,
             new FakeProfileManager(),
             _config,
             new FakeScanManager(),
             new SilentNotification(),
-            statistics ?? new RightWiperStatisticsService(_config));
+            statistics ?? new RightWiperStatisticsService(_config),
+            confirmResetStatistics ?? (() => true));
 
     public void Dispose()
     {

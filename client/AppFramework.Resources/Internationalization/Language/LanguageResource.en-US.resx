@@ -7982,6 +7982,10 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>App Info</value>
     <comment>ST-12 version &amp; update page (VersionUpdateView.xaml/VersionUpdateViewModel.cs)</comment>
   </data>
+  <data name="VU_AboutAppTitle" xml:space="preserve">
+    <value>About This Application</value>
+    <comment>About page top title (VersionUpdateView.xaml)</comment>
+  </data>
   <data name="VU_ProductName" xml:space="preserve">
     <value>Product Name</value>
   </data>
@@ -12091,6 +12095,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_FailCount" xml:space="preserve"><value>FAIL</value></data>
   <data name="RW_Yield" xml:space="preserve"><value>Yield</value></data>
   <data name="RW_ResetStatistics" xml:space="preserve"><value>Reset Stats</value></data>
+  <data name="RW_ResetStatisticsConfirmMessage" xml:space="preserve"><value>Reset the statistics for this station? This cannot be undone.</value></data>
   <data name="RW_Elapsed" xml:space="preserve"><value>Elapsed</value></data>
   <data name="RW_PlcStatus" xml:space="preserve"><value>PLC</value></data>
   <data name="RW_AndroidStatus" xml:space="preserve"><value>Android</value></data>

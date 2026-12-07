@@ -97,9 +97,14 @@ public sealed class UiLayoutConventionTests
     {
         string xaml = ReadRepoFile(path);
 
-        // 设置页顶部直接是页签/操作按钮；标题页头只留给非设置内容页
+        // 设置页顶部直接是页签/操作按钮；标题页头只留给非设置内容页。
+        // 唯一例外：关于页（VersionUpdateView）顶部带放页面标题「关于此应用程序」，
+        // 允许标题文本复用 PageHeaderTitleStyle，但旧版整条标题页头（PageHeaderBorderStyle）仍不得回归。
         Assert.DoesNotContain("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("PageHeaderTitleStyle", xaml, StringComparison.Ordinal);
+        if (!path.EndsWith(@"\VersionUpdateView.xaml", StringComparison.Ordinal))
+        {
+            Assert.DoesNotContain("PageHeaderTitleStyle", xaml, StringComparison.Ordinal);
+        }
         // 有页签用共享样式，无页签用 SettingsPageShell；页面不再各自维持 15/50/6
         Assert.True(
             xaml.Contains("SettingsTabControlStyle", StringComparison.Ordinal)

@@ -5,6 +5,8 @@ using System.Windows.Threading;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
@@ -16,6 +18,7 @@ using AppFramework.Module.RightWiperMotor.Services;
 using AppFramework.Module.RightWiperMotor.States;
 using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Profile.Manager;
+using AppFramework.UI.Controls;
 using AppFramework.UI.Notifications;
 using ReactiveUI;
 using ReactiveUI.Primitives;
@@ -34,6 +37,9 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
     private readonly IScanManager _scanManager;
     private readonly INotificationService _notification;
     private readonly RightWiperStatisticsService _statistics;
+
+    // 确认动作由构造注入，测试可直接给出结果，避免在测试进程里弹模态窗
+    private readonly Func<bool> _confirmResetStatistics;
     private readonly DispatcherTimer _elapsedTimer;
     private IReadOnlyList<string> _profiles;
     private string _selectedProfile;
@@ -49,7 +55,8 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         IConfigManager configManager,
         IScanManager scanManager,
         INotificationService notification,
-        RightWiperStatisticsService statistics)
+        RightWiperStatisticsService statistics,
+        Func<bool>? confirmResetStatistics = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
@@ -57,6 +64,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
         _scanManager = scanManager ?? throw new ArgumentNullException(nameof(scanManager));
         _notification = notification ?? throw new ArgumentNullException(nameof(notification));
         _statistics = statistics ?? throw new ArgumentNullException(nameof(statistics));
+        _confirmResetStatistics = confirmResetStatistics ?? ConfirmResetStatisticsDialog;
         _profiles = BuildProfiles();
         _selectedProfile = _profiles.Contains(context.ProfileName) ? context.ProfileName : string.Empty;
         _currentStateName = context.StateMachine.CurrentState;
@@ -81,7 +89,7 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
 
         ConfirmBarcodeCommand = ReactiveCommand.Create(ConfirmBarcode);
         ClearBarcodeCommand = ReactiveCommand.Create(ClearBarcode);
-        ResetStatisticsCommand = ReactiveCommand.Create(() => _statistics.Reset(StationName));
+        ResetStatisticsCommand = ReactiveCommand.Create(ResetStatistics);
         ClearLogCommand = ReactiveCommand.Create(LogItems.Clear);
         PlcReconnectCommand = ReactiveCommand.CreateFromTask(ReconnectPlcAsync);
         AndroidReconnectCommand = ReactiveCommand.CreateFromTask(
@@ -461,6 +469,26 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
 
     private void OnStatisticsChanged(object? sender, EventArgs e)
         => ExecuteOnUiThread(RefreshStatistics);
+
+    private void ResetStatistics()
+    {
+        if (_confirmResetStatistics())
+        {
+            // 清零前留操作记录：统计值本身会被清掉，日志里保留清零时的口径
+            AppLogger.Info(
+                $"工位 {StationName} 统计清零：清零前 总数={TotalCount}、合格={PassCount}、不合格={FailCount}",
+                "RightWiperMotor",
+                category: LogCategory.UserAction);
+            _statistics.Reset(StationName);
+        }
+    }
+
+    private static bool ConfirmResetStatisticsDialog() =>
+        AntMessageBox.Show(
+            LanguageManager.Instance["RW_ResetStatisticsConfirmMessage"],
+            LanguageManager.Instance["RW_ResetStatistics"],
+            System.Windows.MessageBoxButton.OKCancel,
+            System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.OK;
 
     private void RefreshStatistics()
     {

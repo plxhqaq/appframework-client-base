@@ -342,8 +342,8 @@
                                             Content="{Binding [SSV_PythonSelect], Source={x:Static lang:LanguageManager.Instance}}"
                                             Style="{StaticResource SettingButtonStyle}"/>
                                     <!-- 自动检测：异步执行，检测中显示加载圈（同历史记录导出按钮模式）；
-                                         右侧留 10px 内缩：本行其余输入框（Margin=10）右边界也是内缩 10，不内缩会比其他输入框凸出一截 -->
-                                    <customControls:SaveButtonControl x:Name="AutoDetectPythonButton" Grid.Column="3" Margin="10 0 10 0"
+                                         右侧不留内缩：本行输入框 Margin=0，右边界就是网格右缘，按钮必须同缘对齐 -->
+                                    <customControls:SaveButtonControl x:Name="AutoDetectPythonButton" Grid.Column="3" Margin="10 0 0 0"
                                             Content="{Binding [SSV_PythonDetect], Source={x:Static lang:LanguageManager.Instance}}"
                                             Style="{StaticResource SettingButtonStyle}"
                                             CompletedShowTime="0"
