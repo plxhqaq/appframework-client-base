@@ -208,9 +208,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <!-- 查询条件区域：折叠态下靠 MinHeight 兜底，使底部表格上边框与侧栏「用户/菜单」分界水平贯通。
-             推导：Margin 上 10 + MinHeight 64 + 下 7 = 81，等于侧栏 SideBarRoot 上边距 1 + 用户信息区 80 = 81；
-             与 ArchiveSettingView 等「顶部工具栏 Height=81 + 底部分割线」的页面同一收口高度。展开态内容远超 64，MinHeight 不生效。 -->
-        <Grid Grid.Row="0" Margin="10 5" MinHeight="64">
+             推导：Margin 上 5 + MinHeight 65 + 下 5 = 75（页内 Y），1px 线占 [75,76)，
+             与窗口 [80,81) 的侧栏头像行下边框逐像素重合（同设置页 76px 页签基线）。
+             展开态内容远超 65，MinHeight 不生效。 -->
+        <Grid Grid.Row="0" Margin="10 5" MinHeight="65">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="auto"/>
                 <ColumnDefinition Width="auto"/>

@@ -135,6 +135,9 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     /// </summary>
     public IScanExternalValidation? ExternalValidation { get; init; }
 
+    /// <summary>重测限制闸口（组合根注入；null = 未接入，扫码校验不做重测限制判定）。</summary>
+    public IRetestLimitGate? RetestLimitGate { get; init; }
+
     /// <summary>当前档案的步序段（无档案/无段时为 null）</summary>
     public ServoPressProfileSection? RunSettings => Profile?.ModuleSection as ServoPressProfileSection;
 
@@ -439,7 +442,7 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
         return ScanStepOutcome.Completed;
     }
 
-    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, ScanRejectKind? kind, bool isTimeout, CancellationToken cancellationToken)
     {
         // 超时与校验拒绝同路径：记错误并回待机
         ErrorMessage = reason;

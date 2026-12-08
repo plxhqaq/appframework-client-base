@@ -21,6 +21,26 @@ public enum ScanStepOutcome
 }
 
 /// <summary>
+/// 扫码校验失败原因类型；模块状态机据此决定后续动作（如按类型写不同 PLC 寄存器值）。
+/// </summary>
+public enum ScanRejectKind
+{
+    /// <summary>本地码校验失败（档案序列号规则不匹配）。</summary>
+    LocalRule,
+
+    /// <summary>在线校验失败（含在线校验超时、不可达与未返回结果）。</summary>
+    OnlineValidation,
+
+    /// <summary>已达重测限制。</summary>
+    RetestLimit,
+}
+
+/// <summary>扫码校验拒绝结果：原因文案 + 失败类型。</summary>
+/// <param name="Reason">拒绝原因（可直接写入 ErrorMessage）</param>
+/// <param name="Kind">失败类型</param>
+public sealed record ScanRejection(string Reason, ScanRejectKind Kind);
+
+/// <summary>
 /// 扫码工步宿主：提供工位标识与校验参数，并承载成功/失败后的模块动作。
 /// 状态基类 <see cref="ScanStepStateBase{THost}"/> 只调用本契约，不感知 PLC 或事件细节。
 /// </summary>
@@ -47,6 +67,12 @@ public interface IScanStepHost
     /// </summary>
     IScanExternalValidation? ExternalValidation { get; }
 
+    /// <summary>
+    /// 重测限制闸口；null = 未接入（只做本地档案规则与在线校验）。
+    /// 在本地码规则通过后、在线校验之前执行。
+    /// </summary>
+    IRetestLimitGate? RetestLimitGate => null;
+
     /// <summary>取走挂起条码（原子清空）；无码返回 null。</summary>
     string? TakePendingBarcode();
 
@@ -64,7 +90,7 @@ public interface IScanStepHost
 
     /// <summary>
     /// 拒绝/超时动作：清码、PLC 回退、写错误、触发事件。
-    /// <paramref name="isTimeout"/> = true 时表示超时而非校验拒绝。
+    /// <paramref name="isTimeout"/> = true 时表示等待扫码超时而非校验拒绝，此时 <paramref name="kind"/> 为 null。
     /// </summary>
-    Task OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken);
+    Task OnScanRejectedAsync(string reason, ScanRejectKind? kind, bool isTimeout, CancellationToken cancellationToken);
 }

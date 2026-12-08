@@ -88,6 +88,16 @@ namespace AppFramework.Data.Service.History
         Task<ServiceOperateResult<int>> DeleteByFilterAsync(DateTime before, ResultType? result, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// 统计某码在某模块、指定时间窗内的测试次数与最新一条结果（重测限制闸口用；序列号为精确等值匹配）
+        /// </summary>
+        /// <param name="serialNumber">码/序列号</param>
+        /// <param name="moduleId">测试模块标识</param>
+        /// <param name="since">窗口起点（含），统计 RecordTime 不早于该时间的记录</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>窗口统计结果</returns>
+        Task<ServiceOperateResult<RetestWindowSnapshot>> GetRetestWindowSnapshotAsync(string serialNumber, string moduleId, DateTime since, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// 获取已有记录中不重复的 ModuleId 列表（供筛选下拉）
         /// </summary>
         Task<IReadOnlyList<string>> GetDistinctModuleIdsAsync(CancellationToken ct = default);

@@ -85,6 +85,9 @@ public sealed class ResistanceTestContext : IStationRuntime
     public ResistanceTestSubStationRunner? Runner { get; init; }
     public IResistanceTestEngine? Engine { get; init; }
     public PreTestValidationPipeline? PreTestValidation { get; init; }
+
+    /// <summary>重测限制闸口（组合根注入；null = 未接入，开工前不做重测限制判定）</summary>
+    public IRetestLimitGate? RetestLimitGate { get; init; }
     public IStateMachine? Machine { get; private set; }
     public string? ErrorMessage { get; set; }
     public DateTime? TestStartedAt { get; set; }

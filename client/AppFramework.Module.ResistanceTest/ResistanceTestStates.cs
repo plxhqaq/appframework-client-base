@@ -1,3 +1,5 @@
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Configuration;
 using AppFramework.Hardware.Abstractions;
@@ -99,6 +101,21 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
                         message, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
+                if (Context.RetestLimitGate is { } retestLimitGate)
+                {
+                    RetestLimitDecision limit = await retestLimitGate
+                        .EvaluateAsync(barcode, Context.ModuleId, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!limit.IsAllowed)
+                    {
+                        string message = limit.Message ?? "已达重测限制";
+                        await CompleteAsync(sub, profile, ResistanceTestEngineSupport.Failure(profile, sub,
+                            message, DateTimeOffset.Now) with
+                            { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation }, message,
+                            cancellationToken, rejectKind: ScanRejectKind.RetestLimit).ConfigureAwait(false);
+                        continue;
+                    }
+                }
                 if (Context.PreTestValidation is { } pipeline)
                 {
                     PreTestValidationResult decision = await pipeline.ValidateAsync(
@@ -118,7 +135,7 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
                         await CompleteAsync(sub, profile, ResistanceTestEngineSupport.Failure(profile, sub,
                             message, DateTimeOffset.Now) with
                             { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation }, message,
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken, rejectKind: ScanRejectKind.OnlineValidation).ConfigureAwait(false);
                         continue;
                     }
                 }
@@ -173,8 +190,17 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
     }
 
     private async Task CompleteAsync(ResistanceTestSubStation sub, ResistanceTestProfileSection profile,
-        ResistanceTestRunResult result, string? error, CancellationToken cancellationToken, bool latchSafetyFault = false)
+        ResistanceTestRunResult result, string? error, CancellationToken cancellationToken, bool latchSafetyFault = false,
+        ScanRejectKind? rejectKind = null)
     {
+        if (rejectKind is { } kind)
+        {
+            AppLogger.Warn(
+                $"[{Context.StationName}] 子站 {sub.Name} 开工校验未通过（{kind}）：{error}",
+                "ResistanceTest",
+                category: LogCategory.Test);
+        }
+
         bool requiresSafetyConfirmation = Context.RequiresSafetyConfirmation(profile);
         if (requiresSafetyConfirmation && !result.SafetyConfirmed)
         {
@@ -216,14 +242,21 @@ public sealed class ResistanceTestTestingState(ResistanceTestContext context) : 
 public sealed class ResistanceTestStateMachineFactory(
     IProfileManager profileManager, IStateMachineManager stateMachineManager,
     IHardwareRegistry hardwareRegistry, ResistanceTestSubStationRunner runner,
-    ResistanceTestDefinition definition, PreTestValidationPipeline? preTestValidation = null)
+    ResistanceTestDefinition definition, PreTestValidationPipeline? preTestValidation = null,
+    IRetestLimitGate? retestLimitGate = null)
 {
     public ResistanceTestContext CreateStationContext(StationRuntimeRequest request)
     {
         TestProfile? profile = string.IsNullOrWhiteSpace(request.ProfileName) ? null : profileManager.GetProfile(request.ProfileName);
         return new ResistanceTestContext(definition, request.StationNumber, request.StationName, request.ProfileName,
             request.InstrumentName, request.PlcClientName, request.ModuleSectionJson, hardwareRegistry)
-        { Profile = profile, Runner = runner, Engine = runner.Engine, PreTestValidation = preTestValidation };
+        {
+            Profile = profile,
+            Runner = runner,
+            Engine = runner.Engine,
+            PreTestValidation = preTestValidation,
+            RetestLimitGate = retestLimitGate
+        };
     }
 
     public IStateMachine CreateMachine(ResistanceTestContext context)

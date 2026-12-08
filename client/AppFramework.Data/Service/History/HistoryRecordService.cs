@@ -352,6 +352,50 @@ namespace AppFramework.Data.Service.History
         }
 
         /// <inheritdoc />
+        public async Task<ServiceOperateResult<RetestWindowSnapshot>> GetRetestWindowSnapshotAsync(
+            string serialNumber,
+            string moduleId,
+            DateTime since,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(serialNumber);
+            ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
+
+            try
+            {
+                using IUnitOfWork unitOfWork = _unitOfWorkFactory.Create();
+
+                // 序列号用精确等值（列表查询的 Contains 模糊匹配命中不了索引，闸口也不允许把相似码算进来）
+                IQueryable<HistoryRecord> window = unitOfWork.Query<HistoryRecord>()
+                    .Where(record => record.SerialNumber == serialNumber
+                        && record.ModuleId == moduleId
+                        && record.RecordTime >= since);
+
+                int total = await _queryExecutor.CountAsync(window, cancellationToken).ConfigureAwait(false);
+                int ok = await _queryExecutor
+                    .CountAsync(window.Where(record => record.Result == ResultType.OK), cancellationToken)
+                    .ConfigureAwait(false);
+                int ng = await _queryExecutor
+                    .CountAsync(window.Where(record => record.Result == ResultType.NG), cancellationToken)
+                    .ConfigureAwait(false);
+                HistoryRecord? latest = await _queryExecutor
+                    .FirstOrDefaultAsync(window.OrderByDescending(record => record.RecordTime), cancellationToken)
+                    .ConfigureAwait(false);
+
+                return ServiceOperateResult<RetestWindowSnapshot>.Success(new RetestWindowSnapshot(
+                    total,
+                    ok,
+                    ng,
+                    latest is not null,
+                    latest?.Result ?? ResultType.None));
+            }
+            catch (Exception ex)
+            {
+                return ServiceOperateResult<RetestWindowSnapshot>.FromException(ex);
+            }
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<string>> GetDistinctModuleIdsAsync(CancellationToken ct = default)
         {
             using IUnitOfWork unitOfWork = _unitOfWorkFactory.Create();

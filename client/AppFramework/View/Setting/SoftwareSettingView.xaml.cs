@@ -61,6 +61,11 @@ namespace AppFramework.View.Setting
                 this.Bind(ViewModel, vm => vm.HistoryRetentionDays, view => view.HistoryRetentionDaysUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.OperationLogRetentionDays, view => view.OperationLogRetentionDaysUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.EnableAutoCleanup, view => view.EnableAutoCleanupSwitch.IsChecked).DisposeWith(disposables);
+
+                // 高级设置-重测限制：开关 + 次数/小时（int↔double）；限制模式 RadioButton 属风险保留
+                this.Bind(ViewModel, vm => vm.EnableRetestLimit, view => view.EnableRetestLimitSwitch.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.RetestLimitCount, view => view.RetestLimitCountUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.RetestLimitHours, view => view.RetestLimitHoursUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
             });
         }
     }

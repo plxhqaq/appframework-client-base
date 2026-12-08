@@ -34,6 +34,7 @@ public sealed class ServoPressStateMachineFactory
     private readonly IPlcManager _plcManager;
     private readonly IConfigManager _configManager;
     private readonly IScanExternalValidation? _externalValidation;
+    private readonly IRetestLimitGate? _retestLimitGate;
 
     /// <param name="profileManager">测试档案管理器</param>
     /// <param name="stateMachineManager">状态机管理器</param>
@@ -45,13 +46,15 @@ public sealed class ServoPressStateMachineFactory
         IStateMachineManager stateMachineManager,
         IPlcManager plcManager,
         IConfigManager configManager,
-        IScanExternalValidation? externalValidation = null)
+        IScanExternalValidation? externalValidation = null,
+        IRetestLimitGate? retestLimitGate = null)
     {
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _plcManager = plcManager ?? throw new ArgumentNullException(nameof(plcManager));
         _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
         _externalValidation = externalValidation;
+        _retestLimitGate = retestLimitGate;
     }
 
     /// <summary>
@@ -88,6 +91,7 @@ public sealed class ServoPressStateMachineFactory
         {
             Profile = profile,
             ExternalValidation = _externalValidation,
+            RetestLimitGate = _retestLimitGate,
         };
 
         // 装地址权限表：模块声明的读写白名单（表外地址由网关默认放行，保留调试入口）

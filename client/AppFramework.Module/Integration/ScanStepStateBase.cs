@@ -7,6 +7,8 @@
 //        未接集成层放行。
 // ============================================================================
 
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;
 
 namespace AppFramework.Module.Integration;
@@ -56,20 +58,43 @@ public abstract class ScanStepStateBase<THost> : IState
                 string barcode = ScanCodeValidationService.CleanBarcode(pending);
                 if (ScanCodeValidationService.IsUsableBarcode(barcode))
                 {
-                    string? rejection = Host.ValidateProfileRule(barcode)
-                        ?? (Host.ExternalValidation is { } externalValidation
-                            ? await externalValidation.ValidateAsync(
-                                barcode,
-                                Host.StationNumber,
-                                Host.StationName,
-                                Host.ModuleId ?? string.Empty,
-                                cancellationToken).ConfigureAwait(false)
-                            : null);
-
-                    if (rejection is not null)
+                    // ① 本地码规则
+                    if (Host.ValidateProfileRule(barcode) is { } localRejection)
                     {
-                        await Host.OnScanRejectedAsync(rejection, isTimeout: false, cancellationToken).ConfigureAwait(false);
+                        await RejectAsync(localRejection, ScanRejectKind.LocalRule, cancellationToken).ConfigureAwait(false);
                         return;
+                    }
+
+                    // ② 重测限制闸口（本地通过后、在线校验前）
+                    if (Host.RetestLimitGate is { } retestLimitGate)
+                    {
+                        RetestLimitDecision decision = await retestLimitGate
+                            .EvaluateAsync(barcode, Host.ModuleId ?? string.Empty, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (!decision.IsAllowed)
+                        {
+                            await RejectAsync(
+                                decision.Message ?? "已达重测限制",
+                                ScanRejectKind.RetestLimit,
+                                cancellationToken).ConfigureAwait(false);
+                            return;
+                        }
+                    }
+
+                    // ③ 在线校验（超时/不可达一律按在线失败处理）
+                    if (Host.ExternalValidation is { } externalValidation)
+                    {
+                        string? onlineRejection = await externalValidation.ValidateAsync(
+                            barcode,
+                            Host.StationNumber,
+                            Host.StationName,
+                            Host.ModuleId ?? string.Empty,
+                            cancellationToken).ConfigureAwait(false);
+                        if (onlineRejection is not null)
+                        {
+                            await RejectAsync(onlineRejection, ScanRejectKind.OnlineValidation, cancellationToken).ConfigureAwait(false);
+                            return;
+                        }
                     }
 
                     ScanStepOutcome outcome = await Host.OnScanVerifiedAsync(barcode, cancellationToken).ConfigureAwait(false);
@@ -85,11 +110,21 @@ public abstract class ScanStepStateBase<THost> : IState
 
             if (DateTime.UtcNow > deadline)
             {
-                await Host.OnScanRejectedAsync(Host.FormatScanTimeoutMessage(), isTimeout: true, cancellationToken).ConfigureAwait(false);
+                await Host.OnScanRejectedAsync(Host.FormatScanTimeoutMessage(), kind: null, isTimeout: true, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
             await Task.Delay(Host.PollIntervalMs, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>校验拒绝：统一记一条带失败类型的日志，再交给宿主执行回退动作。</summary>
+    private async Task RejectAsync(string reason, ScanRejectKind kind, CancellationToken cancellationToken)
+    {
+        AppLogger.Warn(
+            $"[{Host.StationName}] 扫码校验未通过（{kind}）：{reason}",
+            "ScanStep",
+            category: LogCategory.Test);
+        await Host.OnScanRejectedAsync(reason, kind, isTimeout: false, cancellationToken).ConfigureAwait(false);
     }
 }

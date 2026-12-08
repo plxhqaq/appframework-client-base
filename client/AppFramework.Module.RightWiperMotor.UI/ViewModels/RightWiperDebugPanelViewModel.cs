@@ -412,7 +412,7 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
             }
             else
             {
-                double height = await ReadPlcAsync<double>(a.HeightValue, token).ConfigureAwait(true);
+                float height = await ReadPlcAsync<float>(a.HeightValue, token).ConfigureAwait(true);
                 ushort heightReady = await ReadPlcAsync<ushort>(a.HeightReady, token).ConfigureAwait(true);
                 float speed = await ReadPlcAsync<float>(a.RotationalSpeed, token).ConfigureAwait(true);
                 values =

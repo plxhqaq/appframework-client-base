@@ -491,7 +491,8 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
 
     /// <summary>
     /// 测高单次测量：给测高位信号并等到位 → 触发测高并等反馈 →
-    /// 读取 PLC 已算好的结果（复用视觉角度结果地址 ZeroAngle）→ 测高位回初始位。
+    /// 读取 PLC 已算好的结果（测高结果地址，与视觉角度结果同为 600 区）→ 测高位回初始位。
+    /// PLC 侧结果是 32 位单精度浮点，必须按 float 读（按 double 读会多取两个寄存器且解码错误）；
     /// 缩回/伸出两个极限位置各执行一次，最终结果取最后一次读取值。
     /// </summary>
     private async Task<double> MeasureHeightAsync(Action<string> report, CancellationToken cancellationToken)
@@ -502,7 +503,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         report(LanguageManager.Instance["RW_Log_HeightCameraTrigger"]);
         await TriggerHeightAsync(cancellationToken).ConfigureAwait(false);
         await WaitHeightReadyAsync(cancellationToken).ConfigureAwait(false);
-        double value = await ReadPlcAsync<double>(_addresses.ZeroAngle, cancellationToken).ConfigureAwait(false);
+        float value = await ReadPlcAsync<float>(_addresses.HeightValue, cancellationToken).ConfigureAwait(false);
 
         await ResetHeightTriggerAsync(cancellationToken).ConfigureAwait(false);
         report(LanguageManager.Instance["RW_Log_HeightPositionReset"]);

@@ -20,7 +20,8 @@ public sealed class InternalResistanceStateMachineFactory(
     IStateMachineManager stateMachineManager,
     IHardwareRegistry hardwareRegistry,
     InternalResistanceSubStationRunner runner,
-    PreTestValidationPipeline? preTestValidation = null)
+    PreTestValidationPipeline? preTestValidation = null,
+    IRetestLimitGate? retestLimitGate = null)
 {
     /// <summary>创建工位上下文（不建状态机）；档案允许为空（无档案工位取默认段）。</summary>
     public InternalResistanceContext CreateStationContext(StationRuntimeRequest request)
@@ -42,7 +43,8 @@ public sealed class InternalResistanceStateMachineFactory(
         {
             Profile = profile,
             Runner = runner,
-            PreTestValidation = preTestValidation
+            PreTestValidation = preTestValidation,
+            RetestLimitGate = retestLimitGate
         };
     }
 

@@ -108,7 +108,8 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
             board,
             stationSection,
             boardCommandGate,
-            externalValidation: root.GetService<IScanExternalValidation>())
+            externalValidation: root.GetService<IScanExternalValidation>(),
+            retestLimitGate: root.GetService<IRetestLimitGate>())
         {
             Profile = profile,
             AddressTable = RightWiperPlcAddressTable.Create(request.StationNumber),

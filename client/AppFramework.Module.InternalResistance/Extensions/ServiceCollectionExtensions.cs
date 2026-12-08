@@ -27,7 +27,8 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IStateMachineManager>(),
             provider.GetRequiredService<IHardwareRegistry>(),
             provider.GetRequiredService<InternalResistanceSubStationRunner>(),
-            ScopedPreTestValidation.Create(provider, InternalResistanceContext.ModuleIdValue)));
+            ScopedPreTestValidation.Create(provider, InternalResistanceContext.ModuleIdValue),
+            provider.GetService<IRetestLimitGate>()));
         return services;
     }
 }

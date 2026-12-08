@@ -121,6 +121,9 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
     public PreTestValidationPipeline? PreTestValidation { get; init; }
 
+    /// <summary>重测限制闸口（组合根注入；null = 未接入，开工前不做重测限制判定）</summary>
+    public IRetestLimitGate? RetestLimitGate { get; init; }
+
     /// <summary>所属状态机实例（工厂构建后注入）</summary>
     public IStateMachine? Machine { get; private set; }
 

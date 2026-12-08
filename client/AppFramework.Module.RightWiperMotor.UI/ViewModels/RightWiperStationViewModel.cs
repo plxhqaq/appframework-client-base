@@ -17,6 +17,7 @@ using AppFramework.Module.RightWiperMotor.Runtime;
 using AppFramework.Module.RightWiperMotor.Services;
 using AppFramework.Module.RightWiperMotor.States;
 using AppFramework.Orchestration.Stations;
+using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.UI.Controls;
 using AppFramework.UI.Notifications;
@@ -348,8 +349,25 @@ public sealed class RightWiperStationViewModel : ViewModelBase, IDisposable
             ? new RightWiperVisionProfileSection()
             : new RightWiperProfileSection());
 
-    private static string FormatNumeric(double? value, string unit)
-        => value is null ? "—" : $"{value.Value.ToString("0.###", CultureInfo.CurrentCulture)} {unit}".TrimEnd();
+    private string FormatNumeric(double? value, string unit)
+        => value is null ? "—" : $"{FormatNumericValue(value.Value)} {unit}".TrimEnd();
+
+    /// <summary>
+    /// 数值显示跟随档案「浮点数精度」：开启时按配置位数收敛（与落库/落盘/上传同口径，
+    /// 测高结果由 PLC 单精度浮点读入，不收敛会显示 float 尾差），关闭时沿用 3 位。
+    /// 小数位用 # 结尾，不补零（与落库值一致）。
+    /// </summary>
+    private string FormatNumericValue(double value)
+    {
+        if (_context.Profile?.EffectiveSavedValueDecimalPlaces is not { } places)
+        {
+            return value.ToString("0.###", CultureInfo.CurrentCulture);
+        }
+
+        double rounded = SavedValueRounding.Round(value, places);
+        string format = places > 0 ? "0." + new string('#', places) : "0";
+        return rounded.ToString(format, CultureInfo.CurrentCulture);
+    }
 
     private void RaiseResultProperties()
     {

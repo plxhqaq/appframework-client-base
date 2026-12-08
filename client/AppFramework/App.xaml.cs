@@ -772,6 +772,8 @@ namespace AppFramework
             // 集成端点目录与模块绑定：校验端点只由模块描述符声明，扫码工步按绑定路由。
             services.AddSingleton<IntegrationBindingResolver>();
             services.AddSingleton<IScanExternalValidation, ModuleScopedPreTestValidation>();
+            // 重测限制闸口：扫码校验在本地码规则通过后、在线校验之前调用；开关与参数在软件设置-高级设置。
+            services.AddSingleton<IRetestLimitGate, RetestLimitGate>();
             services.AddSingleton<IIntegrationEndpointProvider, MesIntegrationEndpointProvider>();
             services.AddSingleton<IIntegrationEndpointProvider, MesRelayIntegrationEndpointProvider>();
             services.AddSingleton<IIntegrationEndpointProvider, IoTIntegrationEndpointProvider>();

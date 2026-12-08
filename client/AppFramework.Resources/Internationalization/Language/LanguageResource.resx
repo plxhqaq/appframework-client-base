@@ -8325,6 +8325,54 @@
     <value>保留最近 N 天的操作日志；0 = 永不自动删除</value>
     <comment>Software setting - tooltip for OperationLogRetentionDays</comment>
   </data>
+  <data name="SSV_RetestLimitCard" xml:space="preserve">
+    <value>重测限制</value>
+    <comment>Software setting - header of the retest limit card</comment>
+  </data>
+  <data name="SSV_EnableRetestLimitLabel" xml:space="preserve">
+    <value>启用重测限制</value>
+    <comment>Software setting - label for EnableRetestLimit toggle</comment>
+  </data>
+  <data name="SSV_EnableRetestLimitTip" xml:space="preserve">
+    <value>开启后在扫码校验阶段（本地码通过后、在线校验前）检查重测次数，超限则拒绝启动测试；关闭则不限制</value>
+    <comment>Software setting - tooltip for EnableRetestLimit</comment>
+  </data>
+  <data name="SSV_RetestLimitCountLabel" xml:space="preserve">
+    <value>限制次数（含等于号）</value>
+    <comment>Software setting - label for RetestLimitCount numeric input</comment>
+  </data>
+  <data name="SSV_RetestLimitCountTip" xml:space="preserve">
+    <value>限制时间内测试次数达到该值即拒绝启动（含等于号判断）</value>
+    <comment>Software setting - tooltip for RetestLimitCount</comment>
+  </data>
+  <data name="SSV_RetestLimitHoursLabel" xml:space="preserve">
+    <value>限制时间（小时）</value>
+    <comment>Software setting - label for RetestLimitHours numeric input</comment>
+  </data>
+  <data name="SSV_RetestLimitHoursTip" xml:space="preserve">
+    <value>统计窗口，从当前时间往前推算的小时数；有效范围 1~8760（一年）</value>
+    <comment>Software setting - tooltip for RetestLimitHours</comment>
+  </data>
+  <data name="SSV_RetestLimitModeLabel" xml:space="preserve">
+    <value>限制模式</value>
+    <comment>Software setting - label for RetestLimitMode radio group</comment>
+  </data>
+  <data name="SSV_RetestLimitModeAll" xml:space="preserve">
+    <value>全部重测</value>
+    <comment>Software setting - RetestLimitMode All</comment>
+  </data>
+  <data name="SSV_RetestLimitModeQualifiedOnly" xml:space="preserve">
+    <value>仅合格重测</value>
+    <comment>Software setting - RetestLimitMode QualifiedOnly</comment>
+  </data>
+  <data name="SSV_RetestLimitModeUnqualifiedOnly" xml:space="preserve">
+    <value>仅不合格重测</value>
+    <comment>Software setting - RetestLimitMode UnqualifiedOnly</comment>
+  </data>
+  <data name="SSV_RetestLimitModeLatestUnqualified" xml:space="preserve">
+    <value>最新不合格重测</value>
+    <comment>Software setting - RetestLimitMode LatestUnqualified</comment>
+  </data>
   <data name="SSV_EnableAutoCleanupLabel" xml:space="preserve">
     <value>启用后台自动清理</value>
     <comment>Software setting - label for EnableAutoCleanup toggle</comment>

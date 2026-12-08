@@ -118,6 +118,9 @@ public sealed class VirtualPositionContext : IStationRuntime, IHardwareAlarmProv
     /// </summary>
     public IScanExternalValidation? ExternalValidation { get; init; }
 
+    /// <summary>重测限制闸口（组合根注入；null = 未接入，扫码校验不做重测限制判定）。</summary>
+    public IRetestLimitGate? RetestLimitGate { get; init; }
+
     /// <summary>本次测试的数据链图执行结果；写入时触发 <see cref="ResultUpdated"/></summary>
     public GraphExecutionResult? CurrentResult
     {
@@ -327,7 +330,7 @@ public sealed class VirtualPositionContext : IStationRuntime, IHardwareAlarmProv
         return ScanStepOutcome.Aborted;
     }
 
-    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, ScanRejectKind? kind, bool isTimeout, CancellationToken cancellationToken)
     {
         ErrorMessage = reason;
 

@@ -7806,6 +7806,54 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>Keep operation logs for the last N days; 0 = never auto-delete</value>
     <comment>Software setting - tooltip for OperationLogRetentionDays</comment>
   </data>
+  <data name="SSV_RetestLimitCard" xml:space="preserve">
+    <value>Retest Limit</value>
+    <comment>Software setting - header of the retest limit card</comment>
+  </data>
+  <data name="SSV_EnableRetestLimitLabel" xml:space="preserve">
+    <value>Enable retest limit</value>
+    <comment>Software setting - label for EnableRetestLimit toggle</comment>
+  </data>
+  <data name="SSV_EnableRetestLimitTip" xml:space="preserve">
+    <value>When on, retest counts are checked during scan validation (after local rule, before online validation); over-limit scans are rejected. When off, no limit applies</value>
+    <comment>Software setting - tooltip for EnableRetestLimit</comment>
+  </data>
+  <data name="SSV_RetestLimitCountLabel" xml:space="preserve">
+    <value>Limit count (inclusive)</value>
+    <comment>Software setting - label for RetestLimitCount numeric input</comment>
+  </data>
+  <data name="SSV_RetestLimitCountTip" xml:space="preserve">
+    <value>Reject a scan when the test count within the window reaches this value (inclusive comparison)</value>
+    <comment>Software setting - tooltip for RetestLimitCount</comment>
+  </data>
+  <data name="SSV_RetestLimitHoursLabel" xml:space="preserve">
+    <value>Limit window (hours)</value>
+    <comment>Software setting - label for RetestLimitHours numeric input</comment>
+  </data>
+  <data name="SSV_RetestLimitHoursTip" xml:space="preserve">
+    <value>Counting window in hours back from now; valid range 1~8760 (one year)</value>
+    <comment>Software setting - tooltip for RetestLimitHours</comment>
+  </data>
+  <data name="SSV_RetestLimitModeLabel" xml:space="preserve">
+    <value>Limit mode</value>
+    <comment>Software setting - label for RetestLimitMode radio group</comment>
+  </data>
+  <data name="SSV_RetestLimitModeAll" xml:space="preserve">
+    <value>All retests</value>
+    <comment>Software setting - RetestLimitMode All</comment>
+  </data>
+  <data name="SSV_RetestLimitModeQualifiedOnly" xml:space="preserve">
+    <value>Qualified retests only</value>
+    <comment>Software setting - RetestLimitMode QualifiedOnly</comment>
+  </data>
+  <data name="SSV_RetestLimitModeUnqualifiedOnly" xml:space="preserve">
+    <value>Unqualified retests only</value>
+    <comment>Software setting - RetestLimitMode UnqualifiedOnly</comment>
+  </data>
+  <data name="SSV_RetestLimitModeLatestUnqualified" xml:space="preserve">
+    <value>Latest unqualified retest</value>
+    <comment>Software setting - RetestLimitMode LatestUnqualified</comment>
+  </data>
   <data name="SSV_EnableAutoCleanupLabel" xml:space="preserve">
     <value>Enable background auto-cleanup</value>
     <comment>Software setting - label for EnableAutoCleanup toggle</comment>

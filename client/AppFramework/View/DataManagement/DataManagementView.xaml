@@ -20,7 +20,9 @@
          「纳入清理」等勾选项放在各自卡头右侧（多选语义，保留 CheckBox）。
          每个页签内容占满剩余高度，底部各带一条与其它设置页一致的功能栏（顶分隔线 + 右对齐按钮 + 异步刷新加载圈）。
          页签标题等菜单项字号固定，不接入字体大小管理；内容文本按需逐元素接入。 -->
-    <TabControl Margin="0 15 0 0" FontSize="20" Style="{StaticResource TabControlSliding}" BorderThickness="0 1 0 0">
+    <!-- 页签条上边距 19 + 页签高 50 + 内容区上边距 6 = 75（页内 Y），分割线占 [75,76)，
+         与设置页 76px 页签基线、侧栏头像行下边框同一条水平线；上边距写 15 会整体偏上 4px。 -->
+    <TabControl Margin="0 19 0 0" FontSize="20" Style="{StaticResource TabControlSliding}" BorderThickness="0 1 0 0">
 
         <!-- ============ Tab1 数据清理（历史数据 / 测试数据文件 / 日志文件各一张卡） ============ -->
         <TabItem Height="50" Header="{Binding [DM_TabDataCleanup], Source={x:Static lang:LanguageManager.Instance}}">

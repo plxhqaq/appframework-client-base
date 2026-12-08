@@ -78,6 +78,20 @@ namespace AppFramework.Core.Config.Model.Configuration
         /// <summary>测试结果上传功能总开关（false=全部通道不上传，即使各通道 Enabled=true；默认关闭）</summary>
         public bool EnableResultUpload { get; set; } = false;
 
+        /// <summary>启用重测限制闸口（扫码校验阶段：本地码规则通过后、在线校验之前判定；默认关闭）</summary>
+        public bool EnableRetestLimit { get; set; } = false;
+
+        /// <summary>重测限制次数（从 1 开始；窗口内已达该次数即拒绝启动测试）</summary>
+        [ConfigRange(1, 9999)]
+        public int RetestLimitCount { get; set; } = 1;
+
+        /// <summary>重测限制时间窗（小时；最小 1 小时、最大 1 年，默认 1 天）</summary>
+        [ConfigRange(1, 8760)]
+        public int RetestLimitHours { get; set; } = 24;
+
+        /// <summary>重测限制模式（全部重测 / 仅合格重测 / 仅不合格重测 / 最新不合格重测）</summary>
+        public RetestLimitMode RetestLimitMode { get; set; } = RetestLimitMode.All;
+
         /// <summary>待机轮询间隔毫秒（G5-6：后台轮询各工位空闲状态的时间片；默认 100ms，与改造前常量一致；有效范围 [20, 5000]）</summary>
         [ConfigRange(20, 5000)]
         public int StandbyPollIntervalMs { get; set; } = 100;

@@ -31,6 +31,7 @@ public sealed class HipotTestStateMachineFactory
     private readonly IStateMachineManager _stateMachineManager;
     private readonly IHardwareRegistry _hardwareRegistry;
     private readonly IScanExternalValidation? _externalValidation;
+    private readonly IRetestLimitGate? _retestLimitGate;
 
     /// <param name="profileManager">测试档案管理器</param>
     /// <param name="stateMachineManager">状态机管理器</param>
@@ -40,12 +41,14 @@ public sealed class HipotTestStateMachineFactory
         IProfileManager profileManager,
         IStateMachineManager stateMachineManager,
         IHardwareRegistry hardwareRegistry,
-        IScanExternalValidation? externalValidation = null)
+        IScanExternalValidation? externalValidation = null,
+        IRetestLimitGate? retestLimitGate = null)
     {
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
         _externalValidation = externalValidation;
+        _retestLimitGate = retestLimitGate;
     }
 
     /// <summary>
@@ -76,6 +79,7 @@ public sealed class HipotTestStateMachineFactory
         {
             Profile = profile,
             ExternalValidation = _externalValidation,
+            RetestLimitGate = _retestLimitGate,
         };
     }
 

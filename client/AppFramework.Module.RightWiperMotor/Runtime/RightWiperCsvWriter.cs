@@ -5,6 +5,7 @@ using AppFramework.Core.AppInfo;
 using AppFramework.Core.Utils;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module.RightWiperMotor.Models;
+using AppFramework.Service.Persistence;
 
 namespace AppFramework.Module.RightWiperMotor.Runtime;
 
@@ -14,10 +15,14 @@ public sealed class RightWiperCsvWriter
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileGates = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <param name="decimalPlaces">
+    /// 档案「浮点数精度」小数位；非空时测量值按此位数收敛（与落库/上传同口径），null = 原始精度。
+    /// </param>
     public RightWiperCsvWriteResult Write(
         RightWiperTestSnapshot snapshot,
         IRightWiperProfileSection profile,
-        string operatorName)
+        string operatorName,
+        int? decimalPlaces = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(profile);
@@ -32,7 +37,7 @@ public sealed class RightWiperCsvWriter
         string singlePath = UniquePath(Path.Combine(
             singleDirectory,
             $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd} {finished:HHmmss}.csv"));
-        WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName));
+        WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName, decimalPlaces));
 
         string summaryDirectory = Path.Combine(
             AppPathPlaceholder.Resolve(profile.DriveLetter),
@@ -40,7 +45,7 @@ public sealed class RightWiperCsvWriter
             finished.ToString("yyyy", CultureInfo.InvariantCulture),
             finished.ToString("MM", CultureInfo.InvariantCulture),
             finished.ToString("dd", CultureInfo.InvariantCulture));
-        string summaryContent = BuildSummary(snapshot, profile, operatorName);
+        string summaryContent = BuildSummary(snapshot, profile, operatorName, decimalPlaces);
         string summaryPath = Path.Combine(summaryDirectory, $"{finished:yyyy-MM-dd}_汇总.csv");
         AppendSummary(summaryPath, summaryContent);
 
@@ -56,7 +61,8 @@ public sealed class RightWiperCsvWriter
     private static string BuildSingleItem(
         RightWiperTestSnapshot snapshot,
         IRightWiperProfileSection profile,
-        string operatorName)
+        string operatorName,
+        int? decimalPlaces)
     {
         StringBuilder content = new();
         content.Append(Row([profile.StationName, .. new string[10]])).Append("\r\n");
@@ -81,24 +87,25 @@ public sealed class RightWiperCsvWriter
         // 明细顺序与档案显示顺序一致；视觉的两个布尔判定固定排在数值项之后。
         if (profile is RightWiperVisionProfileSection vision)
         {
-            AppendOrderedDetails(content, snapshot, vision.GetOrderedNumericItems());
+            AppendOrderedDetails(content, snapshot, vision.GetOrderedNumericItems(), decimalPlaces);
             AppendDetail(content, "旋向检测", string.Empty, Boolean(snapshot.RotationDirectionPassed));
             AppendDetail(content, "边刷停位霍尔功能是否正常检测", string.Empty, Boolean(snapshot.TakebackHallPassed));
             return content.ToString();
         }
 
-        AppendOrderedDetails(content, snapshot, profile.GetOrderedNumericItems());
+        AppendOrderedDetails(content, snapshot, profile.GetOrderedNumericItems(), decimalPlaces);
         return content.ToString();
     }
 
     private static void AppendOrderedDetails(
         StringBuilder content,
         RightWiperTestSnapshot snapshot,
-        IReadOnlyList<RightWiperNumericItemSetting> settings)
+        IReadOnlyList<RightWiperNumericItemSetting> settings,
+        int? decimalPlaces)
     {
         foreach (RightWiperNumericItemSetting setting in settings)
         {
-            AppendDetail(content, DetailName(setting.TestName, setting.Unit), setting.Unit, Numeric(snapshot, setting));
+            AppendDetail(content, DetailName(setting.TestName, setting.Unit), setting.Unit, Numeric(snapshot, setting, decimalPlaces));
         }
     }
 
@@ -113,12 +120,13 @@ public sealed class RightWiperCsvWriter
     private static string BuildSummary(
         RightWiperTestSnapshot snapshot,
         IRightWiperProfileSection profile,
-        string operatorName)
+        string operatorName,
+        int? decimalPlaces)
     {
         List<CsvValue> values;
         List<string> names;
         IReadOnlyList<RightWiperNumericItemSetting> settings = profile.GetOrderedNumericItems();
-        values = [.. settings.Select(setting => Numeric(snapshot, setting))];
+        values = [.. settings.Select(setting => Numeric(snapshot, setting, decimalPlaces))];
         names = [.. settings.Select(setting => setting.TestName)];
         if (profile is RightWiperVisionProfileSection)
         {
@@ -152,7 +160,10 @@ public sealed class RightWiperCsvWriter
         return Row(header) + "\r\n" + Row(row) + "\r\n";
     }
 
-    private static CsvValue Numeric(RightWiperTestSnapshot snapshot, RightWiperNumericItemSetting setting)
+    private static CsvValue Numeric(
+        RightWiperTestSnapshot snapshot,
+        RightWiperNumericItemSetting setting,
+        int? decimalPlaces)
     {
         RightWiperNumericTestResult? result = snapshot.NumericResults.FirstOrDefault(item => item.TestName == setting.TestName);
         if (result?.IsOk is not bool isOk)
@@ -162,7 +173,7 @@ public sealed class RightWiperCsvWriter
 
         // 与老程序一致：范围列只把逗号换成冒号，保留档案里的分号等原文。
         RangeSegment? segment = RangeCollection.Parse(result.RangeText).Segments.FirstOrDefault();
-        string number = result.Value?.ToString("G", CultureInfo.InvariantCulture) ?? "N/A";
+        string number = result.Value is { } raw ? FormatValue(raw, decimalPlaces) : "N/A";
         return new CsvValue(
             number,
             number,
@@ -170,6 +181,22 @@ public sealed class RightWiperCsvWriter
             segment is null ? "" : segment.High.ToString("G", CultureInfo.InvariantCulture),
             segment is null ? "" : segment.Low.ToString("G", CultureInfo.InvariantCulture),
             result.RangeText.Replace(',', ':'));
+    }
+
+    /// <summary>
+    /// 测量值落盘格式：跟随档案浮点精度（Math.Round 后按 # 截到该位数，不补零），
+    /// null 时沿用原始精度 "G"。Float 读入的测高值不收敛会带出单精度尾差。
+    /// </summary>
+    private static string FormatValue(double value, int? decimalPlaces)
+    {
+        if (decimalPlaces is not { } places)
+        {
+            return value.ToString("G", CultureInfo.InvariantCulture);
+        }
+
+        double rounded = SavedValueRounding.Round(value, places);
+        string format = places > 0 ? "0." + new string('#', places) : "0";
+        return rounded.ToString(format, CultureInfo.InvariantCulture);
     }
 
     // 老程序布尔判定写数值：合格 5.0、不合格 50.0，范围 [0,10]。

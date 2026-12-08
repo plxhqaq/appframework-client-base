@@ -20,7 +20,8 @@ public static class RightWiperPlcAddressTable
             new HardwareAddressPoint(nameof(a.Alarm), a.Alarm, AddressAccess.Read, AddressKind.UInt16, "ADDR_RW_Alarm"),
             // 触发位需要回读：引擎靠读回确认残留 1 已复位，保证每次触发都有 0→1 上升沿。
             new HardwareAddressPoint(nameof(a.HeightTrigger), a.HeightTrigger, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_HeightTrigger"),
-            new HardwareAddressPoint(nameof(a.HeightValue), a.HeightValue, AddressAccess.Read, AddressKind.Double, "ADDR_RW_HeightValue"),
+            // 测高结果在 PLC 侧是 32 位单精度浮点（占 2 个字），不能按双精度读 4 个字
+            new HardwareAddressPoint(nameof(a.HeightValue), a.HeightValue, AddressAccess.Read, AddressKind.Float, "ADDR_RW_HeightValue"),
             new HardwareAddressPoint(nameof(a.HeightReady), a.HeightReady, AddressAccess.ReadWrite, AddressKind.UInt16, "ADDR_RW_HeightReady"),
             new HardwareAddressPoint(nameof(a.RotationalSpeed), a.RotationalSpeed, AddressAccess.Read, AddressKind.Float, "ADDR_RW_RotationalSpeed"),
         ]);

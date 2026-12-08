@@ -40,6 +40,7 @@ public sealed class TorqueTestStateMachineFactory
     private readonly ProcessingGraphEngine _graphEngine;
     private readonly IStateMachineManager _stateMachineManager;
     private readonly IScanExternalValidation? _externalValidation;
+    private readonly IRetestLimitGate? _retestLimitGate;
 
     /// <summary>工位状态机使用的 PLC 客户端名称（须与 AddModbusTcpPlcClient 配置的 Name 一致）</summary>
     public string PlcClientName { get; set; } = "ModbusTcpPlc";
@@ -65,7 +66,8 @@ public sealed class TorqueTestStateMachineFactory
         IProfileManager profileManager,
         ProcessingGraphEngine graphEngine,
         IStateMachineManager stateMachineManager,
-        IScanExternalValidation? externalValidation = null)
+        IScanExternalValidation? externalValidation = null,
+        IRetestLimitGate? retestLimitGate = null)
     {
         _collectorManager = collectorManager ?? throw new ArgumentNullException(nameof(collectorManager));
         _channelSources = channelSources ?? throw new ArgumentNullException(nameof(channelSources));
@@ -74,6 +76,7 @@ public sealed class TorqueTestStateMachineFactory
         _graphEngine = graphEngine ?? throw new ArgumentNullException(nameof(graphEngine));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _externalValidation = externalValidation;
+        _retestLimitGate = retestLimitGate;
     }
 
     /// <summary>
@@ -111,6 +114,7 @@ public sealed class TorqueTestStateMachineFactory
             Addresses = TorqueTestPlcAddresses.CreateForStation(stationNumber),
             AddressTable = AddressTableFactory?.Invoke(stationNumber),
             ExternalValidation = _externalValidation,
+            RetestLimitGate = _retestLimitGate,
         };
 
         // 通道绑定非空时：校验采集器已注册 → 按插件类型匹配通道数据源 → 订阅

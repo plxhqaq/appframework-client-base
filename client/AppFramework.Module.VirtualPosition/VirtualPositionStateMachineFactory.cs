@@ -38,6 +38,7 @@ public sealed class VirtualPositionStateMachineFactory
     private readonly ProcessingGraphEngine _graphEngine;
     private readonly IStateMachineManager _stateMachineManager;
     private readonly IScanExternalValidation? _externalValidation;
+    private readonly IRetestLimitGate? _retestLimitGate;
 
     /// <summary>工位状态机使用的 PLC 客户端名称</summary>
     public string PlcClientName { get; set; } = "ModbusTcpPlc";
@@ -57,7 +58,8 @@ public sealed class VirtualPositionStateMachineFactory
         IProfileManager profileManager,
         ProcessingGraphEngine graphEngine,
         IStateMachineManager stateMachineManager,
-        IScanExternalValidation? externalValidation = null)
+        IScanExternalValidation? externalValidation = null,
+        IRetestLimitGate? retestLimitGate = null)
     {
         _collectorManager = collectorManager ?? throw new ArgumentNullException(nameof(collectorManager));
         _channelSources = channelSources ?? throw new ArgumentNullException(nameof(channelSources));
@@ -66,6 +68,7 @@ public sealed class VirtualPositionStateMachineFactory
         _graphEngine = graphEngine ?? throw new ArgumentNullException(nameof(graphEngine));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _externalValidation = externalValidation;
+        _retestLimitGate = retestLimitGate;
     }
 
     /// <summary>
@@ -94,6 +97,7 @@ public sealed class VirtualPositionStateMachineFactory
             Addresses = VirtualPositionPlcAddresses.CreateForStation(stationNumber),
             AddressTable = AddressTableFactory?.Invoke(stationNumber),
             ExternalValidation = _externalValidation,
+            RetestLimitGate = _retestLimitGate,
         };
 
         if (collectorBinding is not null)

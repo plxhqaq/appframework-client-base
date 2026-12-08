@@ -136,6 +136,32 @@ public sealed class RightWiperCsvWriterTests : IDisposable
     }
 
     [Fact]
+    public void Write_NumericValuesFollowProfileDecimalPlaces()
+    {
+        RightWiperProfileSection profile = CreateProfile();
+        // float 2.53f 宽化到 double 后是 2.5299999713897705：不收敛会把单精度尾差写进 CSV。
+        RightWiperTestSnapshot snapshot = CreateSnapshot(profile, "SN-ROUND") with
+        {
+            NumericResults = [profile.HeightDiff.Judge((double)2.53f)],
+        };
+        RightWiperCsvWriter writer = new();
+
+        RightWiperCsvWriteResult raw = writer.Write(snapshot, profile, "tester");
+        Assert.Contains("2.5299999713897705", File.ReadAllText(raw.SingleItemPath));
+
+        profile.DriveLetter = Path.Combine(_root, "places5");
+        RightWiperCsvWriteResult five = writer.Write(snapshot, profile, "tester", decimalPlaces: 5);
+        string details = File.ReadAllText(five.SingleItemPath);
+        Assert.Contains("2.53", details);
+        Assert.DoesNotContain("2.52999", details);
+        Assert.Contains("2.53", File.ReadAllText(five.SummaryPath));
+
+        profile.DriveLetter = Path.Combine(_root, "places2");
+        RightWiperCsvWriteResult two = writer.Write(snapshot, profile, "tester", decimalPlaces: 2);
+        Assert.Contains("2.53", File.ReadAllText(two.SingleItemPath));
+    }
+
+    [Fact]
     public void Write_DetailsAndSummaryFollowNumericItemOrder()
     {
         RightWiperProfileSection profile = CreateProfile();

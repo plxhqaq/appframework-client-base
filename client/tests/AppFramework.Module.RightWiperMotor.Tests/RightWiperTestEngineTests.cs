@@ -307,7 +307,7 @@ public sealed class RightWiperTestEngineTests
     [Fact]
     public async Task RunAsync_OutOfRangeValues_CompletesWithFailedResults()
     {
-        FakePlcTransport plc = CreatePlc(speed: 2000f, heightExtend: 1.0d, heightRetract: 1.5d);
+        FakePlcTransport plc = CreatePlc(speed: 2000f, heightExtend: 1.0f, heightRetract: 1.5f);
         FakeBoardClient board = CreateBoard(
             forwardCurrent: 100,
             reverseCurrent: 100,
@@ -730,8 +730,8 @@ public sealed class RightWiperTestEngineTests
 
     private static FakePlcTransport CreatePlc(
         float speed = 1125f,
-        double heightExtend = 2.5d,
-        double heightRetract = 5.0d,
+        float heightExtend = 2.5f,
+        float heightRetract = 5.0f,
         bool cylinderReady = true)
     {
         FakePlcTransport plc = new();

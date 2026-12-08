@@ -109,7 +109,8 @@ public sealed class RightWiperResultCompletionService
             try
             {
                 // 先写固定格式文件，取得单件文件路径随历史记录一起入库。
-                RightWiperCsvWriteResult csvResult = _csvWriter.Write(snapshot, profile, operatorName);
+                RightWiperCsvWriteResult csvResult = _csvWriter.Write(
+                    snapshot, profile, operatorName, context.Profile?.EffectiveSavedValueDecimalPlaces);
                 testFileSavePath = csvResult.SingleItemPath;
             }
             catch (Exception ex)

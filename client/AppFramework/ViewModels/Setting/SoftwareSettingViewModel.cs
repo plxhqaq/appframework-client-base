@@ -342,6 +342,54 @@ namespace AppFramework.ViewModels.Setting
             }
         }
 
+        private bool _enableRetestLimit;
+        /// <summary>启用重测限制闸口（扫码校验：本地码规则通过后、在线校验之前判定；默认关闭）</summary>
+        public bool EnableRetestLimit
+        {
+            get => _enableRetestLimit;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _enableRetestLimit, value);
+                SaveSettings();
+            }
+        }
+
+        private int _retestLimitCount = 1;
+        /// <summary>重测限制次数（从 1 开始；窗口内已达该次数即拒绝启动测试）</summary>
+        public int RetestLimitCount
+        {
+            get => _retestLimitCount;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _retestLimitCount, value);
+                SaveSettings();
+            }
+        }
+
+        private int _retestLimitHours = 24;
+        /// <summary>重测限制时间窗（小时；1~8760，默认 24）</summary>
+        public int RetestLimitHours
+        {
+            get => _retestLimitHours;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _retestLimitHours, value);
+                SaveSettings();
+            }
+        }
+
+        private RetestLimitMode _retestLimitMode = RetestLimitMode.All;
+        /// <summary>重测限制模式（全部 / 仅合格 / 仅不合格 / 最新不合格）</summary>
+        public RetestLimitMode RetestLimitMode
+        {
+            get => _retestLimitMode;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _retestLimitMode, value);
+                SaveSettings();
+            }
+        }
+
         public ReactiveCommand<RxVoid, RxVoid> SelectFolderCommand { get; }
 
         public ReactiveCommand<RxVoid, RxVoid> SelectDatabaseFolderCommand { get; }
@@ -415,6 +463,10 @@ namespace AppFramework.ViewModels.Setting
             _operationLogRetentionDays = settings.OperationLogRetentionDays;
             _enableAutoCleanup = settings.EnableAutoCleanup;
             _autoCleanupMode = settings.AutoCleanupMode;
+            _enableRetestLimit = settings.EnableRetestLimit;
+            _retestLimitCount = settings.RetestLimitCount;
+            _retestLimitHours = settings.RetestLimitHours;
+            _retestLimitMode = settings.RetestLimitMode;
             // 重进本页时让开关与实际生效值对齐（值未变时 SetAnimationsEnabled 不会重挂字典）
             MotionManager.SetAnimationsEnabled(_enableAnimations);
         }
@@ -448,6 +500,10 @@ namespace AppFramework.ViewModels.Setting
             settings.OperationLogRetentionDays = _operationLogRetentionDays;
             settings.EnableAutoCleanup = _enableAutoCleanup;
             settings.AutoCleanupMode = _autoCleanupMode;
+            settings.EnableRetestLimit = _enableRetestLimit;
+            settings.RetestLimitCount = _retestLimitCount;
+            settings.RetestLimitHours = _retestLimitHours;
+            settings.RetestLimitMode = _retestLimitMode;
 
             try
             {

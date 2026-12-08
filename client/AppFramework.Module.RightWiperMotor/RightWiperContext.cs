@@ -43,10 +43,12 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         RightWiperStationSection? stationSection = null,
         AndroidBoardCommandGate? boardCommandGate = null,
         string? moduleId = null,
-        IScanExternalValidation? externalValidation = null)
+        IScanExternalValidation? externalValidation = null,
+        IRetestLimitGate? retestLimitGate = null)
     {
         _moduleId = string.IsNullOrWhiteSpace(moduleId) ? ModuleIdValue : moduleId;
         ExternalValidation = externalValidation;
+        RetestLimitGate = retestLimitGate;
         StationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName;
@@ -81,6 +83,9 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
     /// <summary>外部准入校验（按模块声明端点执行，如 MES 过漏站）；null = 仅本地档案规则。</summary>
     public IScanExternalValidation? ExternalValidation { get; }
+
+    /// <summary>重测限制闸口（组合根注入）；null = 未接入，扫码校验不做重测限制判定。</summary>
+    public IRetestLimitGate? RetestLimitGate { get; }
 
     public object? ModuleProfileSection => Profile?.ModuleSection;
 
@@ -281,7 +286,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         {
             if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
             {
-                ErrorMessage = rejected;
+                ErrorMessage = rejected.Reason;
                 return;
             }
 
@@ -298,7 +303,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
                 SerialNumber = claimed.Trim();
                 if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
                 {
-                    ErrorMessage = rejected;
+                    ErrorMessage = rejected.Reason;
                     return;
                 }
 
@@ -330,7 +335,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         {
             if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
             {
-                ErrorMessage = rejected;
+                ErrorMessage = rejected.Reason;
                 return;
             }
 
@@ -339,22 +344,35 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     }
 
     /// <summary>
-    /// 扫码进入测试前的统一校验：先按档案序列号规则（空规则放行），再执行外部校验流水线（MES 等）。
+    /// 扫码进入测试前的统一校验：先按档案序列号规则（空规则放行），再过重测限制闸口，
+    /// 最后执行外部校验流水线（MES 等）。
     /// 校验不通过时清码、写 PLC Start=0（老程序 StateScan 语义：告知 PLC 不进入测试并回初始状态），
-    /// 返回提示信息；通过返回 null。
+    /// 返回拒绝结果（含失败类型）；通过返回 null。
     /// </summary>
-    internal async Task<string?> ValidateScannedSerialAsync(string barcode, CancellationToken cancellationToken)
+    internal async Task<ScanRejection?> ValidateScannedSerialAsync(string barcode, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(barcode))
         {
-            return LanguageManager.Instance["RW_Error_NoSerial"];
+            return new ScanRejection(LanguageManager.Instance["RW_Error_NoSerial"], ScanRejectKind.LocalRule);
         }
 
         string? ruleRejected = ValidateProfileCodeRule(barcode);
         if (ruleRejected is not null)
         {
             await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
-            return ruleRejected;
+            return new ScanRejection(ruleRejected, ScanRejectKind.LocalRule);
+        }
+
+        if (RetestLimitGate is { } retestLimitGate)
+        {
+            RetestLimitDecision decision = await retestLimitGate
+                .EvaluateAsync(barcode, _moduleId, cancellationToken)
+                .ConfigureAwait(false);
+            if (!decision.IsAllowed)
+            {
+                await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
+                return new ScanRejection(decision.Message ?? "已达重测限制", ScanRejectKind.RetestLimit);
+            }
         }
 
         if (ExternalValidation is { } externalValidation)
@@ -365,7 +383,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             if (rejection is not null)
             {
                 await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
-                return rejection;
+                return new ScanRejection(rejection, ScanRejectKind.OnlineValidation);
             }
         }
 
@@ -478,7 +496,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         return ScanStepOutcome.Completed;
     }
 
-    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, ScanRejectKind? kind, bool isTimeout, CancellationToken cancellationToken)
     {
         if (isTimeout)
         {

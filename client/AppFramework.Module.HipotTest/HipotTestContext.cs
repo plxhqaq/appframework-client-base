@@ -101,6 +101,9 @@ public sealed class HipotTestContext : IStationRuntime, IScanStepHost
     /// </summary>
     public IScanExternalValidation? ExternalValidation { get; init; }
 
+    /// <summary>重测限制闸口（组合根注入；null = 未接入，扫码校验不做重测限制判定）。</summary>
+    public IRetestLimitGate? RetestLimitGate { get; init; }
+
     /// <summary>当前档案的绝缘耐压测试段（无段/未注册时为 null）</summary>
     public HipotTestProfileSection? RunSettings => Profile?.ModuleSection as HipotTestProfileSection;
 
@@ -331,7 +334,7 @@ public sealed class HipotTestContext : IStationRuntime, IScanStepHost
         return ScanStepOutcome.Completed;
     }
 
-    async Task IScanStepHost.OnScanRejectedAsync(string reason, bool isTimeout, CancellationToken cancellationToken)
+    async Task IScanStepHost.OnScanRejectedAsync(string reason, ScanRejectKind? kind, bool isTimeout, CancellationToken cancellationToken)
     {
         // 超时与校验拒绝同路径：记错误并回等待
         ErrorMessage = reason;

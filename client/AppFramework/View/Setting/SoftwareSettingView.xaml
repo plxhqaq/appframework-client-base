@@ -473,6 +473,72 @@
                                 </Grid>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
+
+                        <!-- 重测限制：扫码校验闸口（本地码通过后、在线校验前）；开关关即不限制 -->
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                           Text="{Binding [SSV_RetestLimitCard], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <!-- 启用重测限制（默认关） -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableRetestLimitLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <ToggleButton x:Name="EnableRetestLimitSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"
+                                                  ToolTip="{Binding [SSV_EnableRetestLimitTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                </Grid>
+                                <!-- 限制次数：含等于号（达到即拒绝） -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_RetestLimitCountLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <hc:NumericUpDown x:Name="RetestLimitCountUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                                      Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitCount, Field=Minimum}"
+                                                      Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitCount, Field=Maximum}"
+                                                      ToolTip="{Binding [SSV_RetestLimitCountTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      Style="{StaticResource SettingNumberUpDownStyle}"/>
+                                </Grid>
+                                <!-- 限制时间（小时，1~8760，默认 24） -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_RetestLimitHoursLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <hc:NumericUpDown x:Name="RetestLimitHoursUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                                      Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitHours, Field=Minimum}"
+                                                      Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitHours, Field=Maximum}"
+                                                      ToolTip="{Binding [SSV_RetestLimitHoursTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      Style="{StaticResource SettingNumberUpDownStyle}"/>
+                                </Grid>
+                                <!-- 限制模式：All=0 / QualifiedOnly=1 / UnqualifiedOnly=2 / LatestUnqualified=3 -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_RetestLimitModeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <WrapPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
+                                        <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeAll], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding RetestLimitMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=0}"/>
+                                        <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeQualifiedOnly], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding RetestLimitMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=1}"/>
+                                        <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeUnqualifiedOnly], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding RetestLimitMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=2}"/>
+                                        <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeLatestUnqualified], Source={x:Static lang:LanguageManager.Instance}}"
+                                                     IsChecked="{Binding RetestLimitMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=3}"/>
+                                    </WrapPanel>
+                                </Grid>
+                            </StackPanel>
+                        </customControls:CollapsibleSettingCard>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

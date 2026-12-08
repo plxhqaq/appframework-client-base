@@ -1,4 +1,6 @@
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
@@ -100,6 +102,23 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
 
         string barcode = Context.GetBarcode(sideName);
         Context.SerialNumber = barcode;
+        if (Context.RetestLimitGate is { } retestLimitGate)
+        {
+            RetestLimitDecision limit = await retestLimitGate
+                .EvaluateAsync(barcode, Context.ModuleId, cancellationToken)
+                .ConfigureAwait(false);
+            if (!limit.IsAllowed)
+            {
+                await CompleteFailureAsync(
+                    sub,
+                    barcode,
+                    limit.Message ?? "已达重测限制",
+                    cancellationToken,
+                    ScanRejectKind.RetestLimit).ConfigureAwait(false);
+                return;
+            }
+        }
+
         if (Context.PreTestValidation is { } pipeline)
         {
             PreTestValidationResult decision = await pipeline.ValidateAsync(
@@ -116,7 +135,7 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                 string message = string.IsNullOrWhiteSpace(decision.ValidatorId)
                     ? decision.Message ?? "开工检查未通过"
                     : $"{decision.ValidatorId}: {decision.Message}";
-                await CompleteFailureAsync(sub, barcode, message, cancellationToken).ConfigureAwait(false);
+                await CompleteFailureAsync(sub, barcode, message, cancellationToken, ScanRejectKind.OnlineValidation).ConfigureAwait(false);
                 return;
             }
         }
@@ -162,8 +181,17 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
         InternalResistanceSubStation sub,
         string barcode,
         string error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ScanRejectKind? rejectKind = null)
     {
+        if (rejectKind is { } kind)
+        {
+            AppLogger.Warn(
+                $"[{Context.StationName}] 子站 {sub.Name} 开工校验未通过（{kind}）：{error}",
+                "InternalResistance",
+                category: LogCategory.Test);
+        }
+
         List<InternalResistanceChannelReading> channels =
         [
             .. Context.ResolveRunSettings().Channels
