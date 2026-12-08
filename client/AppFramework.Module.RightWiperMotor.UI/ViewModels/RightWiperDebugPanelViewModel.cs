@@ -400,25 +400,28 @@ public sealed class RightWiperDebugPanelViewModel : ViewModelBase, IDeviceDebugS
             string[] values;
             if (_context.ModuleId == RightWiperContext.VisionModuleIdValue)
             {
+                ushort cameraTrigger = await ReadPlcAsync<ushort>(a.CameraTrigger, token).ConfigureAwait(true);
                 double zeroAngle = await ReadPlcAsync<double>(a.ZeroAngle, token).ConfigureAwait(true);
                 ushort cameraReady = await ReadPlcAsync<ushort>(a.CameraReady, token).ConfigureAwait(true);
                 ushort direction = await ReadPlcAsync<ushort>(a.RotationDirection, token).ConfigureAwait(true);
                 float speed = await ReadPlcAsync<float>(a.RotationalSpeed, token).ConfigureAwait(true);
+                // 值数组必须与 PlcItems 的可读项顺序逐项对应（触发位 RW 也算可读项），少一项即越界。
                 values =
                 [
                     Format(start), Format(cylinderReady), Format(loadReady), Format(photoReady),
-                    Format(alarm), Format(zeroAngle), Format(cameraReady), Format(direction), Format(speed)
+                    Format(alarm), Format(cameraTrigger), Format(zeroAngle), Format(cameraReady), Format(direction), Format(speed)
                 ];
             }
             else
             {
+                ushort heightTrigger = await ReadPlcAsync<ushort>(a.HeightTrigger, token).ConfigureAwait(true);
                 float height = await ReadPlcAsync<float>(a.HeightValue, token).ConfigureAwait(true);
                 ushort heightReady = await ReadPlcAsync<ushort>(a.HeightReady, token).ConfigureAwait(true);
                 float speed = await ReadPlcAsync<float>(a.RotationalSpeed, token).ConfigureAwait(true);
                 values =
                 [
                     Format(start), Format(cylinderReady), Format(loadReady), Format(photoReady),
-                    Format(alarm), Format(height), Format(heightReady), Format(speed)
+                    Format(alarm), Format(heightTrigger), Format(height), Format(heightReady), Format(speed)
                 ];
             }
             EnsureActivation(version, lifetimeToken);
