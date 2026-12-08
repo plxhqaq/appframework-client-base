@@ -15,18 +15,16 @@ namespace AppFramework.Communication.WebApi.Mes
         /// 上报单条过站数据。Token 缺失或过期时会自动获取 / 刷新并重试一次。
         /// </summary>
         /// <param name="value">上报数据</param>
-        /// <param name="enableCacheRetry">网络失败时是否缓存到磁盘以便后续重发</param>
         /// <param name="cancellationToken">取消令牌</param>
-        Task<ApiResult<MesSendResponse>> SendValueAsync(MesSendValue value, bool enableCacheRetry = false, CancellationToken cancellationToken = default);
+        Task<ApiResult<MesSendResponse>> SendValueAsync(MesSendValue value, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 按 MES 接口约定逐条上报多条过站数据，返回与入参顺序一致的结果集合。
         /// 单条失败不会中断后续条目。
         /// </summary>
         /// <param name="values">上报数据列表</param>
-        /// <param name="enableCacheRetry">网络失败时是否缓存到磁盘以便后续重发</param>
         /// <param name="cancellationToken">取消令牌</param>
-        Task<IReadOnlyList<ApiResult<MesSendResponse>>> SendValuesAsync(IEnumerable<MesSendValue> values, bool enableCacheRetry = false, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ApiResult<MesSendResponse>>> SendValuesAsync(IEnumerable<MesSendValue> values, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 过漏站校验，返回完整响应（含工单信息）
@@ -58,9 +56,8 @@ namespace AppFramework.Communication.WebApi.Mes
         /// 上传装备测试结果，返回完整响应（含错误码与错误信息）
         /// </summary>
         /// <param name="request">上传请求</param>
-        /// <param name="enableCacheRetry">网络失败时是否缓存到磁盘以便后续重发</param>
         /// <param name="cancellationToken">取消令牌</param>
-        Task<ApiResult<MesTestUploadResponse>> UploadTestResultAsync(MesTestUploadRequest request, bool enableCacheRetry = false, CancellationToken cancellationToken = default);
+        Task<ApiResult<MesTestUploadResponse>> UploadTestResultAsync(MesTestUploadRequest request, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 上传装备测试结果，只关心是否上传成功。任何失败均返回 false。
@@ -72,19 +69,5 @@ namespace AppFramework.Communication.WebApi.Mes
         /// </summary>
         /// <returns>是否成功取到 Token</returns>
         Task<bool> RefreshTokenAsync(CancellationToken cancellationToken = default);
-
-        // ── 缓存重发 ──
-
-        /// <summary>
-        /// 刷新 SendValue 缓存：按时间戳顺序重发所有缓存的上报数据，成功后删除缓存文件
-        /// </summary>
-        /// <returns>成功发送的条数</returns>
-        Task<int> FlushSendValueCacheAsync(CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// 刷新 UploadTestResult 缓存：按时间戳顺序重发所有缓存的测试结果，成功后删除缓存文件
-        /// </summary>
-        /// <returns>成功发送的条数</returns>
-        Task<int> FlushUploadTestResultCacheAsync(CancellationToken cancellationToken = default);
     }
 }

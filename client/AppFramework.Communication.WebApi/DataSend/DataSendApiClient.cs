@@ -4,7 +4,6 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper.Interface;
 using AppFramework.Core.LogHelper.Model;
-using AppFramework.Service.Cache;
 
 namespace AppFramework.Communication.WebApi.DataSend
 {
@@ -31,16 +30,12 @@ namespace AppFramework.Communication.WebApi.DataSend
         private readonly IAppLogger _logger;
         private readonly TokenManager _tokens;
         private readonly IntegrationHttpExecutor _executor;
-        private readonly IDiskCacheService _diskCache;
 
-        private const string CacheCategory = "DataSend";
-
-        public DataSendApiClient(HttpClient httpClient, IConfigManager config, IAppLogger logger, IDiskCacheService diskCache)
+        public DataSendApiClient(HttpClient httpClient, IConfigManager config, IAppLogger logger)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _diskCache = diskCache ?? throw new ArgumentNullException(nameof(diskCache));
             _tokens = new TokenManager(FetchTokenAsync);
             _executor = new IntegrationHttpExecutor(_httpClient);
         }
@@ -48,14 +43,14 @@ namespace AppFramework.Communication.WebApi.DataSend
         #region 异步
 
         /// <inheritdoc />
-        public Task<ApiResult<DataSendResponse>> SendValueAsync(DataSendValue value, bool enableCacheRetry = false, CancellationToken cancellationToken = default)
+        public Task<ApiResult<DataSendResponse>> SendValueAsync(DataSendValue value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(value);
-            return SendValuesAsync([value], enableCacheRetry, cancellationToken);
+            return SendValuesAsync([value], cancellationToken);
         }
 
         /// <inheritdoc />
-        public async Task<ApiResult<DataSendResponse>> SendValuesAsync(IReadOnlyList<DataSendValue> values, bool enableCacheRetry = false, CancellationToken cancellationToken = default)
+        public async Task<ApiResult<DataSendResponse>> SendValuesAsync(IReadOnlyList<DataSendValue> values, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(values);
             if (values.Count == 0)
@@ -90,11 +85,6 @@ namespace AppFramework.Communication.WebApi.DataSend
             if (!result.IsSuccess)
             {
                 _logger.Error(string.Format(LanguageManager.Instance["API_DataSendFail"], values.Count, result.Message), result.Exception, LogSource, category: LogCategory.External);
-                if (enableCacheRetry)
-                {
-                    TryCacheRequest(body);
-                    return ApiResult<DataSendResponse>.Cached(string.Format(LanguageManager.Instance["API_DataSendCached"], result.Message));
-                }
             }
             return result;
         }
@@ -104,57 +94,6 @@ namespace AppFramework.Communication.WebApi.DataSend
         {
             _tokens.Invalidate();
             return !string.IsNullOrEmpty(await _tokens.GetAsync(cancellationToken).ConfigureAwait(false));
-        }
-
-        #endregion
-
-        #region 缓存重发
-
-        /// <inheritdoc />
-        public async Task<int> FlushCacheAsync(CancellationToken cancellationToken = default)
-        {
-            List<DiskCacheItem> items = _diskCache.LoadAll(CacheCategory);
-            if (items.Count == 0)
-            {
-                return 0;
-            }
-
-            DataSendApiSettings settings = _config.Get<DataSendApiSettings>();
-            if (string.IsNullOrWhiteSpace(settings.DataUrl))
-            {
-                _logger.Error(LanguageManager.Instance["API_DataUrlNoCache"], LogSource, category: LogCategory.Config);
-                return 0;
-            }
-
-            _logger.Info(string.Format(LanguageManager.Instance["API_DataCacheStart"], items.Count), LogSource, category: LogCategory.External);
-            string? token = await _tokens.GetAsync(cancellationToken).ConfigureAwait(false);
-            int successCount = 0;
-
-            foreach (DiskCacheItem item in items)
-            {
-                try
-                {
-                    ApiResult<DataSendResponse> result = await PostAsync(settings, item.PayloadJson, token, cancellationToken).ConfigureAwait(false);
-                    if (result.IsSuccess)
-                    {
-                        _diskCache.Delete(CacheCategory, item.FileName);
-                        successCount++;
-                    }
-                    else
-                    {
-                        _logger.Error(string.Format(LanguageManager.Instance["API_DataCacheResendFail"], result.Message), result.Exception, LogSource, category: LogCategory.External);
-                        break;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Error(string.Format(LanguageManager.Instance["API_DataCacheResendEx"], ex.Message), ex, LogSource, category: LogCategory.External);
-                    break;
-                }
-            }
-
-            _logger.Info(string.Format(LanguageManager.Instance["API_DataCacheComplete"], successCount, items.Count), LogSource, category: LogCategory.External);
-            return successCount;
         }
 
         #endregion
@@ -222,25 +161,6 @@ namespace AppFramework.Communication.WebApi.DataSend
 
             _logger.Info(string.Format(LanguageManager.Instance["API_DataTokenObtained"], result.Data.Data.Expire), LogSource, category: LogCategory.External);
             return new TokenInfo(result.Data.Data.Token, result.Data.Data.Expire);
-        }
-
-        private void TryCacheRequest(string body)
-        {
-            try
-            {
-                DiskCacheItem item = new()
-                {
-                    Category = CacheCategory,
-                    Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    PayloadJson = body
-                };
-                string? fileName = _diskCache.Save(item);
-                _logger.Info(string.Format(LanguageManager.Instance["API_DataCachedToDisk"], fileName), LogSource, category: LogCategory.External);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(string.Format(LanguageManager.Instance["API_DataCacheToDiskFail"], ex.Message), ex, LogSource, category: LogCategory.External);
-            }
         }
 
         #endregion

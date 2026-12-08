@@ -85,6 +85,7 @@ public sealed class UploadRetryStoreTests : IDisposable
         {
             ChannelId = "MESRelay",
             IdempotencyKey = "MESRelay|InternalResistance|SN-001|2026-12-07T10:00:00.0000000+08:00",
+            CacheDirectory = "MesRelayCache",
             CreatedAt = DateTimeOffset.Now,
             NextAttemptAt = DateTimeOffset.Now.AddSeconds(-1),
             Attempt = 0,
@@ -98,8 +99,10 @@ public sealed class UploadRetryStoreTests : IDisposable
         IReadOnlyList<UploadRetryEntry> due = await store.LoadDueAsync(DateTimeOffset.Now);
         UploadRetryEntry loaded = Assert.Single(due);
         Assert.Equal("MESRelay", loaded.ChannelId);
+        Assert.Equal("MesRelayCache", loaded.CacheDirectory);
         Assert.Equal("网络不通", loaded.LastError);
         Assert.NotNull(loaded.FilePath);
+        Assert.StartsWith(store.GetPendingDirectory("MesRelayCache"), loaded.FilePath!);
 
         // 未到期的记录不应被取出
         loaded.NextAttemptAt = DateTimeOffset.Now.AddMinutes(10);
@@ -108,15 +111,38 @@ public sealed class UploadRetryStoreTests : IDisposable
 
         await store.MoveToDeadAsync(loaded);
         Assert.Equal(0, await store.CountAsync());
-        Assert.True(Directory.Exists(store.DeadDirectory));
+        Assert.True(Directory.Exists(store.GetDeadDirectory("MesRelayCache")));
     }
+
+    [Fact]
+    public async Task Store_KeepsEntriesOfDifferentCacheDirectoriesApart()
+    {
+        FileUploadRetryStore store = new(_root);
+        await store.SaveAsync(NewEntry("MES", "MesUploadTestCache"));
+        await store.SaveAsync(NewEntry("DataSend", "DataSendCache"));
+
+        IReadOnlyList<UploadRetryEntry> due = await store.LoadDueAsync(DateTimeOffset.Now);
+        Assert.Equal(2, due.Count);
+        Assert.Equal(new[] { "DataSendCache", "MesUploadTestCache" }, due.Select(e => e.CacheDirectory).Order().ToArray());
+        Assert.Equal(2, await store.CountAsync());
+    }
+
+    private static UploadRetryEntry NewEntry(string channelId, string cacheDirectory) => new()
+    {
+        ChannelId = channelId,
+        IdempotencyKey = $"{channelId}|{cacheDirectory}",
+        CacheDirectory = cacheDirectory,
+        CreatedAt = DateTimeOffset.Now,
+        NextAttemptAt = DateTimeOffset.Now.AddSeconds(-1),
+        PayloadJson = JsonSerializer.Serialize(SamplePayload())
+    };
 
     [Fact]
     public async Task Store_SkipsCorruptFilesWithoutThrowing()
     {
         FileUploadRetryStore store = new(_root);
-        Directory.CreateDirectory(Path.Combine(store.PendingDirectory, "MESRelay"));
-        await File.WriteAllTextAsync(Path.Combine(store.PendingDirectory, "MESRelay", "20260101000000000_bad.json"), "{ not json");
+        Directory.CreateDirectory(Path.Combine(store.GetPendingDirectory("MesRelayCache"), "MESRelay"));
+        await File.WriteAllTextAsync(Path.Combine(store.GetPendingDirectory("MesRelayCache"), "MESRelay", "20260101000000000_bad.json"), "{ not json");
 
         Assert.Empty(await store.LoadDueAsync(DateTimeOffset.Now));
     }

@@ -13,12 +13,12 @@ namespace AppFramework.Communication.Upload.Channels;
 /// <summary>
 /// MES UploadData Finishwork 上传通道；调用方仍只在测试结果落库成功后调度。
 /// <para>
-/// 本通道实现 <see cref="IResultUploadChannelWithOutcome"/>：调度器因此能看到失败结论，
-/// 一律记失败日志；网络不通/超时/5xx 判为可重试，可按开关进入失败缓存重发队列；
+/// 本通道实现 <see cref="IUploadRetryChannel"/>：调度器因此能看到失败结论，
+/// 一律记失败日志；网络不通/超时/5xx 判为可重试，可按 MesRelayApi.json 的开关进入失败缓存重发队列；
 /// 业务明确拒绝（4xx 或业务失败）不重试，避免对同一报文无限重放。
 /// </para>
 /// </summary>
-public sealed class MesRelayResultUploadChannel : IResultUploadChannelWithOutcome
+public sealed class MesRelayResultUploadChannel : IUploadRetryChannel
 {
     private readonly IMesRelayApiClient _client;
     private readonly MesRelayTestUploadMapper _mapper;
@@ -45,6 +45,15 @@ public sealed class MesRelayResultUploadChannel : IResultUploadChannelWithOutcom
                     && endpoint.FinishworkEnabled
                     && !string.IsNullOrWhiteSpace(endpoint.UploadUrl);
             });
+        }
+    }
+
+    public UploadRetryPolicy RetryPolicy
+    {
+        get
+        {
+            MesRelayApiSettings settings = _config.Get<MesRelayApiSettings>();
+            return new UploadRetryPolicy(settings.EnableDiskCache, settings.CacheDirectory);
         }
     }
 

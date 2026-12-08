@@ -3,7 +3,6 @@ using AppFramework.Communication.WebApi.Mes.Models;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.LogHelper.Interface;
 using AppFramework.Core.LogHelper.Model;
-using AppFramework.Service.Cache;
 
 namespace AppFramework.Communication.WebApi.Mes
 {
@@ -26,17 +25,12 @@ namespace AppFramework.Communication.WebApi.Mes
         private readonly IAppLogger _logger;
         private readonly TokenManager _tokens;
         private readonly IntegrationHttpExecutor _executor;
-        private readonly IDiskCacheService _diskCache;
 
-        private const string CacheCategorySendValue = "MesSendValue";
-        private const string CacheCategoryUploadTest = "MesUploadTest";
-
-        public MesApiClient(HttpClient httpClient, IConfigManager config, IAppLogger logger, IDiskCacheService diskCache)
+        public MesApiClient(HttpClient httpClient, IConfigManager config, IAppLogger logger)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _diskCache = diskCache ?? throw new ArgumentNullException(nameof(diskCache));
             _tokens = new TokenManager(FetchTokenAsync);
             _executor = new IntegrationHttpExecutor(_httpClient);
         }
@@ -44,7 +38,7 @@ namespace AppFramework.Communication.WebApi.Mes
         #region 异步
 
         /// <inheritdoc />
-        public async Task<ApiResult<MesSendResponse>> SendValueAsync(MesSendValue value, bool enableCacheRetry = false, CancellationToken cancellationToken = default)
+        public async Task<ApiResult<MesSendResponse>> SendValueAsync(MesSendValue value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(value);
 
@@ -72,21 +66,16 @@ namespace AppFramework.Communication.WebApi.Mes
             }
 
             // 逐次成功不在业务层重记：传输层已落「HTTP POST … → 200（ms）」，
-            // 这里只说业务结论（失败/缓存），避免一次调用两条日志
+            // 这里只说业务结论（失败），避免一次调用两条日志
             if (!result.IsSuccess)
             {
                 _logger.Error($"MES 上报失败：SN={value.SnNo}，{result.Message}", result.Exception, LogSource, category: LogCategory.External);
-                if (enableCacheRetry)
-                {
-                    TryCacheRequest(CacheCategorySendValue, body);
-                    return ApiResult<MesSendResponse>.Cached($"MES 上报失败，已缓存待重发：{result.Message}");
-                }
             }
             return result;
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<ApiResult<MesSendResponse>>> SendValuesAsync(IEnumerable<MesSendValue> values, bool enableCacheRetry = false, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<ApiResult<MesSendResponse>>> SendValuesAsync(IEnumerable<MesSendValue> values, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(values);
 
@@ -94,7 +83,7 @@ namespace AppFramework.Communication.WebApi.Mes
             foreach (MesSendValue value in values)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                results.Add(await SendValueAsync(value, enableCacheRetry, cancellationToken).ConfigureAwait(false));
+                results.Add(await SendValueAsync(value, cancellationToken).ConfigureAwait(false));
             }
             return results;
         }
@@ -176,7 +165,7 @@ namespace AppFramework.Communication.WebApi.Mes
         }
 
         /// <inheritdoc />
-        public async Task<ApiResult<MesTestUploadResponse>> UploadTestResultAsync(MesTestUploadRequest request, bool enableCacheRetry = false, CancellationToken cancellationToken = default)
+        public async Task<ApiResult<MesTestUploadResponse>> UploadTestResultAsync(MesTestUploadRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
 
@@ -205,11 +194,6 @@ namespace AppFramework.Communication.WebApi.Mes
             if (!result.IsSuccess)
             {
                 _logger.Error($"MES 测试结果上传失败：SN={request.ProductId}，{result.Message}", result.Exception, LogSource, category: LogCategory.External);
-                if (enableCacheRetry)
-                {
-                    TryCacheRequest(CacheCategoryUploadTest, body);
-                    return ApiResult<MesTestUploadResponse>.Cached($"MES 测试结果上传失败，已缓存待重发：{result.Message}");
-                }
             }
             else if (result.Data is not null && !result.Data.IsSuccess)
             {
@@ -224,114 +208,6 @@ namespace AppFramework.Communication.WebApi.Mes
         {
             ApiResult<MesTestUploadResponse> result = await UploadTestResultAsync(request, cancellationToken: cancellationToken).ConfigureAwait(false);
             return result.Data?.IsSuccess ?? false;
-        }
-
-        #endregion
-
-        #region 缓存重发
-
-        /// <inheritdoc />
-        public async Task<int> FlushSendValueCacheAsync(CancellationToken cancellationToken = default)
-        {
-            List<DiskCacheItem> items = _diskCache.LoadAll(CacheCategorySendValue);
-            if (items.Count == 0)
-            {
-                return 0;
-            }
-
-            MesApiSettings settings = _config.Get<MesApiSettings>();
-            if (string.IsNullOrWhiteSpace(settings.SendValuesUrl))
-            {
-                _logger.Error("MesApi.json 中 SendValuesUrl 未配置，无法刷新缓存", LogSource, category: LogCategory.Config);
-                return 0;
-            }
-
-            _logger.Info($"开始刷新 MES SendValue 缓存: {items.Count} 条", LogSource, category: LogCategory.External);
-            string? token = await _tokens.GetAsync(cancellationToken).ConfigureAwait(false);
-            int successCount = 0;
-
-            foreach (DiskCacheItem item in items)
-            {
-                try
-                {
-                    ApiResult<MesSendResponse> result = await PostSendValueAsync(settings, item.PayloadJson, token, cancellationToken).ConfigureAwait(false);
-                    if (result.IsSuccess)
-                    {
-                        _diskCache.Delete(CacheCategorySendValue, item.FileName);
-                        successCount++;
-                    }
-                    else
-                    {
-                        _logger.Error($"缓存重发失败：{result.Message}", result.Exception, LogSource, category: LogCategory.External);
-                        break;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Error($"缓存重发异常：{ex.Message}", ex, LogSource, category: LogCategory.External);
-                    break;
-                }
-            }
-
-            _logger.Info($"MES SendValue 缓存刷新完成: 成功 {successCount}/{items.Count} 条", LogSource, category: LogCategory.External);
-            return successCount;
-        }
-
-        /// <inheritdoc />
-        public async Task<int> FlushUploadTestResultCacheAsync(CancellationToken cancellationToken = default)
-        {
-            List<DiskCacheItem> items = _diskCache.LoadAll(CacheCategoryUploadTest);
-            if (items.Count == 0)
-            {
-                return 0;
-            }
-
-            MesApiSettings settings = _config.Get<MesApiSettings>();
-            if (string.IsNullOrWhiteSpace(settings.TestUploadUrl))
-            {
-                _logger.Error("MesApi.json 中 TestUploadUrl 未配置，无法刷新缓存", LogSource, category: LogCategory.Config);
-                return 0;
-            }
-
-            _logger.Info($"开始刷新 MES UploadTestResult 缓存: {items.Count} 条", LogSource, category: LogCategory.External);
-            int successCount = 0;
-
-            foreach (DiskCacheItem item in items)
-            {
-                try
-                {
-                    ApiResult<MesTestUploadResponse> result = await _executor.SendAsync<MesTestUploadResponse>(
-                        new IntegrationHttpCall(
-                            "Mes",
-                            "UploadTestResultCache",
-                            HttpMethod.Post,
-                            settings.TestUploadUrl,
-                            item.PayloadJson,
-                            TimeoutSeconds: settings.TimeoutSeconds),
-                        isBusinessSuccess: null,
-                        businessMessage: response => string.IsNullOrWhiteSpace(response.ErrorInfo) ? null : response.ErrorInfo,
-                        cancellationToken).ConfigureAwait(false);
-
-                    if (result.IsSuccess)
-                    {
-                        _diskCache.Delete(CacheCategoryUploadTest, item.FileName);
-                        successCount++;
-                    }
-                    else
-                    {
-                        _logger.Error($"缓存重发失败：{result.Message}", result.Exception, LogSource, category: LogCategory.External);
-                        break;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Error($"缓存重发异常：{ex.Message}", ex, LogSource, category: LogCategory.External);
-                    break;
-                }
-            }
-
-            _logger.Info($"MES UploadTestResult 缓存刷新完成: 成功 {successCount}/{items.Count} 条", LogSource, category: LogCategory.External);
-            return successCount;
         }
 
         #endregion
@@ -431,25 +307,6 @@ namespace AppFramework.Communication.WebApi.Mes
         {
             string separator = baseUrl.Contains('?') ? "&" : "?";
             return $"{baseUrl}{separator}RequestKey={Uri.EscapeDataString(WebApiJson.Serialize(request))}";
-        }
-
-        private void TryCacheRequest(string category, string body)
-        {
-            try
-            {
-                DiskCacheItem item = new()
-                {
-                    Category = category,
-                    Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    PayloadJson = body
-                };
-                string? fileName = _diskCache.Save(item);
-                _logger.Info($"请求已缓存到磁盘: category={category}, file={fileName}", LogSource, category: LogCategory.External);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"缓存请求到磁盘失败: {ex.Message}", ex, LogSource, category: LogCategory.External);
-            }
         }
 
         #endregion

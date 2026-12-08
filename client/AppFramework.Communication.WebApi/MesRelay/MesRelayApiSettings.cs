@@ -25,6 +25,12 @@ public sealed class MesRelayApiSettings : IConfigItem
     /// <summary>产线编码。</summary>
     public string LineCode { get; set; } = string.Empty;
 
+    /// <summary>完工上传失败时是否写入失败缓存重发队列。</summary>
+    public bool EnableDiskCache { get; set; }
+
+    /// <summary>失败缓存的文件夹名（重发根目录下的子文件夹）。</summary>
+    public string CacheDirectory { get; set; } = "MesRelayCache";
+
     /// <summary>工位编码；留空时使用内阻模块的英文 ModuleId。</summary>
     public string WorkStationCode { get; set; } = InternalResistanceModuleId;
 

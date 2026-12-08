@@ -43,11 +43,6 @@ namespace AppFramework.Communication.WebApi.Common
         /// </summary>
         public bool HasResponse => StatusCode != 0;
 
-        /// <summary>
-        /// 请求是否已缓存到磁盘（网络失败时缓存，后续可通过 Flush 方法重发）
-        /// </summary>
-        public bool IsCached { get; init; }
-
         public static ApiResult<T> Ok(T? data, int statusCode, string? rawJson = null, string? message = null)
         {
             return new ApiResult<T>
@@ -75,16 +70,6 @@ namespace AppFramework.Communication.WebApi.Common
                 Exception = exception,
                 RawJson = rawJson,
                 Data = data
-            };
-        }
-
-        public static ApiResult<T> Cached(string message)
-        {
-            return new ApiResult<T>
-            {
-                IsSuccess = false,
-                IsCached = true,
-                Message = message
             };
         }
     }

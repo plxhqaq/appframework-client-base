@@ -31,11 +31,6 @@ namespace AppFramework.View.Setting
 
                 // —— Tab1 通用设置：上传总开关 + 设备名称（MES/IoT/内部线体/MQTT 两通道）+ 数据库连接串 ——
                 this.Bind(ViewModel, vm => vm.EnableResultUpload, view => view.EnableResultUploadSwitch.IsChecked).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.UploadRetryEnabled, view => view.UploadRetryEnabledSwitch.IsChecked).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.UploadRetryMesRelayEnabled, view => view.UploadRetryMesRelaySwitch.IsChecked).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.UploadRetryNotifyOnFinalFailure, view => view.UploadRetryNotifySwitch.IsChecked).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.UploadRetryIntervalSeconds, view => view.UploadRetryIntervalUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
-                this.Bind(ViewModel, vm => vm.UploadRetryMaxAttempts, view => view.UploadRetryMaxAttemptsUpDown.Value, v => (double)v, v => (int)v).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesDeviceName, view => view.MesDeviceNameBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDeviceName, view => view.IoTDeviceNameBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.DataSendDeviceName, view => view.DataSendDeviceNameBox.Text).DisposeWith(disposables);
@@ -57,12 +52,14 @@ namespace AppFramework.View.Setting
                 this.Bind(ViewModel, vm => vm.MesRelayEnabled, view => view.MesRelayEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesRelayStartworkCheckEnabled, view => view.MesRelayStartworkCheckEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesRelayFinishworkEnabled, view => view.MesRelayFinishworkEnabledCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayEnableDiskCache, view => view.MesRelayEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTMonitorEnabled, view => view.IoTMonitorEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDataCollectEnabled, view => view.IoTDataCollectEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDataCollectEnableDiskCache, view => view.IoTDataCollectEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDataCollectAsyncUpload, view => view.IoTDataCollectAsyncUploadCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.DataSendEnabled, view => view.DataSendEnabledCheck.IsChecked).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.DataSendEnableDiskCache, view => view.DataSendEnableDiskCacheCheck.IsChecked).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.DataSendCacheDirectory, view => view.DataSendCacheDirectoryBox.Text).DisposeWith(disposables);
 
                 this.Bind(ViewModel, vm => vm.MesSendValuesUrl, view => view.MesSendValuesUrlBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesTokenUrl, view => view.MesTokenUrlBox.Text).DisposeWith(disposables);
@@ -75,6 +72,7 @@ namespace AppFramework.View.Setting
                 this.Bind(ViewModel, vm => vm.MesRelayUrl, view => view.MesRelayUrlBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesRelayLineCode, view => view.MesRelayLineCodeBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.MesRelayWorkStationCode, view => view.MesRelayWorkStationCodeBox.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.MesRelayCacheDirectory, view => view.MesRelayCacheDirectoryBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTMonitorUrl, view => view.IoTMonitorUrlBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDataCollectUrl, view => view.IoTDataCollectUrlBox.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.IoTDataCollectCacheDirectory, view => view.IoTDataCollectCacheDirectoryBox.Text).DisposeWith(disposables);

@@ -129,28 +129,6 @@
     <value>通用设置</value>
     <comment>通用设置页分区标题（上传总开关）</comment>
   </data>
-  <data name="CSV_UploadRetry" xml:space="preserve">
-    <value>上传失败缓存重发</value>
-    <comment>通用设置页分区标题（上传失败缓存重发）</comment>
-  </data>
-  <data name="CSV_UploadRetryEnabled" xml:space="preserve">
-    <value>启用失败缓存重发</value>
-  </data>
-  <data name="CSV_UploadRetryEnabledTip" xml:space="preserve">
-    <value>关闭时上传失败只记日志；打开后，纳入的通道在网络不通、超时或服务端 5xx 时会把结果写入重发队列，按周期自动重发，业务明确拒绝的报文不重发。</value>
-  </data>
-  <data name="CSV_UploadRetryMesRelay" xml:space="preserve">
-    <value>纳入 MES 中转站通道</value>
-  </data>
-  <data name="CSV_UploadRetryInterval" xml:space="preserve">
-    <value>重发周期（秒）</value>
-  </data>
-  <data name="CSV_UploadRetryMaxAttempts" xml:space="preserve">
-    <value>最大尝试次数</value>
-  </data>
-  <data name="CSV_UploadRetryNotify" xml:space="preserve">
-    <value>最终失败时弹告警</value>
-  </data>
   <data name="CSV_Enable" xml:space="preserve">
     <value>启用</value>
     <comment>卡片头启用开关文案（全页统一）</comment>
@@ -6222,10 +6200,6 @@
     <value>IoT 上报失败：{0}，{1}</value>
     <comment>IoTApiClient - report fail</comment>
   </data>
-  <data name="API_IoTCached" xml:space="preserve">
-    <value>IoT 上报失败，已缓存待重发：{0}</value>
-    <comment>IoTApiClient - cached</comment>
-  </data>
   <data name="API_IoTAccepted" xml:space="preserve">
     <value>IoT 上报已受理但返回 code={0}：{1}，{2}</value>
     <comment>IoTApiClient - accepted</comment>
@@ -6233,34 +6207,6 @@
   <data name="API_IoTSuccess" xml:space="preserve">
     <value>IoT 上报成功：{0}</value>
     <comment>IoTApiClient - success</comment>
-  </data>
-  <data name="API_IoTCacheRefreshFail" xml:space="preserve">
-    <value>IoTApi.json 中 {0} 未配置，无法刷新缓存</value>
-    <comment>IoTApiClient - cache refresh fail</comment>
-  </data>
-  <data name="API_IoTCacheStart" xml:space="preserve">
-    <value>开始刷新 IoT {0} 缓存: {1} 条</value>
-    <comment>IoTApiClient - cache start</comment>
-  </data>
-  <data name="API_IoTCacheResendFail" xml:space="preserve">
-    <value>缓存重发失败：{0}</value>
-    <comment>IoTApiClient - cache resend fail</comment>
-  </data>
-  <data name="API_IoTCacheResendEx" xml:space="preserve">
-    <value>缓存重发异常：{0}</value>
-    <comment>IoTApiClient - cache resend ex</comment>
-  </data>
-  <data name="API_IoTCacheComplete" xml:space="preserve">
-    <value>IoT {0} 缓存刷新完成: 成功 {1}/{2} 条</value>
-    <comment>IoTApiClient - cache complete</comment>
-  </data>
-  <data name="API_IoTCachedToDisk" xml:space="preserve">
-    <value>请求已缓存到磁盘: category={0}, file={1}</value>
-    <comment>IoTApiClient - cached to disk</comment>
-  </data>
-  <data name="API_IoTCacheToDiskFail" xml:space="preserve">
-    <value>缓存请求到磁盘失败: {0}</value>
-    <comment>IoTApiClient - cache to disk fail</comment>
   </data>
   <data name="API_DataSendEmpty" xml:space="preserve">
     <value>上报数据为空</value>
@@ -6286,31 +6232,7 @@
     <value>数采上报失败：{0} 条，{1}</value>
     <comment>DataSendApiClient - fail</comment>
   </data>
-  <data name="API_DataSendCached" xml:space="preserve">
-    <value>数采上报失败，已缓存待重发：{0}</value>
-    <comment>DataSendApiClient - cached</comment>
-  </data>
-  <data name="API_DataUrlNoCache" xml:space="preserve">
-    <value>DataUrl 未配置，无法刷新缓存</value>
-    <comment>DataSendApiClient - no cache</comment>
-  </data>
-  <data name="API_DataCacheStart" xml:space="preserve">
-    <value>开始刷新数采缓存: {0} 条</value>
-    <comment>DataSendApiClient - cache start</comment>
-  </data>
-  <data name="API_DataCacheResendFail" xml:space="preserve">
-    <value>缓存重发失败：{0}</value>
-    <comment>DataSendApiClient - cache resend fail</comment>
-  </data>
-  <data name="API_DataCacheResendEx" xml:space="preserve">
-    <value>缓存重发异常：{0}</value>
-    <comment>DataSendApiClient - cache resend ex</comment>
-  </data>
   <!-- ===== Phase i18n: DataSend additional ===== -->
-  <data name="API_DataCacheComplete" xml:space="preserve">
-    <value>数采缓存刷新完成: 成功 {0}/{1} 条</value>
-    <comment>DataSendApiClient</comment>
-  </data>
   <data name="API_DataTokenUrlNotConfigured" xml:space="preserve">
     <value>DataSendApi.json 中 TokenUrl 未配置，无法获取 Token</value>
     <comment>DataSendApiClient</comment>
@@ -6321,14 +6243,6 @@
   </data>
   <data name="API_DataTokenObtained" xml:space="preserve">
     <value>已获取数采 Token，有效期 {0} 秒</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCachedToDisk" xml:space="preserve">
-    <value>请求已缓存到磁盘: file={0}</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCacheToDiskFail" xml:space="preserve">
-    <value>缓存请求到磁盘失败: {0}</value>
     <comment>DataSendApiClient</comment>
   </data>
   <!-- ===== Phase i18n: Core.Share ===== -->

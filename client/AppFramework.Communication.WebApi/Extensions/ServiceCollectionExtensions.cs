@@ -5,8 +5,6 @@ using AppFramework.Communication.WebApi.MesRelay;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.LogHelper.Interface;
 using AppFramework.Core.LogHelper.Service;
-using AppFramework.Core.Utils;
-using AppFramework.Service.Cache;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -106,12 +104,6 @@ namespace AppFramework.Communication.WebApi.Extensions
         {
             services.TryAddSingleton<IAppLogger>(_ => new SerilogAppLogger());
             services.TryAddSingleton<IConfigManager>(_ => ConfigManager.Instance);
-            services.TryAddSingleton<IDiskCacheService>(_ =>
-            {
-                // 接口缓存是临时数据，统一放 {app}\Temp 下，避免污染程序根目录；卸载时整目录清理
-                string cacheDir = Path.Combine(AppPathPlaceholder.TempRootDirectory, "ApiCache");
-                return new DiskCacheService(cacheDir);
-            });
         }
     }
 }

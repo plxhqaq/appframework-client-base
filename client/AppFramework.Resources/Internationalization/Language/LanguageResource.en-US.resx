@@ -147,28 +147,6 @@
     <value>General</value>
     <comment>General tab section title (upload master switch)</comment>
   </data>
-  <data name="CSV_UploadRetry" xml:space="preserve">
-    <value>Upload failure cache and resend</value>
-    <comment>General tab section title (upload failure cache and resend)</comment>
-  </data>
-  <data name="CSV_UploadRetryEnabled" xml:space="preserve">
-    <value>Enable failure cache and resend</value>
-  </data>
-  <data name="CSV_UploadRetryEnabledTip" xml:space="preserve">
-    <value>When off, upload failures are only logged. When on, enrolled channels queue the result for automatic resend on network errors, timeouts or server 5xx; payloads the server explicitly rejects are never resent.</value>
-  </data>
-  <data name="CSV_UploadRetryMesRelay" xml:space="preserve">
-    <value>Enroll the MES relay channel</value>
-  </data>
-  <data name="CSV_UploadRetryInterval" xml:space="preserve">
-    <value>Resend interval (seconds)</value>
-  </data>
-  <data name="CSV_UploadRetryMaxAttempts" xml:space="preserve">
-    <value>Maximum attempts</value>
-  </data>
-  <data name="CSV_UploadRetryNotify" xml:space="preserve">
-    <value>Raise an alarm on final failure</value>
-  </data>
   <data name="CSV_Enable" xml:space="preserve">
     <value>Enable</value>
     <comment>Card header enable switch label (same across the page)</comment>
@@ -5707,44 +5685,12 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>IoT report failed: {0}, {1}</value>
     <comment>IoTApiClient</comment>
   </data>
-  <data name="API_IoTCached" xml:space="preserve">
-    <value>IoT report failed, cached for retry: {0}</value>
-    <comment>IoTApiClient</comment>
-  </data>
   <data name="API_IoTAccepted" xml:space="preserve">
     <value>IoT report accepted but returned code={0}: {1}, {2}</value>
     <comment>IoTApiClient</comment>
   </data>
   <data name="API_IoTSuccess" xml:space="preserve">
     <value>IoT report success: {0}</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCacheRefreshFail" xml:space="preserve">
-    <value>{0} not configured in IoTApi.json, cannot refresh cache</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCacheStart" xml:space="preserve">
-    <value>Starting to refresh IoT {0} cache: {1} items</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCacheResendFail" xml:space="preserve">
-    <value>Cache resend failed: {0}</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCacheResendEx" xml:space="preserve">
-    <value>Cache resend exception: {0}</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCacheComplete" xml:space="preserve">
-    <value>IoT {0} cache refresh complete: {1}/{2} succeeded</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCachedToDisk" xml:space="preserve">
-    <value>Request cached to disk: category={0}, file={1}</value>
-    <comment>IoTApiClient</comment>
-  </data>
-  <data name="API_IoTCacheToDiskFail" xml:space="preserve">
-    <value>Failed to cache request to disk: {0}</value>
     <comment>IoTApiClient</comment>
   </data>
   <data name="API_DataSendEmpty" xml:space="preserve">
@@ -5771,30 +5717,6 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>Data report failed: {0} items, {1}</value>
     <comment>DataSendApiClient</comment>
   </data>
-  <data name="API_DataSendCached" xml:space="preserve">
-    <value>Data report failed, cached for retry: {0}</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataUrlNoCache" xml:space="preserve">
-    <value>DataUrl not configured, cannot refresh cache</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCacheStart" xml:space="preserve">
-    <value>Starting to refresh data cache: {0} items</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCacheResendFail" xml:space="preserve">
-    <value>Cache resend failed: {0}</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCacheResendEx" xml:space="preserve">
-    <value>Cache resend exception: {0}</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCacheComplete" xml:space="preserve">
-    <value>Data cache refresh complete: {0}/{1} succeeded</value>
-    <comment>DataSendApiClient</comment>
-  </data>
   <data name="API_DataTokenUrlNotConfigured" xml:space="preserve">
     <value>TokenUrl not configured in DataSendApi.json, cannot obtain token</value>
     <comment>DataSendApiClient</comment>
@@ -5805,14 +5727,6 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
   </data>
   <data name="API_DataTokenObtained" xml:space="preserve">
     <value>Data token obtained, expires in {0} seconds</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCachedToDisk" xml:space="preserve">
-    <value>Request cached to disk: file={0}</value>
-    <comment>DataSendApiClient</comment>
-  </data>
-  <data name="API_DataCacheToDiskFail" xml:space="preserve">
-    <value>Failed to cache request to disk: {0}</value>
     <comment>DataSendApiClient</comment>
   </data>
   <data name="LOG_ScheduledLogoutEx" xml:space="preserve">

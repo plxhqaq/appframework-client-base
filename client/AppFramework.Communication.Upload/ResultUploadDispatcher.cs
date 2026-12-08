@@ -13,8 +13,9 @@ namespace AppFramework.Communication.Upload;
 /// 需求2：调度前按模块上传编排取本通道视图（无编排/无该通道视图时即全量载荷）。
 /// <para>
 /// 对实现 <see cref="IResultUploadChannelWithOutcome"/> 的通道，调度器能看到失败结论：
-/// 一律记失败日志；结论为可重试且该通道已纳入 <see cref="UploadRetrySettings"/> 时，
-/// 把载荷写入失败缓存重发队列。未实现该接口的通道行为保持不变。
+/// 一律记失败日志；结论为可重试且该通道实现了 <see cref="IUploadRetryChannel"/> 并打开
+/// <see cref="IUploadRetryChannel.RetryPolicy"/> 开关时，把载荷写入失败缓存重发队列。
+/// 未接入缓存重发的通道行为保持不变。
 /// </para>
 /// </summary>
 public sealed class ResultUploadDispatcher
@@ -86,7 +87,7 @@ public sealed class ResultUploadDispatcher
                     "Upload", category: LogCategory.External);
                 if (outcome.Status == UploadAttemptStatus.Retryable)
                 {
-                    await TryEnqueueRetryAsync(channel.ChannelId, view, outcome, cancellationToken).ConfigureAwait(false);
+                    await TryEnqueueRetryAsync(channel, view, outcome, cancellationToken).ConfigureAwait(false);
                 }
 
                 continue;
@@ -123,24 +124,25 @@ public sealed class ResultUploadDispatcher
         }
     }
 
-    /// <summary>把可重试的失败载荷写入重发队列（按开关与通道白名单；同一结果只入队一次）。</summary>
+    /// <summary>把可重试的失败载荷写入重发队列（按接口自身开关；同一结果只入队一次）。</summary>
     private async Task TryEnqueueRetryAsync(
-        string channelId,
+        IResultUploadChannel channel,
         TestResultUploadPayload payload,
         UploadAttemptOutcome outcome,
         CancellationToken cancellationToken)
     {
-        if (_retryStore is null)
+        if (_retryStore is null || channel is not IUploadRetryChannel retryChannel)
         {
             return;
         }
 
-        UploadRetrySettings settings = _config.Get<UploadRetrySettings>();
-        if (!settings.Enabled || !settings.ChannelIds.Contains(channelId, StringComparer.OrdinalIgnoreCase))
+        UploadRetryPolicy policy = retryChannel.RetryPolicy;
+        if (!policy.Enabled)
         {
             return;
         }
 
+        string channelId = channel.ChannelId;
         string key = $"{channelId}|{payload.ModuleId}|{payload.SerialNumber}|{payload.FinishedAt:O}";
         if (!_enqueuedKeys.TryAdd(key, DateTimeOffset.Now))
         {
@@ -154,10 +156,11 @@ public sealed class ResultUploadDispatcher
             ChannelId = channelId,
             IdempotencyKey = key,
             CreatedAt = DateTimeOffset.Now,
-            NextAttemptAt = DateTimeOffset.Now.AddSeconds(Math.Clamp(settings.RetryIntervalSeconds, 5, 3600)),
+            NextAttemptAt = DateTimeOffset.Now.AddSeconds(UploadRetryService.RetryIntervalSeconds),
             Attempt = 0,
             LastError = outcome.Message ?? outcome.Error?.Message,
-            PayloadJson = JsonSerializer.Serialize(payload, SerializerOptions)
+            PayloadJson = JsonSerializer.Serialize(payload, SerializerOptions),
+            CacheDirectory = policy.CacheDirectory
         };
 
         try

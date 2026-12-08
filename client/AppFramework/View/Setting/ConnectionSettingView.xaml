@@ -55,40 +55,6 @@
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
-                        <!-- 上传失败缓存重发：框架级能力；上传失败一律记日志，开关打开后进入重发队列 -->
-                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SettingCardTitleStyle}"
-                                           Text="{Binding [CSV_UploadRetry], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
-                                                      Label="{Binding [CSV_UploadRetryEnabled], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <ToggleButton x:Name="UploadRetryEnabledSwitch" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
-                                    <controls:LabeledField.Detail>
-                                        <TextBlock Style="{StaticResource SettingHintTextBlockStyle}" Margin="0,2,0,0" TextWrapping="Wrap"
-                                                   Text="{Binding [CSV_UploadRetryEnabledTip], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    </controls:LabeledField.Detail>
-                                </controls:LabeledField>
-                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
-                                                      Label="{Binding [CSV_UploadRetryMesRelay], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <ToggleButton x:Name="UploadRetryMesRelaySwitch" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
-                                </controls:LabeledField>
-                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
-                                                      Label="{Binding [CSV_UploadRetryInterval], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <hc:NumericUpDown x:Name="UploadRetryIntervalUpDown" Minimum="5" Maximum="3600"
-                                                      Style="{StaticResource SettingNumberUpDownStyle}" Margin="0"/>
-                                </controls:LabeledField>
-                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
-                                                      Label="{Binding [CSV_UploadRetryMaxAttempts], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <hc:NumericUpDown x:Name="UploadRetryMaxAttemptsUpDown" Minimum="1" Maximum="100"
-                                                      Style="{StaticResource SettingNumberUpDownStyle}" Margin="0"/>
-                                </controls:LabeledField>
-                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
-                                                      Label="{Binding [CSV_UploadRetryNotify], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <ToggleButton x:Name="UploadRetryNotifySwitch" Style="{StaticResource SettingSwitchStyle}" Margin="0"/>
-                                </controls:LabeledField>
-                            </StackPanel>
-                        </customControls:CollapsibleSettingCard>
-
                         <!-- 设备名称：各接口 / 通道的身份字段集中在此设置，随各自接口配置一起落盘 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
                             <StackPanel>
@@ -372,10 +338,17 @@
                                         </StackPanel>
                                     </controls:LabeledField.Detail>
                                 </controls:LabeledField>
+                                <CheckBox x:Name="MesRelayEnableDiskCacheCheck" Style="{StaticResource SettingCheckBoxStyle}"
+                                          Margin="0,8,0,0" HorizontalAlignment="Left"
+                                          Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                      Label="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}"
+                                                      Visibility="{Binding ShowMesRelayCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                    <TextBox x:Name="MesRelayCacheDirectoryBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                             Visibility="{Binding ShowMesRelayCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                </controls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
-
-                        <!-- MES UploadData：内阻使用顶层开关与产线/工位编码，公共地址在上方配置。 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
                             <StackPanel>
                                 <Grid Margin="0,4,0,0">
@@ -620,6 +593,12 @@
                                     <CheckBox x:Name="DataSendEnableDiskCacheCheck" Style="{StaticResource SettingCheckBoxStyle}"
                                               Margin="0,8,0,0" HorizontalAlignment="Left"
                                               Content="{Binding [CSV_EnableDiskCache], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                          Label="{Binding [CSV_CacheDirectory], Source={x:Static lang:LanguageManager.Instance}}"
+                                                          Visibility="{Binding ShowDataSendCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                        <TextBox x:Name="DataSendCacheDirectoryBox" Style="{StaticResource SettingTextBoxStyle}" Margin="0"
+                                                 Visibility="{Binding ShowDataSendCacheDirectory, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                    </controls:LabeledField>
                                     <controls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
                                                           Label="{Binding [CSV_TimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
                                         <hc:NumericUpDown x:Name="DataSendTimeoutSecondsUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Margin="0" Minimum="1" Maximum="300"/>

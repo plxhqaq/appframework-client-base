@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using AppFramework.Communication.Mqtt;
-using AppFramework.Communication.Upload.UploadRetry;
 using AppFramework.Communication.Server;
 using AppFramework.Communication.WebApi.DataSend;
 using AppFramework.Communication.WebApi.IoT;
@@ -174,7 +173,6 @@ namespace AppFramework.ViewModels.Setting
         private ConnectionSettings _connectionSettings = new();
         private MesApiSettings _mesApiSettings = new();
         private MesRelayApiSettings _mesRelayApiSettings = new();
-        private UploadRetrySettings _uploadRetrySettings = new();
         private IoTApiSettings _iotApiSettings = new();
         private MqttSettings _mqttSettings = new();
         private ServerConnectionSettings _serverSettings = new();
@@ -189,55 +187,6 @@ namespace AppFramework.ViewModels.Setting
         {
             get => _enableResultUpload;
             set => this.RaiseAndSetIfChanged(ref _enableResultUpload, value);
-        }
-
-        #endregion
-
-        #region 上传失败缓存重发（框架级）
-
-        private bool _uploadRetryEnabled;
-
-        /// <summary>上传失败缓存重发总开关；关闭时失败只记日志。</summary>
-        public bool UploadRetryEnabled
-        {
-            get => _uploadRetryEnabled;
-            set => this.RaiseAndSetIfChanged(ref _uploadRetryEnabled, value);
-        }
-
-        private int _uploadRetryIntervalSeconds = 30;
-
-        /// <summary>重发扫描周期（秒）。</summary>
-        public int UploadRetryIntervalSeconds
-        {
-            get => _uploadRetryIntervalSeconds;
-            set => this.RaiseAndSetIfChanged(ref _uploadRetryIntervalSeconds, value);
-        }
-
-        private int _uploadRetryMaxAttempts = 10;
-
-        /// <summary>单条最大尝试次数，超过后转入死信不再重发。</summary>
-        public int UploadRetryMaxAttempts
-        {
-            get => _uploadRetryMaxAttempts;
-            set => this.RaiseAndSetIfChanged(ref _uploadRetryMaxAttempts, value);
-        }
-
-        private bool _uploadRetryMesRelayEnabled;
-
-        /// <summary>MES 中转站通道是否纳入缓存重发。</summary>
-        public bool UploadRetryMesRelayEnabled
-        {
-            get => _uploadRetryMesRelayEnabled;
-            set => this.RaiseAndSetIfChanged(ref _uploadRetryMesRelayEnabled, value);
-        }
-
-        private bool _uploadRetryNotifyOnFinalFailure = true;
-
-        /// <summary>最终失败（转入死信）时是否弹告警卡片。</summary>
-        public bool UploadRetryNotifyOnFinalFailure
-        {
-            get => _uploadRetryNotifyOnFinalFailure;
-            set => this.RaiseAndSetIfChanged(ref _uploadRetryNotifyOnFinalFailure, value);
         }
 
         #endregion
@@ -482,6 +431,26 @@ namespace AppFramework.ViewModels.Setting
             set => this.RaiseAndSetIfChanged(ref _mesRelayWorkStationCode, value);
         }
 
+        private bool _mesRelayEnableDiskCache;
+        public bool MesRelayEnableDiskCache
+        {
+            get => _mesRelayEnableDiskCache;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _mesRelayEnableDiskCache, value);
+                this.RaisePropertyChanged(nameof(ShowMesRelayCacheDirectory));
+            }
+        }
+
+        private string _mesRelayCacheDirectory = "MesRelayCache";
+
+        /// <summary>失败缓存的文件夹名（重发根目录下的子文件夹）</summary>
+        public string MesRelayCacheDirectory
+        {
+            get => _mesRelayCacheDirectory;
+            set => this.RaiseAndSetIfChanged(ref _mesRelayCacheDirectory, value);
+        }
+
         private string _mesRelayConfigurationError = string.Empty;
         public string MesRelayConfigurationError
         {
@@ -560,6 +529,9 @@ namespace AppFramework.ViewModels.Setting
 
         /// <summary>显示 TestUpload 磁盘缓存目录（上传启用且勾选磁盘缓存）</summary>
         public bool ShowTestUploadCacheDirectory => MesTestUploadEnabled && MesTestUploadEnableDiskCache;
+
+        /// <summary>显示 MES 中转站缓存文件夹（勾选缓存重发）</summary>
+        public bool ShowMesRelayCacheDirectory => MesRelayEnableDiskCache;
 
         #endregion
 
@@ -679,7 +651,11 @@ namespace AppFramework.ViewModels.Setting
         public bool DataSendEnabled
         {
             get => _dataSendEnabled;
-            set => this.RaiseAndSetIfChanged(ref _dataSendEnabled, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _dataSendEnabled, value);
+                this.RaisePropertyChanged(nameof(ShowDataSendCacheDirectory));
+            }
         }
 
         private bool _dataSendEnableDiskCache;
@@ -688,7 +664,20 @@ namespace AppFramework.ViewModels.Setting
         public bool DataSendEnableDiskCache
         {
             get => _dataSendEnableDiskCache;
-            set => this.RaiseAndSetIfChanged(ref _dataSendEnableDiskCache, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _dataSendEnableDiskCache, value);
+                this.RaisePropertyChanged(nameof(ShowDataSendCacheDirectory));
+            }
+        }
+
+        private string _dataSendCacheDirectory = "DataSendCache";
+
+        /// <summary>失败缓存的文件夹名（重发根目录下的子文件夹）</summary>
+        public string DataSendCacheDirectory
+        {
+            get => _dataSendCacheDirectory;
+            set => this.RaiseAndSetIfChanged(ref _dataSendCacheDirectory, value);
         }
 
         private string _dataSendUrl = string.Empty;
@@ -711,6 +700,9 @@ namespace AppFramework.ViewModels.Setting
             get => _dataSendTimeoutSeconds;
             set => this.RaiseAndSetIfChanged(ref _dataSendTimeoutSeconds, value);
         }
+
+        /// <summary>显示数采磁盘缓存目录（上传启用且勾选磁盘缓存）</summary>
+        public bool ShowDataSendCacheDirectory => DataSendEnabled && DataSendEnableDiskCache;
 
         #endregion
 
@@ -1099,7 +1091,6 @@ namespace AppFramework.ViewModels.Setting
                 _connectionSettings = _configManager?.Get<ConnectionSettings>() ?? new ConnectionSettings();
                 _mesApiSettings = _configManager?.Get<MesApiSettings>() ?? new MesApiSettings();
                 _mesRelayApiSettings = _configManager?.Get<MesRelayApiSettings>() ?? new MesRelayApiSettings();
-                _uploadRetrySettings = _configManager?.Get<UploadRetrySettings>() ?? new UploadRetrySettings();
                 _iotApiSettings = _configManager?.Get<IoTApiSettings>() ?? new IoTApiSettings();
                 _mqttSettings = _configManager?.Get<MqttSettings>() ?? new MqttSettings();
                 _serverSettings = _configManager?.Get<ServerConnectionSettings>() ?? new ServerConnectionSettings();
@@ -1143,6 +1134,8 @@ namespace AppFramework.ViewModels.Setting
                     ? MesRelayEndpointResolver.InternalResistanceModuleId
                     : _mesRelayApiSettings.WorkStationCode;
                 MesRelayTimeoutSeconds = _mesRelayApiSettings.TimeoutSeconds;
+                MesRelayEnableDiskCache = _mesRelayApiSettings.EnableDiskCache;
+                MesRelayCacheDirectory = _mesRelayApiSettings.CacheDirectory;
                 MesRelayFactory = _mesRelayApiSettings.Factory;
                 MesRelayAssetNo = _mesRelayApiSettings.AssetNo;
                 MesRelayStage = _mesRelayApiSettings.Stage;
@@ -1150,13 +1143,6 @@ namespace AppFramework.ViewModels.Setting
                 MesRelayModelName = _mesRelayApiSettings.ModelName;
                 MesRelayInspectionItem = _mesRelayApiSettings.InspectionItem;
                 LoadMesRelayTypeEndpoints(_mesRelayApiSettings.TypeEndpoints);
-
-                // 上传失败缓存重发（框架级能力；默认不接管任何通道）
-                UploadRetryEnabled = _uploadRetrySettings.Enabled;
-                UploadRetryIntervalSeconds = _uploadRetrySettings.RetryIntervalSeconds;
-                UploadRetryMaxAttempts = _uploadRetrySettings.MaxAttempts;
-                UploadRetryMesRelayEnabled = _uploadRetrySettings.ChannelIds.Contains("MESRelay", StringComparer.OrdinalIgnoreCase);
-                UploadRetryNotifyOnFinalFailure = _uploadRetrySettings.NotifyOnFinalFailure;
 
                 // IoT WebApi 设置（监控/结果两功能独立使能）
                 IoTDeviceName = _iotApiSettings.DeviceName;
@@ -1174,6 +1160,7 @@ namespace AppFramework.ViewModels.Setting
                 DataSendDeviceName = _dataSendApiSettings.DeviceName;
                 DataSendEnabled = _dataSendApiSettings.DataSendEnabled;
                 DataSendEnableDiskCache = _dataSendApiSettings.DataSendEnableDiskCache;
+                DataSendCacheDirectory = _dataSendApiSettings.DataSendCacheDirectory;
                 DataSendUrl = _dataSendApiSettings.DataUrl;
                 DataSendTokenUrl = _dataSendApiSettings.TokenUrl;
                 DataSendTimeoutSeconds = _dataSendApiSettings.TimeoutSeconds;
@@ -1375,14 +1362,10 @@ namespace AppFramework.ViewModels.Setting
                     ? MesRelayEndpointResolver.InternalResistanceModuleId
                     : MesRelayWorkStationCode.Trim();
                 _mesRelayApiSettings.TimeoutSeconds = MesRelayTimeoutSeconds <= 0 ? 30 : MesRelayTimeoutSeconds;
+                _mesRelayApiSettings.EnableDiskCache = MesRelayEnableDiskCache;
+                _mesRelayApiSettings.CacheDirectory = (MesRelayCacheDirectory ?? string.Empty).Trim();
                 _mesRelayApiSettings.Factory = (MesRelayFactory ?? string.Empty).Trim();
 
-                // 上传失败缓存重发：总开关 + 参数 + 通道白名单（当前只开放 MES 中转站）
-                _uploadRetrySettings.Enabled = UploadRetryEnabled;
-                _uploadRetrySettings.RetryIntervalSeconds = Math.Clamp(UploadRetryIntervalSeconds, 5, 3600);
-                _uploadRetrySettings.MaxAttempts = Math.Clamp(UploadRetryMaxAttempts, 1, 100);
-                _uploadRetrySettings.NotifyOnFinalFailure = UploadRetryNotifyOnFinalFailure;
-                _uploadRetrySettings.ChannelIds = UploadRetryMesRelayEnabled ? ["MESRelay"] : [];
                 _mesRelayApiSettings.AssetNo = (MesRelayAssetNo ?? string.Empty).Trim();
                 _mesRelayApiSettings.Stage = (MesRelayStage ?? string.Empty).Trim();
                 _mesRelayApiSettings.PnCode = (MesRelayPnCode ?? string.Empty).Trim();
@@ -1426,6 +1409,7 @@ namespace AppFramework.ViewModels.Setting
                 _dataSendApiSettings.DeviceName = (DataSendDeviceName ?? string.Empty).Trim();
                 _dataSendApiSettings.DataSendEnabled = DataSendEnabled;
                 _dataSendApiSettings.DataSendEnableDiskCache = DataSendEnableDiskCache;
+                _dataSendApiSettings.DataSendCacheDirectory = (DataSendCacheDirectory ?? string.Empty).Trim();
                 _dataSendApiSettings.DataUrl = DataSendUrl;
                 _dataSendApiSettings.TokenUrl = DataSendTokenUrl;
                 _dataSendApiSettings.TimeoutSeconds = DataSendTimeoutSeconds;
@@ -1478,7 +1462,6 @@ namespace AppFramework.ViewModels.Setting
                     await _configManager.SetAsync(_mqttSettings);
                     await _configManager.SetAsync(_serverSettings);
                     await _configManager.SetAsync(_dataSendApiSettings);
-                    await _configManager.SetAsync(_uploadRetrySettings);
                     // 总开关寄存在软件设置文件里：定点写回单个字段，不覆盖软件设置页其它值
                     await _configManager.UpdateAsync<SoftwareSettings>(s => s.EnableResultUpload = EnableResultUpload);
                 }

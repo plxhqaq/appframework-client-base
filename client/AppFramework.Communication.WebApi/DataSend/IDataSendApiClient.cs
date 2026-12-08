@@ -16,30 +16,20 @@ namespace AppFramework.Communication.WebApi.DataSend
         /// Token 缺失或过期时会自动获取 / 刷新并重试一次。
         /// </summary>
         /// <param name="values">上报数据列表</param>
-        /// <param name="enableCacheRetry">网络失败时是否缓存到磁盘以便后续重发</param>
         /// <param name="cancellationToken">取消令牌</param>
-        Task<ApiResult<DataSendResponse>> SendValuesAsync(IReadOnlyList<DataSendValue> values, bool enableCacheRetry = false, CancellationToken cancellationToken = default);
+        Task<ApiResult<DataSendResponse>> SendValuesAsync(IReadOnlyList<DataSendValue> values, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 上报单条数采数据的便捷方法
         /// </summary>
         /// <param name="value">上报数据</param>
-        /// <param name="enableCacheRetry">网络失败时是否缓存到磁盘以便后续重发</param>
         /// <param name="cancellationToken">取消令牌</param>
-        Task<ApiResult<DataSendResponse>> SendValueAsync(DataSendValue value, bool enableCacheRetry = false, CancellationToken cancellationToken = default);
+        Task<ApiResult<DataSendResponse>> SendValueAsync(DataSendValue value, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 强制刷新 Token
         /// </summary>
         /// <returns>是否成功取到 Token</returns>
         Task<bool> RefreshTokenAsync(CancellationToken cancellationToken = default);
-
-        // ── 缓存重发 ──
-
-        /// <summary>
-        /// 刷新缓存：按时间戳顺序重发所有缓存的上报数据，成功后删除缓存文件
-        /// </summary>
-        /// <returns>成功发送的条数</returns>
-        Task<int> FlushCacheAsync(CancellationToken cancellationToken = default);
     }
 }

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using AppFramework.Communication.Upload.Models;
-using AppFramework.Core.Config.Service;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 
@@ -16,7 +15,11 @@ public sealed record UploadRetryEventArgs(
     bool Final);
 
 /// <summary>
-/// 上传失败缓存重发后台服务：按配置周期扫描到期记录并重放。
+/// 上传失败缓存重发后台服务：按固定周期扫描到期记录并重放。
+/// <para>
+/// 只接管实现了 <see cref="IUploadRetryChannel"/> 且 <see cref="IUploadRetryChannel.RetryPolicy"/>
+/// 开关打开的通道；开关与缓存文件夹都来自接口自身设置，框架没有全局配置。
+/// </para>
 /// <para>
 /// 成功即删；可重试失败则累加次数并推迟下次尝试；超过上限或被业务明确拒绝则转入死信目录，
 /// 不再重发（避免对明确拒绝的报文无限重试）。
@@ -27,18 +30,22 @@ public sealed record UploadRetryEventArgs(
 /// </summary>
 public sealed class UploadRetryService
 {
+    /// <summary>两轮扫描间隔（秒）。</summary>
+    public const int RetryIntervalSeconds = 30;
+
+    /// <summary>单条记录最多尝试次数，超过即转死信。</summary>
+    public const int MaxAttempts = 10;
+
     private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
 
     private readonly IUploadRetryStore _store;
     private readonly IUploadChannelCatalog _catalog;
-    private readonly IConfigManager _config;
     private CancellationTokenSource? _cts;
 
-    public UploadRetryService(IUploadRetryStore store, IUploadChannelCatalog catalog, IConfigManager config)
+    public UploadRetryService(IUploadRetryStore store, IUploadChannelCatalog catalog)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
-        _config = config ?? throw new ArgumentNullException(nameof(config));
     }
 
     /// <summary>重发成功（记录已删除）。</summary>
@@ -78,15 +85,9 @@ public sealed class UploadRetryService
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            int intervalSeconds = 30;
             try
             {
-                UploadRetrySettings settings = _config.Get<UploadRetrySettings>();
-                intervalSeconds = Math.Clamp(settings.RetryIntervalSeconds, 5, 3600);
-                if (settings.Enabled)
-                {
-                    await RunOnceAsync(cancellationToken).ConfigureAwait(false);
-                }
+                await RunOnceAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -99,7 +100,7 @@ public sealed class UploadRetryService
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(intervalSeconds), cancellationToken).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(RetryIntervalSeconds), cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -111,7 +112,6 @@ public sealed class UploadRetryService
     /// <summary>扫描并重放一轮到期记录（供后台循环与测试调用）。</summary>
     public async Task RunOnceAsync(CancellationToken cancellationToken = default)
     {
-        UploadRetrySettings settings = _config.Get<UploadRetrySettings>();
         IReadOnlyList<UploadRetryEntry> due = await _store.LoadDueAsync(DateTimeOffset.Now, cancellationToken)
             .ConfigureAwait(false);
 
@@ -119,24 +119,24 @@ public sealed class UploadRetryService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!settings.ChannelIds.Contains(entry.ChannelId, StringComparer.OrdinalIgnoreCase))
+            if (!_catalog.TryGet(entry.ChannelId, out IResultUploadChannel? channel)
+                || channel is not IUploadRetryChannel retryChannel)
             {
-                // 已被移出白名单：保留记录但本轮不重发，避免误发。
+                await _store.MoveToDeadAsync(entry, cancellationToken).ConfigureAwait(false);
+                Raise(EntryFailed, entry, "通道未注册或不支持缓存重发", final: true);
                 continue;
             }
 
-            if (!_catalog.TryGet(entry.ChannelId, out IResultUploadChannel? channel)
-                || channel is not IResultUploadChannelWithOutcome outcomeChannel)
+            if (!retryChannel.RetryPolicy.Enabled)
             {
-                await _store.MoveToDeadAsync(entry, cancellationToken).ConfigureAwait(false);
-                Raise(EntryFailed, entry, "通道未注册或不支持结论上报", final: true);
+                // 接口已关闭重发：保留记录本轮不重发，避免误发；重新打开后即可恢复。
                 continue;
             }
 
             if (!channel.IsEnabled)
             {
                 // 通道当前未启用：推迟到下一轮，不算失败次数。
-                entry.NextAttemptAt = DateTimeOffset.Now.AddSeconds(Math.Clamp(settings.RetryIntervalSeconds, 5, 3600));
+                entry.NextAttemptAt = DateTimeOffset.Now.AddSeconds(RetryIntervalSeconds);
                 await _store.SaveAsync(entry, cancellationToken).ConfigureAwait(false);
                 continue;
             }
@@ -163,7 +163,7 @@ public sealed class UploadRetryService
             UploadAttemptOutcome outcome;
             try
             {
-                outcome = await outcomeChannel.TryUploadAsync(payload, cancellationToken).ConfigureAwait(false);
+                outcome = await retryChannel.TryUploadAsync(payload, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -181,7 +181,7 @@ public sealed class UploadRetryService
 
             entry.Attempt++;
             entry.LastError = outcome.Message ?? outcome.Error?.Message;
-            if (outcome.Status == UploadAttemptStatus.Rejected || entry.Attempt >= settings.MaxAttempts)
+            if (outcome.Status == UploadAttemptStatus.Rejected || entry.Attempt >= MaxAttempts)
             {
                 await _store.MoveToDeadAsync(entry, cancellationToken).ConfigureAwait(false);
                 AppLogger.Error(
@@ -191,7 +191,7 @@ public sealed class UploadRetryService
                 continue;
             }
 
-            entry.NextAttemptAt = DateTimeOffset.Now.AddSeconds(Math.Clamp(settings.RetryIntervalSeconds, 5, 3600));
+            entry.NextAttemptAt = DateTimeOffset.Now.AddSeconds(RetryIntervalSeconds);
             await _store.SaveAsync(entry, cancellationToken).ConfigureAwait(false);
             AppLogger.Warn($"[{entry.ChannelId}] 缓存重发失败（第 {entry.Attempt} 次）：SN={payload.SerialNumber}，原因 {entry.LastError}",
                 "Upload", category: LogCategory.External);

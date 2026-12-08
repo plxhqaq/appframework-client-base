@@ -6,12 +6,18 @@ namespace AppFramework.Communication.Upload.UploadRetry;
 /// <summary>
 /// 文件式重发存储：一条记录一个 JSON 文件，写临时文件后原子替换。
 /// <para>
+/// 目录按接口自己配置的缓存文件夹分层：<c>{根}\{缓存文件夹}\pending\{通道}\</c>，
+/// 死信在 <c>{根}\{缓存文件夹}\dead\{通道}\</c>。根目录在应用根下（与 Spool 同级），
+/// 不用 Temp——卸载清理 Temp 会丢待发数据。
+/// </para>
+/// <para>
 /// 刻意不用「整文件重写」的 JSONL：那种写法在重写中途崩溃会丢整批待发数据。
-/// 目录放在应用根下（与 Spool 同级），不用 Temp——卸载清理 Temp 会丢待发数据。
 /// </para>
 /// </summary>
 public sealed class FileUploadRetryStore : IUploadRetryStore
 {
+    private const string DefaultCacheDirectory = "default";
+
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         WriteIndented = false,
@@ -32,11 +38,13 @@ public sealed class FileUploadRetryStore : IUploadRetryStore
     /// <summary>重发根目录（应用根下 UploadRetry）。</summary>
     public string RootDirectory => _rootDirectory;
 
-    /// <summary>待重发目录。</summary>
-    public string PendingDirectory => Path.Combine(_rootDirectory, "pending");
+    /// <summary>指定缓存文件夹下的待重发目录。</summary>
+    public string GetPendingDirectory(string? cacheDirectory) =>
+        Path.Combine(_rootDirectory, SanitizeFolder(cacheDirectory), "pending");
 
-    /// <summary>死信目录。</summary>
-    public string DeadDirectory => Path.Combine(_rootDirectory, "dead");
+    /// <summary>指定缓存文件夹下的死信目录。</summary>
+    public string GetDeadDirectory(string? cacheDirectory) =>
+        Path.Combine(_rootDirectory, SanitizeFolder(cacheDirectory), "dead");
 
     public async Task SaveAsync(UploadRetryEntry entry, CancellationToken cancellationToken = default)
     {
@@ -44,7 +52,7 @@ public sealed class FileUploadRetryStore : IUploadRetryStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            string directory = Path.Combine(PendingDirectory, Sanitize(entry.ChannelId));
+            string directory = Path.Combine(GetPendingDirectory(entry.CacheDirectory), Sanitize(entry.ChannelId));
             Directory.CreateDirectory(directory);
 
             string path = entry.FilePath ?? Path.Combine(
@@ -68,26 +76,32 @@ public sealed class FileUploadRetryStore : IUploadRetryStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!Directory.Exists(PendingDirectory))
+            if (!Directory.Exists(_rootDirectory))
             {
                 return [];
             }
 
             List<UploadRetryEntry> due = [];
-            foreach (string file in Directory.EnumerateFiles(PendingDirectory, "*.json", SearchOption.AllDirectories)
-                         .OrderBy(Path.GetFileName, StringComparer.Ordinal))
+            foreach (string pendingDirectory in Directory.EnumerateDirectories(_rootDirectory)
+                         .Select(folder => Path.Combine(folder, "pending"))
+                         .Where(Directory.Exists))
             {
-                UploadRetryEntry? entry = await TryReadAsync(file, cancellationToken).ConfigureAwait(false);
-                if (entry is null || entry.NextAttemptAt > now)
+                string cacheDirectory = Path.GetFileName(Path.GetDirectoryName(pendingDirectory) ?? string.Empty);
+                foreach (string file in Directory.EnumerateFiles(pendingDirectory, "*.json", SearchOption.AllDirectories))
                 {
-                    continue;
-                }
+                    UploadRetryEntry? entry = await TryReadAsync(file, cancellationToken).ConfigureAwait(false);
+                    if (entry is null || entry.NextAttemptAt > now)
+                    {
+                        continue;
+                    }
 
-                entry.FilePath = file;
-                due.Add(entry);
+                    entry.CacheDirectory = cacheDirectory;
+                    entry.FilePath = file;
+                    due.Add(entry);
+                }
             }
 
-            return due;
+            return [.. due.OrderBy(entry => entry.CreatedAt)];
         }
         finally
         {
@@ -123,7 +137,7 @@ public sealed class FileUploadRetryStore : IUploadRetryStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            string directory = Path.Combine(DeadDirectory, Sanitize(entry.ChannelId));
+            string directory = Path.Combine(GetDeadDirectory(entry.CacheDirectory), Sanitize(entry.ChannelId));
             Directory.CreateDirectory(directory);
             string target = Path.Combine(directory, Path.GetFileName(entry.FilePath ?? $"{Guid.NewGuid():N}.json"));
             if (File.Exists(target))
@@ -151,12 +165,22 @@ public sealed class FileUploadRetryStore : IUploadRetryStore
 
     public Task<int> CountAsync(CancellationToken cancellationToken = default)
     {
-        if (!Directory.Exists(PendingDirectory))
+        if (!Directory.Exists(_rootDirectory))
         {
             return Task.FromResult(0);
         }
 
-        return Task.FromResult(Directory.EnumerateFiles(PendingDirectory, "*.json", SearchOption.AllDirectories).Count());
+        int count = 0;
+        foreach (string folder in Directory.EnumerateDirectories(_rootDirectory))
+        {
+            string pending = Path.Combine(folder, "pending");
+            if (Directory.Exists(pending))
+            {
+                count += Directory.EnumerateFiles(pending, "*.json", SearchOption.AllDirectories).Count();
+            }
+        }
+
+        return Task.FromResult(count);
     }
 
     private static async Task<UploadRetryEntry?> TryReadAsync(string path, CancellationToken cancellationToken)
@@ -171,6 +195,17 @@ public sealed class FileUploadRetryStore : IUploadRetryStore
             // 损坏文件不阻断扫描；由人工在 pending 目录排查。
             return null;
         }
+    }
+
+    private static string SanitizeFolder(string? cacheDirectory)
+    {
+        string folder = (cacheDirectory ?? string.Empty).Trim().Trim('.');
+        foreach (char invalid in Path.GetInvalidFileNameChars())
+        {
+            folder = folder.Replace(invalid, '_');
+        }
+
+        return string.IsNullOrWhiteSpace(folder) ? DefaultCacheDirectory : folder;
     }
 
     private static string Sanitize(string channelId)

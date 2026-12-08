@@ -153,7 +153,7 @@
 
 - 原实现：MesRelay 通道丢弃 `FinishworkAsync` 返回值；无重试、无落盘、无告警。
 - **现状：已修**。见 [§7.5 上传失败缓存重发](#75-上传失败缓存重发框架能力2026-12-07-落地)。
-  失败一律记日志；框架级失败缓存重发（开关 + 通道白名单 + 周期/次数 + 死信 + 最终失败告警卡片）已接入 MesRelay。
+  失败一律记日志；框架级失败缓存重发引擎已接入 MesRelay（开关与缓存文件夹在 MesRelayApi.json / 接口设置卡内）。
 - **仍未改**：开工检查被拒时仍会落库并上传 NG（`workStationResult=20`），内阻仍用全 0 读数伪造结果。
   这是产品口径问题，需与 MES 侧约定断网期间的数据处理方式。
 
@@ -711,7 +711,7 @@ UploadContribution => MesRelayOnlyUploadContribution.Instance;
 
 ### 7.5 上传失败缓存重发（框架能力，2026-12-07 落地）
 
-这是**框架级**能力，不只服务 MES 中转站：任何实现 `IResultUploadChannelWithOutcome` 的通道都能按白名单纳入。
+这是**框架级**引擎，是否接入由各上传接口自己的设置决定——**连接设置的通用页没有全局入口**。
 
 **契约**
 
@@ -719,30 +719,35 @@ UploadContribution => MesRelayOnlyUploadContribution.Instance;
   在既有 `UploadAsync`（不抛异常、失败只记日志）之外，额外提供
   `TryUploadAsync` 返回 `UploadAttemptOutcome { Success | Retryable | Rejected }`。
   **未实现该接口的通道行为完全不变。**
-- 调度器 `ResultUploadDispatcher` 对实现了该接口的通道：
-  失败一律记日志；`Retryable` 且通道已纳入白名单时把**整个载荷**写入重发队列；
-  `Rejected`（业务明确拒绝 / 4xx）**不重试**，避免对同一报文无限重放。
-  汇总日志现在会正确统计失败（原先通道不抛异常，汇总永远显示「均无异常」）。
+- `client/AppFramework.Communication.Upload/IUploadRetryChannel.cs`：接入声明。
+  通道实现后暴露 `RetryPolicy { Enabled, CacheDirectory }`，两项都从**接口自己的配置文件**读取；
+  未实现该接口的通道不会被重发引擎接管。
+- 调度器 `ResultUploadDispatcher`：失败一律记日志；`Retryable` 且 `RetryPolicy.Enabled`
+  时把**整个载荷**写入重发队列；`Rejected`（业务明确拒绝 / 4xx）**不重试**，
+  避免对同一报文无限重放。汇总日志会正确统计失败（原先通道不抛异常，汇总永远显示「均无异常」）。
 
-**配置**：`%LocalAppData%\AppFramework\{branch}\Config\UploadRetry.json`（热更新生效）
+**已接入的接口**（各自设置卡内的「启用磁盘缓存」+「缓存文件夹」）
 
-| 字段 | 默认 | 说明 |
-| --- | --- | --- |
-| `Enabled` | `false` | 总开关；关闭时失败只记日志 |
-| `RetryIntervalSeconds` | 30 | 重发扫描周期（5–3600） |
-| `MaxAttempts` | 10 | 超过后转入死信，不再重发 |
-| `ChannelIds` | `[]` | 纳入的通道标识集合（空 = 不接管任何通道） |
-| `NotifyOnFinalFailure` | `true` | 最终失败时弹粘滞告警卡片 |
+| 通道 | 配置文件 | 开关 / 文件夹字段 | 文件夹默认值 |
+| --- | --- | --- | --- |
+| MES 过站上报 SendValues | `MesApi.json` | `SendValuesEnableDiskCache` / `SendValuesCacheDirectory` | `MesSendValueCache` |
+| MES 测试结果 TestUpload | `MesApi.json` | `TestUploadEnableDiskCache` / `TestUploadCacheDirectory` | `MesUploadTestCache` |
+| MES 中转站 UploadData | `MesRelayApi.json` | `EnableDiskCache` / `CacheDirectory` | `MesRelayCache` |
+| IoT 测试结果 | `IoTApi.json` | `DataCollectEnableDiskCache` / `DataCollectCacheDirectory` | `IoTDataCollectCache` |
+| 数采 | `DataSendApi.json` | `DataSendEnableDiskCache` / `DataSendCacheDirectory` | `DataSendCache` |
+| MQTT | `MqttApi.json` | 自带原生缓存，不经过本引擎 | `MqttCache` |
 
-设置页入口：**连接设置 → 通用设置 → 上传失败缓存重发**（总开关 / 纳入 MES 中转站 / 周期 / 最大次数 / 最终失败告警）。
+**引擎固定参数**（不提供设置入口）：扫描周期 30 秒，单条最多尝试 10 次；
+最终失败（转入死信）始终弹粘滞告警卡片（key `UPLOAD|{通道}|{SN}`）。
 
-**存储**：`{AppRoot}\UploadRetry\pending\{channelId}\*.json`，一条一个文件，写临时文件后原子替换；
-死信在 `{AppRoot}\UploadRetry\dead\{channelId}\`。
+**存储**：`{AppRoot}\UploadRetry\{缓存文件夹}\pending\{channelId}\*.json`，一条一个文件，写临时文件后原子替换；
+死信在 `{AppRoot}\UploadRetry\{缓存文件夹}\dead\{channelId}\`。
 刻意**不用** Temp 目录（卸载清理会丢待发数据），也**不用**整文件重写的 JSONL（中途崩溃会丢整批）。
+修改缓存文件夹后，旧文件夹里的待发记录仍会被扫描并继续重发。
 
 **后台服务**：`UploadRetryService`（`App.xaml.cs` 启动时 `Start()`）
-按周期扫描到期记录 → 反序列化载荷 → 调通道 `TryUploadAsync` →
-成功即删；可重试失败累加次数并推迟；超过上限或被拒绝则转死信并抛告警卡片（key `UPLOAD|{通道}|{SN}`）。
+按周期扫描所有缓存文件夹下的到期记录 → 反序列化载荷 → 调通道 `TryUploadAsync` →
+成功即删；可重试失败累加次数并推迟；超过上限或被拒绝则转死信并抛告警卡片。
 
 **已知边界（务必知悉）**
 
@@ -901,7 +906,7 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | 2 | **握手读加超时 + 轮询闸跳过记日志** | 两处 `PollIdleAsync` | 原先超时抛的是**取消异常**，会被 `StandbyPollMonitor` 当停止信号，一次 PLC 读超时就让**所有工位**停止待机轮询 | ✅ 已修（超时统一转 `TimeoutException`） |
 | 3 | **决定绝缘电阻走哪台仪表并补齐前置** | B1（Keithley 无夹具实现）/ B2（TH2690） | 现状下两种仪表都测不了 | ✅ 已定 TH2690 并实现；⚠️ 回包格式待现场确认 |
 | 4 | **校验链路改走按绑定过滤** | `ScopedPreTestValidation` | 否则打开 MES 直连过漏站会双倍阻断（B5） | ✅ 已修 |
-| 5 | **上传失败可见化** | `MesRelayResultUploadChannel` + 重发框架 | 断网期间结果永久丢失且操作员无感（B6） | ✅ 已修（失败日志 + 框架级缓存重发） |
+| 5 | **上传失败可见化** | `MesRelayResultUploadChannel` + 重发引擎 | 断网期间结果永久丢失且操作员无感（B6） | ✅ 已修（失败日志 + 按接口接入的缓存重发） |
 | 6 | **给 TH2518 控制台补 `LogAppended` 订阅 + RawTraffic** | `Th2518A30ConsoleViewModel.cs` | TH2518 同时服务 ECG + 内阻，现场抓不到原始报文 | ✅ 已做（传输层补 Trace 事件 → 设备日志 → 控制台原始报文面板） |
 | 7 | **给四个模块补 `AddressTableFactory`** | 各描述符 | 解锁 PLC 功能页读写寄存器 | ✅ 已做（由上下文按实际子站地址发布） |
 | 8 | **消除「同一语义两份实现」的漂移风险** | TH2518 命令表/解析器 | 改一处漏一处是必然的 | ✅ 已加跨模块一致性护栏测试 |

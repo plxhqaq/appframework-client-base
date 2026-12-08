@@ -30,6 +30,11 @@ namespace AppFramework.Communication.WebApi.DataSend
         public bool DataSendEnableDiskCache { get; set; } = false;
 
         /// <summary>
+        /// 失败缓存的文件夹名（重发根目录下的子文件夹）
+        /// </summary>
+        public string DataSendCacheDirectory { get; set; } = "DataSendCache";
+
+        /// <summary>
         /// 数据上报接口地址
         /// </summary>
         public string DataUrl { get; set; } = "http://127.0.0.1:9081/receivedata";

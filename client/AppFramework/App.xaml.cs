@@ -1551,14 +1551,8 @@ namespace AppFramework
 
                     UploadRetryService retry = provider.GetRequiredService<UploadRetryService>();
                     INotificationService notifications = provider.GetRequiredService<INotificationService>();
-                    IConfigManager config = provider.GetRequiredService<IConfigManager>();
                     retry.EntryFailed += (_, e) =>
                     {
-                        if (!config.Get<UploadRetrySettings>().NotifyOnFinalFailure)
-                        {
-                            return;
-                        }
-
                         notifications.RaiseCard(
                             key: $"UPLOAD|{e.ChannelId}|{e.SerialNumber}",
                             level: AppMessageLevel.Error,

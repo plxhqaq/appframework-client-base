@@ -11,8 +11,12 @@ namespace AppFramework.Communication.Upload.Channels;
 
 /// <summary>
 /// MES 测试结果上传通道（E5）：接入现有 IMesApiClient，字段类原样保留。
+/// <para>
+/// 实现 <see cref="IUploadRetryChannel"/>：失败缓存重发的开关与文件夹来自 MesApi.json 的
+/// TestUpload 段；网络不通/超时/5xx 判为可重试，业务明确拒绝不重试。
+/// </para>
 /// </summary>
-public sealed class MesResultUploadChannel : IResultUploadChannel
+public sealed class MesResultUploadChannel : IUploadRetryChannel
 {
     public string ChannelId => "MES";
 
@@ -29,23 +33,44 @@ public sealed class MesResultUploadChannel : IResultUploadChannel
 
     public bool IsEnabled => _config.Get<MesApiSettings>().TestUploadEnabled;
 
-    public async Task UploadAsync(TestResultUploadPayload payload, CancellationToken cancellationToken = default)
+    public UploadRetryPolicy RetryPolicy
     {
-        MesApiSettings settings = _config.Get<MesApiSettings>();
-        MesTestUploadRequest request = _mapper.Map(payload);
+        get
+        {
+            MesApiSettings settings = _config.Get<MesApiSettings>();
+            return new UploadRetryPolicy(settings.TestUploadEnableDiskCache, settings.TestUploadCacheDirectory);
+        }
+    }
 
-        ApiResult<MesTestUploadResponse> result = await _client.UploadTestResultAsync(
-            request,
-            enableCacheRetry: settings.TestUploadEnableDiskCache,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+    public async Task<UploadAttemptOutcome> TryUploadAsync(
+        TestResultUploadPayload payload, CancellationToken cancellationToken = default)
+    {
+        MesTestUploadRequest request = _mapper.Map(payload);
+        ApiResult<MesTestUploadResponse> result = await _client
+            .UploadTestResultAsync(request, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         if (result.IsSuccess)
+        {
+            return UploadAttemptOutcome.Ok();
+        }
+
+        string message = $"HTTP {result.StatusCode}：{result.Message}";
+        return !result.HasResponse || result.StatusCode >= 500
+            ? UploadAttemptOutcome.Retry(message, result.Exception)
+            : UploadAttemptOutcome.Reject(message);
+    }
+
+    public async Task UploadAsync(TestResultUploadPayload payload, CancellationToken cancellationToken = default)
+    {
+        UploadAttemptOutcome outcome = await TryUploadAsync(payload, cancellationToken).ConfigureAwait(false);
+        if (outcome.IsSuccess)
         {
             AppLogger.Info($"[MES] 测试结果上传成功：SN={payload.SerialNumber}", "Upload", category: LogCategory.External);
         }
         else
         {
-            AppLogger.Warn($"[MES] 测试结果上传失败：SN={payload.SerialNumber}，{result.Message}", "Upload", category: LogCategory.External);
+            AppLogger.Warn($"[MES] 测试结果上传失败：SN={payload.SerialNumber}，{outcome.Message ?? outcome.Error?.Message}", "Upload", category: LogCategory.External);
         }
     }
 }
