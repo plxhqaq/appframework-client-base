@@ -4,7 +4,7 @@ using ReactiveUI.Primitives;
 
 namespace AppFramework.Module.RightWiperMotor.UI.Views;
 
-/// <summary>右摆臂设备调试卡片；卡片私有 PLC 刷新生命周期与命令结果自动滚动在此托管。</summary>
+/// <summary>右摆臂设备调试卡片；卡片激活生命周期与命令结果自动滚动在此托管。</summary>
 public partial class RightWiperDebugPanelView : System.Windows.Controls.UserControl, IViewFor<RightWiperDebugPanelViewModel>
 {
     private RightWiperDebugPanelViewModel? _viewModel;
@@ -35,9 +35,9 @@ public partial class RightWiperDebugPanelView : System.Windows.Controls.UserCont
         InitializeComponent();
         DataContextChanged += (_, e) => ViewModel = e.NewValue as RightWiperDebugPanelViewModel;
 
-        // 卡片私有 PLC 定时器随视图加载/卸载启停（与宿主 200ms 刷新解耦）。
-        Loaded += (_, _) => ViewModel?.StartPlcRefresh();
-        Unloaded += (_, _) => ViewModel?.StopPlcRefresh();
+        // 卡片激活生命周期随视图加载/卸载（与宿主 200ms 刷新解耦）。
+        Loaded += (_, _) => ViewModel?.Activate();
+        Unloaded += (_, _) => ViewModel?.Deactivate();
 
         this.WhenActivated(disposables =>
         {
@@ -45,13 +45,7 @@ public partial class RightWiperDebugPanelView : System.Windows.Controls.UserCont
                 .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.StationStateText, v => v.StationStateText.Text)
                 .DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.PlcStateText, v => v.PlcStateText.Text)
-                .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.AndroidStateText, v => v.AndroidStateText.Text)
-                .DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.PlcItems, v => v.PlcItemsControl.ItemsSource)
-                .DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.LastPlcReadDisplayText, v => v.LastPlcReadText.Text)
                 .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.AndroidItems, v => v.AndroidItemsControl.ItemsSource)
                 .DisposeWith(disposables);

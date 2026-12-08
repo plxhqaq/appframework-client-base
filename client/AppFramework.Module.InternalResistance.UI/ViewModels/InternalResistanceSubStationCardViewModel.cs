@@ -9,8 +9,10 @@
 // ============================================================================
 
 using System.Collections.ObjectModel;
+using System.Globalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Module.InternalResistance.Models;
+using AppFramework.Service.Persistence;
 using ReactiveUI;
 
 namespace AppFramework.Module.InternalResistance.UI.ViewModels;
@@ -34,7 +36,7 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
     public ObservableCollection<InternalResistanceChannelReadViewModel> Readings { get; } = [];
 
     /// <summary>写入一轮子站结果（UI 线程调用）。</summary>
-    public void UpdateResult(InternalResistanceSubStationResult result)
+    public void UpdateResult(InternalResistanceSubStationResult result, int? decimalPlaces)
     {
         ArgumentNullException.ThrowIfNull(result);
 
@@ -51,7 +53,8 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
                 channel.Value,
                 channel.LowerLimit,
                 channel.UpperLimit,
-                channel.IsOk));
+                channel.IsOk,
+                decimalPlaces));
         }
 
         this.RaisePropertyChanged(nameof(Barcode));
@@ -62,17 +65,39 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
 
 /// <summary>通道读数行（值为空显示 "--"，限值缺失显示 "-"）。</summary>
 public sealed record InternalResistanceChannelReadViewModel(
-    int ChannelId, string Label, double? Value, double? LowerLimit, double? UpperLimit, bool IsOk)
+    int ChannelId, string Label, double? Value, double? LowerLimit, double? UpperLimit, bool IsOk,
+    int? DecimalPlaces)
 {
-    /// <summary>实测值文本（Ω，三位小数）</summary>
-    public string ValueText => Value?.ToString("0.###") ?? "--";
+    /// <summary>实测值文本（Ω）</summary>
+    public string ValueText => Format(Value) ?? "--";
 
     /// <summary>下限文本（未配置显示 "-"）</summary>
-    public string LowerLimitText => LowerLimit?.ToString("0.###") ?? "-";
+    public string LowerLimitText => Format(LowerLimit) ?? "-";
 
     /// <summary>上限文本（未配置显示 "-"）</summary>
-    public string UpperLimitText => UpperLimit?.ToString("0.###") ?? "-";
+    public string UpperLimitText => Format(UpperLimit) ?? "-";
 
     /// <summary>单项判定文本（"OK"/"NG"；恒显常量，与语言设置无关）</summary>
     public string ResultText => IsOk ? "OK" : "NG";
+
+    /// <summary>
+    /// 读数显示跟随档案「浮点数精度」：仪表原始精度为 8~9 位小数或科学计数法，
+    /// 旧的固定 3 位小数会把真实读数截断。开启时先按位数 Math.Round，再输出最短往返
+    /// 文本（微小/极大值保留科学计数法，不会被固定小数位补零成 0）；关闭时输出原始精度。
+    /// </summary>
+    private string? Format(double? value)
+    {
+        if (value is not { } v)
+        {
+            return null;
+        }
+
+        if (!double.IsFinite(v))
+        {
+            return v.ToString(CultureInfo.InvariantCulture);
+        }
+
+        double display = DecimalPlaces is { } places ? SavedValueRounding.Round(v, places) : v;
+        return display.ToString(CultureInfo.CurrentCulture);
+    }
 }

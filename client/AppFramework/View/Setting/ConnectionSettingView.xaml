@@ -307,7 +307,9 @@
                         </customControls:CollapsibleSettingCard>
 
                         <!-- ===== 2. MES 中转 ===== -->
-                        <Border Style="{StaticResource SettingPlatformHeaderStyle}">
+                        <!-- 仅 full / 电阻电容分支展示（VM 按分支编译返回），其余分支整组隐藏 -->
+                        <Border Style="{StaticResource SettingPlatformHeaderStyle}"
+                                Visibility="{Binding ShowMesRelaySection, Converter={StaticResource Boolean2VisibilityConverter}}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0"
                                            Text="{Binding [CSV_SectionMesRelay], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -318,7 +320,8 @@
                                            Text="{Binding MesRelayConfigurationError}"/>
                             </StackPanel>
                         </Border>
-                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False"
+                                                              Visibility="{Binding ShowMesRelaySection, Converter={StaticResource Boolean2VisibilityConverter}}">
                             <StackPanel>
                                 <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [MESR_SharedTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
@@ -349,7 +352,8 @@
                                 </controls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
-                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">
+                        <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False"
+                                                              Visibility="{Binding ShowMesRelaySection, Converter={StaticResource Boolean2VisibilityConverter}}">
                             <StackPanel>
                                 <Grid Margin="0,4,0,0">
                                     <Grid.RowDefinitions>
@@ -396,7 +400,8 @@
 
                         <!-- MES UploadData：其余测试类型共用上方地址，独立配置开关和产线/工位编码。 -->
                         <ItemsControl x:Name="MesRelayTypeEndpointsItemsControl"
-                                      ItemsSource="{Binding MesRelayTypeEndpoints}">
+                                      ItemsSource="{Binding MesRelayTypeEndpoints}"
+                                      Visibility="{Binding ShowMesRelaySection, Converter={StaticResource Boolean2VisibilityConverter}}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" IsExpanded="False">

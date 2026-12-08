@@ -164,7 +164,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
             {
                 InternalResistanceSubStationCardViewModel? card = _cards.FirstOrDefault(
                     c => string.Equals(c.Name, e.SubStationName, StringComparison.Ordinal));
-                card?.UpdateResult(e.Result);
+                card?.UpdateResult(e.Result, _context.Profile?.EffectiveSavedValueDecimalPlaces);
             });
 
             Task saveTask = SaveAndUploadAsync(e);

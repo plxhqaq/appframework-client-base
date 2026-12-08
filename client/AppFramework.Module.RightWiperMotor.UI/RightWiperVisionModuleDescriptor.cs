@@ -135,7 +135,7 @@ public sealed class RightWiperVisionModuleDescriptor : ITestModuleDescriptor
 
     public int HomeStationColumns => 4;
 
-    public int DeviceDebugColumns => 2;
+    public int DeviceDebugColumns => 4;
 
     public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services)
     {

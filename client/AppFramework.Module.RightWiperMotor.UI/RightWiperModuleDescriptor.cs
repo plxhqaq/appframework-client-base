@@ -136,8 +136,8 @@ public sealed class RightWiperModuleDescriptor : ITestModuleDescriptor
     /// <inheritdoc />
     public int HomeStationColumns => 4;
 
-    /// <summary>调试卡片含 PLC/Android 两段长地址表，两列排布换取横向可读性。</summary>
-    public int DeviceDebugColumns => 2;
+    /// <summary>调试卡片与主页同节奏：一行最多四列，卡片内部上下布局。</summary>
+    public int DeviceDebugColumns => 4;
 
     public object? CreateStationViewModel(IStationRuntime runtime, IServiceProvider services)
     {

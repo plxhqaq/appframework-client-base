@@ -28,7 +28,7 @@
                        Text="{Binding [MW_DeviceDebug], Source={x:Static lang:LanguageManager.Instance}}"/>
         </Border>
 
-        <!-- 工位调试卡片网格（每行最多 3 个工位，按站号从左到右排列，1# 工位在左上角；卡片内部滚动）。
+        <!-- 工位调试卡片网格（每行最多 4 个工位，按站号从左到右排列，1# 工位在左上角；卡片内部滚动）。
              外边距 5：页内浮层已提供视觉分隔，卡片贴边留白收窄以扩大显示空间（卡片自带 Margin=4） -->
         <ItemsControl x:Name="StationItemsControl" Grid.Row="1" Margin="5"
                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch">

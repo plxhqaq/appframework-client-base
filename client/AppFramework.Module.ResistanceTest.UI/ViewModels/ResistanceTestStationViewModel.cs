@@ -99,7 +99,8 @@ public sealed class ResistanceTestStationViewModel : ViewModelBase, IDisposable
         {
             if (_disposed) return;
             ExecuteOnUIThread(() => _cards.FirstOrDefault(
-                c => string.Equals(c.Name, e.SubStationName, StringComparison.Ordinal))?.UpdateResult(e.Result));
+                c => string.Equals(c.Name, e.SubStationName, StringComparison.Ordinal))?.UpdateResult(
+                    e.Result, _context.Profile?.EffectiveSavedValueDecimalPlaces));
             Task saveTask = SaveAndUploadAsync(e);
             _pendingSaves.Add(saveTask);
             _ = saveTask.ContinueWith(completed =>

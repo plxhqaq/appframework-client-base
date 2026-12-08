@@ -373,6 +373,16 @@ namespace AppFramework.ViewModels.Setting
             set => this.RaiseAndSetIfChanged(ref _mesTimeoutSeconds, value);
         }
 
+        /// <summary>
+        /// 是否展示 MES 中转站设置：仅 full / 电阻电容分支（调试构建按 full 分支编译）。
+        /// 其它分支没有对应测试模块，隐藏整组卡片避免设置泄漏。
+        /// </summary>
+#if BRANCH_FULL || BRANCH_RESISTANCE
+        public bool ShowMesRelaySection => true;
+#else
+        public bool ShowMesRelaySection => false;
+#endif
+
         private bool _mesRelayEnabled;
         public bool MesRelayEnabled
         {

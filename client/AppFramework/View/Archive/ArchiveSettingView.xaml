@@ -212,7 +212,7 @@
                         <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
                              卡片区域到上下分界线的间距才一致（旧版上 5 / 下 5+12，下面明显更空） -->
                         <StackPanel Margin="10,12,10,0" Grid.IsSharedSizeScope="True">
-                            <!-- 卡片一：基本信息（名称 / 浮点精度 / 描述） -->
+                            <!-- 卡片一：基本信息（名称 / 浮点精度 / 码规则 / 描述） -->
                             <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
@@ -244,15 +244,6 @@
                                                           DecimalPlaces="0" Increment="1"
                                                           Style="{StaticResource SettingNumberUpDownStyle}"/>
                                     </Grid>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBox x:Name="DescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
-                                                 hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    </Grid>
                                     <!-- 序列号规则：所有使用档案的测试模块通用；空规则不校验，模式由下方开关切换 -->
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -274,6 +265,16 @@
                                             <TextBlock x:Name="SerialNumberRuleModeTextBlock" Margin="10,0,0,0" Style="{StaticResource SettingTextBlockStyle}"
                                                        VerticalAlignment="Center" Opacity="0.7"/>
                                         </StackPanel>
+                                    </Grid>
+                                    <!-- 描述为多行文本框，放在码规则设置之后，避免把单行字段挤在右侧留白旁 -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Label Grid.Column="0" Content="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                                        <TextBox x:Name="DescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
+                                                 hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
                                     </Grid>
                                 </StackPanel>
                             </customControls:CollapsibleSettingCard>
