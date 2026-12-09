@@ -232,6 +232,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { Context.ReportError($"子站 {sub.Name} 结果回写失败：{ex.Message}"); }
         }
+        // 开工检查/重测限制拒绝不是一次测试：只回写 PLC NG 并弹窗报警，不合成结果、不落库、不上传。
+        if (rejectKind is not null) return;
         Context.SetCurrentResult(graph);
         InsulationResistanceSubStationCompletedEventArgs args = new(result, graph, sub.Name, result.SerialNumber,
             result.StartedAt.LocalDateTime, result.FinishedAt.LocalDateTime);

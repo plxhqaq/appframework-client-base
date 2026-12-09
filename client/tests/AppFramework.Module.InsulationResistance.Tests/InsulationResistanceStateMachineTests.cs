@@ -211,9 +211,8 @@ public sealed class InsulationResistanceStateMachineTests
         await context.ReconcilePlcAcknowledgementsAsync();
         await context.ReconcilePlcAcknowledgementsAsync();
 
-        InsulationResistanceRunResult result = Assert.Single(completed);
-        Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
+        // 开工检查拒绝不是一次测试：只回写 PLC NG，不合成结果（不落库、不上传）。
+        Assert.Empty(completed);
         Assert.Empty(instrument.SentCommands);
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(0, fixture.SafeChecks);
@@ -221,6 +220,46 @@ public sealed class InsulationResistanceStateMachineTests
         Assert.Equal(InsulationResistanceAddressTable.AckTesting, plc.Words["DM310"]);
         Assert.False(context.IsSafetyFaulted);
         Assert.True(context.IsResultReadyBlocked("工位1"));
+    }
+
+    [Fact]
+    public async Task ManualStart_QueuesEnabledSubStationsWithManualBarcode_AndFiresStart()
+    {
+        FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        await instrument.ConnectAsync();
+        InsulationResistanceContext context = InsulationResistanceFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            InsulationResistanceFakes.CreateRegistry(plc, instrument), instrument,
+            fixture: new RecordingSafetyFixture());
+        RecordingStateMachine machine = new();
+        context.AttachMachine(machine);
+        context.SetPendingBarcode("SN-MANUAL");
+
+        await context.StartFromIdleAsync();
+
+        Assert.Contains(InsulationResistanceEvents.Start, machine.Events);
+        Assert.Equal("SN-MANUAL", context.GetBarcode("工位1"));
+        Assert.Equal(["工位1"], context.TakePendingRuns());
+    }
+
+    [Fact]
+    public async Task ManualStart_WithoutBarcode_IsRejected()
+    {
+        FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        await instrument.ConnectAsync();
+        InsulationResistanceContext context = InsulationResistanceFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            InsulationResistanceFakes.CreateRegistry(plc, instrument), instrument,
+            fixture: new RecordingSafetyFixture());
+        RecordingStateMachine machine = new();
+        context.AttachMachine(machine);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.StartFromIdleAsync());
+
+        Assert.Empty(context.TakePendingRuns());
+        Assert.DoesNotContain(InsulationResistanceEvents.Start, machine.Events);
     }
 
     [Fact]

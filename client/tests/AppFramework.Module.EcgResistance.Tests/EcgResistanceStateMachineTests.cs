@@ -39,9 +39,8 @@ public sealed class EcgResistanceStateMachineTests
         await context.PollIdleAsync();
         await new EcgResistanceTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
-        EcgResistanceSubStationCompletedEventArgs result = Assert.Single(completed);
-        Assert.False(result.Result.IsOk);
-        Assert.Equal(EcgResistanceOutcome.Invalid, result.Result.Outcome);
+        // 开工检查拒绝不是一次测试：只回写 PLC NG，不合成结果（不落库、不上传）。
+        Assert.Empty(completed);
         Assert.Equal(0, instrument.QueryCount);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(EcgResistanceAddressTable.ResultNg, plc.Words["DM313"]);
@@ -49,6 +48,44 @@ public sealed class EcgResistanceStateMachineTests
         Assert.Equal("EcgResistance", validator.Request?.ModuleId);
         Assert.Equal("SN-ECG-NG", validator.Request?.SerialNumber);
         Assert.Contains("工装未就绪", context.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ManualStart_QueuesEnabledSubStationsWithManualBarcode_AndFiresStart()
+    {
+        FakePlcClient plc = EcgResistanceFakes.CreatePlc();
+        FakeInstrument instrument = EcgResistanceFakes.CreateInstrument("CH1,100,+01");
+        await instrument.ConnectAsync();
+        EcgResistanceContext context = EcgResistanceFakes.CreateContext(
+            EcgResistanceDefinition.Instance, plc,
+            EcgResistanceFakes.CreateRegistry(plc, instrument), instrument);
+        RecordingStateMachine machine = new();
+        context.AttachMachine(machine);
+        context.SetPendingBarcode("SN-MANUAL");
+
+        await context.StartFromIdleAsync();
+
+        Assert.Contains(EcgResistanceEvents.Start, machine.Events);
+        Assert.Equal("SN-MANUAL", context.GetBarcode("工位1"));
+        Assert.Equal(["工位1"], context.TakePendingRuns());
+    }
+
+    [Fact]
+    public async Task ManualStart_WithoutBarcode_IsRejected()
+    {
+        FakePlcClient plc = EcgResistanceFakes.CreatePlc();
+        FakeInstrument instrument = EcgResistanceFakes.CreateInstrument("CH1,100,+01");
+        await instrument.ConnectAsync();
+        EcgResistanceContext context = EcgResistanceFakes.CreateContext(
+            EcgResistanceDefinition.Instance, plc,
+            EcgResistanceFakes.CreateRegistry(plc, instrument), instrument);
+        RecordingStateMachine machine = new();
+        context.AttachMachine(machine);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.StartFromIdleAsync());
+
+        Assert.Empty(context.TakePendingRuns());
+        Assert.DoesNotContain(EcgResistanceEvents.Start, machine.Events);
     }
 
     [Fact]

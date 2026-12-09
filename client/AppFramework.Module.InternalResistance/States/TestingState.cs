@@ -203,7 +203,7 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
         ];
         InternalResistanceSubStationResult result = new(
             sub.Name, barcode, DateTimeOffset.Now, DateTimeOffset.Now, channels, 0);
-        await CompleteAsync(sub, result, error, cancellationToken).ConfigureAwait(false);
+        await CompleteAsync(sub, result, error, cancellationToken, rejectKind).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -214,7 +214,8 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
         InternalResistanceSubStation sub,
         InternalResistanceSubStationResult result,
         string? error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ScanRejectKind? rejectKind = null)
     {
         if (!string.IsNullOrWhiteSpace(error))
         {
@@ -247,6 +248,12 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                     sub.Name,
                     ex.Message));
             }
+        }
+
+        // 开工检查/重测限制拒绝不是一次测试：只回写 PLC NG 并弹窗报警，不合成结果、不落库、不上传。
+        if (rejectKind is not null)
+        {
+            return;
         }
 
         Context.SetCurrentResult(graph);

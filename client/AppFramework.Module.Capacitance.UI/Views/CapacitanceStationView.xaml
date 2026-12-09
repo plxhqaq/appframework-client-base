@@ -52,11 +52,12 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 顶栏：左=工位名/工位号/状态徽标，右=PLC 条码缺失时的手动兜底输入 -->
+        <!-- 顶栏：左=工位名/工位号/状态徽标，右=手动条码（PLC 兜底/无 PLC 启动）+开始测试 -->
         <Grid Grid.Row="0" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -68,11 +69,15 @@
                 <ContentControl Content="{Binding StateText}" Margin="10,0,0,0" Style="{StaticResource StateBadgeStyle}"/>
             </StackPanel>
 
-            <!-- 手动条码仅作为 PLC 条码为空时的兜底，测试中禁用 -->
+            <!-- 手动条码：PLC 条码为空时的兜底，也用于无 PLC 手动启动；测试中禁用 -->
             <hc:TextBox Grid.Column="1" VerticalAlignment="Stretch"
                         IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
                         Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         hc:InfoElement.Placeholder="{Binding [IR_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <Button Grid.Column="2" Margin="8,0,0,0" MinWidth="88" VerticalAlignment="Center"
+                    Command="{Binding StartCommand}"
+                    Content="{Binding [IR_Start], Source={x:Static lang:LanguageManager.Instance}}"
+                    Style="{StaticResource SettingPrimaryButtonStyle}"/>
         </Grid>
 
         <!-- 每个启用子站一张结果卡片（双子站并排）：数据驱动，经 ItemsControl 渲染 -->

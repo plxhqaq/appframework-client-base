@@ -1,9 +1,9 @@
 // ============================================================================
 //  文件：InternalResistanceStationViewModel.cs
 //  说明：内腔电阻测试模块自定义工位主页 ViewModel。
-//        布局：上方工位名/状态徽标/手动条码，下方每启用子站一张结果卡片。
+//        布局：上方工位名/状态徽标/手动条码/开始测试，下方每启用子站一张结果卡片。
 //        行为：
-//        - 手动条码仅作为 PLC 条码为空时的兜底，不提供手动启动；
+//        - 手动条码既作 PLC 条码为空时的兜底，也可点「开始测试」无 PLC 手动启动（台架校验仪表）；
 //        - SubStationCompleted 在状态机线程触发：卡片刷新切回 UI 线程，落库/上传
 //          逐子站独立执行（每侧一条历史记录，不跨侧去重）；
 //        - 已接受的保存/上传任务由生命周期跟踪，Dispose 拒绝新结果并无超时排空；
@@ -29,6 +29,7 @@ using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Upload;
 using AppFramework.UI.Notifications;
 using ReactiveUI;
+using ReactiveUI.Primitives;
 
 namespace AppFramework.Module.InternalResistance.UI.ViewModels;
 
@@ -103,6 +104,9 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
         _profileManager.ProfilesChanged += OnProfilesChanged;
 
+        StartCommand = ReactiveCommand.CreateFromTask(StartAsync,
+            this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode,
+                (testing, barcode) => !testing && !string.IsNullOrWhiteSpace(barcode)));
     }
 
     #region 工位与状态信息
@@ -135,6 +139,30 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
         {
             this.RaiseAndSetIfChanged(ref _manualBarcode, value);
             _context.SetPendingBarcode(value?.Trim() ?? string.Empty);
+        }
+    }
+
+    /// <summary>手动启动（无 PLC 台架调试）：用主页手动条码启动全部启用子站。</summary>
+    public ReactiveCommand<RxVoid, RxVoid> StartCommand { get; }
+
+    private async Task StartAsync()
+    {
+        try
+        {
+            _context.SetPendingBarcode(ManualBarcode.Trim());
+            await _context.StartFromIdleAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn($"[{StationName}] 手动启动失败：{ex.Message}",
+                LogSource, category: LogCategory.Test);
+            _notification.RaiseCard(
+                key: $"IR_START|{StationName}",
+                level: AppMessageLevel.Error,
+                title: StationName,
+                message: ex.Message,
+                ack: true,
+                sticky: true);
         }
     }
 

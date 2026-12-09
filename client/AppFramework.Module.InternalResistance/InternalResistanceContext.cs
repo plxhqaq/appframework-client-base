@@ -707,16 +707,28 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     };
 
     /// <inheritdoc />
-    /// <remarks>手动启动：已记条码（PLC 启动请求或手动下发）且未入队的启用子站先入队，再触发 Start。</remarks>
+    /// <remarks>空闲启动：优先执行 PLC 已入队的请求；无请求时用主页手动条码启动全部启用子站（无 PLC 台架调试）。</remarks>
     public Task StartFromIdleAsync(CancellationToken cancellationToken = default)
     {
         bool hasPlcRequest;
         lock (_pendingLock) hasPlcRequest = _pendingRuns.Count > 0;
         if (!hasPlcRequest)
         {
-            const string message = "内腔电阻仅支持 PLC 启动；未收到 PLC 请求，拒绝手动启动";
-            AppLogger.Warn($"[{StationName}] {message}", "InternalResistance", category: LogCategory.Test);
-            throw new InvalidOperationException(message);
+            string barcode = PendingBarcode?.Trim() ?? string.Empty;
+            if (barcode.Length == 0)
+            {
+                const string message = "未设置手动条码，无法手动启动";
+                AppLogger.Warn($"[{StationName}] {message}", "InternalResistance", category: LogCategory.Test);
+                throw new InvalidOperationException(message);
+            }
+            lock (_pendingLock)
+            {
+                foreach (InternalResistanceSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
+                {
+                    _barcodes[sub.Name] = barcode;
+                    if (!_pendingRuns.Contains(sub.Name)) _pendingRuns.Add(sub.Name);
+                }
+            }
         }
         return FireEventAsync(InternalResistanceEvents.Start, cancellationToken);
     }

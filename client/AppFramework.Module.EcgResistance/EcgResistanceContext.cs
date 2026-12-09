@@ -472,13 +472,30 @@ public sealed class EcgResistanceContext : IStationRuntime
         ? LanguageManager.Instance.TryGet("RT_StateTesting") ?? "测试中"
         : LanguageManager.Instance.TryGet("RT_StateWait") ?? "待机";
 
+    /// <summary>空闲启动：优先执行 PLC 已入队的请求；无请求时用主页手动条码启动全部启用子站（无 PLC 台架调试）。</summary>
     public Task StartFromIdleAsync(CancellationToken cancellationToken = default)
     {
-        lock (_pendingLock)
+        bool hasPlcRequest;
+        lock (_pendingLock) hasPlcRequest = _pendingRuns.Count > 0;
+        if (!hasPlcRequest)
         {
-            if (_pendingRuns.Count > 0) return FireEventAsync(EcgResistanceEvents.Start, cancellationToken);
+            string barcode = PendingBarcode?.Trim() ?? string.Empty;
+            if (barcode.Length == 0)
+            {
+                const string message = "未设置手动条码，无法手动启动";
+                AppLogger.Warn($"[{StationName}] {message}", Definition.ModuleId, category: LogCategory.Test);
+                throw new InvalidOperationException(message);
+            }
+            lock (_pendingLock)
+            {
+                foreach (EcgResistanceSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
+                {
+                    _barcodes[sub.Name] = barcode;
+                    if (!_pendingRuns.Contains(sub.Name)) _pendingRuns.Add(sub.Name);
+                }
+            }
         }
-        throw new InvalidOperationException("仅支持 PLC 启动；手动条码只用于 PLC 请求的兜底");
+        return FireEventAsync(EcgResistanceEvents.Start, cancellationToken);
     }
     public Task SubmitSerialNumberAsync(string barcode, CancellationToken cancellationToken = default)
     { SetPendingBarcode(barcode); return Task.CompletedTask; }

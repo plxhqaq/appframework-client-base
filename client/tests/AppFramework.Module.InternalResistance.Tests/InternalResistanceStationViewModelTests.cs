@@ -76,9 +76,12 @@ public sealed class InternalResistanceStationViewModelTests
     }
 
     [Fact]
-    public void StationViewModel_DoesNotExposeManualStartCommand()
+    public void StationViewModel_ExposesManualStartCommand()
     {
-        Assert.Null(typeof(InternalResistanceStationViewModel).GetProperty("StartCommand"));
+        InternalResistanceContext context = CreateContext();
+        using InternalResistanceStationViewModel viewModel = CreateViewModel(context, new ImmediatePersistence());
+
+        Assert.NotNull(viewModel.StartCommand);
     }
 
     [Fact]

@@ -168,10 +168,11 @@ client/tests/AppFramework.Module.{M}.Tests/
 - 三个模块都通过 `ScopedPreTestValidation.Create(provider, definition.ModuleId)` 构造校验器，只执行 `IntegrationBindings` 里声明的 MesRelay 开工检查；不再额外跑 MES 直连过漏站。
 - 未声明端点 → 不做外部校验；声明了却没有校验实现 → 恒拒绝（fail-closed）。
 
-### B6 🟠 上传失败可回溯；开工检查被拒仍会落库并上传 NG
+### B6 ✅ 上传失败可回溯；开工检查/重测限制被拒不再落库、不再上传
 
 - 上传失败一律记日志，并按接口配置接入框架级「上传失败缓存重发」（见 [§7.5](#75-上传失败缓存重发框架能力2026-12-07-落地)）。
-- **仍未改**：开工检查被拒时仍会落库并上传 NG（`workStationResult=20`）。这是产品口径问题，需与 MES 侧约定断网期间的数据处理方式。
+- **已改**：开工检查/重测限制被拒时，不再合成测试结果——**不落库、不上传**，只回写 PLC NG（`ResultWord=2`，允许时再写 `AckResultReady=1`）并弹窗报警。拒绝不再产生「一次 NG 测试」的数据。
+- 断网导致开工检查不可达也属拒绝：该 SN 不会出现在 MES/本地，PLC 侧拿到 NG；恢复网络后需 PLC 重新发起该轮。
 
 ### 附带：PLC 地址权限表已按工位发布
 
@@ -201,6 +202,7 @@ PLC 启动请求（DM+1 bit0）
   → {M}TestingState.ExecuteAsync
       逐子站：取条码 → MES 开工检查 → 解析仪器 → Runner.RunAsync（NG 重测循环）
       → CompleteAsync：写结果字 DM+13 → 写 AckResultReady=1 → 合成结果 → PublishSubStationCompleted
+      （开工检查/重测限制被拒：只写结果字 DM+13=NG（允许时再写 Ack=1）→ 弹窗 → 直接返回，不合成结果）
   → 工位 VM OnSubStationCompleted → 落库 → 上传
   → finally：FireEvent(Reset) 回 Wait
 ```
@@ -209,8 +211,8 @@ PLC 启动请求（DM+1 bit0）
 
 - **待机本身不轮询**。`Wait` 状态的 `ExecuteAsync` 是空的；轮询由编排层 `StandbyPollMonitor`（默认 100ms，并发 2）调 `IStationRuntime.PollIdleAsync` 完成。
 - **没有扫码状态**。四个模块 `IsScanAwaitingState` 恒 false、抢占取码三方法全是空实现。条码来自 PLC 条码区，扫码枪只是「PLC 条码为空时的兜底」，且**必须把枪的取码模式配成 `IdentifySwitch`，配成 `FirstIdle` 会静默丢码**。
-- **不支持手动启动**。主页的手动条码框只是「PLC 条码为空时的兜底」，不是启动按钮。
-- 配置非法 / 开工检查拒绝 / 仪器未连接 → **逐子站回 NG，绝不触发仪器**。
+- **支持手动启动（无 PLC 台架调试）**。主页顶栏「手动条码 + 开始测试」按钮：填条码点「开始测试」，把同一手动条码写进全部启用子站并入队，直接触发 Start，不依赖 PLC 请求、也不写 PLC；开工检查/重测限制/仪器连接校验照常生效。手动条码仍兼作 PLC 条码为空时的兜底。
+- 配置非法 / 仪器未连接 → **逐子站回 NG，绝不触发仪器**；开工检查/重测限制拒绝 → **只回写 PLC NG 并弹窗，不落库、不上传**（见 B6）。
 
 ### 3.2 改测试流程
 
@@ -227,6 +229,7 @@ PLC 启动请求（DM+1 bit0）
 2. 异常路径必须仍然走 `ReconcilePlcAcknowledgementsAsync()`（有界 2s），停机期间也要对账。
 3. 取消（`OperationCanceledException`）逐层 rethrow，不要吞成 NG。
 4. 绝缘模块的安全语义：取消/异常/释放失败时必须 `BlockResultReady`，**安全未确认前不得给 PLC 发「结果就绪」**；释放失败会把结果从 OK 强制改为 Invalid。
+5. 开工检查/重测限制拒绝（`rejectKind != null`）：写完 PLC NG 后**必须早退**，不得 `SetCurrentResult` / `PublishSubStationCompleted`——否则拒绝会变成一条落库并上传的 NG 记录。
 
 ### 3.3 改判定 / 补偿 / 重测
 
@@ -348,6 +351,54 @@ PLC 启动请求（DM+1 bit0）
 7. 心跳与报警节奏在 `HardwareWatchdog.json`，不进设置页，**重启生效**。
 
 **待机轮询压力**：默认 100ms 一轮，每子站 2 次读 + 每轮对账再读，2 子站约 40–80 次/秒，全部串行挤在同一个 `SemaphoreSlim(1,1)` 上。现场建议把 `SoftwareSettings.StandbyPollIntervalMs` 调到 200–300ms。
+
+### 4.6 与 PLC 的心跳（两层，别混）
+
+现场说「心跳」通常指两件不同的事，配错了会互相干扰：
+
+**第 1 层：硬件链路心跳（框架看门狗，判断链路是否半开）**
+
+- 每台 PLC 实例在硬件设置里配「心跳地址」：基恩士默认 `DM0`，Modbus TCP 默认 `100`（数字地址）。
+- `HardwareReconnectService` 周期探测：基恩士**只读**该地址判成功；Modbus 客户端支持「写槽 `HeartbeatWriteAddress` 后双向心跳（先递增值喂狗再读回确认）」，但**写槽目前不在设置页暴露**（代码已支持，需扩展插件描述符才能配），现场默认就是只读探测。
+- 节奏在配置目录 `HardwareWatchdog.json`（**不进设置页，改后重启生效**）：
+  `TickIntervalMs=1000`、`HeartbeatEveryTicks=5`（≈每 5 秒探一次已连接设备）、
+  `HeartbeatFailThreshold=3`（≈15 秒容错后判失联）、`ProbeTimeoutMs=2000`、
+  `BackoffBaseSeconds=1` / `BackoffMaxSeconds=60`（重连指数退避）、`HardwareParallelism=3`（探测并发）。
+- 心跳地址**不要落在工位地址块（32 字）里**，避免和 `+1 / +10 / +13 / +20` 撞车。改地址走设置页保存（热重载，无需重启）。
+
+**第 2 层：工位握手心跳（模块级，一轮请求/应答）**
+
+即 [§4.3](#43-握手时序完整一轮) 的时序：`DM+1 bit0` 启动 → `DM+10=2`（Testing）→ 测完 `DM+13=1/2` 再 `DM+10=1`（ResultReady）→ PLC 拉低请求或置 `DM+1 bit1` 复位 → `DM+10=0` + `DM+13=0`。它同时承担「上位机活着并在处理本工位」的语义。
+
+**老程序（内阻 TH2518A-30）对照**（`AppFrameworkCS/other/.../TH2518A-30/TH2518A_30_PLC.cs`）：
+
+| 动作 | 老程序 | 现模块 |
+| --- | --- | --- |
+| 启动请求 | `DM+1.0` | 同 |
+| 应答位 | `DM+10.1` | 同（`AckResultReady` 位/字） |
+| 开始测试 | 写 `DM+10=2` | 同（`AckTesting`） |
+| 结果 | `DM+13=1/2` 后 `DM+10=1` | 同（先结果字再 `AckResultReady`） |
+| 复位 | 写 `DM+10=0`；复位完成清 `DM+10=0`、`DM+13=0` | 同（`ReconcileSideAsync` 对账） |
+| 扫描周期 | `appsettings` 的 `ScanInterval=400ms`，一轮里先执行命令再 `ReadPLCData()` | `StandbyPollMonitor` 默认 100ms（`StandbyPollIntervalMs`，建议 200–300）；读请求/取条码/写应答在 `PollIdleAsync`，结果回写在 `TestingState.CompleteAsync` |
+
+> 老程序还有一层通用回显握手（`PLCHeadTask`：`DM{AddressStart}` ↔ `DM{AddressStart+2}`），现模块没有单独实现；如现场 PLC 程序依赖这层回显，需要在模块里补读写（见下表「握手语义」行）。
+
+**怎么改**
+
+| 想改 | 改哪里 |
+| --- | --- |
+| 链路心跳地址 | 硬件设置 → PLC → 心跳地址（基恩士 `DM0` / Modbus 数字地址）；保存即热重载 |
+| 心跳节奏 / 失联阈值 / 重连退避 | `HardwareWatchdog.json`；改后重启 |
+| 握手偏移（+1/+10/+13/+20） | 各模块 `Protocol/{M}PlcHandshake.cs` 的 `{M}AddressTable` 常量（四个模块**各自独立**，要逐个确认） |
+| 握手位 / 取值语义（启动/复位同字位掩码、Ack 0/1/2、结果 1/2） | `{M}PlcHandshake.cs` + `{M}Context.PollIdleAsync` / `ReconcileSideAsync`；保持「先回写结果再发布」硬约束 |
+| 待机轮询频率 | `SoftwareSettings.StandbyPollIntervalMs`（现场 200–300 推荐） |
+
+**验证步骤**
+
+1. PLC 功能页按地址权限表读写心跳地址与 `DM+1 / DM+10`，确认值随 PLC 变化（读不到先怀疑地址/字序，不是心跳逻辑）。
+2. 拔网线：看 `Hardware` 源日志「心跳失败」累计 → 3 次判失联 → 按退避重连；恢复网线后自动在线。
+3. PLC 发一轮启动：`DM+10` 变 `2`；测完 `DM+13=1/2`、`DM+10=1`；PLC 复位后两者清 `0`。
+4. **手动启动不写 PLC**（无 PLC 台架用），不要用手动启动去验证握手心跳。
 
 ---
 
@@ -615,7 +666,7 @@ PLC 启动请求（DM+1 bit0）
 
 - 卡片按 `StationSettings.SubStations.Where(Enabled)` 生成；**子站集合变更需要重装工位才生效**。
 - `CardColumns`：`Cards.Count <= 1 ? 1 : 2`（1 个子站铺满）。
-- 手动条码 setter 直接写 `SetPendingBarcode`（仅作 PLC 条码为空的兜底），测试中禁用。
+- 手动条码 setter 直接写 `SetPendingBarcode`（PLC 条码为空时的兜底）；顶栏「开始测试」按钮绑定 `StartCommand`，把当前手动条码写进全部启用子站并手动启动（无 PLC 台架调试），条码为空或测试中禁用。开工检查/重测限制/仪器校验照常生效。
 - `OnSubStationCompleted` 在状态机线程收结果 → **切 UI 线程刷卡片** → 跟踪保存/上传任务。
 - 落库与上传在 VM 里（`SaveAndUploadAsync`）：`if (saveResult.DatabaseSaved && assembler != null && dispatcher != null)` 才上传；落库失败进 Spool（只补数据库，不补 MES）。
 
@@ -670,7 +721,7 @@ UploadContribution => MesRelayOnlyUploadContribution.Instance;
 ```
 逐子站：取条码（PLC → 手动 → 时间戳兜底）
   → ScopedPreTestValidation.ValidateAsync(request{ StationNumber="{n}#工位", StationName, SerialNumber, ModuleId })
-  → 通过才解析仪器；拒绝 → CompleteAsync(Failure) 回 NG + 落库 + 上传 NG
+  → 通过才解析仪器；拒绝 → 只回写 PLC NG（允许时再写 Ack=1）并弹窗，**不合成结果、不落库、不上传**
 ```
 
 请求体：`{ "lineCode", "workStationCode", "sn" }`
@@ -970,7 +1021,7 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 
 - `Keithley2602Transport` / `LcrSerialTransport` 是 400+ 行**逐行拷贝**（Plugin / Options 同样同构）。
 - 三个模块的 `InstrumentCommandAdapter` / `EngineSupport` 逻辑同构，可抽公共库（当前刻意不抽，保持模块独立）。
-- 死代码 / 陈旧注释：`InternalResistanceInstrumentGate`（已被 `InstrumentCommandCoordinator` 取代）、未使用的 i18n 键 `IR_Err_NoEnabledChannel` / `IR_Start`。
+- 死代码 / 陈旧注释：`InternalResistanceInstrumentGate`（已被 `InstrumentCommandCoordinator` 取代）、未使用的 i18n 键 `IR_Err_NoEnabledChannel`。
 - `InstrumentCommandCoordinator._gates` 字典只增不删（仪表热重载后旧 key 泄漏）。
 - 心跳探测是「软超时」（客户端层 `Task.Run(同步 HSL)` 不观察 token），重连与握手协调器多处 `CancellationToken.None`。
 - `ScanManager.StopAll` 在调用线程同步等待（UI 线程调用会卡界面）。
@@ -1003,11 +1054,11 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | 改 PLC 参数后工位报 `ObjectDisposedException` 或假死 | 只改了 JSON 没走设置页保存 / 设备未重绑 | 走设置页保存触发热重载；确认 PLC 功能窗恢复在线 |
 | 待机轮询全部停摆且无日志 | 轮询闸争用 / PLC 读超时 | 先把 `StandbyPollIntervalMs` 调到 200–300；查 PLC 连接 |
 | 扫码枪扫了没反应 | 取码模式配成 `FirstIdle`（四个模块不参与抢占池，条码静默丢） | 改配 `IdentifySwitch` |
-| 手动点开始没反应 | 四个模块**不支持手动启动** | 必须由 PLC 发启动请求；手动条码只是兜底 |
+| 手动点「开始测试」没反应 | 手动条码为空 / 正在测试 / 工位未空闲 | 填写手动条码再点；手动启动不需要 PLC，但开工检查/重测限制/仪器连接校验仍会拦截 |
+| 开工检查/重测限制被拒后，MES 仍收到该 SN 的 NG | 跑的是旧版本（拒绝仍落库上传） | 当前版本拒绝只回写 PLC NG，不落库、不上传（B6）；升级到本版 |
 | 开工检查一直拒绝 | 网络不通 / URL 未配 / 工位码重复（含已禁用模块） | 看拒绝码：`MES_STARTWORK_UNREACHABLE` / `MES_STARTWORK_CONFIG_ERROR`；离线可关「开工检查」 |
 | 配了 300s 超时但 30s 就断 | 流水线 30s 硬编码先触发 | `TimeoutSeconds` 配 ≤30 |
 | 结果没上传但也没报错 | `EnableResultUpload` 默认 false / 上传被拒 | 查 `Upload` / `Http` 日志；查 `UploadRetry` 待发目录 |
-| 断网期间 MES 收到一堆 NG | 开工检查拒绝也会落库 + 上传 NG | 与 MES 侧约定口径；或离线关「开工检查」 |
 | 调试面板点不动 / 10s 超时 | 自动化测试正持有仪器闸（无超时） | 等测试结束；或改闸等待策略 |
 | 跑测试时仪表被判失联 | 持闸期间心跳被挂起 | 属预期；别误判 |
 | 打包报 `素材根存在清单外文件` | 素材根多了 `media-manifest.json` 之外的文件 | 删掉或先登记进清单 |

@@ -15,6 +15,7 @@ using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Upload;
 using AppFramework.UI.Notifications;
 using ReactiveUI;
+using ReactiveUI.Primitives;
 
 namespace AppFramework.Module.Capacitance.UI.ViewModels;
 
@@ -68,6 +69,10 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
         _context.ResultUpdated += OnResultUpdated;
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
         _profileManager.ProfilesChanged += OnProfilesChanged;
+
+        StartCommand = ReactiveCommand.CreateFromTask(StartAsync,
+            this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode,
+                (testing, barcode) => !testing && !string.IsNullOrWhiteSpace(barcode)));
     }
 
     public string StationName => _context.StationName;
@@ -90,6 +95,26 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
         {
             this.RaiseAndSetIfChanged(ref _manualBarcode, value);
             _context.SetPendingBarcode(value?.Trim() ?? string.Empty);
+        }
+    }
+
+    /// <summary>手动启动（无 PLC 台架调试）：用主页手动条码启动全部启用子站。</summary>
+    public ReactiveCommand<RxVoid, RxVoid> StartCommand { get; }
+
+    private async Task StartAsync()
+    {
+        try
+        {
+            _context.SetPendingBarcode(ManualBarcode.Trim());
+            await _context.StartFromIdleAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn($"[{StationName}] 手动启动失败：{ex.Message}",
+                LogSource, category: LogCategory.Test);
+            _notification.RaiseCard(
+                $"RT_START|{_context.ModuleId}|{StationName}", AppMessageLevel.Error,
+                StationName, ex.Message, ack: true, sticky: true);
         }
     }
 

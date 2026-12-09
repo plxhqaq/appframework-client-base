@@ -149,8 +149,8 @@ public sealed class InternalResistanceStateMachineTests
         await context.PollIdleAsync(CancellationToken.None);
         await new TestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
-        InternalResistanceSubStationCompletedEventArgs result = Assert.Single(completed);
-        Assert.False(result.Result.IsOk);
+        // 开工检查拒绝不是一次测试：只回写 PLC NG，不合成结果（不落库、不上传）。
+        Assert.Empty(completed);
         Assert.Equal(0, instrument.TriggerCount);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
@@ -472,19 +472,35 @@ public sealed class InternalResistanceStateMachineTests
     }
 
     [Fact]
-    public async Task StartFromIdle_WithoutPlcRequest_RejectsWithoutQueueOrEvent()
+    public async Task StartFromIdle_WithManualBarcode_QueuesEnabledSidesAndFiresStart()
     {
         FakePlcClient plc = new();
         RecordingStateMachine machine = new(InternalResistanceStates.Wait);
         InternalResistanceContext context = CreateContext(plc, new FakeRegistry(plc));
         context.AttachMachine(machine);
-        context.SetSideBarcodeForManual("左", "MANUAL");
+        context.SetPendingBarcode("MANUAL");
+
+        await context.StartFromIdleAsync();
+
+        Assert.Contains(InternalResistanceEvents.Start, machine.Events);
+        Assert.Equal("MANUAL", context.GetBarcode("左"));
+        Assert.Equal("MANUAL", context.GetBarcode("右"));
+        Assert.Equal(["左", "右"], context.TakePendingRuns());
+        Assert.Empty(plc.Words);
+    }
+
+    [Fact]
+    public async Task StartFromIdle_WithoutPendingBarcode_ThrowsAndDoesNotQueue()
+    {
+        FakePlcClient plc = new();
+        RecordingStateMachine machine = new(InternalResistanceStates.Wait);
+        InternalResistanceContext context = CreateContext(plc, new FakeRegistry(plc));
+        context.AttachMachine(machine);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => context.StartFromIdleAsync());
 
         Assert.Empty(context.TakePendingRuns());
         Assert.DoesNotContain(InternalResistanceEvents.Start, machine.Events);
-        Assert.Empty(plc.Words);
     }
 
     [Fact]

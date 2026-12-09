@@ -39,7 +39,7 @@ public sealed class CapacitanceStateMachineTests
     [Fact]
     public async Task StartworkRejected_WritesPlcNg_WithoutAnyInstrumentCommand()
     {
-        // 同步开工 NG 必须先阻断仪表，再完成 PLC 回写和结果发布。
+        // 同步开工 NG 必须先阻断仪表并完成 PLC 回写，但不合成结果（不落库、不上传）。
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument("1nF");
         await instrument.ConnectAsync();
@@ -60,9 +60,7 @@ public sealed class CapacitanceStateMachineTests
         await context.PollIdleAsync();
         await new CapacitanceTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
-        CapacitanceSubStationCompletedEventArgs result = Assert.Single(completed);
-        Assert.False(result.Result.IsOk);
-        Assert.Equal(CapacitanceOutcome.Invalid, result.Result.Outcome);
+        Assert.Empty(completed);
         Assert.Equal(0, instrument.QueryCount);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM313"]);
@@ -71,6 +69,40 @@ public sealed class CapacitanceStateMachineTests
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);
         Assert.Contains("工装未就绪", context.ErrorMessage);
         Assert.Contains(CapacitanceEvents.Reset, machine.Events);
+    }
+
+    [Fact]
+    public async Task ManualStart_QueuesEnabledSubStationsWithManualBarcode_AndFiresStart()
+    {
+        FakePlcClient plc = CapacitanceFakes.CreatePlc();
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("1nF");
+        await instrument.ConnectAsync();
+        CapacitanceContext context = CapacitanceFakes.CreateContext(
+            CapacitanceDefinition.Instance, plc,
+            CapacitanceFakes.CreateRegistry(plc, instrument), instrument);
+        RecordingStateMachine machine = new();
+        context.AttachMachine(machine);
+        context.SetPendingBarcode("SN-MANUAL");
+
+        await context.StartFromIdleAsync();
+
+        Assert.Contains(CapacitanceEvents.Start, machine.Events);
+        Assert.Equal("SN-MANUAL", context.GetBarcode("工位1"));
+        Assert.Equal(["工位1"], context.TakePendingRuns());
+    }
+
+    [Fact]
+    public async Task ManualStart_WithoutBarcode_IsRejected()
+    {
+        FakePlcClient plc = CapacitanceFakes.CreatePlc();
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("1nF");
+        await instrument.ConnectAsync();
+        CapacitanceContext context = CapacitanceFakes.CreateContext(
+            CapacitanceDefinition.Instance, plc,
+            CapacitanceFakes.CreateRegistry(plc, instrument), instrument);
+        context.AttachMachine(new RecordingStateMachine());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.StartFromIdleAsync());
     }
 
     [Fact]
