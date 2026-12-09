@@ -1,7 +1,7 @@
 {
-    "serviceLocatorCalls":  102,
-    "asyncVoid":  5,
-    "syncOverAsync":  20,
-    "blockingResult":  14,
-    "xamlStringBindings":  3126
+    "serviceLocatorCalls":  204,
+    "asyncVoid":  6,
+    "syncOverAsync":  31,
+    "blockingResult":  20,
+    "xamlStringBindings":  4960
 }

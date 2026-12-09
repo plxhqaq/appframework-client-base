@@ -1,0 +1,86 @@
+using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Capacitance.Models;
+
+namespace AppFramework.Module.Capacitance.Protocol;
+
+/// <summary>
+/// 整字协议唯一地址表：偏移 +1 启动（bit0）/复位（bit1）、+10 应答 0/1/2、+13 结果、+20 条码；
+/// 地址串按 PLC 类型生成（基恩士 <c>DM{b+偏移}</c>，Modbus 纯数字）。站号不参与任何地址计算。
+/// </summary>
+public static class CapacitanceAddressTable
+{
+    public const int BlockWords = 32;
+    public const int StartRequestWordOffset = 1;
+    public const int AckWordOffset = 10;
+    public const int ResultWordOffset = 13;
+    public const int BarcodeWordOffset = 20;
+    public const int BarcodeCharCount = 24;
+    public const ushort AckIdle = 0;
+    public const ushort AckTesting = 2;
+    public const ushort AckResultReady = 1;
+    public const ushort ResultOk = 1;
+    public const ushort ResultNg = 2;
+
+    /// <summary>按 PLC 类型生成地址串（基恩士 DM / Modbus 纯数字）。</summary>
+    public static string Word(string? plcTypeId, int addressStart, int offset)
+        => PlcAddressFormat.Word(plcTypeId, addressStart, offset);
+
+    public static IReadOnlyList<CapacitanceAddressEntry> ForSubStation(
+        CapacitanceSubStation sub, string? plcTypeId = null) =>
+    [
+        new("StartRequest", "RT_Addr_StartRequest", Word(plcTypeId, sub.AddressStart, 1), "bit0"),
+        new("ResetRequest", "RT_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, 1), "bit1"),
+        new("AckWord", "RT_Addr_AckWord", Word(plcTypeId, sub.AddressStart, 10), "ushort"),
+        new("ResultWord", "RT_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, 13), "ushort"),
+        new("Barcode", "RT_Addr_Barcode", Word(plcTypeId, sub.AddressStart, 20), "string24")
+    ];
+}
+
+public sealed record CapacitanceAddressEntry(string Key, string DescriptionKey, string Address, string DataType);
+
+public readonly record struct CapacitancePlcSnapshot(bool StartRequest, bool ResetRequest, ushort AckWord)
+{
+    public bool IsValidAck => AckWord is CapacitanceAddressTable.AckIdle
+        or CapacitanceAddressTable.AckTesting or CapacitanceAddressTable.AckResultReady;
+    public bool IsBusy => AckWord == CapacitanceAddressTable.AckTesting;
+    public bool IsResultReady => AckWord == CapacitanceAddressTable.AckResultReady;
+}
+
+public sealed class CapacitancePlcHandshake
+{
+    private readonly IPlcWordAccess _plc;
+    private readonly int _addressStart;
+
+    public CapacitancePlcHandshake(IPlcWordAccess plc, int addressStart)
+    {
+        _plc = plc ?? throw new ArgumentNullException(nameof(plc));
+        _addressStart = addressStart;
+    }
+
+    public int AddressStart => _addressStart;
+    public string RequestAddress => _plc.Word(_addressStart, 1);
+    public string AckWordAddress => _plc.Word(_addressStart, 10);
+    public string ResultWordAddress => _plc.Word(_addressStart, 13);
+    public string BarcodeAddress => _plc.Word(_addressStart, 20);
+
+    public async Task<CapacitancePlcSnapshot> ReadAsync(CancellationToken cancellationToken = default)
+    {
+        ushort request = await _plc.ReadWordAsync(RequestAddress, cancellationToken).ConfigureAwait(false);
+        ushort ack = await _plc.ReadWordAsync(AckWordAddress, cancellationToken).ConfigureAwait(false);
+        return new((request & 1) != 0, (request & 2) != 0, ack);
+    }
+
+    public Task WriteAckAsync(ushort value, CancellationToken cancellationToken = default)
+        => _plc.WriteWordAsync(AckWordAddress, value, cancellationToken);
+    public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
+        => _plc.WriteWordAsync(ResultWordAddress, value, cancellationToken);
+
+    public async Task<string> ReadBarcodeAsync(int length = CapacitanceAddressTable.BarcodeCharCount,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, CapacitanceAddressTable.BarcodeCharCount);
+        string raw = await _plc.ReadStringAsync(BarcodeAddress, length, cancellationToken).ConfigureAwait(false);
+        return new string(raw.Take(length).Where(c => !char.IsControl(c) && !char.IsWhiteSpace(c)).ToArray());
+    }
+}

@@ -363,7 +363,6 @@ else {
 Write-Host ''
 Write-Host '--- 7. resistance module XAML resource keys ---'
 $resistanceModuleRoots = @(
-    'client\AppFramework.Module.ResistanceTest.UI',
     'client\AppFramework.Module.InternalResistance.UI',
     'client\AppFramework.Module.Capacitance.UI',
     'client\AppFramework.Module.InsulationResistance.UI',

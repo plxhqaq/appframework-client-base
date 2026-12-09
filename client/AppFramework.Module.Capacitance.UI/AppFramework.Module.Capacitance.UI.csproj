@@ -6,6 +6,16 @@
     <RootNamespace>AppFramework.Module.Capacitance.UI</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\AppFramework.Module.ResistanceTest.UI\AppFramework.Module.ResistanceTest.UI.csproj" />
+    <PackageReference Include="HandyControl" />
+    <PackageReference Include="ReactiveUI" />
+    <PackageReference Include="ReactiveUI.WPF" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AppFramework.Module.Capacitance\AppFramework.Module.Capacitance.csproj" />
+    <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
+    <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />
+    <ProjectReference Include="..\AppFramework.Orchestration\AppFramework.Orchestration.csproj" />
+    <ProjectReference Include="..\AppFramework.Communication.Upload\AppFramework.Communication.Upload.csproj" />
   </ItemGroup>
 </Project>

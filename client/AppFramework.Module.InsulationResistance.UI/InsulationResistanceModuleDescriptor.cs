@@ -6,13 +6,13 @@ using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module;
 using AppFramework.Module.Integration;
-using AppFramework.Module.ResistanceTest;
-using AppFramework.Module.ResistanceTest.Extensions;
-using AppFramework.Module.ResistanceTest.Models;
-using AppFramework.Module.ResistanceTest.Protocol;
-using AppFramework.Module.ResistanceTest.Testing;
-using AppFramework.Module.ResistanceTest.UI.ViewModels;
-using AppFramework.Module.ResistanceTest.UI.Views;
+using AppFramework.Module.InsulationResistance;
+using AppFramework.Module.InsulationResistance.Extensions;
+using AppFramework.Module.InsulationResistance.Models;
+using AppFramework.Module.InsulationResistance.Protocol;
+using AppFramework.Module.InsulationResistance.Testing;
+using AppFramework.Module.InsulationResistance.UI.ViewModels;
+using AppFramework.Module.InsulationResistance.UI.Views;
 using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
@@ -26,16 +26,16 @@ namespace AppFramework.Module.InsulationResistance.UI;
 [TestModule("InsulationResistance", Order = 4)]
 public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
 {
-    private static readonly ResistanceTestDefinition TestDefinition = InsulationResistanceDefinition.Instance;
+    private static readonly InsulationResistanceDefinition TestDefinition = InsulationResistanceDefinition.Instance;
 
     public string ModuleId => TestDefinition.ModuleId;
     public string DisplayNameKey => TestDefinition.DisplayNameKey;
-    public Type ProfileSectionType => typeof(ResistanceTestProfileSection);
+    public Type ProfileSectionType => typeof(InsulationResistanceProfileSection);
     public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
 
     /// <summary>PLC 地址权限表按工位发布（地址来自子站 AddressStart），供 PLC 设备功能页调试。</summary>
-    public Func<int, IPlcAddressTable>? AddressTableFactory => ResistanceTestPlcAddressTables.Create;
+    public Func<int, IPlcAddressTable>? AddressTableFactory => InsulationResistancePlcAddressTables.Create;
     public IModulePersistenceContribution? PersistenceContribution => null;
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
 
@@ -43,16 +43,16 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
         [new(IntegrationEndpointIds.MesRelay, IntegrationUse.PreTestValidation | IntegrationUse.ResultUpload, UploadExclusive: true)];
     public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
-    public Type? StationViewModelType => typeof(ResistanceTestStationViewModel);
+    public Type? StationViewModelType => typeof(InsulationResistanceStationViewModel);
     public bool SupportsDeviceDebug => true;
     public ProfileSectionEditorDescriptor? ProfileSectionEditor => new(
-        typeof(ResistanceTestProfileSectionEditorView),
+        typeof(InsulationResistanceProfileSectionEditorView),
         typeof(InsulationResistanceProfileSectionEditorViewModel));
     public StationSettingsPanelDescriptor? StationSettingsPanel => new(
-        typeof(ResistanceTestStationSettingsPanelView),
-        typeof(ResistanceTestStationSettingsPanelViewModel));
+        typeof(InsulationResistanceStationSettingsPanelView),
+        typeof(InsulationResistanceStationSettingsPanelViewModel));
     public Uri? ResourceDictionaryUri => new(
-        "pack://application:,,,/AppFramework.Module.ResistanceTest.UI;component/ResistanceTestModuleResourceDictionary.xaml",
+        "pack://application:,,,/AppFramework.Module.InsulationResistance.UI;component/InsulationResistanceModuleResourceDictionary.xaml",
         UriKind.Absolute);
     public ModuleCapabilities Capabilities { get; } = new()
     {
@@ -71,7 +71,7 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     public IEnumerable<ServiceDescriptor> ContributeServices()
     {
         ServiceCollection services = new();
-        services.AddResistanceTestSystem(TestDefinition, provider =>
+        services.AddInsulationResistanceSystem(TestDefinition, provider =>
             new InsulationResistanceEngineDispatcher(
                 new Keithley2602InsulationEngine(provider.GetService<IInsulationSafetyFixture>()),
                 new Th2690InsulationEngine()));
@@ -82,8 +82,8 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ArgumentNullException.ThrowIfNull(request);
         ServiceCollection services = new();
-        services.AddKeyedScoped<ResistanceTestContext>(ModuleId, (_, _) =>
-            request.RootServices.GetRequiredKeyedService<ResistanceTestStateMachineFactory>(ModuleId)
+        services.AddKeyedScoped<InsulationResistanceContext>(ModuleId, (_, _) =>
+            request.RootServices.GetRequiredKeyedService<InsulationResistanceStateMachineFactory>(ModuleId)
                 .CreateStationContext(request));
         return services;
     }
@@ -91,9 +91,9 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     public IStationRuntime CreateStationRuntime(StationRuntimeRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ResistanceTestContext context = request.RequireStateServices()
-            .GetRequiredKeyedService<ResistanceTestContext>(ModuleId);
-        request.RootServices.GetRequiredKeyedService<ResistanceTestStateMachineFactory>(ModuleId)
+        InsulationResistanceContext context = request.RequireStateServices()
+            .GetRequiredKeyedService<InsulationResistanceContext>(ModuleId);
+        request.RootServices.GetRequiredKeyedService<InsulationResistanceStateMachineFactory>(ModuleId)
             .CreateMachine(context);
         return context;
     }
@@ -102,8 +102,8 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(services);
-        if (runtime is not ResistanceTestContext context || context.ModuleId != ModuleId) return null;
-        return new ResistanceTestStationViewModel(context,
+        if (runtime is not InsulationResistanceContext context || context.ModuleId != ModuleId) return null;
+        return new InsulationResistanceStationViewModel(context,
             services.GetRequiredService<IProfileManager>(),
             services.GetRequiredService<ITestResultPersistenceService>(),
             services.GetRequiredService<INotificationService>(),
@@ -117,14 +117,14 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(services);
-        if (runtime is not ResistanceTestContext context || context.ModuleId != ModuleId) return null;
-        return new ResistanceTestDebugPanelViewModel(context,
+        if (runtime is not InsulationResistanceContext context || context.ModuleId != ModuleId) return null;
+        return new InsulationResistanceDebugPanelViewModel(context,
             services.GetRequiredService<InstrumentCommandCoordinator>());
     }
 
     public object? CreateStationSettingsPanel(IStationHardwareBinding hardware, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(hardware);
-        return new ResistanceTestStationSettingsPanelViewModel();
+        return new InsulationResistanceStationSettingsPanelViewModel();
     }
 }

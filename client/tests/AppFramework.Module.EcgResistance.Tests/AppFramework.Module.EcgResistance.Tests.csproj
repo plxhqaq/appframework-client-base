@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <RootNamespace>AppFramework.Module.EcgResistance.Tests</RootNamespace>
+    <AssemblyName>AppFramework.Module.EcgResistance.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\AppFramework.Module.EcgResistance\AppFramework.Module.EcgResistance.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Module.EcgResistance.UI\AppFramework.Module.EcgResistance.UI.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Module.InternalResistance\AppFramework.Module.InternalResistance.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -205,7 +205,7 @@ Write-Step "appsettings 版本覆盖：$Version（发布时间：$BuildDate）"
 $moduleTorque = @('AppFramework.Module.TorqueTest.UI.dll', 'AppFramework.Module.VirtualPosition.UI.dll')
 $moduleHipot  = @('AppFramework.Module.HipotTest.UI.dll')
 $moduleServoPress = @('AppFramework.Module.ServoPress.UI.dll')
-$moduleResistance = @('AppFramework.Module.ResistanceTest.dll', 'AppFramework.Module.ResistanceTest.UI.dll', 'AppFramework.Module.InternalResistance.UI.dll', 'AppFramework.Module.InsulationResistance.UI.dll', 'AppFramework.Module.Capacitance.UI.dll', 'AppFramework.Module.EcgResistance.UI.dll')
+$moduleResistance = @('AppFramework.Module.Capacitance.dll', 'AppFramework.Module.Capacitance.UI.dll', 'AppFramework.Module.InsulationResistance.dll', 'AppFramework.Module.InsulationResistance.UI.dll', 'AppFramework.Module.EcgResistance.dll', 'AppFramework.Module.EcgResistance.UI.dll', 'AppFramework.Module.InternalResistance.UI.dll')
 $moduleMotor = @('AppFramework.Module.RightWiperMotor.dll', 'AppFramework.Module.RightWiperMotor.UI.dll')
 $hwTorque     = @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.PLC.Modbus.dll')
 $hwHipot      = @('AppFramework.Hardware.Instrument.TH9110.dll')

@@ -23,7 +23,7 @@ public sealed class UiLayoutConventionTests
         @"client\AppFramework\View\Home\StationView.xaml",
         @"client\AppFramework.Module.InternalResistance.UI\Views\InternalResistanceStationView.xaml",
         @"client\AppFramework.Module.HipotTest.UI\Views\HipotTestStationView.xaml",
-        @"client\AppFramework.Module.ResistanceTest.UI\Views\ResistanceTestStationView.xaml",
+        @"client\AppFramework.Module.Capacitance.UI\Views\CapacitanceStationView.xaml",
         @"client\AppFramework.Module.ServoPress.UI\Views\ServoPressStationView.xaml",
         @"client\AppFramework.Module.RightWiperMotor.UI\Views\RightWiperStationView.xaml",
         @"client\AppFramework.Module.RightWiperMotor.UI\Views\RightWiperDebugPanelView.xaml",
@@ -46,7 +46,7 @@ public sealed class UiLayoutConventionTests
     [
         @"client\AppFramework.Module.InternalResistance.UI\Views\InternalResistanceStationView.xaml",
         @"client\AppFramework.Module.HipotTest.UI\Views\HipotTestStationView.xaml",
-        @"client\AppFramework.Module.ResistanceTest.UI\Views\ResistanceTestStationView.xaml",
+        @"client\AppFramework.Module.Capacitance.UI\Views\CapacitanceStationView.xaml",
         @"client\AppFramework.Module.ServoPress.UI\Views\ServoPressStationView.xaml",
         @"client\AppFramework.Module.RightWiperMotor.UI\Views\RightWiperStationView.xaml",
     ];

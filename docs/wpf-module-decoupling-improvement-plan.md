@@ -2,6 +2,11 @@
 
 日期：2026-11-26
 
+> **2026-12-08 状态更新**：本计划中的「保留共享执行框架」口径已被现场要求推翻——四模块必须完全独立。
+> 共享内核 `AppFramework.Module.ResistanceTest(.UI)` 及其测试工程已**物理删除**，
+> 电容/绝缘/ECG 各自持有状态机、协议、引擎、UI 与测试；本文仅保留作历史决策记录。
+> 现行架构与现场操作以 [resistance-capacitance-onsite-dev-guide.md](resistance-capacitance-onsite-dev-guide.md) 为准。
+
 ## 1. 目标
 
 1. 保持通用状态机、PLC 握手、档案、落库与测试前校验框架共用，但把各测试模块的业务规则、仪表协议、安全生命周期和上传策略收回各自模块。

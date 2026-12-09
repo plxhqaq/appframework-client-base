@@ -6,13 +6,13 @@ using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module;
 using AppFramework.Module.Integration;
-using AppFramework.Module.ResistanceTest;
-using AppFramework.Module.ResistanceTest.Extensions;
-using AppFramework.Module.ResistanceTest.Models;
-using AppFramework.Module.ResistanceTest.Protocol;
-using AppFramework.Module.ResistanceTest.Testing;
-using AppFramework.Module.ResistanceTest.UI.ViewModels;
-using AppFramework.Module.ResistanceTest.UI.Views;
+using AppFramework.Module.EcgResistance;
+using AppFramework.Module.EcgResistance.Extensions;
+using AppFramework.Module.EcgResistance.Models;
+using AppFramework.Module.EcgResistance.Protocol;
+using AppFramework.Module.EcgResistance.Testing;
+using AppFramework.Module.EcgResistance.UI.ViewModels;
+using AppFramework.Module.EcgResistance.UI.Views;
 using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
@@ -26,16 +26,16 @@ namespace AppFramework.Module.EcgResistance.UI;
 [TestModule("EcgResistance", Order = 6)]
 public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
 {
-    private static readonly ResistanceTestDefinition TestDefinition = EcgResistanceDefinition.Instance;
+    private static readonly EcgResistanceDefinition TestDefinition = EcgResistanceDefinition.Instance;
 
     public string ModuleId => TestDefinition.ModuleId;
     public string DisplayNameKey => TestDefinition.DisplayNameKey;
-    public Type ProfileSectionType => typeof(ResistanceTestProfileSection);
+    public Type ProfileSectionType => typeof(EcgResistanceProfileSection);
     public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
 
     /// <summary>PLC 地址权限表按工位发布（地址来自子站 AddressStart），供 PLC 设备功能页调试。</summary>
-    public Func<int, IPlcAddressTable>? AddressTableFactory => ResistanceTestPlcAddressTables.Create;
+    public Func<int, IPlcAddressTable>? AddressTableFactory => EcgResistancePlcAddressTables.Create;
     public IModulePersistenceContribution? PersistenceContribution => null;
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
 
@@ -43,16 +43,16 @@ public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
     public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =
         [new(IntegrationEndpointIds.MesRelay, IntegrationUse.PreTestValidation | IntegrationUse.ResultUpload, UploadExclusive: true)];
     public IReadOnlyList<ModulePageDescriptor> Pages { get; } = [];
-    public Type? StationViewModelType => typeof(ResistanceTestStationViewModel);
+    public Type? StationViewModelType => typeof(EcgResistanceStationViewModel);
     public bool SupportsDeviceDebug => true;
     public ProfileSectionEditorDescriptor? ProfileSectionEditor => new(
-        typeof(ResistanceTestProfileSectionEditorView),
+        typeof(EcgResistanceProfileSectionEditorView),
         typeof(EcgResistanceProfileSectionEditorViewModel));
     public StationSettingsPanelDescriptor? StationSettingsPanel => new(
-        typeof(ResistanceTestStationSettingsPanelView),
-        typeof(ResistanceTestStationSettingsPanelViewModel));
+        typeof(EcgResistanceStationSettingsPanelView),
+        typeof(EcgResistanceStationSettingsPanelViewModel));
     public Uri? ResourceDictionaryUri => new(
-        "pack://application:,,,/AppFramework.Module.ResistanceTest.UI;component/ResistanceTestModuleResourceDictionary.xaml",
+        "pack://application:,,,/AppFramework.Module.EcgResistance.UI;component/EcgResistanceModuleResourceDictionary.xaml",
         UriKind.Absolute);
     public ModuleCapabilities Capabilities { get; } = new()
     {
@@ -71,7 +71,7 @@ public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
     public IEnumerable<ServiceDescriptor> ContributeServices()
     {
         ServiceCollection services = new();
-        services.AddResistanceTestSystem(TestDefinition, _ => new EcgResistanceEngine());
+        services.AddEcgResistanceSystem(TestDefinition, _ => new EcgResistanceEngine());
         return services;
     }
 
@@ -79,8 +79,8 @@ public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ArgumentNullException.ThrowIfNull(request);
         ServiceCollection services = new();
-        services.AddKeyedScoped<ResistanceTestContext>(ModuleId, (_, _) =>
-            request.RootServices.GetRequiredKeyedService<ResistanceTestStateMachineFactory>(ModuleId)
+        services.AddKeyedScoped<EcgResistanceContext>(ModuleId, (_, _) =>
+            request.RootServices.GetRequiredKeyedService<EcgResistanceStateMachineFactory>(ModuleId)
                 .CreateStationContext(request));
         return services;
     }
@@ -88,9 +88,9 @@ public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
     public IStationRuntime CreateStationRuntime(StationRuntimeRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ResistanceTestContext context = request.RequireStateServices()
-            .GetRequiredKeyedService<ResistanceTestContext>(ModuleId);
-        request.RootServices.GetRequiredKeyedService<ResistanceTestStateMachineFactory>(ModuleId)
+        EcgResistanceContext context = request.RequireStateServices()
+            .GetRequiredKeyedService<EcgResistanceContext>(ModuleId);
+        request.RootServices.GetRequiredKeyedService<EcgResistanceStateMachineFactory>(ModuleId)
             .CreateMachine(context);
         return context;
     }
@@ -99,8 +99,8 @@ public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(services);
-        if (runtime is not ResistanceTestContext context || context.ModuleId != ModuleId) return null;
-        return new ResistanceTestStationViewModel(context,
+        if (runtime is not EcgResistanceContext context || context.ModuleId != ModuleId) return null;
+        return new EcgResistanceStationViewModel(context,
             services.GetRequiredService<IProfileManager>(),
             services.GetRequiredService<ITestResultPersistenceService>(),
             services.GetRequiredService<INotificationService>(),
@@ -114,14 +114,14 @@ public sealed class EcgResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(services);
-        if (runtime is not ResistanceTestContext context || context.ModuleId != ModuleId) return null;
-        return new ResistanceTestDebugPanelViewModel(context,
+        if (runtime is not EcgResistanceContext context || context.ModuleId != ModuleId) return null;
+        return new EcgResistanceDebugPanelViewModel(context,
             services.GetRequiredService<InstrumentCommandCoordinator>());
     }
 
     public object? CreateStationSettingsPanel(IStationHardwareBinding hardware, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(hardware);
-        return new ResistanceTestStationSettingsPanelViewModel();
+        return new EcgResistanceStationSettingsPanelViewModel();
     }
 }
