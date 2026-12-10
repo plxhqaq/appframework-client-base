@@ -101,7 +101,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_TargetVoltage], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="TargetVoltageUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=TargetVoltageMv, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=TargetVoltageMv, Field=Maximum}" Increment="100"/>
@@ -140,6 +140,9 @@
                             <!-- 流程每个步骤统一超时；0 = 不限制 -->
                             <hc:NumericUpDown x:Name="StepTimeoutUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0"
                                               Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=StepTimeoutSeconds, Field=Maximum}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadReverse], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="LoadReverseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
                         </controls:LabeledField>
                     </Grid>
                 </StackPanel>

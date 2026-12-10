@@ -238,8 +238,13 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             Record(_profile.ForwardLoadCurrent, Average(loadCurrents));
             EndStep();
 
-            // 伸出/缩回由 PLC 控制负载伺服完成，软件不驱动旋转电机：负载采样结束即停机停稳。
-            Step("负载采样后停机整定");
+            // 负载正转使边刷伸出：采样结束后按档案时长反转使其缩回到位，再停机停稳。
+            Report(string.Format(T("RW_Log_LoadReverse"), -loadVoltage));
+            Step("负载反转缩回");
+            await SetMotorVoltageAsync(-loadVoltage, cancellationToken).ConfigureAwait(false);
+            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LoadReverseSeconds), cancellationToken).ConfigureAwait(false);
+            // 主板反向停止拖沓：先切回正转再立即停止。
+            await SetMotorVoltageAsync(loadVoltage, cancellationToken).ConfigureAwait(false);
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             EndStep();
@@ -278,21 +283,20 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
             EndStep();
 
-            // 再测伸出：气缸下降后反转旋转电机使其伸出（负载正转复用为缩回）。
+            // 再测伸出：气缸下降后正转旋转电机使其伸出。
             Report(T("RW_Log_HeightCylinderDownRetract"));
-            Step("伸出准备（气缸下降与反转伸出）");
+            Step("伸出准备（气缸下降与正转伸出）");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
 
-            Report(string.Format(T("RW_Log_HeightReverse"), reverseVoltage));
-            await SetMotorVoltageAsync(reverseVoltage, cancellationToken).ConfigureAwait(false);
+            Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
+            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
             EndStep();
 
-            // 主板反向停止拖沓：先抬升气缸（反转保持旋转中），再切到正转后立即停止，最后才发测高位信号。
+            // 正转停止即时：先抬升气缸（保持旋转中），再停机停稳，最后才发测高位信号。
             Report(T("RW_Log_HeightCylinderUpExtend"));
-            Step("气缸抬升与切正转停机");
+            Step("气缸抬升与停机");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
-            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await StopMotorAsync(cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             EndStep();

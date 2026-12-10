@@ -94,6 +94,10 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(10, 60000)]
     public double LoadSampleIntervalMs { get; set; } = 500;
 
+    /// <summary>负载采样结束后反转缩回的持续时间（s）：负载正转使边刷伸出，需反转使其缩回到位。</summary>
+    [ConfigRange(0, 3600)]
+    public double LoadReverseSeconds { get; set; } = 3;
+
     /// <summary>PLC 转速原始值到 rpm 的换算系数（rpm = |原始值| × 系数），默认 1 表示直接使用原始值。</summary>
     [ConfigRange(0.000001, 100000, DecimalPlaces = 6, Increment = 0.000001)]
     public double SpeedCoefficient { get; set; } = 1;
@@ -104,7 +108,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 3600)]
     public double TakebackPauseSeconds { get; set; } = 2;
 
-    /// <summary>测高伸出时反转旋转电机的持续时间（s），到时先抬升气缸再切正转停止。</summary>
+    /// <summary>测高伸出时正转旋转电机的持续时间（s），到时先抬升气缸再停机。</summary>
     [ConfigRange(0, 3600)]
     public double HeightReverseSeconds { get; set; } = 3;
 
@@ -223,6 +227,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
 
         if (LayoutPauseSeconds < 0
             || TakebackPauseSeconds < 0
+            || LoadReverseSeconds < 0
             || HeightReverseSeconds < 0)
         {
             errors.Add(LanguageManager.Instance["RW_Validation_PauseNegative"]);

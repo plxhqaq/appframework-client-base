@@ -63,6 +63,7 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
         this.RaisePropertyChanged(nameof(SampleIntervalMs));
         this.RaisePropertyChanged(nameof(LoadSampleTimes));
         this.RaisePropertyChanged(nameof(LoadSampleIntervalMs));
+        this.RaisePropertyChanged(nameof(LoadReverseSeconds));
         this.RaisePropertyChanged(nameof(SpeedCoefficient));
         this.RaisePropertyChanged(nameof(LayoutPauseSeconds));
         this.RaisePropertyChanged(nameof(TakebackPauseSeconds));
@@ -120,6 +121,7 @@ public sealed class RightWiperProfileSectionEditorViewModel : ViewModelBase, IPr
     public double SampleIntervalMs { get => _section.SampleIntervalMs; set => Set(value, _section.SampleIntervalMs, value => _section.SampleIntervalMs = value); }
     public int LoadSampleTimes { get => _section.LoadSampleTimes; set => Set(value, _section.LoadSampleTimes, value => _section.LoadSampleTimes = value); }
     public double LoadSampleIntervalMs { get => _section.LoadSampleIntervalMs; set => Set(value, _section.LoadSampleIntervalMs, value => _section.LoadSampleIntervalMs = value); }
+    public double LoadReverseSeconds { get => _section.LoadReverseSeconds; set => Set(value, _section.LoadReverseSeconds, value => _section.LoadReverseSeconds = value); }
     public double SpeedCoefficient { get => _section.SpeedCoefficient; set => Set(value, _section.SpeedCoefficient, value => _section.SpeedCoefficient = value); }
     public double LayoutPauseSeconds { get => _section.LayoutPauseSeconds; set => Set(value, _section.LayoutPauseSeconds, value => _section.LayoutPauseSeconds = value); }
     public double TakebackPauseSeconds { get => _section.TakebackPauseSeconds; set => Set(value, _section.TakebackPauseSeconds, value => _section.TakebackPauseSeconds = value); }

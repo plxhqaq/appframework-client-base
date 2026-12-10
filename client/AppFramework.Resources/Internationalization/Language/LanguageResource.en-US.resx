@@ -10211,7 +10211,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_LoadSeconds" xml:space="preserve"><value>Load Read Duration (s)</value></data>
   <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
-  <data name="RW_HeightReverse" xml:space="preserve"><value>Height reverse extend duration (s)</value></data>
+  <data name="RW_HeightReverse" xml:space="preserve"><value>Height forward extend duration (s)</value></data>
+  <data name="RW_LoadReverse" xml:space="preserve"><value>Load reverse retract duration (s)</value></data>
   <data name="RW_StepTimeout" xml:space="preserve"><value>Per-step timeout (s, 0 = unlimited)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
@@ -12119,7 +12120,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Validation_SampleInterval" xml:space="preserve"><value>Sample interval must be greater than 0</value></data>
   <data name="RW_Validation_LoadSampleTimes" xml:space="preserve"><value>Load sample count must be at least 3</value></data>
   <data name="RW_Validation_LoadSampleInterval" xml:space="preserve"><value>Load sample interval must be greater than 0</value></data>
-  <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>Wait and height durations cannot be negative</value></data>
+  <data name="RW_Validation_PauseNegative" xml:space="preserve"><value>Wait, retract and height durations cannot be negative</value></data>
   <data name="RW_Validation_DriveLetter" xml:space="preserve"><value>Single-item file root directory cannot be empty</value></data>
   <data name="RW_Validation_RangeFormat" xml:space="preserve"><value>Invalid range format for {0}</value></data>
   <data name="RW_Validation_ClosedLoopReadTimes" xml:space="preserve"><value>Closed-loop read count must be at least 3</value></data>
@@ -12162,7 +12163,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_StaticCurrent" xml:space="preserve"><value>Reading static current</value></data>
   <data name="RW_Log_SwingOut" xml:space="preserve"><value>Swinging out and waiting for position</value></data>
   <data name="RW_Log_SwingIn" xml:space="preserve"><value>Swinging in and sampling retract current</value></data>
-  <data name="RW_Log_HeightReverse" xml:space="preserve"><value>Reverse voltage {0} mV; extending</value></data>
+  <data name="RW_Log_HeightForward" xml:space="preserve"><value>Forward voltage {0} mV; extending</value></data>
+  <data name="RW_Log_LoadReverse" xml:space="preserve"><value>Load reverse {0} mV; retracting</value></data>
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>Height: signalling measured position and waiting to arrive</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>Height: triggering camera measurement and waiting for feedback</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>Height: measured position back to home</value></data>

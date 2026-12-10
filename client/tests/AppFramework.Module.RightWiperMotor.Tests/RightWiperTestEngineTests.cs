@@ -54,23 +54,32 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.LoadReady && write.Value is ushort value && value == 0));
         Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.CylinderReady && write.Value is ushort value && value == 0));
         Assert.Equal(4, plc.Writes.Count(write => write.Address == addresses.PhotoReady && write.Value is ushort value && value == 0));
-        // 正转电压共 2 次：正转空载、测高伸出切正转停机；负载改用负载电压。
-        // 反转电压 2 次：反转空载、测高伸出反转旋转。
+        // 空载电压正转 2 次（正转空载、测高伸出）、反转 1 次（反转空载）；
+        // 负载电压正转 2 次（负载采样、缩回后切正转停机）、反转 1 次（负载后缩回）。
         Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.TargetVoltageMv));
-        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
-        Assert.Equal(1, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.LoadVoltageMv));
-        // 电压施加顺序：正转空载(+)、反转空载(-)、负载正转(负载电压)、测高伸出反转(-)、切正转停机(+)。
+        Assert.Equal(1, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.TargetVoltageMv));
+        Assert.Equal(2, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == profile.LoadVoltageMv));
+        Assert.Equal(1, board.Writes.Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value == -profile.LoadVoltageMv));
+        // 电压施加顺序：正转空载(+)、反转空载(-)、负载正转(+)、负载反转缩回(-)、切正转停机(+)、测高伸出正转(+)。
         Assert.Equal(
-            new[] { profile.TargetVoltageMv, -profile.TargetVoltageMv, profile.LoadVoltageMv, -profile.TargetVoltageMv, profile.TargetVoltageMv },
+            new[]
+            {
+                profile.TargetVoltageMv,
+                -profile.TargetVoltageMv,
+                profile.LoadVoltageMv,
+                -profile.LoadVoltageMv,
+                profile.LoadVoltageMv,
+                profile.TargetVoltageMv,
+            },
             board.Writes
                 .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value != 0)
                 .Select(write => write.Value)
                 .ToList());
-        // 每次给非零电压前都先发停止指令 0；负载转速采样结束停机 1 次、测高伸出切正转后停机 1 次、静态电流读取前再补 1 次。
+        // 每次给非零电压前都先发停止指令 0；缩回与测高伸出各自停机，静态电流读取前再补 1 次。
         List<(AdbDjiRegister Register, int Value)> voltageWrites = board.Writes
             .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl)
             .ToList();
-        Assert.Equal(8, voltageWrites.Count(write => write.Value == 0));
+        Assert.Equal(9, voltageWrites.Count(write => write.Value == 0));
         Assert.Equal(0, voltageWrites[0].Value);
         for (int i = 1; i < voltageWrites.Count; i++)
         {
@@ -139,22 +148,20 @@ public sealed class RightWiperTestEngineTests
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.HeightReady && write.Value is ushort value && value == 0));
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 1));
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.PhotoControl && write.Value is ushort value && value == 0));
-        // 外摆必须发生在电机静止时；外摆/收回之后测高伸出改用反转旋转伸出，
-        // 停止前先切正转（要求板卡正转立即停），此段非零电压序列为：反转(-)、切正转(+)、停止(0)。
+        // 外摆必须发生在电机静止时；外摆/收回之后测高伸出改用正转旋转伸出并直接停机，
+        // 此段电压序列为：停止(0)、正转(+)、停止(0)，之后只允许静态电流读取前补发的停机 0。
         int lastActiveVoltageBeforeSwing = board.Writes
             .TakeWhile(write => !(write.Register == AdbDjiRegister.ProductLayoutControl))
             .Count(write => write.Register == AdbDjiRegister.RotationalVoltageControl && write.Value != 0);
-        Assert.Equal(3, lastActiveVoltageBeforeSwing);
+        Assert.Equal(5, lastActiveVoltageBeforeSwing);
         int lastSwingInIndex = board.Writes.FindLastIndex(write => write.Register == AdbDjiRegister.ProductLayoutControl);
         List<(AdbDjiRegister Register, int Value)> heightVoltageWrites = board.Writes
             .Skip(lastSwingInIndex + 1)
             .Where(write => write.Register == AdbDjiRegister.RotationalVoltageControl)
             .ToList();
         Assert.Equal(
-            new[] { 0, -profile.TargetVoltageMv, 0, profile.TargetVoltageMv, 0 },
-            heightVoltageWrites.Take(5).Select(write => write.Value).ToList());
-        // 测高之后软件不再驱动旋转电机，只允许静态电流读取前补发的停机 0。
-        Assert.All(heightVoltageWrites.Skip(5), write => Assert.Equal(0, write.Value));
+            new[] { 0, profile.TargetVoltageMv, 0, 0 },
+            heightVoltageWrites.Select(write => write.Value).ToList());
         // 测高顺序：外摆/收回 → 先缩回后伸出。
         List<string> messages = [.. result.Messages];
         int swingOutTextIndex = messages.FindIndex(message => message == LanguageManager.Instance["RW_Log_SwingOut"]);
@@ -722,6 +729,7 @@ public sealed class RightWiperTestEngineTests
         LoadVoltageMv = 6000,
         LoadSampleTimes = 3,
         LoadSampleIntervalMs = 1,
+        LoadReverseSeconds = 0,
         SpeedCoefficient = 0.12,
         LayoutPauseSeconds = 0,
         TakebackPauseSeconds = 0,
