@@ -866,7 +866,7 @@ UploadContribution => MesRelayOnlyUploadContribution.Instance;
 | 6 | **驱动素材根 `other/驱动`（约 1.1 GB）** | `.gitignore` 忽略 `other/`，**不入库**；全量包构建强制校验 | `ls -R other/驱动`，逐文件核对 `client/installer/media-manifest.json` |
 | 7 | 完整 git 历史（非浅克隆） | GitVersion 需要 | `git rev-parse --is-shallow-repository` → `false`；⚠️ **离线建议直接用 `-Version`** |
 | 8 | PowerShell 5.1 + 脚本 BOM | 脚本必须 UTF-8 **with BOM**，否则中文报「意外的标记」 | |
-| 9 | 签发公钥（仅带授权包） | `client/installer/license-public-key.txt` 已在库内 | 指纹自检见 `client/installer/RELEASE-GUIDE.md` |
+| 9 | 签发公钥（仅带授权包） | `client/installer/license-public-key.txt` 已在库内 | 全量授权包命令与指纹对账见 [§8.2](#82-现场构建与打包命令resistance-独立包)；发布前与部署机 `--info` 对账 |
 
 > ⚠️ **素材校验是双向的**：清单内文件缺失 / 大小 / sha256 不符 → throw；**素材根出现清单外文件也 throw**。别把 `other/驱动-archive` 混进去。
 
@@ -904,6 +904,41 @@ client\installer\Output\resistance\Setup-resistance-1.0.0.99.exe
 client\installer\Output\resistance\build-manifest.json
 client\installer\Output\resistance\components.manifest.json
 ```
+
+**全量授权包**（独立产品线 `{family}-lic`，与不带授权包并存、互不替代；命令在 `client\installer` 下执行）：
+
+```powershell
+# 5) 打全量授权包（-LicenseGuard 是 bool：必须走 -Command；走 -File 会报 Cannot convert String to Boolean）
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& './build-installer.ps1' -Branch resistance -Version 1.0.0.99 -BuildDate 2026-12-08 -MediaRoot 'D:\media\驱动' -LicenseGuard $true"
+
+# 公钥不在默认位置时显式指定（默认按序找 server\keys\license-public-key.txt → client\installer\license-public-key.txt）
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& './build-installer.ps1' -Branch resistance -Version 1.0.0.99 -BuildDate 2026-12-08 -MediaRoot 'D:\media\驱动' -LicenseGuard $true -LicensePublicKeyFile 'D:\keys\license-public-key.txt'"
+```
+
+产物（注意目录名与文件名都带 `-lic`，不会覆盖不带授权包）：
+
+```
+client\installer\Output\resistance-lic\Setup-resistance-lic-1.0.0.99.exe
+client\installer\Output\resistance-lic\build-manifest.json
+client\installer\Output\resistance-lic\components.manifest.json
+```
+
+关键点：
+
+- 打包日志会打印 `签发公钥=<路径>（sha256=<指纹>）`；把该指纹与部署机 `sudo ./deploy.sh --info` 的【软件授权】小节对账，**不一致说明带错了公钥**（客户端会全部显示未授权）。
+- `build-manifest.json` 里 `licenseGuard=true`、`licenseKey=configured`、`licensePublicKeySha256=<指纹>`，可作事后核对依据；`licenseKey=none` 说明用了 `-AllowKeylessLicense`，**现场不要发这种包**。
+- **同一产品线的全量与增量必须同 `-LicenseGuard`、同公钥、同版本**。带授权增量：`build-platform-package.ps1 -Kind incremental -Branch resistance -Version 1.0.0.99 -LicenseGuard $true`（或旧脚本 `build-update-package.ps1 ... -LicenseGuard $true`）。
+- 要直接发新平台，用 `build-platform-package.ps1` 更省事（它内部按变量调用旧脚本，规避 `-File` 的 bool 绑定限制）：
+
+```powershell
+# 构建带授权全量包并上传登记（口令走环境变量，避免进命令行历史）
+$env:AF_PLATFORM_PASSWORD = '***'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-platform-package.ps1 `
+  -Kind full -Branch resistance -Version 1.0.0.99 -LicenseGuard $true `
+  -ServerUrl http://10.1.17.221:18888 -AppKey appframework-client -Username admin -Publish
+```
+
+> ⚠️ `-SkipPublish` 复用 `publish\` / `update-publish\`：**上一形态（授权/非授权）的遗留产物会触发授权裁剪断言失败**；换形态打包前先删对应 `publish\` 或 `update-publish\`。两条产品线安装目录/配置目录/更新分支完全隔离，**不能拿一种包去升级另一种**。
 
 **增量包**（新平台唯一发布入口，不给 `-ServerUrl` 就不发网络请求）：
 
@@ -972,9 +1007,9 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 ### 8.5 授权两条线
 
 - **不带授权（默认）**：`build-installer.ps1 -Branch resistance` → `productKey = resistance`，物理裁剪 `Services\Licensing\**` / `View\Licensing\**`，发布目录写 `license-guard.disabled` 标记。
-- **带授权**：`-LicenseGuard $true`（**必须走 `-Command`，不能走 `-File`**）→ `productKey = resistance-lic`；公钥查找顺序 `server\keys\license-public-key.txt` → `client\installer\license-public-key.txt`。
+- **带授权**：`-LicenseGuard $true`（**必须走 `-Command`，不能走 `-File`**）→ `productKey = resistance-lic`；公钥查找顺序 `server\keys\license-public-key.txt` → `client\installer\license-public-key.txt`。完整命令与指纹对账见 [§8.2](#82-现场构建与打包命令resistance-独立包)「全量授权包」。
 - 两条线是**两种独立软件**（独立安装目录/配置目录/ARP/更新分支/互斥量），不可互相替代。
-- **同一产品线的全量与增量必须同 `-LicenseGuard` + 同公钥**。
+- **同一产品线的全量与增量必须同 `-LicenseGuard` + 同公钥 + 同版本**。
 
 ---
 
@@ -1063,6 +1098,7 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | 跑测试时仪表被判失联 | 持闸期间心跳被挂起 | 属预期；别误判 |
 | 打包报 `素材根存在清单外文件` | 素材根多了 `media-manifest.json` 之外的文件 | 删掉或先登记进清单 |
 | 打包报缺 `microsoft.netcore.app.host.win-x64` 10.x | 自包含发布缺 apphost 包 | 出发前预热缓存（8.1 第 4 项） |
+| 带授权安装后客户端所有功能都显示未授权 / Unmanaged | 包内公钥为空或与部署机不是同一把 | 看 `build-manifest.json`：`licenseKey=none` 或 `licensePublicKeySha256` 与部署机 `--info` 不符；换公钥重打（§8.2 全量授权包） |
 | 打包产物里仍有 `ResistanceTest.dll` | 打到了旧 publish 目录 | 清 `publish/` 重跑；确认源码已是本版 |
 
 ---
