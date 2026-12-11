@@ -13,7 +13,7 @@
 using AppFramework.Hardware.DataAcquisition.C2A4.Plugins;
 using AppFramework.Hardware.DataAcquisition.FY072.Plugins;
 #endif
-#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_MOTOR
+#if BRANCH_FULL || BRANCH_TORQUE || BRANCH_SERVOPRESS || BRANCH_MOTOR || BRANCH_RESISTANCE
 using AppFramework.Hardware.PLC.Modbus.Plugins;
 #endif
 #if BRANCH_FULL || BRANCH_HIPOT
