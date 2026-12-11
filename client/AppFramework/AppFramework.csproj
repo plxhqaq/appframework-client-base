@@ -52,10 +52,13 @@
     <AssemblyMetadata Include="ProductIdentity" Value="$(ProductIdentity)" Condition="'$(ProductIdentity)' != ''" />
   </ItemGroup>
 
-  <!-- Android 命令页仅在 full/motor 编译；XAML 不支持 #if，需在其余分支物理排除。 -->
+  <!-- Android 命令页仅在 full/motor 编译；XAML 不支持 #if，需在其余分支物理排除。
+       契约接口（IAndroidDevice 等）在 AppFramework.Hardware，共享代码照常编译；
+       本页 code-behind 依赖 Android 实现工程与 #if 后的 VM，须连 Compile 一起排除。 -->
   <ItemGroup Condition="'$(BranchFamily)' != 'full' and '$(BranchFamily)' != 'motor'">
     <Page Remove="AndroidDeviceFunctionResourceDictionary.xaml" />
     <Page Remove="View\Device\AndroidDeviceFunctionView.xaml" />
+    <Compile Remove="View\Device\AndroidDeviceFunctionView.xaml.cs" />
   </ItemGroup>
 
   <!-- 裁掉授权：整目录排除（目录内文件不写 #if，只在开关打开时参与编译）。

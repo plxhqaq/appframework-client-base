@@ -12,7 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Scan\AppFramework.Hardware.Scan.csproj" />
-    <ProjectReference Include="..\AppFramework.Hardware.Android\AppFramework.Hardware.Android.csproj" />
+    <!-- Android 契约（IAndroidDevice/IAndroidBoard*）在 AppFramework.Hardware，编排层只依赖契约；
+         ADB 实现工程按 family 条件引用（见宿主 csproj），这里不得直接引用，否则非 motor 家族会把实现 DLL 带进安装包。 -->
   </ItemGroup>
 
   <ItemGroup>

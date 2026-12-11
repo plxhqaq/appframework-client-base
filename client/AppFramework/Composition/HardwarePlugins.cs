@@ -19,9 +19,9 @@ using AppFramework.Hardware.PLC.Modbus.Plugins;
 #if BRANCH_FULL || BRANCH_HIPOT
 using AppFramework.Hardware.Instrument.TH9110;
 #endif
-#if BRANCH_FULL || BRANCH_MOTOR
+// Android 契约在 AppFramework.Hardware（全分支可用）；ADB 实现仅在 full/motor 引用，
+// 列表里的插件项由下方 #if 控制，非 motor 家族得到空清单。
 using AppFramework.Hardware.Android;
-#endif
 #if BRANCH_FULL || BRANCH_RESISTANCE
 using AppFramework.Hardware.Instrument.Keithley2602;
 using AppFramework.Hardware.Instrument.LcrSerial;
