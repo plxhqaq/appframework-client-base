@@ -133,6 +133,43 @@ public sealed class SavedValueRoundingTests
     }
 
     [Fact]
+    public void Apply_KeepsCalculatedFlagAndSupplementaryFields()
+    {
+        // 取整副本是全新实例：漏拷的字段会静默丢失 ——
+        // IsCalculatedItem 丢了老结构「计算值」后缀消失，MarkerSourceToolId 丢了图表不标点，
+        // Unit/Min/Max/Remark/ElapsedMs 是上传通道字段。这里全部钉住。
+        PersistencePayload payload = new()
+        {
+            ItemResults =
+            [
+                new TestItemResult
+                {
+                    ItemName = "H1.2-H1.1",
+                    Value = 3.14159265,
+                    MarkerSourceToolId = "Curve.InflectionPoint",
+                    IsCalculatedItem = true,
+                    Unit = "N.mm",
+                    MinValue = 1.234567,
+                    MaxValue = 9.8765432,
+                    Remark = "step",
+                    ElapsedMs = 12.3456789,
+                },
+            ],
+        };
+
+        TestItemResult rounded = Assert.Single(SavedValueRounding.Apply(payload, 3).ItemResults);
+
+        Assert.True(rounded.IsCalculatedItem);
+        Assert.Equal("Curve.InflectionPoint", rounded.MarkerSourceToolId);
+        Assert.Equal("N.mm", rounded.Unit);
+        Assert.Equal("step", rounded.Remark);
+        Assert.Equal(1.235, rounded.MinValue!.Value, 10);
+        Assert.Equal(9.877, rounded.MaxValue!.Value, 10);
+        Assert.Equal(12.346, rounded.ElapsedMs!.Value, 10);
+        Assert.Equal(3.142, rounded.Value!.Value, 10);
+    }
+
+    [Fact]
     public void TestProfile_LegacyJsonWithoutFields_FallsBackToEnabledAndFivePlaces()
     {
         TestProfile profile = ProfileJson.Deserialize<TestProfile>("{\"profileName\":\"旧档案\"}")!;

@@ -78,15 +78,15 @@ namespace AppFramework.Data.Processing.Tools.Statistics
             cancellationToken.ThrowIfCancellationRequested();
 
             // 参考点作偏移原点：axis=Y 时 X 范围偏移 point.X；axis=X 时 Y 范围偏移 point.Y
-            // （原始坐标不变，仅匹配时减去偏移；区间匹配作用在区间轴上，统计计算与结果封装共用 SectionStatisticMath）
+            // （旧程序 RangeModel.AddOffset 把偏移加到上下界上再按原值比较，端点判定以平移后的边界为准）
             double offset = isXAxis ? refY : refX;
-            Func<double, bool> match = v => range.IsInRange(v - offset);
+            RangeCollection shifted = range.Offset(offset);
 
             if (!SectionStatisticMath.TryCompute(
                 curve!.X,
                 curve.Y,
                 isXAxis,
-                match,
+                shifted.IsInRange,
                 statistic,
                 out double value,
                 out double position,

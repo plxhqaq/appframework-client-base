@@ -89,24 +89,10 @@ namespace AppFramework.Service.Persistence.Writers
                 IRow row = GetOrCreateRow(sheet, itemIndex + 1);
                 row.CreateCell(itemColumn).SetCellValue(itemIndex + 1);
                 row.CreateCell(itemColumn + 1).SetCellValue(item.ItemName);
-                ICell valueCell = row.CreateCell(itemColumn + 2);
-                if (item.Value.HasValue)
-                {
-                    valueCell.SetCellValue(item.Value.Value);
-                }
-                else
-                {
-                    valueCell.SetCellValue(item.StringValue ?? string.Empty);
-                }
-                ICell angleCell = row.CreateCell(itemColumn + 3);
-                if (item.XValue.HasValue)
-                {
-                    angleCell.SetCellValue(item.XValue.Value);
-                }
-                else
-                {
-                    angleCell.SetCellValue(string.Empty);
-                }
+                // 与老程序口径一致：「实测值」= 标注点 Y、「角度」= 标注点 X（纯值项两列同填该值），
+                // 避免点类型只择一轴输出导致另一轴留空。
+                WriteItemValueCell(row.CreateCell(itemColumn + 2), LegacyAxisValues.Load(item), item);
+                WriteItemValueCell(row.CreateCell(itemColumn + 3), LegacyAxisValues.Angle(item), item);
                 row.CreateCell(itemColumn + 4).SetCellValue(item.Level ?? string.Empty);
                 row.CreateCell(itemColumn + 5).SetCellValue(WriterHelpers.DescribeJudgeResult(item));
             }
@@ -169,6 +155,20 @@ namespace AppFramework.Service.Persistence.Writers
             int width = BinaryPrimitives.ReadInt32BigEndian(image.AsSpan(16, 4));
             int height = BinaryPrimitives.ReadInt32BigEndian(image.AsSpan(20, 4));
             return width > 0 && height > 0 ? (width, height) : null;
+        }
+
+        /// <summary>
+        /// 测试项数值格：有数值就写数值，字符串项（无数值）落原文。
+        /// </summary>
+        private static void WriteItemValueCell(ICell cell, double? value, TestItemResult item)
+        {
+            if (value.HasValue)
+            {
+                cell.SetCellValue(value.Value);
+                return;
+            }
+
+            cell.SetCellValue(item.StringValue ?? string.Empty);
         }
 
         /// <summary>

@@ -18,7 +18,7 @@ namespace AppFramework.Service.Persistence.Writers
 
         /// <summary>
         /// 向 {目录名}_汇总数据.csv 追加一行。
-        /// <para>新结构（默认）：[完成时间,产品序列号,测试总等级,测试总结果, {各项}_数值,{各项}_等级,{各项}_结果…]。</para>
+        /// <para>新结构（默认）：[完成时间,产品序列号,测试总等级,测试总结果, {各项}_数值|{各项}_X,{各项}_Y,{各项}_等级,{各项}_结果…]。</para>
         /// <para>老结构（<paramref name="legacyLayout"/>）：[完成时间,产品序列号,测试轮次,测试总等级,测试总结果,
         /// {项}荷重[{计算值}],{项}角度[{计算值}],{项}等级,{项}结果…]。老程序按「角度/荷重」双列存每个测试项，
         /// 新程序内部只有标注点 X/Y，若只导出单轴就无法与老程序逐列对账。</para>
@@ -154,7 +154,7 @@ namespace AppFramework.Service.Persistence.Writers
 
         /// <summary>
         /// 构建汇总表头与行值（工位滚动汇总与单轮汇总同构；每日汇总由调用方插入「测试工位」列）。
-        /// 列：完成时间,产品序列号,[测试轮次,]测试总等级,测试总结果, {各项}_数值,{各项}_等级,{各项}_结果…
+        /// 列：完成时间,产品序列号,[测试轮次,]测试总等级,测试总结果, {各项}_数值|{各项}_X,{各项}_Y,{各项}_等级,{各项}_结果…
         /// </summary>
         private static (List<string> Headers, Dictionary<string, string> Values) BuildSummaryHeadersAndValues(
             PersistencePayload payload, string serialNumber, DateTime recordTime, string timeFormat,
@@ -187,10 +187,24 @@ namespace AppFramework.Service.Persistence.Writers
                     continue;
                 }
 
-                headers.Add($"{item.ItemName}_数值");
-                headers.Add($"{item.ItemName}_等级");
-                headers.Add($"{item.ItemName}_结果");
-                values[$"{item.ItemName}_数值"] = item.Value.HasValue ? WriterHelpers.FormatDouble(item.Value.Value) : item.StringValue ?? string.Empty;
+                if (item.Marker is { } marker)
+                {
+                    // 点类型（拐点/区间查找等）按两轴导出：Marker 始终含 X/Y，
+                    // XValue/YValue 仅保留输出轴选中的那一轴，缺失时回填 Marker 对应轴。
+                    headers.Add($"{item.ItemName}_X");
+                    headers.Add($"{item.ItemName}_Y");
+                    headers.Add($"{item.ItemName}_等级");
+                    headers.Add($"{item.ItemName}_结果");
+                    values[$"{item.ItemName}_X"] = WriterHelpers.FormatDouble(item.XValue ?? marker.X);
+                    values[$"{item.ItemName}_Y"] = WriterHelpers.FormatDouble(item.YValue ?? marker.Y);
+                }
+                else
+                {
+                    headers.Add($"{item.ItemName}_数值");
+                    headers.Add($"{item.ItemName}_等级");
+                    headers.Add($"{item.ItemName}_结果");
+                    values[$"{item.ItemName}_数值"] = item.Value.HasValue ? WriterHelpers.FormatDouble(item.Value.Value) : item.StringValue ?? string.Empty;
+                }
                 values[$"{item.ItemName}_等级"] = item.Level ?? string.Empty;
                 values[$"{item.ItemName}_结果"] = WriterHelpers.DescribeJudgeResult(item);
             }

@@ -271,9 +271,10 @@ public sealed class GraphTableConverterTests
     [Fact]
     public void Convert_InflectionKinds_MapConcavityAndDescending()
     {
-        // 20-23/26-29：凹/凸 + 下降沿；X/Y 区间都是可选限定
+        // 20/21 与 24/25（现场口径）是常规拐点；28/29 是开发版下降沿拐点残留；
+        // X/Y 区间都是可选限定
         ProcessingGraphDefinition graph = Assert.IsType<ProcessingGraphDefinition>(
-            Convert(LegacyFilterSettings.None, Row(22, "下降凹拐点", torque: "[2,8]", angle: "[10,80]")).Graph);
+            Convert(LegacyFilterSettings.None, Row(28, "下降凹拐点", torque: "[2,8]", angle: "[10,80]")).Graph);
         GraphNode algorithm = Assert.Single(graph.Nodes, n => n.Kind == NodeKind.Algorithm);
         Assert.Equal("Curve.InflectionPoint", algorithm.ToolId);
         Assert.Equal("Concave", algorithm.Parameters["concavity"]);
@@ -289,6 +290,8 @@ public sealed class GraphTableConverterTests
     }
 
     [Theory]
+    [InlineData(22, "Valley")]
+    [InlineData(23, "Peak")]
     [InlineData(26, "Valley")]
     [InlineData(27, "Peak")]
     [InlineData(30, "Valley")]

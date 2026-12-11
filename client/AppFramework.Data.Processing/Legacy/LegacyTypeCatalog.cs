@@ -145,8 +145,8 @@ namespace AppFramework.Data.Processing.Legacy
     /// 表内容全部来自老程序源码的枚举定义，不是猜的：
     /// </para>
     /// <list type="bullet">
-    /// <item><see cref="TorqueTest"/> = 现场扭力设备口径（20-27 由 2026-11-06 用现场档案
-    /// <c>168-P02-3工位-DVT</c> 的 15 项与老程序汇总值逐位复现确认）；</item>
+    /// <item><see cref="TorqueTest"/> = <c>三工位扭力工程_拐点算法优化_添加滤波算法_20260610</c>
+    /// 的枚举（现场部署版本；已用现场档案 <c>168-P02-2工位-Ramp</c> 的汇总值逐项复现确认）；</item>
     /// <item><see cref="VirtualPosition"/> = <c>三工位虚位工程_有报警弹窗_20260528</c> 的枚举
     /// （20-35 是 1-17 的 <c>...ByInflectionPoint</c> 平移版，算法体只多了一个区间偏移）。</item>
     /// </list>
@@ -156,14 +156,20 @@ namespace AppFramework.Data.Processing.Legacy
         /// <summary>
         /// 扭力老程序映射表（<b>现场设备实际口径</b>，13 不存在）。
         /// <para>
-        /// 与仓库里 <c>三工位扭力工程_增加下降沿计算选项_20260805</c> 的枚举<b>不一致</b>：
-        /// 那份开发版在 24/25 插入了「去程局部谷/峰」，把回程拐点挤到 26/27、回程极值挤到 30/31；
-        /// 现场设备跑的仍是本表编号（24/25=回程凹/凸拐点、26/27=回程谷/峰极值、30/31=去程谷/峰极值）。
-        /// 按开发版解读会把 Z2/Z4/Z3/H3 等回程项全取到去程段上（实测偏差可达数度）。
+        /// 现场设备跑的枚举来自 <c>三工位扭力工程_拐点算法优化_添加滤波算法_20260610</c>：
+        /// 22/23 = 去程局部谷/峰值（GetLocalExtremaValleyInGo/GetLocalExtremaPeakInGo），
+        /// 24/25 = 回程凹/凸拐点，26/27 = 回程谷/峰极值；该版本<b>没有</b>下降沿类型，也没有 28-31。
         /// </para>
         /// <para>
-        /// 若将来出厂设备换成开发版枚举，只需调整本表（或给该模块另建一张表），
-        /// 导入链路与算法都不必动。
+        /// 与仓库里 <c>三工位扭力工程_增加下降沿计算选项_20260805</c> 开发版的枚举<b>不一致</b>：
+        /// 开发版把 22/23 改成下降沿拐点，在 24/25 插入「去程局部谷/峰」，
+        /// 把回程拐点挤到 26/27、回程极值挤到 30/31。若按开发版解读，H1.2/OE1/OE2 这类
+        /// 22/23 项会算成拐点（实测 H1.2 角度差近 1°、OE1/OE2 数值差数十），
+        /// 而 Z2/Z4/Z3/H3 等 24-27 项会被全取到错误的曲线语义上。
+        /// </para>
+        /// <para>
+        /// 28-31 在现场版本中不存在，仅为兼容开发版档案保留（按开发版语义），
+        /// 现场档案不会命中；若将来出厂设备换成开发版枚举，只需按同一思路调整本表。
         /// </para>
         /// </summary>
         public static LegacyTestTypeMapping TorqueTest { get; } = new(
@@ -186,8 +192,10 @@ namespace AppFramework.Data.Processing.Legacy
             new LegacyTestTypeInfo { Code = 17, Curve = LegacyCurve.Back, Kind = LegacyTestKind.YByX, DisplayResKey = "GCW_LegacyType_17" },
             new LegacyTestTypeInfo { Code = 20, Curve = LegacyCurve.Go, Kind = LegacyTestKind.InflectionConcave, DisplayResKey = "GCW_LegacyType_20" },
             new LegacyTestTypeInfo { Code = 21, Curve = LegacyCurve.Go, Kind = LegacyTestKind.InflectionConvex, DisplayResKey = "GCW_LegacyType_21" },
-            new LegacyTestTypeInfo { Code = 22, Curve = LegacyCurve.Go, Kind = LegacyTestKind.DescendingInflectionConcave, DisplayResKey = "GCW_LegacyType_22" },
-            new LegacyTestTypeInfo { Code = 23, Curve = LegacyCurve.Go, Kind = LegacyTestKind.DescendingInflectionConvex, DisplayResKey = "GCW_LegacyType_23" },
+            // 现场口径：22/23 是去程局部谷/峰值（开发版在这里放的是下降沿拐点），
+            // 文案借 24/25 的「去程 局部谷/峰值」
+            new LegacyTestTypeInfo { Code = 22, Curve = LegacyCurve.Go, Kind = LegacyTestKind.ExtremaValley, DisplayResKey = "GCW_LegacyType_24" },
+            new LegacyTestTypeInfo { Code = 23, Curve = LegacyCurve.Go, Kind = LegacyTestKind.ExtremaPeak, DisplayResKey = "GCW_LegacyType_25" },
 
             // 现场口径：24/25 是回程拐点（开发版是去程极值），文案借 26/27 的「回程 凹/凸拐点」
             new LegacyTestTypeInfo { Code = 24, Curve = LegacyCurve.Back, Kind = LegacyTestKind.InflectionConcave, DisplayResKey = "GCW_LegacyType_26" },

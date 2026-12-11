@@ -29,8 +29,9 @@ namespace AppFramework.Service.Persistence.Writers
                 [
                     item.ItemName,
                     item.Value.HasValue ? WriterHelpers.FormatDouble(item.Value.Value) : item.StringValue ?? string.Empty,
-                    WriterHelpers.FormatDouble(item.XValue),
-                    WriterHelpers.FormatDouble(item.YValue),
+                    // 点类型只保留输出轴时，另一轴回填标注点坐标，保证 X/Y 两列都可见
+                    WriterHelpers.FormatDouble(item.XValue ?? item.Marker?.X),
+                    WriterHelpers.FormatDouble(item.YValue ?? item.Marker?.Y),
                     item.Level ?? string.Empty,
                     WriterHelpers.DescribeJudgeResult(item),
                     item.IsJudged ? "是" : "否"

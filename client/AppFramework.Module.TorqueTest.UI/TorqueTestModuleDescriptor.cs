@@ -99,8 +99,9 @@ namespace AppFramework.Module.TorqueTest.UI
         ];
 
         /// <inheritdoc />
-        /// <remarks>扭力老程序的 <c>ArchiveTestType</c> 编号（<b>现场设备口径</b>）：20-27 已由现场档案
-        /// <c>168-P02-3工位-DVT</c> 的 15 项汇总值逐位复现确认；与仓库开发版 20260805 枚举的差异
+        /// <remarks>扭力老程序的 <c>ArchiveTestType</c> 编号（<b>现场设备口径</b>）：现场跑的是
+        /// <c>三工位扭力工程_拐点算法优化_添加滤波算法_20260610</c>（22/23=去程局部谷/峰值、
+        /// 24/25=回程拐点、26/27=回程极值），与仓库开发版 20260805 枚举的差异
         /// 见 <see cref="LegacyTypeCatalog.TorqueTest"/>。</remarks>
         public LegacyTestTypeMapping LegacyImportMapping => LegacyTypeCatalog.TorqueTest;
 

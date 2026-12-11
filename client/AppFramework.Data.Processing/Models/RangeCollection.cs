@@ -99,6 +99,41 @@ namespace AppFramework.Data.Processing.Models
             return false;
         }
 
+        /// <summary>
+        /// 整体平移范围边界（移植旧程序 RangeModel.AddOffset：偏移加到上下界上再按原值比较）。
+        /// 与「比较时先减偏移」不等价：端点处后者会因浮点尾差漏判/多判。
+        /// 旧程序平移后把范围拼回字符串再解析（<c>double.ToString()</c> 在 .NET Framework 默认按
+        /// 15 位有效数字输出），因此这里同样把边界收敛到 G15，端点判定才能与老程序逐点对齐。
+        /// </summary>
+        /// <param name="offset">平移量</param>
+        /// <returns>平移后的范围集合（空集合原样返回）</returns>
+        public RangeCollection Offset(double offset)
+        {
+            if (IsEmpty || offset == 0)
+            {
+                return this;
+            }
+
+            return new RangeCollection([.. Segments.Select(segment => new RangeSegment
+            {
+                Low = ToLegacyBound(segment.Low + offset),
+                High = ToLegacyBound(segment.High + offset),
+                LowInclusive = segment.LowInclusive,
+                HighInclusive = segment.HighInclusive
+            })]);
+        }
+
+        /// <summary>
+        /// 模拟旧程序（.NET Framework 4.8）范围串往返：<c>double.ToString()</c> 默认 G15 → 再解析。
+        /// 现场 0.1° 级区间差异即源于此：3.1+0.2 = 3.3000000000000003 往返后回到 3.3，
+        /// 开区间端点上的 3.3 才和老程序一样被排除。
+        /// </summary>
+        private static double ToLegacyBound(double value)
+            => double.Parse(
+                value.ToString("G15", CultureInfo.InvariantCulture),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture);
+
         public override string ToString()
         {
             return string.Join(";", Segments);

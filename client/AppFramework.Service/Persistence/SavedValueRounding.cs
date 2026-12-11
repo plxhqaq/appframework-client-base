@@ -79,6 +79,9 @@ namespace AppFramework.Service.Persistence
             MarkerShowLabel = item.MarkerShowLabel,
             MarkerColor = item.MarkerColor,
             MarkerLabelColor = item.MarkerLabelColor,
+            // 非数值字段原样搬运：老结构「计算值」后缀与图表标点筛选都依赖这两项
+            MarkerSourceToolId = item.MarkerSourceToolId,
+            IsCalculatedItem = item.IsCalculatedItem,
             XValue = RoundNullable(item.XValue, digits),
             YValue = RoundNullable(item.YValue, digits),
             OutputAxis = item.OutputAxis,
@@ -91,6 +94,11 @@ namespace AppFramework.Service.Persistence
             NodeId = item.NodeId,
             IsHidden = item.IsHidden,
             ShouldPersist = item.ShouldPersist,
+            Unit = item.Unit,
+            MinValue = RoundNullable(item.MinValue, digits),
+            MaxValue = RoundNullable(item.MaxValue, digits),
+            Remark = item.Remark,
+            ElapsedMs = RoundNullable(item.ElapsedMs, digits),
         };
 
         /// <summary>持久化条目取整副本（曲线/点集重建新实例，不动共享的上游数组）</summary>

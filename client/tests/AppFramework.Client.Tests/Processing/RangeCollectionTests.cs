@@ -55,4 +55,44 @@ public sealed class RangeCollectionTests
         Assert.False(collection.IsInRange(10d));
         Assert.True(collection.IsInRange(20d));
     }
+
+    [Fact]
+    public void Offset_ShiftsBounds_AndKeepsInclusivity()
+    {
+        // 区间统计增强的「参考点作原点」走整体平移（旧程序 RangeModel.AddOffset 口径）。
+        // 1.7 - 1.8 = -0.10000000000000009：改成「先减偏移再比较」会把端点值 1.7/1.9 漏掉。
+        RangeCollection shifted = RangeCollection.Parse("[-0.1,0.1]").Offset(1.8);
+
+        Assert.True(shifted.IsInRange(1.7));
+        Assert.True(shifted.IsInRange(1.9));
+        Assert.False(shifted.IsInRange(1.6));
+
+        RangeCollection mixed = RangeCollection.Parse("(0,1);[2,3)").Offset(-5);
+        Assert.Equal("(-5,-4);[-3,-2)", mixed.ToString());
+        Assert.False(mixed.IsInRange(-4d));
+        Assert.True(mixed.IsInRange(-3d));
+        Assert.False(mixed.IsInRange(-2d));
+    }
+
+    [Fact]
+    public void Offset_RoundsBoundsToLegacyG15_SoOpenBoundaryStaysExcluded()
+    {
+        // 现场回归：Z3+3(去) 的区间 (2.9,3.1) 以参考点 0.2 平移后，上界 3.1+0.2 = 3.3000000000000003。
+        // 旧程序把范围串回去时 double.ToString() 只保留 15 位有效数字，上界回到 3.3，
+        // 开区间端点 3.3 被排除（老程序结果 98.829@3.2）；不平滑的话会多算 3.3 的点（99.607@3.3）。
+        RangeCollection shifted = RangeCollection.Parse("(2.9,3.1)").Offset(0.2);
+
+        Assert.False(shifted.IsInRange(3.3));
+        Assert.True(shifted.IsInRange(3.2));
+    }
+
+    [Fact]
+    public void Offset_ZeroOrEmpty_ReturnsSameInstance()
+    {
+        RangeCollection empty = RangeCollection.Parse(string.Empty);
+        Assert.Same(empty, empty.Offset(10));
+
+        RangeCollection origin = RangeCollection.Parse("[0,5]");
+        Assert.Same(origin, origin.Offset(0));
+    }
 }

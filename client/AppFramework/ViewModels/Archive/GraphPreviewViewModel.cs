@@ -2105,6 +2105,13 @@ namespace AppFramework.ViewModels.Archive
                 Entries = [.. result.PersistenceRequests.SelectMany(request => request.Entries)],
             };
 
+            // 与实时保存同口径：档案「浮点数精度」开启时导出前收敛浮点，
+            // 否则 CSV/Xlsx 会出现 0.30000000000000004 这类尾差而现场保存却是 0.3
+            if (_archive?.EditingProfile.EffectiveSavedValueDecimalPlaces is { } decimalPlaces)
+            {
+                payload = SavedValueRounding.Apply(payload, decimalPlaces);
+            }
+
             // 截图必须在 UI 线程抓（ScottPlot 渲染），抓完再进后台写盘
             byte[]? chartPng = ChartImageProvider?.Invoke();
             TestRunFileContext context = new()
