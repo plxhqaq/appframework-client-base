@@ -33,7 +33,7 @@ public sealed class InternalResistanceProfileSection : IModuleProfileSection
             Label = $"CH{id}",
             LowerLimit = 0,
             UpperLimit = 1000,
-            Enabled = false
+            Enabled = true
         })];
 }
 

@@ -43,6 +43,28 @@ public sealed class InternalResistanceSettingsPanelTests
     }
 
     [Fact]
+    public void TimestampFallback_Toggle_WritesBackMarksDirtyAndPersists()
+    {
+        InternalResistanceStationSettingsPanelViewModel vm = new();
+        StationHardwareConfig config = new();
+        int changed = 0;
+        vm.Load(config, new FakeHardwareBinding(), () => changed++);
+
+        Assert.True(vm.TimestampFallbackWhenBarcodeEmpty);
+
+        vm.TimestampFallbackWhenBarcodeEmpty = false;
+
+        Assert.False(vm.Section.TimestampFallbackWhenBarcodeEmpty);
+        Assert.Equal(1, changed);
+        InternalResistanceStationSection parsed =
+            InternalResistanceStationSectionSerializer.Parse(vm.WriteTo(config).ModuleSectionJson);
+        Assert.False(parsed.TimestampFallbackWhenBarcodeEmpty);
+
+        vm.TimestampFallbackWhenBarcodeEmpty = false; // 同值赋值不重复标脏
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
     public void Validate_Defaults_ReturnsEmpty()
     {
         InternalResistanceStationSettingsPanelViewModel vm = new();

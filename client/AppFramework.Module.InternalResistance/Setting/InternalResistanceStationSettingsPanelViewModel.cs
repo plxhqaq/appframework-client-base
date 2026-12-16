@@ -76,6 +76,23 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         }
     }
 
+    /// <summary>条码为空时是否用时间戳兜底</summary>
+    public bool TimestampFallbackWhenBarcodeEmpty
+    {
+        get => Section.TimestampFallbackWhenBarcodeEmpty;
+        set
+        {
+            if (value == Section.TimestampFallbackWhenBarcodeEmpty)
+            {
+                return;
+            }
+
+            Section.TimestampFallbackWhenBarcodeEmpty = value;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
     /// <inheritdoc />
     /// <remarks><paramref name="hardware"/> 为宿主硬件绑定面，面板上半部复用宿主共享模板渲染通用硬件行。
     /// 载入期抑制 <c>changed</c> 回调：打开面板不算用户改动，不得让宿主立即呈「未保存」。</remarks>
@@ -99,6 +116,7 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
 
         Raise(nameof(Hardware));
         Raise(nameof(BarcodeLength));
+        Raise(nameof(TimestampFallbackWhenBarcodeEmpty));
     }
 
     /// <inheritdoc />

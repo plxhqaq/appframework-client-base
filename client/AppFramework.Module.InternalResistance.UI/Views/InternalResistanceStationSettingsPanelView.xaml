@@ -40,5 +40,11 @@
                               Value="{Binding BarcodeLength, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         </ui:LabeledField>
 
+        <!-- 条码为空时是否使用时间戳兜底 -->
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_StationTimestampFallback], Source={x:Static lang:LanguageManager.Instance}}">
+            <ToggleButton Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
+                          IsChecked="{Binding TimestampFallbackWhenBarcodeEmpty, Mode=TwoWay}"/>
+        </ui:LabeledField>
+
     </StackPanel>
 </UserControl>

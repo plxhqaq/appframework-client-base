@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using AppFramework.Resources.StyleManager;
 
 namespace AppFramework.UI.Controls
 {
@@ -10,10 +13,16 @@ namespace AppFramework.UI.Controls
     /// </summary>
     public partial class SettingsCard : UserControl
     {
+        private bool _isLoaded;
+
         public SettingsCard()
         {
             InitializeComponent();
-            Loaded += (_, _) => UpdateRegions();
+            Loaded += (_, _) =>
+            {
+                _isLoaded = true;
+                UpdateRegions();
+            };
         }
 
         #region Title
@@ -134,13 +143,30 @@ namespace AppFramework.UI.Controls
             bool contentVisible = !collapsible || IsExpanded;
 
             CollapseGlyph.Visibility = collapsible ? Visibility.Visible : Visibility.Collapsed;
-            CollapseGlyph.Text = IsExpanded ? "" : "";
+            UpdateCollapseArrow(collapsible && IsExpanded);
             HeaderRow.Cursor = collapsible ? Cursors.Hand : Cursors.Arrow;
             TitleText.Visibility = hasTitle ? Visibility.Visible : Visibility.Collapsed;
             HeaderExtraPresenter.Visibility = hasHeaderExtra ? Visibility.Visible : Visibility.Collapsed;
             HeaderRow.Visibility = hasTitle || hasHeaderExtra || collapsible ? Visibility.Visible : Visibility.Collapsed;
             BodyPresenter.Visibility = contentVisible ? Visibility.Visible : Visibility.Collapsed;
             FooterRow.Visibility = contentVisible && Footer is not null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void UpdateCollapseArrow(bool expanded)
+        {
+            double angle = expanded ? 90 : 0;
+            if (_isLoaded && MotionManager.ShouldAnimate)
+            {
+                CollapseGlyphRotation.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(angle, MotionManager.LocalDuration)
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            }
+            else
+            {
+                CollapseGlyphRotation.BeginAnimation(RotateTransform.AngleProperty, null);
+                CollapseGlyphRotation.Angle = angle;
+            }
         }
     }
 }

@@ -24,29 +24,38 @@
 
             <Grid x:Name="HeaderRow" Grid.Row="0" Margin="0,0,0,10" Background="Transparent" MouseLeftButtonUp="OnHeaderClick">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="CollapseGlyph"
-                           Grid.Column="0"
-                           FontFamily="Segoe MDL2 Assets"
-                           FontSize="12"
-                           Margin="0,0,6,0"
-                           VerticalAlignment="Center"
-                           Visibility="Collapsed"/>
                 <TextBlock x:Name="TitleText"
-                           Grid.Column="1"
+                           Grid.Column="0"
                            Text="{Binding Title, RelativeSource={RelativeSource AncestorType=UserControl}}"
                            Style="{StaticResource SettingCardTitleStyle}"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"/>
                 <ContentPresenter x:Name="HeaderExtraPresenter"
-                                  Grid.Column="2"
+                                  Grid.Column="1"
                                   Content="{Binding HeaderExtra, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Margin="12,0,0,0"
                                   VerticalAlignment="Center"
                                   HorizontalAlignment="Right"/>
+                <!-- 折叠箭头与共享 CollapsibleSettingCard 同款：右置 chevron 字体图标 + 0↔90° 旋转（展开 90°） -->
+                <TextBlock x:Name="CollapseGlyph"
+                           Grid.Column="2"
+                           Text="&#xe61d;"
+                           FontFamily="{StaticResource SideBarIconFont}"
+                           FontSize="12"
+                           Margin="10,0,0,0"
+                           Opacity="0.6"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           VerticalAlignment="Center"
+                           RenderTransformOrigin="0.5,0.5"
+                           Visibility="Collapsed">
+                    <TextBlock.RenderTransform>
+                        <RotateTransform x:Name="CollapseGlyphRotation" Angle="90"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
             </Grid>
 
             <ContentPresenter x:Name="BodyPresenter"

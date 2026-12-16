@@ -243,6 +243,35 @@ public sealed class InternalResistanceStationViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SelectedProfile_DefaultProfileSection_ShowsAll16ChannelPlaceholders()
+    {
+        InternalResistanceContext context = CreateContext();
+        context.ProfileName = string.Empty;
+        context.Profile = null;
+        context.StationSettings.SubStations.Clear();
+        context.StationSettings.SubStations.Add(new InternalResistanceSubStation
+        {
+            Name = "工位1",
+            Enabled = true
+        });
+        TestProfile profile = new()
+        {
+            ProfileName = "P-IR-Default",
+            ModuleId = context.ModuleId,
+            ModuleSection = new InternalResistanceProfileSection()
+        };
+        using InternalResistanceStationViewModel viewModel = CreateViewModel(
+            context, new ImmediatePersistence(), profileManager: new FakeProfileManager(profile));
+
+        viewModel.SelectedProfile = "P-IR-Default";
+
+        InternalResistanceSubStationCardViewModel card = viewModel.Cards[0];
+        Assert.Equal(Enumerable.Range(1, 16), card.Readings.Select(r => r.ChannelId));
+        Assert.Equal(2, card.ReadingColumnCount);
+        Assert.All(card.ReadingColumns, column => Assert.Equal(8, column.Rows.Count));
+    }
+
+    [Fact]
     public void StartCommand_DisabledWithoutProfile_WhenBarcodeEntered()
     {
         InternalResistanceContext context = CreateContext();

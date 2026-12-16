@@ -28,12 +28,12 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8,0,0,6">
                 <TextBlock Text="{Binding StationName}" FontWeight="Bold" Style="{StaticResource AntTextBlockBaseStyle}"/>
                 <TextBlock Text="{Binding InstrumentNameText}" Margin="10,0,0,0" Style="{StaticResource ConnectionStateTextStyle}"/>
             </StackPanel>
             <ScrollViewer x:Name="PanelScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <Grid MinHeight="{Binding ViewportHeight, ElementName=PanelScroll}">
+                <Grid Margin="8,0,8,0" MinHeight="{Binding ViewportHeight, ElementName=PanelScroll}">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Text="{Binding SafetyStatus}" Margin="0,0,0,6"
                                Foreground="{DynamicResource SecondaryTextBrush}" Style="{StaticResource AntTextBlockBaseStyle}"/>

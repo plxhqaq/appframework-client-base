@@ -5,7 +5,7 @@ namespace AppFramework.Module.InternalResistance.Tests;
 public sealed class InternalResistanceSectionsTests
 {
     [Fact]
-    public void Profile_Defaults_AreSafeDisabledAndFailClosed()
+    public void Profile_Defaults_EnableAllChannelsWithSafeLimits()
     {
         InternalResistanceProfileSection profile = new();
         Assert.Equal("ABS", profile.ComparatorMode);
@@ -13,7 +13,7 @@ public sealed class InternalResistanceSectionsTests
         Assert.Equal(2, profile.NgRetryCount);
         Assert.Equal(16, profile.ChannelCount);
         Assert.Equal(Enumerable.Range(1, 16), profile.Channels.Select(c => c.ChannelId));
-        Assert.All(profile.Channels, c => Assert.False(c.Enabled));
+        Assert.All(profile.Channels, c => Assert.True(c.Enabled));
         Assert.Empty(InternalResistanceSectionValidator.ValidateProfile(profile));
     }
 

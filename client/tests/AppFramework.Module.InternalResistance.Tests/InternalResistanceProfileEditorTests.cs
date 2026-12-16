@@ -30,7 +30,7 @@ public sealed class InternalResistanceProfileEditorTests
     }
 
     [Fact]
-    public void ChannelCountIncrease_AppendsRows_WithFailClosedDefaults_AndClampsAt16()
+    public void ChannelCountIncrease_AppendsRows_WithFactoryDefaults_AndClampsAt16()
     {
         InternalResistanceProfileSectionEditorViewModel vm = new();
         vm.Load(new InternalResistanceProfileSection { ChannelCount = 1,
@@ -40,7 +40,7 @@ public sealed class InternalResistanceProfileEditorTests
 
         Assert.Equal(16, vm.Channels.Count);
         Assert.Equal(16, ((InternalResistanceProfileSection)vm.Section!).Channels.Count);
-        Assert.All(vm.Channels, row => Assert.False(row.Enabled));
+        Assert.All(vm.Channels, row => Assert.True(row.Enabled));
     }
 
     [Fact]
