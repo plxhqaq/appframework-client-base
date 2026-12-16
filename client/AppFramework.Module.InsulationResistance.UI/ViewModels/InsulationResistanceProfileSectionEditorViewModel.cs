@@ -74,13 +74,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         new(Th2690AggregationMode.Average, "RT_Th2690AggAverage"),
         new(Th2690AggregationMode.Median, "RT_Th2690AggMedian")
     ];
-    public IReadOnlyList<InsulationResistanceEditorOption<InsulationCorrectionMode>> CorrectionModeOptions { get; } =
-    [
-        new(InsulationCorrectionMode.None, "RT_Th2690CorrectionNone"),
-        new(InsulationCorrectionMode.Offset, "RT_Th2690CorrectionOffset"),
-        new(InsulationCorrectionMode.Scale, "RT_Th2690CorrectionScale"),
-        new(InsulationCorrectionMode.Linear, "RT_Th2690CorrectionLinear")
-    ];
 
     public int ChannelCount
     {
@@ -196,33 +189,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         get => _section.Th2690.Aggregation;
         set => SetTh2690(value, v => _section.Th2690.Aggregation = v);
     }
-    public InsulationCorrectionMode Th2690CorrectionMode
-    {
-        get => _section.Th2690.CorrectionMode;
-        set
-        {
-            if (_section.Th2690.CorrectionMode == value) return;
-            _section.Th2690.CorrectionMode = value;
-            Raise();
-            Raise(nameof(CorrectionUsesK));
-            Raise(nameof(CorrectionUsesB));
-            NotifyChanged();
-        }
-    }
-    public double Th2690CorrectionK
-    {
-        get => _section.Th2690.CorrectionK;
-        set => SetTh2690(value, v => _section.Th2690.CorrectionK = v);
-    }
-    public double Th2690CorrectionB
-    {
-        get => _section.Th2690.CorrectionB;
-        set => SetTh2690(value, v => _section.Th2690.CorrectionB = v);
-    }
-    public bool CorrectionUsesK =>
-        _section.Th2690.CorrectionMode is InsulationCorrectionMode.Scale or InsulationCorrectionMode.Linear;
-    public bool CorrectionUsesB =>
-        _section.Th2690.CorrectionMode is InsulationCorrectionMode.Offset or InsulationCorrectionMode.Linear;
 
     public void Load(IModuleProfileSection? section, Action changed)
     {
@@ -255,11 +221,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(Th2690SamplingDurationSeconds));
         Raise(nameof(Th2690SamplingIntervalSeconds));
         Raise(nameof(Th2690Aggregation));
-        Raise(nameof(Th2690CorrectionMode));
-        Raise(nameof(Th2690CorrectionK));
-        Raise(nameof(Th2690CorrectionB));
-        Raise(nameof(CorrectionUsesK));
-        Raise(nameof(CorrectionUsesB));
     }
 
     private void ResizeChannels()
@@ -310,7 +271,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         RefreshLabels(CurrentLimitResistorOptions);
         RefreshLabels(SamplingModeOptions);
         RefreshLabels(AggregationOptions);
-        RefreshLabels(CorrectionModeOptions);
         Raise(nameof(TestSpeedOptions));
         Raise(nameof(CalculationModeOptions));
         Raise(nameof(GroundModeOptions));
@@ -318,7 +278,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(CurrentLimitResistorOptions));
         Raise(nameof(SamplingModeOptions));
         Raise(nameof(AggregationOptions));
-        Raise(nameof(CorrectionModeOptions));
     }
 
     private static void RefreshLabels<T>(IEnumerable<InsulationResistanceEditorOption<T>> options)
@@ -405,6 +364,16 @@ public sealed class InsulationResistanceChannelRowViewModel : INotifyPropertyCha
     {
         get => model.Compensation;
         set => Set(value, v => model.Compensation = v);
+    }
+    public double CorrectionK
+    {
+        get => model.CorrectionK;
+        set => Set(value, v => model.CorrectionK = v);
+    }
+    public double CorrectionB
+    {
+        get => model.CorrectionB;
+        set => Set(value, v => model.CorrectionB = v);
     }
     public bool Enabled
     {

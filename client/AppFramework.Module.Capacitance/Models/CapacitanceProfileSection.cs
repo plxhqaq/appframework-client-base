@@ -38,6 +38,19 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
     public LcrAperture Aperture { get; set; } = LcrAperture.Medium;
 
     public LcrTriggerSource TriggerSource { get; set; } = LcrTriggerSource.Bus;
+
+    public CapacitanceSamplingMode SamplingMode { get; set; } = CapacitanceSamplingMode.ByCount;
+
+    [ConfigRange(1, 10000, DecimalPlaces = 0, Increment = 1)]
+    public int SampleCount { get; set; } = 1;
+
+    [ConfigRange(1, 3600, DecimalPlaces = 1, Increment = 0.5)]
+    public double SamplingDurationSeconds { get; set; } = 5;
+
+    [ConfigRange(1, 3600, DecimalPlaces = 1, Increment = 0.5)]
+    public double SamplingIntervalSeconds { get; set; } = 1;
+
+    public CapacitanceAggregationMode Aggregation { get; set; } = CapacitanceAggregationMode.Average;
 }
 
 public enum LcrAperture
@@ -55,6 +68,10 @@ public enum LcrTriggerSource
     Hold
 }
 
+public enum CapacitanceSamplingMode { ByCount, ByDuration }
+
+public enum CapacitanceAggregationMode { Max, Min, Average, Median }
+
 public sealed class CapacitanceChannelConfig
 {
     public int ChannelId { get; set; }
@@ -63,5 +80,11 @@ public sealed class CapacitanceChannelConfig
     public double? UpperLimit { get; set; }
     public string RangeText { get; set; } = string.Empty;
     public double Compensation { get; set; }
+
+    /// <summary>线性校正比例系数 K：最终值 =（原始值 + 公共补偿 + 通道补偿）× K + B。</summary>
+    public double CorrectionK { get; set; } = 1;
+
+    /// <summary>线性校正偏移量 B。</summary>
+    public double CorrectionB { get; set; }
     public bool Enabled { get; set; }
 }

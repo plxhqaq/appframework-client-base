@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -29,6 +30,24 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
             errors.Add(new("RT_Err_TriggerSource", nameof(profile.TriggerSource)));
         if (!profile.AutoRange && !LcrCommands.IsValidManualRange(profile.ManualRangeOhm))
             errors.Add(new("RT_Err_ManualRange", nameof(profile.ManualRangeOhm)));
+        if (!Enum.IsDefined(profile.SamplingMode))
+            errors.Add(new("RT_Err_CapSamplingMode", nameof(profile.SamplingMode)));
+        if (profile.SampleCount is < 1 or > 10000)
+            errors.Add(new("RT_Err_CapSampleCount", nameof(profile.SampleCount)));
+        if (!double.IsFinite(profile.SamplingDurationSeconds) || profile.SamplingDurationSeconds < 1
+            || profile.SamplingDurationSeconds > 86400)
+            errors.Add(new("RT_Err_CapSamplingDuration", nameof(profile.SamplingDurationSeconds)));
+        if (!double.IsFinite(profile.SamplingIntervalSeconds) || profile.SamplingIntervalSeconds < 1
+            || profile.SamplingIntervalSeconds > 86400)
+            errors.Add(new("RT_Err_CapSamplingInterval", nameof(profile.SamplingIntervalSeconds)));
+        if (!Enum.IsDefined(profile.Aggregation))
+            errors.Add(new("RT_Err_CapAggregation", nameof(profile.Aggregation)));
+        double requiredMs = Math.Ceiling(
+            (profile.SamplingMode == CapacitanceSamplingMode.ByDuration
+                ? profile.SamplingDurationSeconds
+                : Math.Max(0, profile.SampleCount - 1) * profile.SamplingIntervalSeconds) * 1000) + 1000;
+        if (requiredMs > profile.TriggerTimeoutMs)
+            errors.Add(new("RT_Err_CapTimeout", nameof(profile.TriggerTimeoutMs)));
         return errors;
     }
 
@@ -81,22 +100,50 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
             List<CapacitanceReading> readings = [];
             foreach (CapacitanceChannelConfig channel in channels)
             {
-                await adapter.SendAsync(LcrCommands.Trigger, cancellationToken).ConfigureAwait(false);
-                string raw = await adapter.QueryAsync(LcrCommands.FetchQuery,
-                    TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
-                AppLogger.Info(
-                    $"[Capacitance] CH{channel.ChannelId} 查询「{LcrCommands.FetchQuery}」原始响应：{raw}",
-                    "Capacitance",
-                    category: LogCategory.Device);
-                if (!LcrResponseParser.TryParseFetch(raw, profile.MeasurementFunction, out LcrFetchResult? parsed, out string? parseError)
-                    || parsed is null)
-                    throw new InvalidOperationException($"CH{channel.ChannelId}: {parseError}");
-                double value = parsed.PrimaryValue;
+                List<double> samples = [];
+                string lastRaw = string.Empty;
+                TimeSpan interval = TimeSpan.FromSeconds(profile.SamplingIntervalSeconds);
+                TimeSpan duration = TimeSpan.FromSeconds(profile.SamplingDurationSeconds);
+                Stopwatch sampleClock = Stopwatch.StartNew();
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await adapter.SendAsync(LcrCommands.Trigger, cancellationToken).ConfigureAwait(false);
+                    string raw = await adapter.QueryAsync(LcrCommands.FetchQuery,
+                        TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
+                    lastRaw = raw;
+                    AppLogger.Info(
+                        $"[Capacitance] CH{channel.ChannelId} 查询「{LcrCommands.FetchQuery}」原始响应：{raw}",
+                        "Capacitance",
+                        category: LogCategory.Device);
+                    if (!LcrResponseParser.TryParseFetch(raw, profile.MeasurementFunction, out LcrFetchResult? parsed, out string? parseError)
+                        || parsed is null)
+                        throw new InvalidOperationException($"CH{channel.ChannelId}: {parseError}");
+                    samples.Add(parsed.PrimaryValue);
+
+                    bool keepSampling = profile.SamplingMode == CapacitanceSamplingMode.ByCount
+                        ? samples.Count < profile.SampleCount
+                        : sampleClock.Elapsed < duration;
+                    if (!keepSampling)
+                        break;
+
+                    TimeSpan delay = interval;
+                    if (profile.SamplingMode == CapacitanceSamplingMode.ByDuration)
+                    {
+                        TimeSpan remaining = duration - sampleClock.Elapsed;
+                        if (remaining <= TimeSpan.Zero)
+                            break;
+                        if (delay > remaining) delay = remaining;
+                    }
+                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                }
+
+                double value = samples.Count == 1 ? samples[0] : Aggregate(samples, profile.Aggregation);
                 double compensated = CapacitanceEngineSupport.Compensate(profile, channel, value);
                 bool isOk = CapacitanceEngineSupport.InRange(channel, compensated);
                 CheckNg(compensated, channel, status, $"{subStation.Name}/CH{channel.ChannelId}");
                 readings.Add(new(channel.ChannelId, Label(channel), compensated, value,
-                    channel.LowerLimit, channel.UpperLimit, isOk, raw, Unit: unit));
+                    channel.LowerLimit, channel.UpperLimit, isOk, lastRaw, Unit: unit));
             }
             return new(subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings,
                 readings.All(r => r.IsOk) ? CapacitanceOutcome.Ok : CapacitanceOutcome.Ng, readings.Count);
@@ -116,6 +163,25 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
     {
         if (!CapacitanceEngineSupport.InRange(channel, value) && status is not null)
             status[key] = false;
+    }
+
+    private static double Aggregate(IReadOnlyList<double> samples, CapacitanceAggregationMode mode)
+    {
+        return mode switch
+        {
+            CapacitanceAggregationMode.Max => samples.Max(),
+            CapacitanceAggregationMode.Min => samples.Min(),
+            CapacitanceAggregationMode.Average => samples.Average(),
+            CapacitanceAggregationMode.Median => Median(samples),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
+    }
+
+    private static double Median(IReadOnlyList<double> samples)
+    {
+        double[] sorted = [.. samples.OrderBy(v => v)];
+        int mid = sorted.Length / 2;
+        return sorted.Length % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2d;
     }
 
     private static string Label(CapacitanceChannelConfig channel) =>

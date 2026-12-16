@@ -205,11 +205,12 @@ public sealed class CapacitanceStateMachineTests
     [InlineData(3, 2)]
     public void StationViewModel_CardColumnsFillSingleStationAndKeepPairs(int subStationCount, int expectedColumns)
     {
+        using TempConfig temp = new();
         CapacitanceContext context = CreateViewModelContext();
         context.StationSettings.SubStations.Clear();
         for (int i = 0; i < subStationCount; i++)
             context.StationSettings.SubStations.Add(new CapacitanceSubStation { Name = $"子站{i + 1}", Enabled = true });
-        using CapacitanceStationViewModel viewModel = CreateViewModel(context, new ImmediatePersistence());
+        using CapacitanceStationViewModel viewModel = CreateViewModel(context, new ImmediatePersistence(), temp.Config);
 
         Assert.Equal(expectedColumns, viewModel.CardColumns);
     }
@@ -235,7 +236,7 @@ public sealed class CapacitanceStateMachineTests
         BlockingUploadChannel channel = new(events);
         ResultUploadDispatcher dispatcher = new([channel], config);
         CapacitanceContext context = CreateViewModelContext();
-        CapacitanceStationViewModel viewModel = CreateViewModel(context, persistence, dispatcher);
+        CapacitanceStationViewModel viewModel = CreateViewModel(context, persistence, config, dispatcher);
         Task? dispose = null;
         try
         {
@@ -278,7 +279,7 @@ public sealed class CapacitanceStateMachineTests
         BlockingUploadChannel channel = new([]);
         CapacitanceContext context = CreateViewModelContext();
         CapacitanceStationViewModel viewModel = CreateViewModel(
-            context, new ImmediatePersistence(databaseSaved: false), new ResultUploadDispatcher([channel], config));
+            context, new ImmediatePersistence(databaseSaved: false), config, new ResultUploadDispatcher([channel], config));
 
         context.PublishSubStationCompleted(Completion("SN-DB-FAIL"));
         viewModel.Dispose();
@@ -312,7 +313,7 @@ public sealed class CapacitanceStateMachineTests
     }
 
     [Fact]
-    public void SettingsPanel_OnlyChangesModuleSection_AndRejectsOverlappingAddresses()
+    public void SettingsPanel_OnlyChangesModuleSection_AndRejectsInvalidChannelWindow()
     {
         CapacitanceStationSettingsPanelViewModel panel = new();
         StationHardwareConfig target = new()
@@ -324,11 +325,15 @@ public sealed class CapacitanceStateMachineTests
         };
         panel.Load(target, new FakeHardwareBinding(), () => { });
         string original = CapacitanceStationSectionSerializer.Serialize(panel.Section);
-        CapacitanceSubStationRowViewModel second = panel.AddSubStation();
-        Assert.Equal(332, second.AddressStart);
-        second.AddressStart = 300;
+        Assert.Single(panel.Section.SubStations);
+        Assert.True(panel.Section.SubStations[0].Enabled);
+
+        panel.AddressStart = 340;
+        panel.FirstChannel = 2;
+        panel.ChannelCount = 16;
         Assert.NotEmpty(panel.Validate());
-        second.AddressStart = 332;
+
+        panel.ChannelCount = 15;
         Assert.Empty(panel.Validate());
 
         StationHardwareConfig written = panel.WriteTo(target);
@@ -338,8 +343,45 @@ public sealed class CapacitanceStateMachineTests
         Assert.Equal("保留档案", written.ProfileName);
         Assert.NotEqual(original, written.ModuleSectionJson);
         Assert.NotEqual("{}", written.ModuleSectionJson);
-        Assert.True(panel.RemoveSubStation(panel.SubStations[1]));
-        Assert.False(panel.RemoveSubStation(panel.SubStations[0]));
+        CapacitanceStationSection parsed = CapacitanceStationSectionSerializer.Parse(written.ModuleSectionJson);
+        CapacitanceSubStation sub = Assert.Single(parsed.SubStations);
+        Assert.Equal(340, sub.AddressStart);
+        Assert.Equal(2, sub.FirstChannel);
+        Assert.Equal(15, sub.ChannelCount);
+        Assert.True(sub.Enabled);
+    }
+
+    [Fact]
+    public void SettingsPanel_NormalizesLegacyMultiSubStations_ToSingleEnabledSubStation()
+    {
+        CapacitanceStationSection legacy = new();
+        legacy.SubStations =
+        [
+            new() { Name = "停用", Enabled = false, AddressStart = 100, FirstChannel = 1, ChannelCount = 1 },
+            new() { Name = "保留", Enabled = true, AddressStart = 360, FirstChannel = 3, ChannelCount = 4 },
+            new() { Name = "重复", Enabled = true, AddressStart = 500, FirstChannel = 8, ChannelCount = 4 }
+        ];
+        StationHardwareConfig target = new()
+        {
+            StationName = "工位A",
+            ModuleId = "Capacitance",
+            ModuleSectionJson = CapacitanceStationSectionSerializer.Serialize(legacy)
+        };
+        CapacitanceStationSettingsPanelViewModel panel = new();
+        int changed = 0;
+
+        panel.Load(target, new FakeHardwareBinding(), () => changed++);
+
+        Assert.Equal(0, changed);
+        CapacitanceSubStation sub = Assert.Single(panel.Section.SubStations);
+        Assert.Equal("保留", sub.Name);
+        Assert.True(sub.Enabled);
+        Assert.Equal(360, panel.AddressStart);
+        Assert.Equal(3, panel.FirstChannel);
+        Assert.Equal(4, panel.ChannelCount);
+        CapacitanceStationSection written = CapacitanceStationSectionSerializer.Parse(panel.WriteTo(target).ModuleSectionJson);
+        Assert.Equal("保留", Assert.Single(written.SubStations).Name);
+        Assert.True(Assert.Single(written.SubStations).Enabled);
     }
 
     private sealed class FakeHardwareBinding : IStationHardwareBinding
@@ -428,10 +470,32 @@ public sealed class CapacitanceStateMachineTests
     private static CapacitanceStationViewModel CreateViewModel(
         CapacitanceContext context,
         ITestResultPersistenceService persistence,
+        IConfigManager configManager,
         ResultUploadDispatcher? dispatcher = null) =>
-        new(context, new EmptyProfileManager(), persistence, new SilentNotification(),
+        new(context, new EmptyProfileManager(), configManager, persistence, new SilentNotification(),
             (SysSharedResources)RuntimeHelpers.GetUninitializedObject(typeof(SysSharedResources)),
             new ResultUploadPayloadAssembler(), dispatcher);
+
+    private sealed class TempConfig : IDisposable
+    {
+        public string Dir { get; }
+        public ConfigManager Config { get; }
+
+        public TempConfig()
+        {
+            Dir = Path.Combine(Path.GetTempPath(), "rt-station-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Dir);
+            Config = new ConfigManager(new ConfigOptions { BaseDirectory = Dir, EnableFileWatcher = false });
+        }
+
+        public void Dispose()
+        {
+            Config.Dispose();
+            try { Directory.Delete(Dir, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
 
     private static CapacitanceSubStationCompletedEventArgs Completion(string serialNumber)
     {

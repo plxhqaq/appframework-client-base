@@ -20,10 +20,11 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <Border BorderThickness="1" CornerRadius="8" Padding="10" Margin="4"
             BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
         <Grid>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="{Binding StationName}" FontWeight="Bold" Style="{StaticResource AntTextBlockBaseStyle}"/>
                 <TextBlock Text="{Binding InstrumentNameText}" Margin="10,0,0,0" Style="{StaticResource ConnectionStateTextStyle}"/>
@@ -52,11 +53,12 @@
             </DockPanel>
             <TextBlock Grid.Row="4" Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
                        Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Style="{StaticResource AntTextBlockBaseStyle}"/>
-            <Border Grid.Row="5" Padding="6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+            <Border Grid.Row="5" MinHeight="160" Padding="6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
                 <TextBox x:Name="ResponseBox" IsReadOnly="True" BorderThickness="0" Background="Transparent" AcceptsReturn="True"
-                         TextWrapping="Wrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto"
+                         TextWrapping="Wrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MinHeight="140"
                          TextChanged="OnResponseTextChanged" Text="{Binding ResponseText, Mode=OneWay}"/>
             </Border>
         </Grid>
     </Border>
+    </ScrollViewer>
 </UserControl>

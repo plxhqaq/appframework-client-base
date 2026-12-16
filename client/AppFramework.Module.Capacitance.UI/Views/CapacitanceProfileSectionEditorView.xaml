@@ -14,81 +14,93 @@
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
              d:DesignHeight="700" d:DesignWidth="960"
              d:DataContext="{d:DesignInstance Type=vm:CapacitanceProfileSectionEditorViewModel, IsDesignTimeCreatable=False}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <UserControl.Resources>
+        <Style x:Key="ProfileField" TargetType="ui:LabeledField" BasedOn="{StaticResource {x:Type ui:LabeledField}}">
+            <Setter Property="LabelPlacement" Value="Top"/>
+            <Setter Property="Margin" Value="0,6,0,6"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="10,12,10,0">
             <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                Text="{Binding ModuleTitle}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [IR_ProfileTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="1000" Maximum="120000" Increment="1000"
                                           Value="{Binding TriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="1" Maximum="16" Increment="1"
                                           Value="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="-1000000000000" Maximum="1000000000000" DecimalPlaces="9"
                                           Value="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
+                    </ui:LabeledField>
                 </StackPanel>
             </ui:CollapsibleSettingCard>
 
             <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Text="{Binding [RT_ProfileLcr], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileFrequency], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="20" Maximum="200000" DecimalPlaces="3" Increment="10" Style="{StaticResource SettingNumberUpDownStyle}"
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileFrequency], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Minimum="20" Maximum="200000" DecimalPlaces="3" Increment="10" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Value="{Binding FrequencyHz, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileAcVoltage], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.005" Maximum="2" DecimalPlaces="3" Increment="0.005" Style="{StaticResource SettingNumberUpDownStyle}"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileAcVoltage], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Minimum="0.005" Maximum="2" DecimalPlaces="3" Increment="0.005" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Value="{Binding AcVoltage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileMeasureFunction], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding MeasurementFunctionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileMeasureFunction], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" ItemsSource="{Binding MeasurementFunctionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding MeasurementFunction, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileAutoRange], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <ToggleButton Grid.Column="1" Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileAutoRange], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ToggleButton Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                                       IsChecked="{Binding AutoRange, Mode=TwoWay}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileManualRange], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding ManualRangeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileManualRange], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" ItemsSource="{Binding ManualRangeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding ManualRangeOhm, Mode=TwoWay}" IsEnabled="{Binding IsManualRangeEnabled}" Style="{StaticResource SettingComboBoxStyle}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileAperture], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding ApertureOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileAperture], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" ItemsSource="{Binding ApertureOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding Aperture, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileTriggerSource], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding TriggerSourceOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileTriggerSource], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" ItemsSource="{Binding TriggerSourceOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding TriggerSource, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
-                    </Grid>
+                    </ui:LabeledField>
+                </StackPanel>
+            </ui:CollapsibleSettingCard>
+
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{Binding [RT_ProfileSampling], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690SamplingMode], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox ItemsSource="{Binding SamplingModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding SamplingMode, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690SampleCount], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Minimum="1" Maximum="10000" Increment="1" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding SampleCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690SamplingDuration], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Minimum="1" Maximum="86400" DecimalPlaces="1" Increment="0.5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding SamplingDurationSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690SamplingInterval], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Minimum="1" Maximum="86400" DecimalPlaces="1" Increment="0.5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding SamplingIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690Aggregation], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Aggregation, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </ui:LabeledField>
                 </StackPanel>
             </ui:CollapsibleSettingCard>
 
@@ -97,7 +109,7 @@
                     <TextBlock Text="{Binding [IR_ProfileChannels], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <DataGrid ItemsSource="{Binding Channels}" MaxHeight="360" Style="{StaticResource AntDataGridBaseStyle}"
                               AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
-                              HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="Cell"
+                              HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="FullRow"
                               HorizontalScrollBarVisibility="Auto" hc:DataGridAttach.ShowRowNumber="True"
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
                         <DataGrid.Columns>
@@ -128,6 +140,12 @@
                             <DataGridTextColumn Width="*" MinWidth="72"
                                                 Header="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [RT_ProfileCorrectionK], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding CorrectionK, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [RT_ProfileCorrectionB], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding CorrectionB, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                             <DataGridTemplateColumn Width="Auto" MinWidth="52"
                                                     Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
                                 <DataGridTemplateColumn.CellTemplate>

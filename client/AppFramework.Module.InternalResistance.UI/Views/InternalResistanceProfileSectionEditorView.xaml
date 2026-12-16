@@ -18,7 +18,13 @@
          （DataContext 即 InternalResistanceProfileSectionEditorViewModel）。
          卡 1 = 测量参数（比较器模式/扫描模式/触发超时/通道总数）；
          卡 2 = 通道配置表（通道号只读，名称/补偿值/下限/上限/启用可编辑）。 -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <UserControl.Resources>
+        <Style x:Key="ProfileField" TargetType="ui:LabeledField" BasedOn="{StaticResource {x:Type ui:LabeledField}}">
+            <Setter Property="LabelPlacement" Value="Top"/>
+            <Setter Property="Margin" Value="0,6,0,6"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
              卡片区域到宿主编缉区上下分界线的间距才一致 -->
         <StackPanel Margin="10,12,10,0">
@@ -28,63 +34,39 @@
                                Text="{Binding [MOD_InternalResistance], Source={x:Static lang:LanguageManager.Instance}}"/>
 
                     <!-- 比较器模式（仪表协议取值：ATOL 绝对值 / PTOL 百分比 / ABS 绝对偏差） -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="250"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                               Content="{Binding [IR_ProfileComparator], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <ComboBox Grid.Column="1" Margin="0,5" VerticalAlignment="Center"
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileComparator], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" VerticalAlignment="Center"
                                   Style="{StaticResource SettingComboBoxStyle}"
                                   ItemsSource="{Binding ComparatorModes}"
                                   SelectedItem="{Binding ComparatorMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
+                    </ui:LabeledField>
 
                     <!-- 扫描模式（勾选 = 测试前切换 SYST:MEASMODE SCAN，一次触发扫描全部启用通道） -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="250"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                               Content="{Binding [IR_ProfileScanMode], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <ToggleButton Grid.Column="1" Margin="0,5" HorizontalAlignment="Left"
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileScanMode], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ToggleButton Margin="0,5" HorizontalAlignment="Left"
                                       Style="{StaticResource SettingSwitchStyle}"
                                       IsChecked="{Binding ForceScanMode, Mode=TwoWay}"/>
-                    </Grid>
+                    </ui:LabeledField>
 
                     <!-- 单次触发超时（毫秒；超时未收满通道结果按已收数据合成、缺失通道判 NG） -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="250"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                               Content="{Binding [IR_ProfileTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=TriggerTimeoutMs, Field=Minimum}"
                                           Maximum="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=TriggerTimeoutMs, Field=Maximum}"
                                           DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=TriggerTimeoutMs, Field=DecimalPlaces}"
                                           Increment="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=TriggerTimeoutMs, Field=Increment}"
                                           Value="{Binding TriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
+                    </ui:LabeledField>
 
                     <!-- 通道总数（变更时同步扩缩下方通道表与段内通道列表） -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="250"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                               Content="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=ChannelCount, Field=Minimum}"
                                           Maximum="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=ChannelCount, Field=Maximum}"
                                           DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=ChannelCount, Field=DecimalPlaces}"
                                           Increment="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=ChannelCount, Field=Increment}"
                                           Value="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
+                    </ui:LabeledField>
                 </StackPanel>
             </ui:CollapsibleSettingCard>
 
@@ -97,7 +79,7 @@
                               Style="{StaticResource AntDataGridBaseStyle}"
                               AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="False" CanUserReorderColumns="False"
-                              HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="Cell"
+                              HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="FullRow"
                               HorizontalScrollBarVisibility="Auto" hc:DataGridAttach.ShowRowNumber="True"
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
                         <DataGrid.Columns>
@@ -119,6 +101,12 @@
                             <DataGridTextColumn Width="*" MinWidth="72"
                                                 Header="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [RT_ProfileCorrectionK], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding CorrectionK, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="72"
+                                                Header="{Binding [RT_ProfileCorrectionB], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding CorrectionB, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                             <DataGridTemplateColumn Width="Auto" MinWidth="52"
                                                     Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
                                 <DataGridTemplateColumn.CellTemplate>

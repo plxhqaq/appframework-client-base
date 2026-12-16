@@ -116,6 +116,30 @@ public sealed class InternalResistanceRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_AppliesChannelCorrection_AndJudgesByLimitsIgnoringInstrumentStatus()
+    {
+        FakeInstrument instrument = new("CH01,-2.0,+00;CH02,3.0,+01");
+        InternalResistanceProfileSection profile = ProfileWith(2);
+        profile.Channels[0].Compensation = 1;
+        profile.Channels[0].CorrectionK = 2;
+        profile.Channels[0].CorrectionB = 1;
+        profile.Channels[0].LowerLimit = 7;
+        profile.Channels[0].UpperLimit = 7;
+        profile.Channels[1].CorrectionB = 5;
+        profile.Channels[1].LowerLimit = 8;
+        profile.Channels[1].UpperLimit = 8;
+        InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
+
+        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
+            Left(), profile, instrument, CancellationToken.None, ngRetryCount: 0);
+
+        Assert.True(outcome.Result.IsOk);
+        Assert.Equal(new[] { 7d, 8d }, outcome.Result.Channels.Select(c => c.Value.GetValueOrDefault()));
+        Assert.All(outcome.Result.Channels, c => Assert.True(c.IsOk));
+        Assert.Equal(-2.0, outcome.Result.Channels[0].RawValue);
+    }
+
+    [Fact]
     public async Task RunAsync_ConfigurationFailureHasZeroAttemptsAndCompleteNgRows()
     {
         FakeInstrument instrument = new() { ThrowOnSend = new InvalidOperationException("configure failed") };

@@ -13,7 +13,6 @@
 //  遵 R1 模块隔离：与 Hipot/Torque 面板刻意重复实现，不提取公共基类。
 // ============================================================================
 
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using AppFramework.Core.Config.Model.Configuration;
@@ -38,9 +37,6 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         Channels = InternalResistanceProfileSection.CreateDefaultChannels(MaxChannelCount)
     };
 
-    /// <summary>出厂默认子站：新增行取地址/通道默认值的口径来源（只读，避免与模型默认值漂移）</summary>
-    private static readonly InternalResistanceSubStation Defaults = new();
-
     private Action? _changed;
     private InternalResistanceStationSection _section = new();
     private bool _suppressChanged;
@@ -62,8 +58,49 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         }
     }
 
-    /// <summary>子站行（与 <see cref="Section"/> 的 SubStations 下标一一对应）</summary>
-    public ObservableCollection<InternalResistanceSubStationRowViewModel> SubStations { get; } = [];
+    /// <summary>PLC DM 起始地址（本工位握手块基址）</summary>
+    public int AddressStart
+    {
+        get => Sub.AddressStart;
+        set
+        {
+            int address = Math.Clamp(value, 0, 60000);
+            if (address == Sub.AddressStart) return;
+            Sub.AddressStart = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    /// <summary>本侧第一个测量通道号</summary>
+    public int FirstChannel
+    {
+        get => Sub.FirstChannel;
+        set
+        {
+            int channel = Math.Clamp(value, 1, MaxChannelCount);
+            if (channel == Sub.FirstChannel) return;
+            Sub.FirstChannel = channel;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    /// <summary>本侧通道数</summary>
+    public int ChannelCount
+    {
+        get => Sub.ChannelCount;
+        set
+        {
+            int count = Math.Clamp(value, 1, MaxChannelCount);
+            if (count == Sub.ChannelCount) return;
+            Sub.ChannelCount = count;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    private InternalResistanceSubStation Sub => EnsureSingleSubStation(Section);
 
     /// <summary>条码有效长度</summary>
     public int BarcodeLength
@@ -182,11 +219,7 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         try
         {
             Section = InternalResistanceStationSectionSerializer.Parse(config.ModuleSectionJson);
-            SubStations.Clear();
-            foreach (InternalResistanceSubStation subStation in Section.SubStations)
-            {
-                SubStations.Add(new InternalResistanceSubStationRowViewModel(subStation, NotifyChanged));
-            }
+            EnsureSingleSubStation(Section);
         }
         finally
         {
@@ -201,6 +234,9 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         Raise(nameof(PlcHeartbeatWriteAddress));
         Raise(nameof(PlcHeartbeatPeriodMs));
         Raise(nameof(PlcHeartbeatTimeoutMs));
+        Raise(nameof(AddressStart));
+        Raise(nameof(FirstChannel));
+        Raise(nameof(ChannelCount));
     }
 
     /// <inheritdoc />
@@ -210,6 +246,7 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
     {
         ArgumentNullException.ThrowIfNull(target);
 
+        EnsureSingleSubStation(Section);
         target.ModuleSectionJson = InternalResistanceStationSectionSerializer.Serialize(Section);
         return target;
     }
@@ -226,57 +263,18 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         ];
     }
 
-    /// <summary>追加一个子站行：地址块接在已用最大地址之后，通道窗口接在已用最大通道之后，避免默认值即冲突。</summary>
-    public InternalResistanceSubStationRowViewModel AddSubStation()
+    private static InternalResistanceSubStation EnsureSingleSubStation(InternalResistanceStationSection section)
     {
-        int addressStart = SubStations.Count == 0
-            ? Defaults.AddressStart
-            : SubStations.Max(row => row.AddressStart) + InternalResistanceSectionValidator.PlcBlockWords;
-        int firstChannel = SubStations.Count == 0
-            ? Defaults.FirstChannel
-            : Math.Clamp(SubStations.Max(row => row.FirstChannel + row.ChannelCount - 1) + 1, 1, MaxChannelCount);
-
-        InternalResistanceSubStation subStation = new()
+        section.SubStations ??= InternalResistanceSubStation.CreateDefaults();
+        if (section.SubStations.Count == 0) section.SubStations.AddRange(InternalResistanceSubStation.CreateDefaults());
+        InternalResistanceSubStation sub = section.SubStations.FirstOrDefault(s => s.Enabled) ?? section.SubStations[0];
+        sub.Enabled = true;
+        if (section.SubStations.Count != 1 || !ReferenceEquals(section.SubStations[0], sub))
         {
-            Name = CreateStationName(),
-            AddressStart = Math.Clamp(addressStart, 0, 60000),
-            FirstChannel = firstChannel,
-            ChannelCount = Math.Clamp(Defaults.ChannelCount, 1, MaxChannelCount - firstChannel + 1)
-        };
-
-        Section.SubStations.Add(subStation);
-        InternalResistanceSubStationRowViewModel row = new(subStation, NotifyChanged);
-        SubStations.Add(row);
-        NotifyChanged();
-        return row;
-    }
-
-    /// <summary>移除指定子站行（至少保留一行，避免面板无可编辑子站）；返回是否已移除。</summary>
-    public bool RemoveSubStation(InternalResistanceSubStationRowViewModel row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        int index = SubStations.IndexOf(row);
-        if (index < 0 || SubStations.Count <= 1)
-        {
-            return false;
+            section.SubStations.Clear();
+            section.SubStations.Add(sub);
         }
-
-        SubStations.RemoveAt(index);
-        Section.SubStations.RemoveAt(index);
-        NotifyChanged();
-        return true;
-    }
-
-    /// <summary>生成不重名的默认子站名（S1/S2/…；操作人员可在面板改名）。</summary>
-    private string CreateStationName()
-    {
-        int index = 1;
-        while (SubStations.Any(row => string.Equals(row.Name, $"S{index}", StringComparison.OrdinalIgnoreCase)))
-        {
-            index++;
-        }
-
-        return $"S{index}";
+        return sub;
     }
 
     /// <summary>统一的标脏出口：载入期（<see cref="Load"/>）抑制，其余真实编辑一律上报。</summary>
@@ -292,76 +290,6 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
 
     /// <summary>取资源文字；缺键回退键名（探测型取值，不触发漏配告警）。</summary>
     private static string Text(string key) => LanguageManager.Instance.TryGet(key) ?? key;
-
-    private void Raise([CallerMemberName] string? propertyName = null) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-}
-
-/// <summary>子站行：属性直接写回工位段里的 <see cref="InternalResistanceSubStation"/> 实例。</summary>
-public sealed class InternalResistanceSubStationRowViewModel(
-    InternalResistanceSubStation model,
-    Action changed) : INotifyPropertyChanged
-{
-    /// <inheritdoc />
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary>子站显示名（也是测试侧的标识，故要求非空且不重名）</summary>
-    public string Name
-    {
-        get => model.Name;
-        set
-        {
-            string name = value ?? string.Empty;
-            if (string.Equals(name, model.Name, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            model.Name = name;
-            Raise();
-            changed();
-        }
-    }
-
-    /// <summary>PLC DM 起始地址（本子站握手块基址，块宽固定 32 字）</summary>
-    public int AddressStart
-    {
-        get => model.AddressStart;
-        set => SetModelValue(Math.Clamp(value, 0, 60000), v => model.AddressStart = v, model.AddressStart);
-    }
-
-    /// <summary>本侧第一个测量通道号</summary>
-    public int FirstChannel
-    {
-        get => model.FirstChannel;
-        set => SetModelValue(Math.Clamp(value, 1, InternalResistanceStationSettingsPanelViewModel.MaxChannelCount), v => model.FirstChannel = v, model.FirstChannel);
-    }
-
-    /// <summary>本侧通道数（窗口 = FirstChannel 起连续 ChannelCount 个）</summary>
-    public int ChannelCount
-    {
-        get => model.ChannelCount;
-        set => SetModelValue(Math.Clamp(value, 1, InternalResistanceStationSettingsPanelViewModel.MaxChannelCount), v => model.ChannelCount = v, model.ChannelCount);
-    }
-
-    /// <summary>是否启用本子站</summary>
-    public bool Enabled
-    {
-        get => model.Enabled;
-        set => SetModelValue(value, v => model.Enabled = v, model.Enabled);
-    }
-
-    private void SetModelValue<T>(T value, Action<T> assign, T current, [CallerMemberName] string? propertyName = null)
-    {
-        if (EqualityComparer<T>.Default.Equals(current, value))
-        {
-            return;
-        }
-
-        assign(value);
-        Raise(propertyName);
-        changed();
-    }
 
     private void Raise([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

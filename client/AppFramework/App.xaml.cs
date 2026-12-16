@@ -1762,7 +1762,7 @@ namespace AppFramework
             AppLogger.Error(sbEx.ToString(), e.ExceptionObject as Exception, category: LogCategory.System);
             try
             {
-                CrashTipResult crashTipResult = ProgramCrashTip.ShowCrashTipDialog(sbEx.ToString());
+                CrashTipResult crashTipResult = ProgramCrashTip.ShowCrashTipDialog(sbEx.ToString(), e.ExceptionObject as Exception);
                 if (crashTipResult == CrashTipResult.Restart)
                 {
                     Restart();

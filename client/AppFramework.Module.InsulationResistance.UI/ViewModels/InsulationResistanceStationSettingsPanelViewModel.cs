@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using AppFramework.Core.Config.Model.Configuration;
@@ -27,7 +26,43 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
         get => _section;
         private set { _section = value; Raise(nameof(Section)); }
     }
-    public ObservableCollection<InsulationResistanceSubStationRowViewModel> SubStations { get; } = [];
+    public int AddressStart
+    {
+        get => Sub.AddressStart;
+        set
+        {
+            int address = Math.Clamp(value, 0, 65472);
+            if (address == Sub.AddressStart) return;
+            Sub.AddressStart = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    public int FirstChannel
+    {
+        get => Sub.FirstChannel;
+        set
+        {
+            int channel = Math.Clamp(value, 1, MaxChannelCount);
+            if (channel == Sub.FirstChannel) return;
+            Sub.FirstChannel = channel;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    public int ChannelCount
+    {
+        get => Sub.ChannelCount;
+        set
+        {
+            int count = Math.Clamp(value, 1, MaxChannelCount);
+            if (count == Sub.ChannelCount) return;
+            Sub.ChannelCount = count;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    private InsulationResistanceSubStation Sub => EnsureSingleSubStation(Section);
     public int BarcodeLength
     {
         get => Section.BarcodeLength;
@@ -121,9 +156,7 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
         try
         {
             Section = InsulationResistanceStationSectionSerializer.Parse(config.ModuleSectionJson);
-            SubStations.Clear();
-            foreach (InsulationResistanceSubStation sub in Section.SubStations)
-                SubStations.Add(new InsulationResistanceSubStationRowViewModel(sub, NotifyChanged));
+            EnsureSingleSubStation(Section);
         }
         finally { _suppressChanged = false; }
         Raise(nameof(Hardware));
@@ -134,11 +167,15 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
         Raise(nameof(PlcHeartbeatWriteAddress));
         Raise(nameof(PlcHeartbeatPeriodMs));
         Raise(nameof(PlcHeartbeatTimeoutMs));
+        Raise(nameof(AddressStart));
+        Raise(nameof(FirstChannel));
+        Raise(nameof(ChannelCount));
     }
 
     public StationHardwareConfig WriteTo(StationHardwareConfig target)
     {
         ArgumentNullException.ThrowIfNull(target);
+        EnsureSingleSubStation(Section);
         target.ModuleSectionJson = InsulationResistanceStationSectionSerializer.Serialize(Section);
         return target;
     }
@@ -149,44 +186,20 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
             .Select(error => string.Format(Text(error.Key), error.Member))
     ];
 
-    public InsulationResistanceSubStationRowViewModel AddSubStation()
+    private static InsulationResistanceSubStation EnsureSingleSubStation(InsulationResistanceStationSection section)
     {
-        int address = SubStations.Count == 0 ? 300
-            : SubStations.Max(row => row.AddressStart) + InsulationResistanceSectionValidator.PlcBlockWords;
-        int firstChannel = SubStations.Count == 0 ? 1
-            : Math.Clamp(SubStations.Max(row => row.LastChannel) + 1, 1, MaxChannelCount);
-        InsulationResistanceSubStation sub = new()
+        section.SubStations ??= [new()];
+        if (section.SubStations.Count == 0) section.SubStations.Add(new());
+        InsulationResistanceSubStation sub = section.SubStations.FirstOrDefault(s => s.Enabled) ?? section.SubStations[0];
+        sub.Enabled = true;
+        if (section.SubStations.Count != 1 || !ReferenceEquals(section.SubStations[0], sub))
         {
-            Name = CreateStationName(),
-            AddressStart = Math.Clamp(address, 0, 65472),
-            FirstChannel = firstChannel,
-            ChannelCount = Math.Clamp(1, 1, MaxChannelCount - firstChannel + 1)
-        };
-        Section.SubStations.Add(sub);
-        InsulationResistanceSubStationRowViewModel row = new(sub, NotifyChanged);
-        SubStations.Add(row);
-        NotifyChanged();
-        return row;
+            section.SubStations.Clear();
+            section.SubStations.Add(sub);
+        }
+        return sub;
     }
 
-    public bool RemoveSubStation(InsulationResistanceSubStationRowViewModel row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        int index = SubStations.IndexOf(row);
-        if (index < 0 || SubStations.Count <= 1) return false;
-        SubStations.RemoveAt(index);
-        Section.SubStations.RemoveAt(index);
-        NotifyChanged();
-        return true;
-    }
-
-    private string CreateStationName()
-    {
-        int index = 1;
-        while (SubStations.Any(row => string.Equals(row.Name, $"S{index}", StringComparison.OrdinalIgnoreCase)))
-            index++;
-        return $"S{index}";
-    }
     private void NotifyChanged()
     {
         if (!_suppressChanged) _changed?.Invoke();
@@ -194,57 +207,4 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
     private static string Text(string key) => LanguageManager.Instance.TryGet(key) ?? key;
     private void Raise([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-}
-
-public sealed class InsulationResistanceSubStationRowViewModel(
-    InsulationResistanceSubStation model, Action changed) : INotifyPropertyChanged
-{
-    public event PropertyChangedEventHandler? PropertyChanged;
-    public int LastChannel => FirstChannel + ChannelCount - 1;
-    public string Name
-    {
-        get => model.Name;
-        set => Set(value ?? string.Empty, v => model.Name = v);
-    }
-    public int AddressStart
-    {
-        get => model.AddressStart;
-        set => Set(Math.Clamp(value, 0, 65472), v => model.AddressStart = v);
-    }
-    public int FirstChannel
-    {
-        get => model.FirstChannel;
-        set
-        {
-            int channel = Math.Clamp(value, 1, MaxChannelCount);
-            Set(channel, v => model.FirstChannel = v);
-            Raise(nameof(LastChannel));
-        }
-    }
-    public int ChannelCount
-    {
-        get => model.ChannelCount;
-        set
-        {
-            int count = Math.Clamp(value, 1, MaxChannelCount);
-            Set(count, v => model.ChannelCount = v);
-            Raise(nameof(LastChannel));
-        }
-    }
-    public bool Enabled
-    {
-        get => model.Enabled;
-        set => Set(value, v => model.Enabled = v);
-    }
-    private void Set<T>(T value, Action<T> assign, [CallerMemberName] string? name = null)
-    {
-        T current = (T)typeof(InsulationResistanceSubStation).GetProperty(name!)!.GetValue(model)!;
-        if (EqualityComparer<T>.Default.Equals(current, value)) return;
-        assign(value);
-        Raise(name);
-        changed();
-    }
-    private void Raise([CallerMemberName] string? name = null) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-    private const int MaxChannelCount = 16;
 }

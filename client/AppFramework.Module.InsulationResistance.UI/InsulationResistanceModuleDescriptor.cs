@@ -1,5 +1,6 @@
 using AppFramework.Communication.Upload;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
@@ -103,6 +104,7 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
         if (runtime is not InsulationResistanceContext context || context.ModuleId != ModuleId) return null;
         return new InsulationResistanceStationViewModel(context,
             services.GetRequiredService<IProfileManager>(),
+            services.GetRequiredService<IConfigManager>(),
             services.GetRequiredService<ITestResultPersistenceService>(),
             services.GetRequiredService<INotificationService>(),
             services.GetRequiredService<SysSharedResources>(),

@@ -43,13 +43,6 @@ public sealed class Th2690ProfileSettings
 
     public Th2690AggregationMode Aggregation { get; set; } = Th2690AggregationMode.Average;
 
-    public InsulationCorrectionMode CorrectionMode { get; set; } = InsulationCorrectionMode.None;
-
-    [ConfigRange(-1000000, 1000000, DecimalPlaces = 6, Increment = 0.1)]
-    public double CorrectionK { get; set; } = 1;
-
-    [ConfigRange(-1000000000000, 1000000000000, DecimalPlaces = 6, Increment = 0.1)]
-    public double CorrectionB { get; set; }
 }
 
 public enum Th2690TestSpeed { Fast, Mid, Slow }
@@ -59,4 +52,3 @@ public enum Th2690SourceOffState { HighImpedance, Normal, Zero }
 public enum Th2690CurrentLimitResistor { Zero, High20M }
 public enum Th2690SamplingMode { ByCount, ByDuration }
 public enum Th2690AggregationMode { Max, Min, Average, Median }
-public enum InsulationCorrectionMode { None, Offset, Scale, Linear }

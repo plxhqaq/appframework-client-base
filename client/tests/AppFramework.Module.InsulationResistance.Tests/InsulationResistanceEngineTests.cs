@@ -56,7 +56,7 @@ public sealed class InsulationResistanceEngineTests
     }
 
     [Fact]
-    public async Task Run_AppliesCompensationBeforeSimpleCorrectionModes()
+    public async Task Run_AppliesCompensationThenChannelLinearCorrection()
     {
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
         profile.Compensation = 10;
@@ -64,22 +64,21 @@ public sealed class InsulationResistanceEngineTests
         profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
         profile.Th2690.SampleCount = 1;
 
-        (InsulationCorrectionMode Mode, double K, double B, double Expected)[] cases =
+        (double K, double B, double Expected)[] cases =
         [
-            (InsulationCorrectionMode.None, 9, 9, 1e9 + 15),
-            (InsulationCorrectionMode.Offset, 9, -15, 1e9),
-            (InsulationCorrectionMode.Scale, 2, 9, 2 * (1e9 + 15)),
-            (InsulationCorrectionMode.Linear, 2, 1, 2 * (1e9 + 15) + 1)
+            (1, 0, 1e9 + 15),
+            (2, 0, 2 * (1e9 + 15)),
+            (2, 1, 2 * (1e9 + 15) + 1),
+            (0.5, -15, 0.5 * (1e9 + 15) - 15)
         ];
-        foreach ((InsulationCorrectionMode mode, double k, double b, double expected) in cases)
+        foreach ((double k, double b, double expected) in cases)
         {
             FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
             await instrument.ConnectAsync();
             instrument.AutoReturnFrames.Clear();
             instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
-            profile.Th2690.CorrectionMode = mode;
-            profile.Th2690.CorrectionK = k;
-            profile.Th2690.CorrectionB = b;
+            profile.Channels[0].CorrectionK = k;
+            profile.Channels[0].CorrectionB = b;
 
             InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
@@ -214,9 +213,8 @@ public sealed class InsulationResistanceEngineTests
         profile.Th2690.SamplingDurationSeconds = 0.5;
         profile.Th2690.SamplingIntervalSeconds = 0;
         profile.Th2690.Aggregation = (Th2690AggregationMode)99;
-        profile.Th2690.CorrectionMode = (InsulationCorrectionMode)99;
-        profile.Th2690.CorrectionK = double.NaN;
-        profile.Th2690.CorrectionB = double.PositiveInfinity;
+        profile.Channels[0].CorrectionK = double.NaN;
+        profile.Channels[0].CorrectionB = double.PositiveInfinity;
 
         IReadOnlyList<SectionValidationError> errors = engine.ValidateProfile(profile);
         Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SamplingMode");
@@ -224,8 +222,9 @@ public sealed class InsulationResistanceEngineTests
         Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SamplingDuration");
         Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SamplingInterval");
         Assert.Contains(errors, error => error.Key == "RT_Err_Th2690Aggregation");
-        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690CorrectionMode");
-        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690Correction");
+        Assert.DoesNotContain(errors, error => error.Key == "RT_Err_Th2690CorrectionMode");
+        Assert.Contains(InsulationResistanceSectionValidator.ValidateProfile(profile),
+            error => error.Key == "RT_Err_Correction" && error.Member == "CH1");
     }
 
     private static InsulationResistanceSubStation Station() => new()

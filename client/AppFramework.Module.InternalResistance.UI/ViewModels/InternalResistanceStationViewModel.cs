@@ -18,6 +18,8 @@ using System.ComponentModel;
 using System.Globalization;
 using AppFramework.Communication.Upload;
 using AppFramework.Communication.Upload.Models;
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -45,12 +47,15 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
     private readonly InternalResistanceContext _context;
     private readonly IProfileManager _profileManager;
+    private readonly IConfigManager _configManager;
     private readonly ITestResultPersistenceService _persistenceService;
     private readonly INotificationService _notification;
     private readonly SysSharedResources _sysSharedResources;
     private readonly ResultUploadPayloadAssembler? _uploadAssembler;
     private readonly ResultUploadDispatcher? _uploadDispatcher;
     private readonly UploadPlanProvider? _uploadPlanProvider;
+    private IReadOnlyList<string> _profiles = [string.Empty];
+    private string _selectedProfile = string.Empty;
     private readonly List<InternalResistanceSubStationCardViewModel> _cards = [];
     private readonly object _lifecycleLock = new();
     private readonly HashSet<Task> _pendingSaves = [];
@@ -59,6 +64,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
     /// <param name="context">本工位内腔电阻上下文（状态机/子站配置/仪器解析）</param>
     /// <param name="profileManager">档案管理器（档案保存后重载上下文档案实例）</param>
+    /// <param name="configManager">配置管理器（档案选择持久化到 StationSettings）</param>
     /// <param name="persistenceService">测试结果持久化服务（DB 总保存 + 开关控制的文件落盘）</param>
     /// <param name="notification">界面通知服务（保存失败/入库失败告警卡片）</param>
     /// <param name="sysSharedResources">共享资源（当前登录用户名）</param>
@@ -68,6 +74,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
     public InternalResistanceStationViewModel(
         InternalResistanceContext context,
         IProfileManager profileManager,
+        IConfigManager configManager,
         ITestResultPersistenceService persistenceService,
         INotificationService notification,
         SysSharedResources sysSharedResources,
@@ -77,12 +84,20 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
+        _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
         _persistenceService = persistenceService ?? throw new ArgumentNullException(nameof(persistenceService));
         _notification = notification ?? throw new ArgumentNullException(nameof(notification));
         _sysSharedResources = sysSharedResources ?? throw new ArgumentNullException(nameof(sysSharedResources));
         _uploadAssembler = uploadAssembler;
         _uploadDispatcher = uploadDispatcher;
         _uploadPlanProvider = uploadPlanProvider;
+
+        _profiles =
+        [
+            string.Empty,
+            .. profileManager.GetProfileNamesByModule(context.ModuleId).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+        ];
+        _selectedProfile = _profiles.Contains(context.ProfileName) ? context.ProfileName : string.Empty;
 
         // 结果卡片：每启用子站一张（子站集合来自工位段，改动在工位设置面板保存后重新装配工位时生效）
         foreach (InternalResistanceSubStation subStation in context.StationSettings.SubStations.Where(s => s.Enabled))
@@ -105,8 +120,8 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
         _profileManager.ProfilesChanged += OnProfilesChanged;
 
         StartCommand = ReactiveCommand.CreateFromTask(StartAsync,
-            this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode,
-                (testing, barcode) => !testing && !string.IsNullOrWhiteSpace(barcode)));
+            this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode, vm => vm.SelectedProfile,
+                (testing, barcode, profile) => !testing && !string.IsNullOrWhiteSpace(barcode) && !string.IsNullOrWhiteSpace(profile)));
     }
 
     #region 工位与状态信息
@@ -124,6 +139,33 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
     /// <summary>测试进行中（视图据此禁用条码输入）</summary>
     public bool IsTesting => _context.IsTesting;
+
+    #endregion
+
+    #region 档案选择
+
+    public IReadOnlyList<string> Profiles => _profiles;
+
+    public string SelectedProfile
+    {
+        get => _selectedProfile;
+        set
+        {
+            string profileName = value ?? string.Empty;
+            string old = _selectedProfile;
+            this.RaiseAndSetIfChanged(ref _selectedProfile, profileName);
+            if (profileName == old)
+            {
+                return;
+            }
+
+            _context.ProfileName = profileName;
+            _context.Profile = profileName.Length == 0
+                ? null
+                : _profileManager.GetProfile(profileName);
+            PersistProfileSelection(profileName);
+        }
+    }
 
     #endregion
 
@@ -147,6 +189,17 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
     private async Task StartAsync()
     {
+        if (string.IsNullOrWhiteSpace(SelectedProfile))
+        {
+            _notification.RaiseCard(
+                key: $"IR_START|{StationName}|PROFILE",
+                level: AppMessageLevel.Error,
+                title: StationName,
+                message: LanguageManager.Instance["RT_StartNoProfile"],
+                ack: true,
+                sticky: true);
+            return;
+        }
         try
         {
             _context.SetPendingBarcode(ManualBarcode.Trim());
@@ -338,20 +391,61 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
         ExecuteOnUIThread(() => this.RaisePropertyChanged(nameof(StateText)));
     }
 
-    private void OnProfilesChanged(object? sender, EventArgs e) => ExecuteOnUIThread(RefreshProfile);
+    private void OnProfilesChanged(object? sender, EventArgs e) => ExecuteOnUIThread(RefreshProfiles);
 
-    /// <summary>档案保存后内存缓存实例已整体替换：按当前档案名重载上下文引用（限值/精度即时生效）。</summary>
-    private void RefreshProfile()
+    private void RefreshProfiles()
     {
-        if (_context.ProfileName.Length == 0)
+        List<string> profiles =
+        [
+            string.Empty,
+            .. _profileManager.GetProfileNamesByModule(_context.ModuleId).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+        ];
+
+        if (_selectedProfile.Length > 0 && !profiles.Contains(_selectedProfile))
         {
-            return;
+            SelectedProfile = string.Empty;
+        }
+        else if (_selectedProfile.Length > 0)
+        {
+            _context.Profile = _profileManager.GetProfile(_selectedProfile);
         }
 
-        _context.Profile = _profileManager.GetProfile(_context.ProfileName);
+        _profiles = profiles;
+        this.RaisePropertyChanged(nameof(Profiles));
     }
 
     #endregion
+
+    /// <summary>
+    /// 通过配置系统记录工位上一次选择的档案（写入 StationSettings.Stations 工位段，
+    /// 应用程序启动时自动选中）
+    /// </summary>
+    private void PersistProfileSelection(string profileName)
+    {
+        try
+        {
+            _configManager.Update<StationSettings>(station =>
+            {
+                StationHardwareConfig? stationConfig = FindStationConfig(station.Stations, StationName);
+                if (stationConfig is null)
+                {
+                    stationConfig = new StationHardwareConfig { StationName = StationName };
+                    station.Stations.Add(stationConfig);
+                }
+
+                stationConfig.ProfileName = profileName;
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error($"工位 {StationName} 档案选择持久化失败：{ex.Message}", ex, "InternalResistance", category: LogCategory.Config);
+        }
+    }
+
+    private static StationHardwareConfig? FindStationConfig(
+        IReadOnlyList<StationHardwareConfig> stations, string stationName)
+        => stations.FirstOrDefault(s =>
+            string.Equals(s.StationName, stationName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// 原子拒绝新结果并退订外部事件，然后无超时等待所有已接受的保存/上传任务完成。

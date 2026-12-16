@@ -1,5 +1,6 @@
 using AppFramework.Communication.Upload;
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
@@ -102,6 +103,7 @@ public sealed class CapacitanceModuleDescriptor : ITestModuleDescriptor
         if (runtime is not CapacitanceContext context || context.ModuleId != ModuleId) return null;
         return new CapacitanceStationViewModel(context,
             services.GetRequiredService<IProfileManager>(),
+            services.GetRequiredService<IConfigManager>(),
             services.GetRequiredService<ITestResultPersistenceService>(),
             services.GetRequiredService<INotificationService>(),
             services.GetRequiredService<SysSharedResources>(),

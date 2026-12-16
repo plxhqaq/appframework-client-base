@@ -22,9 +22,43 @@ using ReactiveUI.Builder;
 
 namespace AppFramework.Module.InternalResistance.Tests;
 
-public sealed class InternalResistanceStationViewModelTests
+public sealed class InternalResistanceStationViewModelTests : IDisposable
 {
     static InternalResistanceStationViewModelTests() => ReactiveUiTestInitializer.EnsureInitialized();
+
+    private readonly string _configDirectory;
+    private readonly ConfigManager _config;
+
+    public InternalResistanceStationViewModelTests()
+    {
+        _configDirectory = Path.Combine(Path.GetTempPath(), "ir-station-vm-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_configDirectory);
+        _config = new ConfigManager(new ConfigOptions
+        {
+            BaseDirectory = _configDirectory,
+            EnableFileWatcher = false,
+        });
+    }
+
+    public void Dispose()
+    {
+        _config.Dispose();
+        try
+        {
+            if (Directory.Exists(_configDirectory))
+            {
+                Directory.Delete(_configDirectory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Temporary configuration cleanup must not change the test outcome.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Temporary configuration cleanup must not change the test outcome.
+        }
+    }
 
     [Fact]
     public async Task Dispose_DrainsAcceptedSaveExactlyOnce_AndRebuildCanSaveNextResult()
@@ -151,6 +185,20 @@ public sealed class InternalResistanceStationViewModelTests
         }
     }
 
+    [Fact]
+    public void StartCommand_DisabledWithoutProfile_WhenBarcodeEntered()
+    {
+        InternalResistanceContext context = CreateContext();
+        using InternalResistanceStationViewModel viewModel = CreateViewModel(context, new ImmediatePersistence());
+
+        Assert.Equal([string.Empty], viewModel.Profiles);
+        Assert.Equal(string.Empty, viewModel.SelectedProfile);
+        System.Windows.Input.ICommand command = viewModel.StartCommand;
+        Assert.False(command.CanExecute(null));
+        viewModel.ManualBarcode = "SN-NO-PROFILE";
+        Assert.False(command.CanExecute(null));
+    }
+
     private static InternalResistanceSubStationCompletedEventArgs Completion(string serialNumber)
     {
         InternalResistanceSubStationResult result = new(
@@ -169,12 +217,12 @@ public sealed class InternalResistanceStationViewModelTests
         return context;
     }
 
-    private static InternalResistanceStationViewModel CreateViewModel(
+    private InternalResistanceStationViewModel CreateViewModel(
         InternalResistanceContext context,
         ITestResultPersistenceService persistence,
         ResultUploadPayloadAssembler? uploadAssembler = null,
         ResultUploadDispatcher? uploadDispatcher = null) =>
-        new(context, new FakeProfileManager(), persistence, new SilentNotification(),
+        new(context, new FakeProfileManager(), _config, persistence, new SilentNotification(),
             (SysSharedResources)RuntimeHelpers.GetUninitializedObject(typeof(SysSharedResources)),
             uploadAssembler, uploadDispatcher);
 

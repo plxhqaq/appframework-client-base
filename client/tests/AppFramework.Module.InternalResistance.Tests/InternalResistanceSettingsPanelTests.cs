@@ -1,5 +1,4 @@
 using AppFramework.Core.Config.Model.Configuration;
-using AppFramework.Module;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Setting;
 
@@ -19,7 +18,14 @@ public sealed class InternalResistanceSettingsPanelTests
 
         InternalResistanceStationSection parsed =
             InternalResistanceStationSectionSerializer.Parse(config.ModuleSectionJson);
-        Assert.Single(parsed.SubStations);
+        InternalResistanceSubStation sub = Assert.Single(parsed.SubStations);
+        Assert.True(sub.Enabled);
+        Assert.Equal(300, sub.AddressStart);
+        Assert.Equal(1, sub.FirstChannel);
+        Assert.Equal(8, sub.ChannelCount);
+        Assert.Equal(300, vm.AddressStart);
+        Assert.Equal(1, vm.FirstChannel);
+        Assert.Equal(8, vm.ChannelCount);
         Assert.Equal(0, changed); // 打开面板不是用户改动：载入期不得标脏
     }
 
@@ -34,7 +40,7 @@ public sealed class InternalResistanceSettingsPanelTests
         // 载入期抑制 changed：宿主不会因「打开面板」就启用保存
         Assert.Equal(0, changed);
 
-        vm.SubStations[0].AddressStart = 100;
+        vm.AddressStart = 100;
         Assert.Equal(1, changed);
 
         vm.BarcodeLength = 24;
@@ -51,8 +57,8 @@ public sealed class InternalResistanceSettingsPanelTests
         int changed = 0;
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => changed++);
 
-        vm.SubStations[0].FirstChannel = 2;
-        vm.SubStations[0].ChannelCount = 6;
+        vm.FirstChannel = 2;
+        vm.ChannelCount = 6;
 
         Assert.Equal(2, vm.Section.SubStations[0].FirstChannel);
         Assert.Equal(6, vm.Section.SubStations[0].ChannelCount);
@@ -60,12 +66,12 @@ public sealed class InternalResistanceSettingsPanelTests
     }
 
     [Fact]
-    public void Validate_OverlappingWindows_ReturnsLocalizedMessage()
+    public void Validate_ChannelWindowBeyondPhysicalLimit_ReturnsLocalizedMessage()
     {
         InternalResistanceStationSettingsPanelViewModel vm = new();
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => { });
-        vm.AddSubStation();
-        vm.SubStations[1].FirstChannel = 8;
+        vm.FirstChannel = 16;
+        vm.ChannelCount = 16;
 
         IReadOnlyList<string> errors = vm.Validate();
 
@@ -86,28 +92,47 @@ public sealed class InternalResistanceSettingsPanelTests
     {
         InternalResistanceStationSettingsPanelViewModel vm = new();
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => { });
-        vm.AddSubStation();
-        vm.SubStations[1].FirstChannel = 40;
+        vm.FirstChannel = 9;
+        vm.ChannelCount = 16;
 
         Assert.NotEmpty(vm.Validate());
     }
 
     [Fact]
-    public void AddSubStation_AppendsRow_AndReportsUnavailableChannelWindow()
+    public void LegacyMultiSubStationJson_NormalizesToSingleImplicitSubStation()
     {
+        InternalResistanceStationSection legacy = new();
+        legacy.SubStations =
+        [
+            new() { Name = "停用", Enabled = false, AddressStart = 100, FirstChannel = 1, ChannelCount = 2 },
+            new() { Name = "保留", Enabled = true, AddressStart = 350, FirstChannel = 3, ChannelCount = 4 },
+            new() { Name = "重复", Enabled = true, AddressStart = 500, FirstChannel = 9, ChannelCount = 4 }
+        ];
+        StationHardwareConfig config = new()
+        {
+            StationName = "S1",
+            ModuleSectionJson = InternalResistanceStationSectionSerializer.Serialize(legacy)
+        };
         InternalResistanceStationSettingsPanelViewModel vm = new();
         int changed = 0;
-        vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => changed++);
 
-        InternalResistanceSubStationRowViewModel added = vm.AddSubStation();
+        vm.Load(config, new FakeHardwareBinding(), () => changed++);
 
-        Assert.Equal(2, vm.SubStations.Count);
-        Assert.Equal(2, vm.Section.SubStations.Count);
-        Assert.Same(added, vm.SubStations[1]);
-        Assert.Equal(added.AddressStart, vm.Section.SubStations[1].AddressStart);
-        Assert.Equal(added.FirstChannel, vm.Section.SubStations[1].FirstChannel);
+        Assert.Equal(0, changed);
+        InternalResistanceSubStation sub = Assert.Single(vm.Section.SubStations);
+        Assert.Equal("保留", sub.Name);
+        Assert.True(sub.Enabled);
+        Assert.Equal(350, vm.AddressStart);
+        Assert.Equal(3, vm.FirstChannel);
+        Assert.Equal(4, vm.ChannelCount);
         Assert.Empty(vm.Validate());
-        Assert.Equal(1, changed); // 结构变更（增行）必须标脏
+
+        InternalResistanceStationSection written = InternalResistanceStationSectionSerializer.Parse(
+            vm.WriteTo(config).ModuleSectionJson);
+        InternalResistanceSubStation writtenSub = Assert.Single(written.SubStations);
+        Assert.Equal("保留", writtenSub.Name);
+        Assert.True(writtenSub.Enabled);
+        Assert.Equal(350, writtenSub.AddressStart);
     }
 
     [Fact]
@@ -117,31 +142,16 @@ public sealed class InternalResistanceSettingsPanelTests
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => { });
 
         vm.BarcodeLength = 64;
-        vm.SubStations[0].FirstChannel = 64;
-        vm.SubStations[0].ChannelCount = 64;
+        vm.FirstChannel = 64;
+        vm.ChannelCount = 64;
 
         Assert.Equal(24, vm.BarcodeLength);
-        Assert.Equal(16, vm.SubStations[0].FirstChannel);
-        Assert.Equal(16, vm.SubStations[0].ChannelCount);
+        Assert.Equal(16, vm.FirstChannel);
+        Assert.Equal(16, vm.ChannelCount);
+        Assert.Equal(16, vm.Section.SubStations[0].FirstChannel);
+        Assert.Equal(16, vm.Section.SubStations[0].ChannelCount);
         vm.BarcodeLength = 0;
         Assert.Equal(1, vm.BarcodeLength);
-    }
-
-    [Fact]
-    public void RemoveSubStation_DropsRow_ButKeepsAtLeastOne()
-    {
-        InternalResistanceStationSettingsPanelViewModel vm = new();
-        int changed = 0;
-        vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => changed++);
-
-        vm.AddSubStation();
-        Assert.True(vm.RemoveSubStation(vm.SubStations[1]));
-        Assert.Single(vm.SubStations);
-        Assert.Single(vm.Section.SubStations);
-        Assert.False(vm.RemoveSubStation(vm.SubStations[0]));
-        Assert.Single(vm.Section.SubStations);
-        Assert.Empty(vm.Validate());
-        Assert.Equal(2, changed); // 增行 + 删除成功标脏，拒绝删除不标脏
     }
 
     private sealed class FakeHardwareBinding : IStationHardwareBinding

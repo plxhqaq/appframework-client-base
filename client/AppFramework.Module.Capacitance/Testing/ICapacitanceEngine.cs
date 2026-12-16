@@ -80,7 +80,7 @@ public static class CapacitanceEngineSupport
         new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
 
     public static double Compensate(CapacitanceProfileSection profile, CapacitanceChannelConfig channel, double raw) =>
-        raw + profile.Compensation + channel.Compensation;
+        (raw + profile.Compensation + channel.Compensation) * channel.CorrectionK + channel.CorrectionB;
 
     public static bool InRange(CapacitanceChannelConfig channel, double value)
     {

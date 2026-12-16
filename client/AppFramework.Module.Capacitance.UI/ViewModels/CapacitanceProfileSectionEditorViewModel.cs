@@ -47,6 +47,18 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
             new(LcrTriggerSource.Bus, "RT_LcrTriggerBus"),
             new(LcrTriggerSource.Hold, "RT_LcrTriggerHold")
         ];
+        SamplingModeOptions =
+        [
+            new(CapacitanceSamplingMode.ByCount, "RT_Th2690SamplingByCount"),
+            new(CapacitanceSamplingMode.ByDuration, "RT_Th2690SamplingByDuration")
+        ];
+        AggregationOptions =
+        [
+            new(CapacitanceAggregationMode.Max, "RT_Th2690AggMax"),
+            new(CapacitanceAggregationMode.Min, "RT_Th2690AggMin"),
+            new(CapacitanceAggregationMode.Average, "RT_Th2690AggAverage"),
+            new(CapacitanceAggregationMode.Median, "RT_Th2690AggMedian")
+        ];
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
     }
 
@@ -58,6 +70,8 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     public IReadOnlyList<CapacitanceEditorOption<double>> ManualRangeOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<LcrAperture>> ApertureOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<LcrTriggerSource>> TriggerSourceOptions { get; }
+    public IReadOnlyList<CapacitanceEditorOption<CapacitanceSamplingMode>> SamplingModeOptions { get; }
+    public IReadOnlyList<CapacitanceEditorOption<CapacitanceAggregationMode>> AggregationOptions { get; }
 
     public int ChannelCount
     {
@@ -127,6 +141,31 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         get => _section.TriggerSource;
         set => SetSection(value, v => _section.TriggerSource = v);
     }
+    public CapacitanceSamplingMode SamplingMode
+    {
+        get => _section.SamplingMode;
+        set => SetSection(value, v => _section.SamplingMode = v);
+    }
+    public int SampleCount
+    {
+        get => _section.SampleCount;
+        set => SetSection(Math.Clamp(value, 1, 10000), v => _section.SampleCount = v);
+    }
+    public double SamplingDurationSeconds
+    {
+        get => _section.SamplingDurationSeconds;
+        set => SetSection(Math.Clamp(value, 1, 86400), v => _section.SamplingDurationSeconds = v);
+    }
+    public double SamplingIntervalSeconds
+    {
+        get => _section.SamplingIntervalSeconds;
+        set => SetSection(Math.Clamp(value, 1, 86400), v => _section.SamplingIntervalSeconds = v);
+    }
+    public CapacitanceAggregationMode Aggregation
+    {
+        get => _section.Aggregation;
+        set => SetSection(value, v => _section.Aggregation = v);
+    }
 
     public void Load(IModuleProfileSection? section, Action changed)
     {
@@ -150,6 +189,11 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         Raise(nameof(ManualRangeOhm));
         Raise(nameof(Aperture));
         Raise(nameof(TriggerSource));
+        Raise(nameof(SamplingMode));
+        Raise(nameof(SampleCount));
+        Raise(nameof(SamplingDurationSeconds));
+        Raise(nameof(SamplingIntervalSeconds));
+        Raise(nameof(Aggregation));
     }
 
     private void ResizeChannels()
@@ -196,10 +240,14 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         RefreshLabels(ManualRangeOptions);
         RefreshLabels(ApertureOptions);
         RefreshLabels(TriggerSourceOptions);
+        RefreshLabels(SamplingModeOptions);
+        RefreshLabels(AggregationOptions);
         Raise(nameof(MeasurementFunctionOptions));
         Raise(nameof(ManualRangeOptions));
         Raise(nameof(ApertureOptions));
         Raise(nameof(TriggerSourceOptions));
+        Raise(nameof(SamplingModeOptions));
+        Raise(nameof(AggregationOptions));
     }
 
     private static void RefreshLabels<T>(IEnumerable<CapacitanceEditorOption<T>> options)
@@ -286,6 +334,16 @@ public sealed class CapacitanceChannelRowViewModel : INotifyPropertyChanged
     {
         get => model.Compensation;
         set => Set(value, v => model.Compensation = v);
+    }
+    public double CorrectionK
+    {
+        get => model.CorrectionK;
+        set => Set(value, v => model.CorrectionK = v);
+    }
+    public double CorrectionB
+    {
+        get => model.CorrectionB;
+        set => Set(value, v => model.CorrectionB = v);
     }
     public bool Enabled
     {

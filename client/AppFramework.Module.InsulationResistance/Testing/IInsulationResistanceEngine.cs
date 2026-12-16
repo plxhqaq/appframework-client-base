@@ -76,7 +76,7 @@ public static class InsulationResistanceEngineSupport
         new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
 
     public static double Compensate(InsulationResistanceProfileSection profile, InsulationResistanceChannelConfig channel, double raw) =>
-        raw + profile.Compensation + channel.Compensation;
+        (raw + profile.Compensation + channel.Compensation) * channel.CorrectionK + channel.CorrectionB;
 
     public static bool InRange(InsulationResistanceChannelConfig channel, double value)
     {

@@ -8,6 +8,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:sec="clr-namespace:AppFramework.Module.Capacitance.Models;assembly=AppFramework.Module.Capacitance"
              xmlns:set="clr-namespace:AppFramework.Module.Capacitance.UI.ViewModels"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
@@ -16,6 +17,12 @@
     <!-- 电容工位设置面板（宿主硬件设置页按本工位模块创建，DataContext 即
          CapacitanceStationSettingsPanelViewModel）。上半部复用宿主共享模板渲染通用硬件行；
          下半部为本模块专属参数，序列化进工位配置的 ModuleSectionJson。 -->
+    <UserControl.Resources>
+        <Style x:Key="ProfileField" TargetType="ui:LabeledField" BasedOn="{StaticResource {x:Type ui:LabeledField}}">
+            <Setter Property="LabelPlacement" Value="Top"/>
+            <Setter Property="Margin" Value="0,6,0,6"/>
+        </Style>
+    </UserControl.Resources>
     <StackPanel>
         <ContentControl Content="{Binding Hardware}"
                         ContentTemplate="{DynamicResource StationHardwareBindingTemplate}"/>
@@ -24,124 +31,82 @@
                     Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
 
         <!-- 条码有效长度（与 PLC 条码区字数一致，不符按无效码处理） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [IR_StationBarcodeLength], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationBarcodeLength], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=BarcodeLength, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=BarcodeLength, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=BarcodeLength, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=BarcodeLength, Field=Increment}"
                               Value="{Binding BarcodeLength, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- NG 后自动重测次数（0 = 不重测，直接回写 NG） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [IR_StationNgRetry], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationNgRetry], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=Increment}"
                               Value="{Binding NgRetryCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 条码为空时是否使用时间戳兜底；PLC 地址与通道窗口仍须显式配置。 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [RT_StationTimestampFallback], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <ToggleButton Grid.Column="1" Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_StationTimestampFallback], Source={x:Static lang:LanguageManager.Instance}}">
+            <ToggleButton Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                           IsChecked="{Binding TimestampFallbackWhenBarcodeEmpty, Mode=TwoWay}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <TextBlock Margin="0,10,0,4" Style="{StaticResource SettingCardTitleStyle}"
                    Text="{Binding [PLC_HeartbeatHint], Source={x:Static lang:LanguageManager.Instance}}" TextWrapping="Wrap"/>
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [PLC_HeartbeatReadAddress], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <TextBox x:Name="PlcHeartbeatReadAddressTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatReadAddress], Source={x:Static lang:LanguageManager.Instance}}">
+            <TextBox x:Name="PlcHeartbeatReadAddressTextBox" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
                      Text="{Binding PlcHeartbeatReadAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [PLC_HeartbeatWriteAddress], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <TextBox x:Name="PlcHeartbeatWriteAddressTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+        </ui:LabeledField>
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatWriteAddress], Source={x:Static lang:LanguageManager.Instance}}">
+            <TextBox x:Name="PlcHeartbeatWriteAddressTextBox" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
                      Text="{Binding PlcHeartbeatWriteAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [PLC_HeartbeatPeriodMs], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        </ui:LabeledField>
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatPeriodMs], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Increment}"
                               Value="{Binding PlcHeartbeatPeriodMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [PLC_HeartbeatTimeoutMs], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        </ui:LabeledField>
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatTimeoutMs], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Increment}"
                               Value="{Binding PlcHeartbeatTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
-        <!-- 子站列表：名称/PLC 地址块/通道窗口/启用。 -->
-        <TextBlock Margin="0,10,0,4" Style="{StaticResource SettingCardTitleStyle}"
-                   Text="{Binding [IR_StationSubStations], Source={x:Static lang:LanguageManager.Instance}}"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,4">
-            <Button Content="{Binding [RT_StationAdd], Source={x:Static lang:LanguageManager.Instance}}" Click="OnAddSubStation"
-                    Style="{StaticResource SettingButtonStyle}" MinWidth="90" Margin="0,0,6,0"/>
-            <Button Content="{Binding [RT_StationRemove], Source={x:Static lang:LanguageManager.Instance}}" Click="OnRemoveSubStation"
-                    Style="{StaticResource SettingButtonStyle}" MinWidth="90"/>
-        </StackPanel>
-        <DataGrid x:Name="SubStationGrid" ItemsSource="{Binding SubStations}" MaxHeight="280"
-                  Style="{StaticResource AntDataGridBaseStyle}"
-                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                  CanUserSortColumns="False" CanUserReorderColumns="False"
-                  HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single" SelectionUnit="Cell"
-                  HorizontalScrollBarVisibility="Auto" hc:DataGridAttach.ShowRowNumber="True"
-                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
-            <DataGrid.Columns>
-                <DataGridTextColumn Width="2*" MinWidth="100"
-                                    Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                    Binding="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTextColumn Width="*" MinWidth="84"
-                                    Header="{Binding [IR_StationAddressStart], Source={x:Static lang:LanguageManager.Instance}}"
-                                    Binding="{Binding AddressStart, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTextColumn Width="*" MinWidth="72"
-                                    Header="{Binding [IR_StationFirstChannel], Source={x:Static lang:LanguageManager.Instance}}"
-                                    Binding="{Binding FirstChannel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTextColumn Width="*" MinWidth="72"
-                                    Header="{Binding [IR_StationChannelCount], Source={x:Static lang:LanguageManager.Instance}}"
-                                    Binding="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                <DataGridTemplateColumn Width="Auto" MinWidth="52"
-                                        Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-            </DataGrid.Columns>
-        </DataGrid>
+        <!-- 工位 PLC 地址块与通道窗口（单工位隐式子站，显式配置） -->
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationAddressStart], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=Increment}"
+                              Value="{Binding AddressStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </ui:LabeledField>
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationFirstChannel], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=Increment}"
+                              Value="{Binding FirstChannel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </ui:LabeledField>
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationChannelCount], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=Increment}"
+                              Value="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </ui:LabeledField>
     </StackPanel>
 </UserControl>

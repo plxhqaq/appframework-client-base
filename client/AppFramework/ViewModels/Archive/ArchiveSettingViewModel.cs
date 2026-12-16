@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Threading;
 using AppFramework.Core.AppInfo;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
@@ -168,10 +169,56 @@ namespace AppFramework.ViewModels.Archive
             ? LanguageManager.Instance["ARC_NoSelection"]
             : LanguageManager.Instance["ARC_NoMatch"];
 
-        /// <summary>按当前筛选条件刷新视图并联动空态/计数相关通知</summary>
+        private DispatcherTimer? _pendingFilterRefresh;
+
+        /// <summary>
+        /// 按当前筛选条件刷新视图并联动空态/计数相关通知。
+        /// DataGrid 处于新增行或编辑单元格事务中时禁止 DeferRefresh/Refresh，
+        /// 否则抛「在 AddNew 或 EditItem 事务过程中不允许 DeferRefresh」；此时延后到事务结束后再刷新。
+        /// </summary>
         private void ApplyFilter()
         {
+            if (ProfileView is System.ComponentModel.IEditableCollectionView editable
+                && (editable.IsAddingNew || editable.IsEditingItem))
+            {
+                ScheduleDeferredFilterRefresh();
+                RaiseFilterState();
+                return;
+            }
+
+            _pendingFilterRefresh?.Stop();
             ProfileView.Refresh();
+            RaiseFilterState();
+        }
+
+        private void ScheduleDeferredFilterRefresh()
+        {
+            if (_pendingFilterRefresh is not null)
+            {
+                return;
+            }
+
+            _pendingFilterRefresh = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(100)
+            };
+            _pendingFilterRefresh.Tick += (_, _) =>
+            {
+                if (ProfileView is System.ComponentModel.IEditableCollectionView editable
+                    && (editable.IsAddingNew || editable.IsEditingItem))
+                {
+                    return;
+                }
+
+                _pendingFilterRefresh?.Stop();
+                _pendingFilterRefresh = null;
+                ApplyFilter();
+            };
+            _pendingFilterRefresh.Start();
+        }
+
+        private void RaiseFilterState()
+        {
             this.RaisePropertyChanged(nameof(HasNoProfile));
             this.RaisePropertyChanged(nameof(HasFilterResult));
             this.RaisePropertyChanged(nameof(IsListEmpty));

@@ -7,7 +7,7 @@
                xmlns:hc="https://handyorg.github.io/handycontrol"
                xmlns:i18n="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
                mc:Ignorable="d"
-               Height="350" Width="650"
+               Height="420" Width="650"
                WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
                Background="{DynamicResource RegionBrush}"
                ShowNonClientArea="True"
@@ -90,7 +90,7 @@
                     <!-- 多行堆栈信息：高度放开与内容行高解绑已收进 MultilineTextBoxStyle
                          （旧写法必须在调用点补 ContentHeight=NaN + Height=Auto，否则堆栈被压成一行高、几乎不可见），
                          该样式同时带来首行上间隙；崩溃窗内的堆栈只读且不拖，用无把手版 -->
-                    <TextBox Grid.Row="3" Margin="0 5 6 8" x:Name="ErrorInfoTextBox" MinHeight="120"
+                    <TextBox Grid.Row="3" Margin="0 5 6 8" x:Name="ErrorInfoTextBox" MinHeight="180"
                              Style="{StaticResource MultilineTextBoxNoResizeStyle}"
                              IsReadOnly="True" FontSize="14"/>
     

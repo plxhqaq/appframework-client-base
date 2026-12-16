@@ -40,6 +40,8 @@ public static class InsulationResistanceSectionValidator
         {
             string member = $"CH{channel.ChannelId}";
             if (!double.IsFinite(channel.Compensation)) errors.Add(new("RT_Err_Compensation", member));
+            if (!double.IsFinite(channel.CorrectionK) || !double.IsFinite(channel.CorrectionB))
+                errors.Add(new("RT_Err_Correction", member));
             if (!string.IsNullOrWhiteSpace(channel.RangeText))
             {
                 RangeCollection range = RangeCollection.Parse(channel.RangeText);

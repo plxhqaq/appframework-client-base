@@ -57,6 +57,10 @@ public static class InternalResistanceSectionValidator
             {
                 errors.Add(new("IR_Err_ChannelCompensation", $"CH{channel.ChannelId}"));
             }
+            if (!double.IsFinite(channel.CorrectionK) || !double.IsFinite(channel.CorrectionB))
+            {
+                errors.Add(new("IR_Err_ChannelCorrection", $"CH{channel.ChannelId}"));
+            }
             if (channel.LowerLimit is null || channel.UpperLimit is null)
             {
                 errors.Add(new("IR_Err_ChannelLimits", $"CH{channel.ChannelId}"));

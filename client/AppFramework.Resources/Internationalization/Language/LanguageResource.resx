@@ -12990,4 +12990,23 @@
   <data name="DWF_Instrument_CollapseAll" xml:space="preserve">
     <value>全部折叠</value>
   </data>
+  <data name="RT_Err_Correction" xml:space="preserve"><value>通道校正系数 K 与偏移 B 必须为有限数值</value></data>
+  <data name="IR_Err_ChannelCorrection" xml:space="preserve"><value>通道 {0} 校正系数 K 与偏移 B 必须为有限数值</value></data>
+  <data name="RT_Err_CapSamplingMode" xml:space="preserve"><value>电容采样方式必须为按次数或按时长</value></data>
+  <data name="RT_Err_CapSampleCount" xml:space="preserve"><value>电容采样次数必须在 1 到 10000 之间</value></data>
+  <data name="RT_Err_CapSamplingDuration" xml:space="preserve"><value>电容采样时长必须在 1 到 86400 秒之间</value></data>
+  <data name="RT_Err_CapSamplingInterval" xml:space="preserve"><value>电容采样间隔必须在 1 到 86400 秒之间</value></data>
+  <data name="RT_Err_CapAggregation" xml:space="preserve"><value>电容聚合方式必须为最大、最小、平均或中位数</value></data>
+  <data name="RT_Err_CapTimeout" xml:space="preserve"><value>电容触发超时不足以覆盖采样时长与 1 秒通信余量</value></data>
+  <data name="RT_StartNoProfile" xml:space="preserve"><value>请先选择测试档案</value></data>
+  <data name="RT_ProfileCorrectionK" xml:space="preserve"><value>比例系数 K</value></data>
+  <data name="RT_ProfileCorrectionB" xml:space="preserve"><value>偏移量 B</value></data>
+  <data name="RT_ProfileSampling" xml:space="preserve"><value>采样与聚合</value></data>
+  <data name="PCT_ReportPathLabel" xml:space="preserve"><value>崩溃报告</value></data>
+  <data name="PCT_LogDirHint" xml:space="preserve"><value>日志目录</value></data>
+  <data name="PCT_RecentLogsHint" xml:space="preserve"><value>最近日志</value></data>
+  <data name="PCT_DiagnosticsSummary" xml:space="preserve"><value>错误摘要</value></data>
+  <data name="PCT_KeyFramesLabel" xml:space="preserve"><value>关键调用栈</value></data>
+  <data name="PCT_ReportUnavailable" xml:space="preserve"><value>未生成（写入失败）</value></data>
+  <data name="PCT_RecentLogsHintDetail" xml:space="preserve"><value>崩溃报告中已附带最近 100 条日志上下文</value></data>
 </root>

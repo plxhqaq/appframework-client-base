@@ -172,15 +172,16 @@ public sealed class InternalResistanceSubStationRunner
             }
 
             double compensated = Math.Abs(reading.RawValue) + channel.Compensation;
-            bool inRange = (channel.LowerLimit is not { } lower || compensated >= lower)
-                        && (channel.UpperLimit is not { } upper || compensated <= upper);
+            double finalValue = compensated * channel.CorrectionK + channel.CorrectionB;
+            bool inRange = (channel.LowerLimit is not { } lower || finalValue >= lower)
+                        && (channel.UpperLimit is not { } upper || finalValue <= upper);
             readings.Add(new(
                 channel.ChannelId,
                 Label(channel),
-                compensated,
+                finalValue,
                 channel.LowerLimit,
                 channel.UpperLimit,
-                reading.StatusOk && inRange,
+                inRange,
                 reading.RawValue,
                 rawResponse));
         }

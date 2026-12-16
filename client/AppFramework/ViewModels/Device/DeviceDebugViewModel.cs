@@ -64,7 +64,7 @@ namespace AppFramework.ViewModels.Device
         /// <summary>工位调试卡片集合（按站号升序，1# 工位在左上角；跨模块工位各渲染所属模块卡片）</summary>
         public ObservableCollection<IDeviceDebugStationPanel> Panels { get; } = [];
 
-        /// <summary>调试卡片网格列数（同类型工位跟该类型主页一行工位数，混合类型最多 4 个）</summary>
+        /// <summary>调试卡片网格列数（同类型工位跟该类型主页一行工位数，混合类型最多 3 个；每行不超过 3 张卡片）</summary>
         public int StationColumns
         {
             get => _stationColumns;
@@ -126,12 +126,12 @@ namespace AppFramework.ViewModels.Device
                 }
             }
 
-            // 同一种测试类型：跟随该类型声明的调试页一行工位数；混合类型按 4 封顶。
-            int columnsLimit = 4;
+            // 同一种测试类型：跟随该类型声明的调试页一行工位数；混合类型按 3 封顶；每行不超过 3 张卡片。
+            int columnsLimit = 3;
             if (panelModules.Count > 0
                 && panelModules.All(m => m.ModuleId == panelModules[0].ModuleId))
             {
-                columnsLimit = Math.Max(1, panelModules[0].DeviceDebugColumns);
+                columnsLimit = Math.Min(3, Math.Max(1, panelModules[0].DeviceDebugColumns));
             }
 
             StationColumns = Math.Clamp(Panels.Count, 1, columnsLimit);

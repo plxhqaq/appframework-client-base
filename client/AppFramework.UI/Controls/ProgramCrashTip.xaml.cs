@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -89,34 +90,12 @@ namespace AppFramework.UI.Controls
         private static CrashTipResult ShowCrashTipDialogCore(string? errorMessage, Exception? exception)
         {
             // D2: 崩溃信息先落盘再弹窗
-            WriteCrashReport(errorMessage, exception);
+            string? reportPath = WriteCrashReport(errorMessage, exception);
 
             try
             {
-                // 构建错误信息
-                string messageToShow = LanguageManager.Instance["PCT_DefaultErrorText"];
-
-                if (!string.IsNullOrEmpty(errorMessage))
-                {
-                    messageToShow = errorMessage;
-                }
-                else if (exception != null)
-                {
-                    StringBuilder exceptionInfo = new StringBuilder();
-                    exceptionInfo.AppendLine($"{LanguageManager.Instance["PCT_ExceptionTypeLabel"]}{exception.GetType().Name}");
-                    exceptionInfo.AppendLine($"{LanguageManager.Instance["PCT_ExceptionMessageLabel"]}{exception.Message}");
-                    exceptionInfo.AppendLine($"\n{LanguageManager.Instance["PCT_StackTraceLabel"]}");
-                    exceptionInfo.AppendLine(exception.StackTrace);
-
-                    if (exception.InnerException != null)
-                    {
-                        exceptionInfo.AppendLine($"\n{LanguageManager.Instance["PCT_InnerExceptionLabel"]}");
-                        exceptionInfo.AppendLine($"{LanguageManager.Instance["PCT_ExceptionTypeLabel"]}{exception.InnerException.GetType().Name}");
-                        exceptionInfo.AppendLine($"{LanguageManager.Instance["PCT_ExceptionMessageLabel"]}{exception.InnerException.Message}");
-                    }
-
-                    messageToShow = exceptionInfo.ToString();
-                }
+                // 构建可读诊断摘要（错误类型/消息、关键调用帧、内部异常、报告与日志位置）
+                string messageToShow = BuildDiagnosticSummary(errorMessage, exception, reportPath);
 
                 // 创建并显示崩溃提示窗口
                 ProgramCrashTip crashTip = new ProgramCrashTip(messageToShow);
@@ -148,11 +127,12 @@ namespace AppFramework.UI.Controls
         /// D2: 将崩溃现场写入 {LogDir}/Crash/crash-{timestamp}.json，包含异常类型/堆栈/线程名/最近 100 条环形日志。
         /// 写入失败不抛出（崩溃路径上任何二次异常都应吞掉以保证主流程继续）。
         /// </summary>
-        private static void WriteCrashReport(string? errorMessage, Exception? exception)
+        private static string? WriteCrashReport(string? errorMessage, Exception? exception)
         {
             try
             {
-                string crashDir = Path.Combine(AppPathPlaceholder.DefaultLogsDirectory, "Crash");
+                string logDirectory = AppPathPlaceholder.DefaultLogsDirectory;
+                string crashDir = Path.Combine(logDirectory, "Crash");
                 Directory.CreateDirectory(crashDir);
                 string fileName = $"crash-{DateTime.Now:yyyyMMddHHmmss}-{Process.GetCurrentProcess().Id}.json";
                 string filePath = Path.Combine(crashDir, fileName);
@@ -168,6 +148,9 @@ namespace AppFramework.UI.Controls
                     ["exceptionMessage"] = exception?.Message,
                     ["stackTrace"] = exception?.StackTrace,
                     ["innerException"] = exception?.InnerException?.ToString(),
+                    ["reportPath"] = filePath,
+                    ["logDirectory"] = logDirectory,
+                    ["summary"] = BuildDiagnosticSummary(errorMessage, exception, filePath),
                 };
 
                 // 最近 100 条环形日志
@@ -185,10 +168,126 @@ namespace AppFramework.UI.Controls
 
                 string json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(filePath, json, new UTF8Encoding(false));
+                return filePath;
             }
             catch
             {
                 // 崩溃报告写入失败不能影响主流程
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 生成面向现场人员的可读诊断摘要：错误类型/消息、过滤后的关键调用帧、内部异常链、报告路径与日志目录。
+        /// 崩溃路径上任何异常都必须吞掉并退回最简文本。
+        /// </summary>
+        private static string BuildDiagnosticSummary(string? errorMessage, Exception? exception, string? reportPath)
+        {
+            try
+            {
+                StringBuilder sb = new();
+                sb.AppendLine(Text("PCT_DiagnosticsSummary", "PCT_DiagnosticsSummary"));
+
+                bool hasErrorText = !string.IsNullOrWhiteSpace(errorMessage);
+                if (hasErrorText)
+                    sb.AppendLine($"{Text("PCT_ExceptionMessageLabel", "PCT_ExceptionMessageLabel")} {errorMessage!.Trim()}");
+
+                if (exception is not null)
+                {
+                    Exception? current = exception;
+                    int depth = 0;
+                    while (current is not null && depth < 4)
+                    {
+                        string label = depth == 0
+                            ? Text("PCT_ExceptionTypeLabel", "PCT_ExceptionTypeLabel")
+                            : Text("PCT_InnerExceptionLabel", "PCT_InnerExceptionLabel");
+                        sb.AppendLine($"{label} {current.GetType().FullName}");
+                        bool messageCovered = depth == 0 && hasErrorText
+                            && errorMessage!.Contains(current.Message, StringComparison.Ordinal);
+                        if (!messageCovered)
+                            sb.AppendLine($"{Text("PCT_ExceptionMessageLabel", "PCT_ExceptionMessageLabel")} {current.Message}");
+
+                        List<string> frames = CollectKeyFrames(current, depth == 0 ? 8 : 4);
+                        if (frames.Count > 0)
+                        {
+                            sb.AppendLine(Text("PCT_KeyFramesLabel", "PCT_KeyFramesLabel"));
+                            foreach (string frame in frames)
+                                sb.AppendLine($"  {frame}");
+                        }
+
+                        current = current.InnerException;
+                        depth++;
+                    }
+                }
+                else if (!hasErrorText)
+                {
+                    sb.AppendLine(Text("PCT_DefaultErrorText", "PCT_DefaultErrorText"));
+                }
+
+                sb.AppendLine($"{Text("PCT_ReportPathLabel", "PCT_ReportPathLabel")} {reportPath ?? Text("PCT_ReportUnavailable", "PCT_ReportUnavailable")}");
+                sb.AppendLine($"{Text("PCT_LogDirHint", "PCT_LogDirHint")} {AppPathPlaceholder.DefaultLogsDirectory}");
+                sb.Append($"{Text("PCT_RecentLogsHint", "PCT_RecentLogsHint")} {Text("PCT_RecentLogsHintDetail", "PCT_RecentLogsHintDetail")}");
+                return sb.ToString().TrimEnd();
+            }
+            catch
+            {
+                try
+                {
+                    return errorMessage ?? exception?.ToString() ?? Text("PCT_DefaultErrorText", "PCT_DefaultErrorText");
+                }
+                catch
+                {
+                    return "Crash";
+                }
+            }
+        }
+
+        /// <summary>收集关键调用帧（优先业务程序集，最多 maxFrames 帧），避免把整段系统堆栈塞给现场人员。</summary>
+        private static List<string> CollectKeyFrames(Exception exception, int maxFrames)
+        {
+            List<string> all = [];
+            try
+            {
+                StackTrace? trace = new(exception, fNeedFileInfo: true);
+                StackFrame[]? frames = trace.GetFrames();
+                if (frames is null) return all;
+                foreach (StackFrame frame in frames)
+                {
+                    MethodBase? method = frame.GetMethod();
+                    if (method?.DeclaringType is null) continue;
+                    string typeName = method.DeclaringType.FullName ?? method.DeclaringType.Name;
+                    string text = $"{typeName}.{method.Name}";
+                    string? file = frame.GetFileName();
+                    int line = frame.GetFileLineNumber();
+                    if (!string.IsNullOrEmpty(file) && line > 0)
+                        text += $" ({Path.GetFileName(file)}:{line})";
+                    all.Add(text);
+                }
+
+                List<string> appFrames = [.. all.Where(IsAppFrame)];
+                List<string> chosen = appFrames.Count > 0 ? appFrames : all;
+                return chosen.Count > maxFrames ? [.. chosen.Take(maxFrames)] : chosen;
+            }
+            catch
+            {
+                return all;
+            }
+        }
+
+        private static bool IsAppFrame(string frame) =>
+            frame.StartsWith("AppFramework", StringComparison.Ordinal)
+            || frame.Contains(".AppFramework.", StringComparison.Ordinal)
+            || frame.StartsWith("HandyControl", StringComparison.Ordinal);
+
+        private static string Text(string key, string fallback)
+        {
+            try
+            {
+                return LanguageManager.Instance.TryGet(key) ?? fallback;
+            }
+            catch
+            {
+                return fallback;
             }
         }
 

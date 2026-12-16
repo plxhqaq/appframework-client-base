@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Globalization;
 using AppFramework.Communication.Upload;
 using AppFramework.Communication.Upload.Models;
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -24,6 +26,7 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
     private const string LogSource = "Capacitance";
     private readonly CapacitanceContext _context;
     private readonly IProfileManager _profileManager;
+    private readonly IConfigManager _configManager;
     private readonly ITestResultPersistenceService _persistenceService;
     private readonly INotificationService _notification;
     private readonly SysSharedResources _sysSharedResources;
@@ -35,11 +38,14 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
     private readonly HashSet<Task> _pendingSaves = [];
     private bool _disposed;
     private Task _drainTask = Task.CompletedTask;
+    private IReadOnlyList<string> _profiles = [string.Empty];
+    private string _selectedProfile = string.Empty;
     private string _manualBarcode = string.Empty;
 
     public CapacitanceStationViewModel(
         CapacitanceContext context,
         IProfileManager profileManager,
+        IConfigManager configManager,
         ITestResultPersistenceService persistenceService,
         INotificationService notification,
         SysSharedResources sysSharedResources,
@@ -49,12 +55,20 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
+        _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
         _persistenceService = persistenceService ?? throw new ArgumentNullException(nameof(persistenceService));
         _notification = notification ?? throw new ArgumentNullException(nameof(notification));
         _sysSharedResources = sysSharedResources ?? throw new ArgumentNullException(nameof(sysSharedResources));
         _uploadAssembler = uploadAssembler;
         _uploadDispatcher = uploadDispatcher;
         _uploadPlanProvider = uploadPlanProvider;
+
+        _profiles =
+        [
+            string.Empty,
+            .. profileManager.GetProfileNamesByModule(context.ModuleId).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+        ];
+        _selectedProfile = _profiles.Contains(context.ProfileName) ? context.ProfileName : string.Empty;
 
         foreach (CapacitanceSubStation sub in _context.StationSettings.SubStations.Where(s => s.Enabled))
         {
@@ -71,8 +85,8 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
         _profileManager.ProfilesChanged += OnProfilesChanged;
 
         StartCommand = ReactiveCommand.CreateFromTask(StartAsync,
-            this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode,
-                (testing, barcode) => !testing && !string.IsNullOrWhiteSpace(barcode)));
+            this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode, vm => vm.SelectedProfile,
+                (testing, barcode, profile) => !testing && !string.IsNullOrWhiteSpace(barcode) && !string.IsNullOrWhiteSpace(profile)));
     }
 
     public string StationName => _context.StationName;
@@ -82,6 +96,27 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
         ? LanguageManager.Instance["IR_StateTesting"]
         : LanguageManager.Instance["IR_StateWait"];
     public bool IsTesting => _context.IsTesting;
+    public IReadOnlyList<string> Profiles => _profiles;
+    public string SelectedProfile
+    {
+        get => _selectedProfile;
+        set
+        {
+            string profileName = value ?? string.Empty;
+            string old = _selectedProfile;
+            this.RaiseAndSetIfChanged(ref _selectedProfile, profileName);
+            if (profileName == old)
+            {
+                return;
+            }
+
+            _context.ProfileName = profileName;
+            _context.Profile = profileName.Length == 0
+                ? null
+                : _profileManager.GetProfile(profileName);
+            PersistProfileSelection(profileName);
+        }
+    }
     public ObservableCollection<CapacitanceSubStationCardViewModel> Cards { get; } = [];
     public int CardColumns => Cards.Count <= 1 ? 1 : 2;
 
@@ -103,6 +138,13 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
 
     private async Task StartAsync()
     {
+        if (string.IsNullOrWhiteSpace(SelectedProfile))
+        {
+            _notification.RaiseCard(
+                $"RT_START|{_context.ModuleId}|{StationName}|PROFILE", AppMessageLevel.Error,
+                StationName, LanguageManager.Instance["RT_StartNoProfile"], ack: true, sticky: true);
+            return;
+        }
         try
         {
             _context.SetPendingBarcode(ManualBarcode.Trim());
@@ -209,11 +251,59 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
         if (e.PropertyName == "item[]")
             ExecuteOnUIThread(() => this.RaisePropertyChanged(nameof(StateText)));
     }
-    private void OnProfilesChanged(object? sender, EventArgs e) => ExecuteOnUIThread(() =>
+    private void OnProfilesChanged(object? sender, EventArgs e) => ExecuteOnUIThread(RefreshProfiles);
+
+    private void RefreshProfiles()
     {
-        if (_context.ProfileName.Length > 0)
-            _context.Profile = _profileManager.GetProfile(_context.ProfileName);
-    });
+        List<string> profiles =
+        [
+            string.Empty,
+            .. _profileManager.GetProfileNamesByModule(_context.ModuleId).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+        ];
+
+        if (_selectedProfile.Length > 0 && !profiles.Contains(_selectedProfile))
+        {
+            SelectedProfile = string.Empty;
+        }
+        else if (_selectedProfile.Length > 0)
+        {
+            _context.Profile = _profileManager.GetProfile(_selectedProfile);
+        }
+
+        _profiles = profiles;
+        this.RaisePropertyChanged(nameof(Profiles));
+    }
+
+    /// <summary>
+    /// 通过配置系统记录工位上一次选择的档案（写入 StationSettings.Stations 工位段，
+    /// 应用程序启动时自动选中）
+    /// </summary>
+    private void PersistProfileSelection(string profileName)
+    {
+        try
+        {
+            _configManager.Update<StationSettings>(station =>
+            {
+                StationHardwareConfig? stationConfig = FindStationConfig(station.Stations, StationName);
+                if (stationConfig is null)
+                {
+                    stationConfig = new StationHardwareConfig { StationName = StationName };
+                    station.Stations.Add(stationConfig);
+                }
+
+                stationConfig.ProfileName = profileName;
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error($"工位 {StationName} 档案选择持久化失败：{ex.Message}", ex, "Capacitance", category: LogCategory.Config);
+        }
+    }
+
+    private static StationHardwareConfig? FindStationConfig(
+        IReadOnlyList<StationHardwareConfig> stations, string stationName)
+        => stations.FirstOrDefault(s =>
+            string.Equals(s.StationName, stationName, StringComparison.OrdinalIgnoreCase));
 
     public void Dispose()
     {

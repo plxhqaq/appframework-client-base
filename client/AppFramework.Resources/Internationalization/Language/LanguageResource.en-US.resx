@@ -12469,4 +12469,23 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="DWF_Instrument_CollapseAll" xml:space="preserve">
     <value>Collapse All</value>
   </data>
+  <data name="RT_Err_Correction" xml:space="preserve"><value>Channel correction factor K and offset B must be finite numbers</value></data>
+  <data name="IR_Err_ChannelCorrection" xml:space="preserve"><value>Channel {0} correction factor K and offset B must be finite numbers</value></data>
+  <data name="RT_Err_CapSamplingMode" xml:space="preserve"><value>Capacitance sampling mode must be by count or by duration</value></data>
+  <data name="RT_Err_CapSampleCount" xml:space="preserve"><value>Capacitance sample count must be between 1 and 10000</value></data>
+  <data name="RT_Err_CapSamplingDuration" xml:space="preserve"><value>Capacitance sampling duration must be between 1 and 86400 seconds</value></data>
+  <data name="RT_Err_CapSamplingInterval" xml:space="preserve"><value>Capacitance sampling interval must be between 1 and 86400 seconds</value></data>
+  <data name="RT_Err_CapAggregation" xml:space="preserve"><value>Capacitance aggregation must be max, min, average or median</value></data>
+  <data name="RT_Err_CapTimeout" xml:space="preserve"><value>Capacitance trigger timeout is insufficient for the sampling duration plus 1 second margin</value></data>
+  <data name="RT_StartNoProfile" xml:space="preserve"><value>Please select a test profile first</value></data>
+  <data name="RT_ProfileCorrectionK" xml:space="preserve"><value>Scale factor K</value></data>
+  <data name="RT_ProfileCorrectionB" xml:space="preserve"><value>Offset B</value></data>
+  <data name="RT_ProfileSampling" xml:space="preserve"><value>Sampling &amp; aggregation</value></data>
+  <data name="PCT_ReportPathLabel" xml:space="preserve"><value>Crash report</value></data>
+  <data name="PCT_LogDirHint" xml:space="preserve"><value>Log directory</value></data>
+  <data name="PCT_RecentLogsHint" xml:space="preserve"><value>Recent logs</value></data>
+  <data name="PCT_DiagnosticsSummary" xml:space="preserve"><value>Error summary</value></data>
+  <data name="PCT_KeyFramesLabel" xml:space="preserve"><value>Key stack frames</value></data>
+  <data name="PCT_ReportUnavailable" xml:space="preserve"><value>Not generated (write failed)</value></data>
+  <data name="PCT_RecentLogsHintDetail" xml:space="preserve"><value>The crash report includes the last 100 log entries for context</value></data>
 </root>

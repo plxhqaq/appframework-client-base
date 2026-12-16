@@ -205,6 +205,20 @@ public sealed class InternalResistanceChannelRowViewModel(
         set => SetModelValue(value, v => model.Compensation = v, model.Compensation);
     }
 
+    /// <summary>线性校正比例系数 K：最终值 =（|读数| + 通道补偿）× K + B</summary>
+    public double CorrectionK
+    {
+        get => model.CorrectionK;
+        set => SetModelValue(value, v => model.CorrectionK = v, model.CorrectionK);
+    }
+
+    /// <summary>线性校正偏移量 B</summary>
+    public double CorrectionB
+    {
+        get => model.CorrectionB;
+        set => SetModelValue(value, v => model.CorrectionB = v, model.CorrectionB);
+    }
+
     /// <summary>是否参与测试/判定</summary>
     public bool Enabled
     {

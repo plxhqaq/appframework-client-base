@@ -52,15 +52,19 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 顶栏：左=工位名/工位号/状态徽标，右=手动条码（PLC 兜底/无 PLC 启动）+开始测试 -->
+        <!-- 顶栏：上=工位名/工位号/状态徽标与档案选择，下=手动条码（PLC 兜底/无 PLC 启动）+开始测试 -->
         <Grid Grid.Row="0" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,4">
                 <TextBlock Text="{Binding StationName}" FontWeight="Bold" VerticalAlignment="Center"
                            Style="{StaticResource AntTextBlockBaseStyle}"/>
                 <TextBlock Text="{Binding StationNumberText, StringFormat='#{0}'}" Margin="8,0,0,0"
@@ -69,12 +73,36 @@
                 <ContentControl Content="{Binding StateText}" Margin="10,0,0,0" Style="{StaticResource StateBadgeStyle}"/>
             </StackPanel>
 
+            <!-- 档案选择：首项为空 = 无档案（无默认档案概念，未选择即无档案） -->
+            <hc:ComboBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4" VerticalAlignment="Center"
+                         Foreground="{DynamicResource PrimaryTextBrush}"
+                         ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                         IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
+                         ToolTip="{Binding [STV_Profile], Source={x:Static lang:LanguageManager.Instance}}">
+                <hc:ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
+                                    <Setter Property="Text" Value="{Binding}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding}" Value="">
+                                            <Setter Property="Text" Value="{Binding [STV_NoProfile], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DataTemplate>
+                </hc:ComboBox.ItemTemplate>
+            </hc:ComboBox>
+
             <!-- 手动条码：PLC 条码为空时的兜底，也用于无 PLC 手动启动；测试中禁用 -->
-            <hc:TextBox Grid.Column="1" VerticalAlignment="Stretch"
+            <hc:TextBox Grid.Row="1" Grid.Column="1" VerticalAlignment="Stretch"
                         IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
                         Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         hc:InfoElement.Placeholder="{Binding [IR_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <Button Grid.Column="2" Margin="8,0,0,0" MinWidth="88" VerticalAlignment="Center"
+            <Button Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" MinWidth="88" VerticalAlignment="Center"
                     Command="{Binding StartCommand}"
                     Content="{Binding [IR_Start], Source={x:Static lang:LanguageManager.Instance}}"
                     Style="{StaticResource SettingPrimaryButtonStyle}"/>

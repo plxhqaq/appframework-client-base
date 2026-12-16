@@ -73,10 +73,6 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
             errors.Add(new("RT_Err_Th2690SamplingInterval", nameof(settings.SamplingIntervalSeconds)));
         if (!Enum.IsDefined(settings.Aggregation))
             errors.Add(new("RT_Err_Th2690Aggregation", nameof(settings.Aggregation)));
-        if (!Enum.IsDefined(settings.CorrectionMode))
-            errors.Add(new("RT_Err_Th2690CorrectionMode", nameof(settings.CorrectionMode)));
-        if (!double.IsFinite(settings.CorrectionK) || !double.IsFinite(settings.CorrectionB))
-            errors.Add(new("RT_Err_Th2690Correction", nameof(settings.CorrectionK)));
 
         double requiredMs = Math.Ceiling((settings.TriggerDelaySeconds + settings.SourceStartDelaySeconds) * 1000)
             + (settings.SamplingMode == Th2690SamplingMode.ByDuration
@@ -243,8 +239,7 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
                 $"TH2690 采样次数不足（期望 {settings.SampleCount}，实际 {samples.Count}）", startedAt);
 
         double aggregated = Aggregate(samples, settings.Aggregation);
-        double compensated = InsulationResistanceEngineSupport.Compensate(profile, channel, aggregated);
-        double finalValue = ApplyCorrection(settings, compensated);
+        double finalValue = InsulationResistanceEngineSupport.Compensate(profile, channel, aggregated);
         bool isOk = InsulationResistanceEngineSupport.InRange(channel, finalValue);
         InsulationResistanceReading result = new(
             channel.ChannelId,
@@ -316,15 +311,6 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         int mid = sorted.Length / 2;
         return sorted.Length % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2d;
     }
-
-    private static double ApplyCorrection(Th2690ProfileSettings settings, double value) => settings.CorrectionMode switch
-    {
-        InsulationCorrectionMode.None => value,
-        InsulationCorrectionMode.Offset => value + settings.CorrectionB,
-        InsulationCorrectionMode.Scale => value * settings.CorrectionK,
-        InsulationCorrectionMode.Linear => value * settings.CorrectionK + settings.CorrectionB,
-        _ => throw new ArgumentOutOfRangeException(nameof(settings))
-    };
 
     private static InsulationResistanceRunResult Unavailable(
         InsulationResistanceProfileSection profile, InsulationResistanceSubStation subStation, string error, DateTimeOffset startedAt) =>
