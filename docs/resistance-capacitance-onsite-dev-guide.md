@@ -81,7 +81,7 @@ client/AppFramework.Module.{M}/
     {M}ProfileSection.cs            档案段（每模块自己的字段）
     {M}SectionValidator.cs          通用结构校验
     {M}Results.cs                   运行结果 / 读数模型
-    {M}StationSection.cs            工位段（条码长度、NG 重试、子站）
+    {M}StationSection.cs            工位段（条码长度、子站）
     {M}StationSectionSerializer.cs  工位段序列化（PascalCase）
   Protocol/
     {M}PlcHandshake.cs              整字协议（地址常量 + 读写）
@@ -200,7 +200,7 @@ PLC 启动请求（DM+1 bit0）
   → {M}Context.PollIdleAsync（待机轮询，由 StandbyPollMonitor 每 100ms 调）
       读 DM+1 / DM+10 → 读条码 DM+20 → 写 AckTesting=2 → 入队 → FireEvent(Start)
   → {M}TestingState.ExecuteAsync
-      逐子站：取条码 → MES 开工检查 → 解析仪器 → Runner.RunAsync（NG 重测循环）
+      逐子站：取条码 → MES 开工检查 → 解析仪器 → Runner.RunAsync（按档案 NgRetryCount 在测试内重测，结束后才返回）
       → CompleteAsync：写结果字 DM+13 → 写 AckResultReady=1 → 合成结果 → PublishSubStationCompleted
       （开工检查/重测限制被拒：只写结果字 DM+13=NG（允许时再写 Ack=1）→ 弹窗 → 直接返回，不合成结果）
   → 工位 VM OnSubStationCompleted → 落库 → 上传
@@ -237,7 +237,7 @@ PLC 启动请求（DM+1 bit0）
 | --- | --- | --- |
 | 上下限判定 | 各模块 `I{M}Engine.cs` 的 `{M}EngineSupport.InRange` | **闭区间** `lower <= v <= upper`；限值为 null 时该侧不设限 |
 | 补偿 | 各模块 `{M}EngineSupport.Compensate` | 电容 / 绝缘：`raw + profile.Compensation + channel.Compensation`；ECG：先 `Math.Abs(raw)` 再按同一公式 |
-| NG 重测 | `{M}SubStationRunner` | `maximumAttempts = Clamp(ngRetryCount,0,10)+1`；**只有 `Outcome == Ng && SafetyConfirmed && !IsSafetyFaulted` 才继续重测**；通讯异常返回 `Invalid` **不重试** |
+| NG 重测 | `{M}SubStationRunner` | 次数取档案 `profile.NgRetryCount`（0–10，默认 2）；`maximumAttempts = Clamp(profile.NgRetryCount,0,10)+1`；**只有 `Outcome == Ng && SafetyConfirmed && !IsSafetyFaulted` 才继续重测**；重测全部结束才返回最终结果并进入落库/PLC/上传；通讯异常返回 `Invalid` **不重试**。软件设置里的框架全局重测限制是独立的开工前上传重测拦截，两者不互相替代 |
 | 结果项 | `{M}ResultComposer.Compose` | `ItemName = "{子站名}-{通道Label}"`、`IsJudged = true`、`SortNumber = ChannelId`、`NodeId = "RT_{ModuleId}_{子站名}_CH{通道号}"` |
 | 单位 | `{M}Definition.Unit`（电容 `F`、电阻 `Ω`） | 内阻为硬编码 `"Ω"`（`InternalResistanceResultComposer.cs`） |
 | 安全故障锁存 | `{M}SubStationRunner.IsSafetyFaulted` / `ResetSafetyFaultAsync` | 绝缘与电容的引擎声明 `LatchesSafetyFault` 时生效；锁存后后续测试直接拒绝，需安全恢复后才解除 |
@@ -344,7 +344,7 @@ PLC 启动请求（DM+1 bit0）
    按类型填连接参数（基恩士：IP/端口 5000/心跳地址如 `DM0`；Modbus TCP：IP/端口 502/站号/心跳地址/字符串长度/字序/字节序；
    Modbus RTU：串口参数/站号/心跳地址/字符串长度/字序/字节序），勾 `AutoStart`（`AutoReconnect` 默认 **false**）。
 2. **硬件设置 → 工位**：给工位选该 PLC 名 + 仪器名。
-3. **工位模块面板**：配 `BarcodeLength`(1–24) / `TimestampFallbackWhenBarcodeEmpty`（内阻仅 `BarcodeLength`）。地址块基址与心跳由模块 `{M}PlcStationMap.cs` 按 PLC 工位号映射写死，NG 重测统一走软件设置里的框架全局重测限制。
+3. **工位模块面板**：配 `BarcodeLength`(1–24) / `TimestampFallbackWhenBarcodeEmpty`（内阻仅 `BarcodeLength`）。地址块基址与心跳由模块 `{M}PlcStationMap.cs` 按 PLC 工位号映射写死。NG 重测次数在档案设置中配置（0–10），测试内 NG 自动重测直到 OK 或次数用尽；软件设置里的框架全局重测限制是独立的开工前上传重测拦截。
 4. **保存**（必须经设置页保存才会触发硬件热重载；**手改 JSON 只会刷新配置缓存，不会创建/连接/重绑设备**）。
 5. 改 PLC 连接参数后**不需要重启**（B4 已修）；但保存后请确认 PLC 设备功能窗状态恢复在线。
 6. 工位数量 / 工位名 / 测试类型变化 → 仍需要重启客户端。

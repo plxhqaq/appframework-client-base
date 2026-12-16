@@ -55,4 +55,23 @@ public sealed class InternalResistanceProfileEditorTests
         Assert.Equal(-1.25, ((InternalResistanceProfileSection)vm.Section!).Channels[0].Compensation);
         Assert.Equal(1, changed);
     }
+
+    [Fact]
+    public void EditingNgRetryCount_WritesBack_AndClamps()
+    {
+        InternalResistanceProfileSectionEditorViewModel vm = new();
+        int changed = 0;
+        vm.Load(new InternalResistanceProfileSection(), () => changed++);
+
+        vm.NgRetryCount = 4;
+
+        Assert.Equal(4, ((InternalResistanceProfileSection)vm.Section!).NgRetryCount);
+        Assert.Equal(1, changed);
+        vm.NgRetryCount = 99;
+        Assert.Equal(10, vm.NgRetryCount);
+        Assert.Equal(10, ((InternalResistanceProfileSection)vm.Section!).NgRetryCount);
+        vm.NgRetryCount = -1;
+        Assert.Equal(0, vm.NgRetryCount);
+        Assert.Equal(0, ((InternalResistanceProfileSection)vm.Section!).NgRetryCount);
+    }
 }

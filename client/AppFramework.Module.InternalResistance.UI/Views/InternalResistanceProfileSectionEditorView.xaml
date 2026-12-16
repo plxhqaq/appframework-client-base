@@ -58,6 +58,16 @@
                                           Value="{Binding TriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:LabeledField>
 
+                    <!-- NG 重测次数（测试内判定 NG 后自动重测次数，达到次数仍未 OK 才结束并回传最终结果） -->
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileNgRetry], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=NgRetryCount, Field=Minimum}"
+                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=NgRetryCount, Field=Maximum}"
+                                          DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=NgRetryCount, Field=DecimalPlaces}"
+                                          Increment="{utils:ConfigRange ConfigType={x:Type tm:InternalResistanceProfileSection}, Property=NgRetryCount, Field=Increment}"
+                                          Value="{Binding NgRetryCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
+
                     <!-- 通道总数（变更时同步扩缩下方通道表与段内通道列表） -->
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"

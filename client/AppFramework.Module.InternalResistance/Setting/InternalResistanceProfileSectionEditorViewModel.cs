@@ -33,6 +33,7 @@ public sealed class InternalResistanceProfileSectionEditorViewModel : INotifyPro
     private string _comparatorMode = Defaults.ComparatorMode;
     private bool _forceScanMode = Defaults.ForceScanMode;
     private int _triggerTimeoutMs = Defaults.TriggerTimeoutMs;
+    private int _ngRetryCount = Defaults.NgRetryCount;
     private int _channelCount = Defaults.ChannelCount;
 
     /// <inheritdoc />
@@ -74,6 +75,13 @@ public sealed class InternalResistanceProfileSectionEditorViewModel : INotifyPro
         set => SetField(ref _triggerTimeoutMs, Math.Clamp(value, 1000, 120000), v => _section.TriggerTimeoutMs = v);
     }
 
+    /// <summary>NG 重测次数</summary>
+    public int NgRetryCount
+    {
+        get => _ngRetryCount;
+        set => SetField(ref _ngRetryCount, Math.Clamp(value, 0, 10), v => _section.NgRetryCount = v);
+    }
+
     /// <summary>通道总数（变更时同步扩缩通道行与段内通道列表）</summary>
     public int ChannelCount
     {
@@ -104,6 +112,7 @@ public sealed class InternalResistanceProfileSectionEditorViewModel : INotifyPro
         _comparatorMode = _section.ComparatorMode;
         _forceScanMode = _section.ForceScanMode;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
+        _ngRetryCount = _section.NgRetryCount;
         _channelCount = _section.ChannelCount;
 
         Channels.Clear();
@@ -115,6 +124,7 @@ public sealed class InternalResistanceProfileSectionEditorViewModel : INotifyPro
         Raise(nameof(ComparatorMode));
         Raise(nameof(ForceScanMode));
         Raise(nameof(TriggerTimeoutMs));
+        Raise(nameof(NgRetryCount));
         Raise(nameof(ChannelCount));
     }
 

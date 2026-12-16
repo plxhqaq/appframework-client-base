@@ -18,6 +18,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     private InsulationResistanceProfileSection _section;
     private int _channelCount;
     private int _triggerTimeoutMs;
+    private int _ngRetryCount;
     private double _compensation;
     private bool _disposed;
 
@@ -27,6 +28,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         _section = _definition.CreateProfile();
         _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
+        _ngRetryCount = _section.NgRetryCount;
         _compensation = _section.Compensation;
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
     }
@@ -93,6 +95,11 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     {
         get => _triggerTimeoutMs;
         set => SetSection(Math.Clamp(value, 1000, 3600000), ref _triggerTimeoutMs, v => _section.TriggerTimeoutMs = v);
+    }
+    public int NgRetryCount
+    {
+        get => _ngRetryCount;
+        set => SetSection(Math.Clamp(value, 0, 10), ref _ngRetryCount, v => _section.NgRetryCount = v);
     }
     public double Compensation
     {
@@ -197,6 +204,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         _section.Th2690 ??= new();
         _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
+        _ngRetryCount = _section.NgRetryCount;
         _compensation = _section.Compensation;
         Channels.Clear();
         foreach (InsulationResistanceChannelConfig channel in _section.Channels.OrderBy(c => c.ChannelId))
@@ -204,6 +212,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(Section));
         Raise(nameof(ChannelCount));
         Raise(nameof(TriggerTimeoutMs));
+        Raise(nameof(NgRetryCount));
         Raise(nameof(Compensation));
         Raise(nameof(Th2690SourceVoltageV));
         Raise(nameof(Th2690SourceRange));

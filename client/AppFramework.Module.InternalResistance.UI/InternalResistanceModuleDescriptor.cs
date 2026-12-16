@@ -8,7 +8,7 @@
 //          与工位运行时创建（经该容器解析上下文并装配状态机）；
 //        - 无数据链数据源、无落库/上传贡献（结果由模块内子站执行器合成，通道发全量）；
 //        - UI 贡献：双子站结果卡片主页、设备调试卡片（仪器命令交互）、档案段编辑器、
-//          工位设置面板（条码长度/NG 重测次数/子站列表）。
+//          工位设置面板（条码长度/子站列表）。
 // ============================================================================
 
 using AppFramework.Communication.Upload;
@@ -208,7 +208,7 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
     /// <inheritdoc />
     /// <remarks>工位硬件设置下沉到本模块——面板上半部复用宿主共享硬件绑定模板
     /// （本模块能力声明已屏蔽采集器，实际只显 PLC/仪器绑定行），下半部是本模块
-    /// 专属参数（条码长度/NG 重测次数/子站列表），序列化进工位配置的 ModuleSectionJson。</remarks>
+    /// 专属参数（条码长度/子站列表），序列化进工位配置的 ModuleSectionJson。</remarks>
     public StationSettingsPanelDescriptor? StationSettingsPanel => new(
         typeof(InternalResistanceStationSettingsPanelView),
         typeof(InternalResistanceStationSettingsPanelViewModel));

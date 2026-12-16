@@ -10,6 +10,7 @@ public sealed class InternalResistanceSectionsTests
         InternalResistanceProfileSection profile = new();
         Assert.Equal("ABS", profile.ComparatorMode);
         Assert.Equal(5000, profile.TriggerTimeoutMs);
+        Assert.Equal(2, profile.NgRetryCount);
         Assert.Equal(16, profile.ChannelCount);
         Assert.Equal(Enumerable.Range(1, 16), profile.Channels.Select(c => c.ChannelId));
         Assert.All(profile.Channels, c => Assert.False(c.Enabled));
@@ -127,6 +128,27 @@ public sealed class InternalResistanceSectionsTests
             $$"""{"BarcodeLength":{{length}}}""");
         Assert.Contains(InternalResistanceSectionValidator.ValidateStation(section, new InternalResistanceProfileSection()),
             e => e.Key == "IR_Err_BarcodeLength");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(11)]
+    public void Profile_InvalidNgRetryCount_IsRejected(int retryCount)
+    {
+        InternalResistanceProfileSection profile = new() { NgRetryCount = retryCount };
+
+        Assert.Contains(InternalResistanceSectionValidator.ValidateProfile(profile),
+            e => e.Key == "IR_Err_NgRetryCount" && e.Member == nameof(profile.NgRetryCount));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void Profile_NgRetryCountWithinRange_IsAccepted(int retryCount)
+    {
+        InternalResistanceProfileSection profile = new() { NgRetryCount = retryCount };
+
+        Assert.Empty(InternalResistanceSectionValidator.ValidateProfile(profile));
     }
 
 

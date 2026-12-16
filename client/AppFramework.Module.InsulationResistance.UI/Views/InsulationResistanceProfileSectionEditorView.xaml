@@ -31,6 +31,11 @@
                                           Minimum="1000" Maximum="3600000" Increment="1000"
                                           Value="{Binding TriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:LabeledField>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileNgRetry], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Minimum="0" Maximum="10" Increment="1"
+                                          Value="{Binding NgRetryCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="-1000000000000" Maximum="1000000000000" DecimalPlaces="9"

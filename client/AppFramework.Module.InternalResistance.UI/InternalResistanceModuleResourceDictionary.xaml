@@ -20,11 +20,11 @@
     <DataTemplate DataType="{x:Type vm:InternalResistanceDebugPanelViewModel}">
         <views:InternalResistanceDebugPanelView/>
     </DataTemplate>
-    <!-- 档案段编辑器：比较器/扫描模式/触发超时/通道总数/通道表 -->
+    <!-- 档案段编辑器：比较器/扫描模式/触发超时/NG 重测次数/通道总数/通道表 -->
     <DataTemplate DataType="{x:Type set:InternalResistanceProfileSectionEditorViewModel}">
         <views:InternalResistanceProfileSectionEditorView/>
     </DataTemplate>
-    <!-- 工位设置面板：条码长度/NG 重测次数/子站列表（宿主硬件设置页隐式渲染） -->
+    <!-- 工位设置面板：条码长度/子站列表（宿主硬件设置页隐式渲染） -->
     <DataTemplate DataType="{x:Type set:InternalResistanceStationSettingsPanelViewModel}">
         <views:InternalResistanceStationSettingsPanelView/>
     </DataTemplate>

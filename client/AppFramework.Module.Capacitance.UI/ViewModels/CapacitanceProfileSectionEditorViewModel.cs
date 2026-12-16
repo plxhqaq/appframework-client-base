@@ -92,6 +92,11 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         get => _triggerTimeoutMs;
         set => SetSection(Math.Clamp(value, 1000, 120000), ref _triggerTimeoutMs, v => _section.TriggerTimeoutMs = v);
     }
+    public int NgRetryCount
+    {
+        get => _section.NgRetryCount;
+        set => SetSection(Math.Clamp(value, 0, 10), v => _section.NgRetryCount = v);
+    }
     public double Compensation
     {
         get => _compensation;
@@ -180,6 +185,7 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         Raise(nameof(Section));
         Raise(nameof(ChannelCount));
         Raise(nameof(TriggerTimeoutMs));
+        Raise(nameof(NgRetryCount));
         Raise(nameof(Compensation));
         Raise(nameof(FrequencyHz));
         Raise(nameof(AcVoltage));

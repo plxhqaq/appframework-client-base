@@ -5,7 +5,7 @@ using AppFramework.Module.InsulationResistance.Models;
 
 namespace AppFramework.Module.InsulationResistance.Testing;
 
-/// <summary>逐子站串行执行一次测试（NG 重测由框架全局重测限制闸口控制），异常/未确认安全时禁止继续。</summary>
+/// <summary>逐子站串行执行测试；按照档案配置的 NG 重测次数在测试内自动重测，全部结束后才返回最终结果。</summary>
 public sealed class InsulationResistanceSubStationRunner
 {
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(10);
@@ -84,14 +84,20 @@ public sealed class InsulationResistanceSubStationRunner
                 if (IsSafetyFaulted)
                     return Failure(profile, subStation,
                         "安全故障已锁存，禁止后续测试：" + SafetyFault, startedAt, safetyConfirmed: false);
-                lastAttempt = 1;
-                operationToken.ThrowIfCancellationRequested();
-                InsulationResistanceRunResult runResult = await RunAttemptAsync(profile, subStation, instrument, startedAt, 1,
-                    requiresSafetyConfirmation, operationToken).ConfigureAwait(false);
-                AppLogger.Info($"[{subStation.Name}] {_definition.ModuleId}：{runResult.Outcome}",
-                    _definition.ModuleId, category: LogCategory.Test);
-                if (requiresSafetyConfirmation && !runResult.SafetyConfirmed && _engine.LatchesSafetyFaultFor(profile))
-                    LatchSafetyFault(runResult.Error ?? "安全确认失败");
+                InsulationResistanceRunResult runResult = InsulationResistanceEngineSupport.Failure(profile, subStation, "未执行", startedAt);
+                int maximumAttempts = Math.Clamp(profile.NgRetryCount, 0, 10) + 1;
+                for (int attempt = 1; attempt <= maximumAttempts; attempt++)
+                {
+                    lastAttempt = attempt;
+                    operationToken.ThrowIfCancellationRequested();
+                    runResult = await RunAttemptAsync(profile, subStation, instrument, startedAt, attempt,
+                        requiresSafetyConfirmation, operationToken).ConfigureAwait(false);
+                    AppLogger.Info($"[{subStation.Name}] {_definition.ModuleId} 第 {attempt}/{maximumAttempts} 次：{runResult.Outcome}",
+                        _definition.ModuleId, category: LogCategory.Test);
+                    if (requiresSafetyConfirmation && !runResult.SafetyConfirmed && _engine.LatchesSafetyFaultFor(profile))
+                        LatchSafetyFault(runResult.Error ?? "安全确认失败");
+                    if (runResult.Outcome != InsulationResistanceOutcome.Ng || !runResult.SafetyConfirmed || IsSafetyFaulted) break;
+                }
                 return runResult;
             }, cancellationToken).ConfigureAwait(false);
         }

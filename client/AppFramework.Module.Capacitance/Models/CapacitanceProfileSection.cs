@@ -16,6 +16,10 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
     [ConfigRange(1000, 120000, DecimalPlaces = 0, Increment = 1000)]
     public int TriggerTimeoutMs { get; set; } = 5000;
 
+    /// <summary>测试结果 NG 后的自动重测次数（0 = 不重测，最多 10 次）。</summary>
+    [ConfigRange(0, 10, DecimalPlaces = 0, Increment = 1)]
+    public int NgRetryCount { get; set; } = 2;
+
     public double Compensation { get; set; }
 
     /// <summary>测试频率，手册范围 20Hz~200kHz。</summary>

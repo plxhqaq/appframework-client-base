@@ -10,7 +10,7 @@ public sealed class InternalResistanceRunnerTests
 {
     private static InternalResistanceProfileSection ProfileWith(int count = 16)
     {
-        InternalResistanceProfileSection profile = new() { ChannelCount = count, TriggerTimeoutMs = 5000 };
+        InternalResistanceProfileSection profile = new() { ChannelCount = count, TriggerTimeoutMs = 5000, NgRetryCount = 0 };
         profile.Channels = InternalResistanceProfileSection.CreateDefaultChannels(count);
         foreach (InternalResistanceChannelConfig channel in profile.Channels.Take(count))
         {
@@ -46,17 +46,36 @@ public sealed class InternalResistanceRunnerTests
     }
 
     [Fact]
-    public async Task RunAsync_NgResult_RunsSingleAttemptWithoutImmediateRetry()
+    public async Task RunAsync_NgThenOk_RetriesUntilOk()
     {
-        FakeInstrument instrument = new("CH01,20,+01;CH02,20,+01");
+        FakeInstrument instrument = new("CH01,20,+01", "CH01,1.5,+01");
+        InternalResistanceProfileSection profile = ProfileWith(1);
+        profile.NgRetryCount = 2;
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Station(), ProfileWith(2), instrument, CancellationToken.None);
+            Station(), profile, instrument, CancellationToken.None);
+
+        Assert.True(outcome.Result.IsOk);
+        Assert.Equal(2, outcome.Result.Attempts);
+        Assert.Equal(2, instrument.QueryCount);
+        Assert.Contains("CHAN1:STAT ON", instrument.Sent);
+    }
+
+    [Fact]
+    public async Task RunAsync_NgExhaustsConfiguredRetryCount()
+    {
+        FakeInstrument instrument = new("CH01,20,+01");
+        InternalResistanceProfileSection profile = ProfileWith(1);
+        profile.NgRetryCount = 1;
+        InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
+
+        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
+            Station(), profile, instrument, CancellationToken.None);
 
         Assert.False(outcome.Result.IsOk);
-        Assert.Equal(1, outcome.Result.Attempts);
-        Assert.Equal(1, instrument.QueryCount);
+        Assert.Equal(2, outcome.Result.Attempts);
+        Assert.Equal(2, instrument.QueryCount);
     }
 
     [Fact]
@@ -72,6 +91,7 @@ public sealed class InternalResistanceRunnerTests
         Assert.Equal(0, outcome.Result.Channels.Single(c => c.ChannelId == 2).Value);
         Assert.Equal(4, outcome.Result.Channels.Count);
         Assert.Equal(1, outcome.Result.Attempts);
+        Assert.Equal(1, instrument.QueryCount);
     }
 
     [Theory]
@@ -166,6 +186,7 @@ public sealed class InternalResistanceRunnerTests
         Assert.Contains("仪器超时", outcome.Error);
         Assert.Equal(4, outcome.Result.Channels.Count);
         Assert.All(outcome.Result.Channels, c => Assert.False(c.IsOk));
+        Assert.Equal(1, instrument.QueryCount);
     }
 
     [Fact]

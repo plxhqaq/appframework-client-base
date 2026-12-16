@@ -11634,7 +11634,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="IR_StationBarcodeLength" xml:space="preserve">
     <value>Barcode length</value>
   </data>
-  <data name="IR_StationNgRetry" xml:space="preserve">
+  <data name="IR_ProfileNgRetry" xml:space="preserve">
     <value>NG retries</value>
   </data>
   <data name="IR_StationSubStations" xml:space="preserve">
@@ -11713,7 +11713,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Barcode length is out of range</value>
   </data>
   <data name="IR_Err_NgRetryCount" xml:space="preserve">
-    <value>NG retry count is out of range</value>
+    <value>NG retry count must be between 0 and 10</value>
   </data>
   <data name="IR_Err_BarcodeEmpty" xml:space="preserve">
     <value>Sub-station "{0}" barcode is empty; NG written back</value>

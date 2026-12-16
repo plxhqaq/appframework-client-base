@@ -282,6 +282,23 @@ public sealed class CapacitanceStateMachineTests
     }
 
     [Fact]
+    public void ProfileEditor_NgRetryCount_WritesBackAndClamps()
+    {
+        using CapacitanceProfileSectionEditorViewModel editor = new();
+        int changed = 0;
+        editor.Load(new CapacitanceProfileSection(), () => changed++);
+
+        editor.NgRetryCount = 4;
+
+        Assert.Equal(4, ((CapacitanceProfileSection)editor.Section!).NgRetryCount);
+        Assert.Equal(1, changed);
+        editor.NgRetryCount = 99;
+        Assert.Equal(10, editor.NgRetryCount);
+        editor.NgRetryCount = -1;
+        Assert.Equal(0, editor.NgRetryCount);
+    }
+
+    [Fact]
     public async Task StationViewModel_SavesBeforeUpload_AndDisposeWaitsForUpload()
     {
         string configDirectory = Path.Combine(Path.GetTempPath(), "rt-station-upload-tests", Guid.NewGuid().ToString("N"));

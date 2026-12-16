@@ -1,4 +1,5 @@
 using AppFramework.Module.InsulationResistance.Models;
+using AppFramework.Module.InsulationResistance.UI.ViewModels;
 
 namespace AppFramework.Module.InsulationResistance.Tests;
 
@@ -11,6 +12,7 @@ public sealed class InsulationResistanceProfileSectionDefaultsTests
 
         Assert.Equal(InsulationResistanceDefinition.Instance.ModuleId, section.ModuleId);
         Assert.Equal(1, section.ChannelCount);
+        Assert.Equal(2, section.NgRetryCount);
         InsulationResistanceChannelConfig channel = Assert.Single(section.Channels);
         InsulationResistanceChannelConfig expected =
             InsulationResistanceDefinition.Channel(1, 1_000_000, 1_000_000_000_000, true);
@@ -34,5 +36,45 @@ public sealed class InsulationResistanceProfileSectionDefaultsTests
         Assert.Equal(fresh.ChannelCount, profile.ChannelCount);
         Assert.Equal(fresh.Channels.Count, profile.Channels.Count);
         Assert.Equal(fresh.Channels[0].RangeText, profile.Channels[0].RangeText);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(11)]
+    public void ValidateProfile_InvalidNgRetryCount_IsRejected(int retryCount)
+    {
+        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
+        profile.NgRetryCount = retryCount;
+
+        Assert.Contains(InsulationResistanceSectionValidator.ValidateProfile(profile),
+            error => error.Key == "RT_Err_RetryCount" && error.Member == nameof(profile.NgRetryCount));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void ValidateProfile_NgRetryCountWithinRange_IsAccepted(int retryCount)
+    {
+        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
+        profile.NgRetryCount = retryCount;
+
+        Assert.Empty(InsulationResistanceSectionValidator.ValidateProfile(profile));
+    }
+
+    [Fact]
+    public void ProfileEditor_NgRetryCount_WritesBackAndClamps()
+    {
+        using InsulationResistanceProfileSectionEditorViewModel editor = new();
+        int changed = 0;
+        editor.Load(new InsulationResistanceProfileSection(), () => changed++);
+
+        editor.NgRetryCount = 4;
+
+        Assert.Equal(4, ((InsulationResistanceProfileSection)editor.Section!).NgRetryCount);
+        Assert.Equal(1, changed);
+        editor.NgRetryCount = 99;
+        Assert.Equal(10, editor.NgRetryCount);
+        editor.NgRetryCount = -1;
+        Assert.Equal(0, editor.NgRetryCount);
     }
 }

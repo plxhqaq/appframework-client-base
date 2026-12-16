@@ -34,6 +34,11 @@ public static class InternalResistanceSectionValidator
             errors.Add(new("IR_Err_TriggerTimeout", nameof(profile.TriggerTimeoutMs)));
         }
 
+        if (profile.NgRetryCount is < 0 or > 10)
+        {
+            errors.Add(new("IR_Err_NgRetryCount", nameof(profile.NgRetryCount)));
+        }
+
         if (profile.Channels.Count != profile.ChannelCount)
         {
             errors.Add(new("IR_Err_ChannelCountMismatch", nameof(profile.ChannelCount)));

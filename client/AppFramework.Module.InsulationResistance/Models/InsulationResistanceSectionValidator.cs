@@ -27,6 +27,8 @@ public static class InsulationResistanceSectionValidator
             errors.Add(new("RT_Err_NoEnabledTestItem", nameof(profile.Channels)));
         if (profile.TriggerTimeoutMs is < 1000 or > 3600000)
             errors.Add(new("RT_Err_TriggerTimeout", nameof(profile.TriggerTimeoutMs)));
+        if (profile.NgRetryCount is < 0 or > 10)
+            errors.Add(new("RT_Err_RetryCount", nameof(profile.NgRetryCount)));
         if (!double.IsFinite(profile.Compensation))
             errors.Add(new("RT_Err_Compensation", nameof(profile.Compensation)));
 

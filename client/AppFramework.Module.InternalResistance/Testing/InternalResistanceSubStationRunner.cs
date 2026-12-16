@@ -6,7 +6,7 @@ using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Testing;
 
-/// <summary>子站执行器：配置启用通道 → TRIG → 解析 → 判限（NG 重测由框架全局重测限制闸口控制）。</summary>
+/// <summary>子站执行器：配置启用通道 → TRIG → 解析 → 判限；按档案 NG 重测次数在测试内自动重测。</summary>
 public sealed class InternalResistanceSubStationRunner
 {
     private readonly InstrumentCommandCoordinator _coordinator;
@@ -54,24 +54,33 @@ public sealed class InternalResistanceSubStationRunner
                 TimeSpan timeout = TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs);
                 await ConfigureAsync(subStation, profile, channels, profile.ComparatorMode, instrument, operationToken).ConfigureAwait(false);
 
-                operationToken.ThrowIfCancellationRequested();
-                attempts = 1;
-                string raw;
-                try
+                int maximumAttempts = Math.Clamp(profile.NgRetryCount, 0, 10) + 1;
+                IReadOnlyList<InternalResistanceChannelReading> readings = [];
+                for (int attempt = 1; attempt <= maximumAttempts; attempt++)
                 {
-                    raw = await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    AppLogger.Warn($"[{subStation.Name}] TRIG 未取得响应：{ex.Message}",
-                        "InternalResistance", category: LogCategory.Test);
-                    throw;
-                }
+                    operationToken.ThrowIfCancellationRequested();
+                    attempts = attempt;
+                    string raw;
+                    try
+                    {
+                        raw = await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        AppLogger.Warn($"[{subStation.Name}] TRIG 第 {attempt}/{maximumAttempts} 次未取得响应：{ex.Message}",
+                            "InternalResistance", category: LogCategory.Test);
+                        throw;
+                    }
 
-                AppLogger.Info($"[{subStation.Name}] TRIG 原始响应：{raw}",
-                    "InternalResistance", category: LogCategory.Test);
-                IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
-                IReadOnlyList<InternalResistanceChannelReading> readings = BuildReadings(subStation.Name, channels, parsed, raw);
+                    AppLogger.Info($"[{subStation.Name}] TRIG 第 {attempt}/{maximumAttempts} 次原始响应：{raw}",
+                        "InternalResistance", category: LogCategory.Test);
+                    IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
+                    readings = BuildReadings(subStation.Name, channels, parsed, raw);
+                    if (readings.All(c => c.IsOk))
+                    {
+                        break;
+                    }
+                }
 
                 InternalResistanceSubStationResult result = new(
                     subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts);

@@ -293,19 +293,70 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task Runner_RunsSingleAttemptWithoutImmediateRetry()
+    public async Task Runner_RetriesNgUntilOk_AndReleasesEachAttempt()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         CapacitanceProfileSection profile = CapacitanceProfile();
+        profile.NgRetryCount = 2;
         LifecycleEngine engine = new([EngineResult(profile, CapacitanceOutcome.Ng), EngineResult(profile, CapacitanceOutcome.Ok)]);
         CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
 
         CapacitanceRunResult result = await runner.RunAsync(instrument: instrument, profile: profile,
             subStation: profileStation());
 
+        Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
+        Assert.Equal(2, result.Attempts);
+        Assert.Equal(["Prepare", "Run", "Release", "Prepare", "Run", "Release"], engine.Calls);
+    }
+
+    [Fact]
+    public async Task Runner_StopsNgRetryAfterConfiguredCountExhausted()
+    {
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
+        CapacitanceProfileSection profile = CapacitanceProfile();
+        profile.NgRetryCount = 1;
+        LifecycleEngine engine = new([
+            EngineResult(profile, CapacitanceOutcome.Ng),
+            EngineResult(profile, CapacitanceOutcome.Ng),
+            EngineResult(profile, CapacitanceOutcome.Ok)
+        ]);
+        CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
+
+        CapacitanceRunResult result = await runner.RunAsync(profile, profileStation(), instrument);
+
         Assert.Equal(CapacitanceOutcome.Ng, result.Outcome);
-        Assert.Equal(1, result.Attempts);
-        Assert.Equal(["Prepare", "Run", "Release"], engine.Calls);
+        Assert.Equal(2, result.Attempts);
+        Assert.Equal(["Prepare", "Run", "Release", "Prepare", "Run", "Release"], engine.Calls);
+    }
+
+    [Fact]
+    public async Task Runner_DoesNotRetryInvalidOutcomeOrWhenRetryCountIsZero()
+    {
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
+        CapacitanceProfileSection invalidProfile = CapacitanceProfile();
+        invalidProfile.NgRetryCount = 2;
+        LifecycleEngine invalidEngine = new([
+            EngineResult(invalidProfile, CapacitanceOutcome.Invalid),
+            EngineResult(invalidProfile, CapacitanceOutcome.Ok)
+        ]);
+        CapacitanceRunResult invalid = await new CapacitanceSubStationRunner(CapacitanceDefinition.Instance, invalidEngine)
+            .RunAsync(invalidProfile, profileStation(), instrument);
+
+        CapacitanceProfileSection zeroProfile = CapacitanceProfile();
+        zeroProfile.NgRetryCount = 0;
+        LifecycleEngine zeroEngine = new([
+            EngineResult(zeroProfile, CapacitanceOutcome.Ng),
+            EngineResult(zeroProfile, CapacitanceOutcome.Ok)
+        ]);
+        CapacitanceRunResult zero = await new CapacitanceSubStationRunner(CapacitanceDefinition.Instance, zeroEngine)
+            .RunAsync(zeroProfile, profileStation(), instrument);
+
+        Assert.Equal(CapacitanceOutcome.Invalid, invalid.Outcome);
+        Assert.Equal(1, invalid.Attempts);
+        Assert.Equal(["Prepare", "Run", "Release"], invalidEngine.Calls);
+        Assert.Equal(CapacitanceOutcome.Ng, zero.Outcome);
+        Assert.Equal(1, zero.Attempts);
+        Assert.Equal(["Prepare", "Run", "Release"], zeroEngine.Calls);
     }
 
     [Fact]

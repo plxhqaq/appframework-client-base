@@ -12155,7 +12155,7 @@
   <data name="IR_StationBarcodeLength" xml:space="preserve">
     <value>条码长度</value>
   </data>
-  <data name="IR_StationNgRetry" xml:space="preserve">
+  <data name="IR_ProfileNgRetry" xml:space="preserve">
     <value>NG 重测次数</value>
   </data>
   <data name="IR_StationSubStations" xml:space="preserve">
@@ -12234,7 +12234,7 @@
     <value>条码长度超出范围</value>
   </data>
   <data name="IR_Err_NgRetryCount" xml:space="preserve">
-    <value>NG 重测次数超出范围</value>
+    <value>NG 重测次数必须在 0 到 10 之间</value>
   </data>
   <data name="IR_Err_BarcodeEmpty" xml:space="preserve">
     <value>子站「{0}」条码为空，已回写 NG</value>
