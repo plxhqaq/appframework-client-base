@@ -26,42 +26,6 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
         get => _section;
         private set { _section = value; Raise(nameof(Section)); }
     }
-    public int AddressStart
-    {
-        get => Sub.AddressStart;
-        set
-        {
-            int address = Math.Clamp(value, 0, 65472);
-            if (address == Sub.AddressStart) return;
-            Sub.AddressStart = address;
-            Raise();
-            NotifyChanged();
-        }
-    }
-    public int FirstChannel
-    {
-        get => Sub.FirstChannel;
-        set
-        {
-            int channel = Math.Clamp(value, 1, MaxChannelCount);
-            if (channel == Sub.FirstChannel) return;
-            Sub.FirstChannel = channel;
-            Raise();
-            NotifyChanged();
-        }
-    }
-    public int ChannelCount
-    {
-        get => Sub.ChannelCount;
-        set
-        {
-            int count = Math.Clamp(value, 1, MaxChannelCount);
-            if (count == Sub.ChannelCount) return;
-            Sub.ChannelCount = count;
-            Raise();
-            NotifyChanged();
-        }
-    }
     private InsulationResistanceSubStation Sub => EnsureSingleSubStation(Section);
     public int BarcodeLength
     {
@@ -71,18 +35,6 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
             int length = Math.Clamp(value, 1, 24);
             if (length == Section.BarcodeLength) return;
             Section.BarcodeLength = length;
-            Raise();
-            NotifyChanged();
-        }
-    }
-    public int NgRetryCount
-    {
-        get => Section.NgRetryCount;
-        set
-        {
-            int count = Math.Clamp(value, 0, 10);
-            if (count == Section.NgRetryCount) return;
-            Section.NgRetryCount = count;
             Raise();
             NotifyChanged();
         }
@@ -98,55 +50,6 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
             NotifyChanged();
         }
     }
-    public string PlcHeartbeatReadAddress
-    {
-        get => Section.PlcHeartbeatReadAddress;
-        set
-        {
-            string address = value ?? string.Empty;
-            if (string.Equals(address, Section.PlcHeartbeatReadAddress, StringComparison.Ordinal)) return;
-            Section.PlcHeartbeatReadAddress = address;
-            Raise();
-            NotifyChanged();
-        }
-    }
-    public string PlcHeartbeatWriteAddress
-    {
-        get => Section.PlcHeartbeatWriteAddress;
-        set
-        {
-            string address = value ?? string.Empty;
-            if (string.Equals(address, Section.PlcHeartbeatWriteAddress, StringComparison.Ordinal)) return;
-            Section.PlcHeartbeatWriteAddress = address;
-            Raise();
-            NotifyChanged();
-        }
-    }
-    public int PlcHeartbeatPeriodMs
-    {
-        get => Section.PlcHeartbeatPeriodMs;
-        set
-        {
-            int period = Math.Clamp(value, 100, 60000);
-            if (period == Section.PlcHeartbeatPeriodMs) return;
-            Section.PlcHeartbeatPeriodMs = period;
-            Raise();
-            NotifyChanged();
-        }
-    }
-    public int PlcHeartbeatTimeoutMs
-    {
-        get => Section.PlcHeartbeatTimeoutMs;
-        set
-        {
-            int timeout = Math.Clamp(value, 100, 120000);
-            if (timeout == Section.PlcHeartbeatTimeoutMs) return;
-            Section.PlcHeartbeatTimeoutMs = timeout;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
     public void Load(StationHardwareConfig config, IStationHardwareBinding hardware, Action changed)
     {
         ArgumentNullException.ThrowIfNull(config);
@@ -161,15 +64,7 @@ public sealed class InsulationResistanceStationSettingsPanelViewModel : INotifyP
         finally { _suppressChanged = false; }
         Raise(nameof(Hardware));
         Raise(nameof(BarcodeLength));
-        Raise(nameof(NgRetryCount));
         Raise(nameof(TimestampFallbackWhenBarcodeEmpty));
-        Raise(nameof(PlcHeartbeatReadAddress));
-        Raise(nameof(PlcHeartbeatWriteAddress));
-        Raise(nameof(PlcHeartbeatPeriodMs));
-        Raise(nameof(PlcHeartbeatTimeoutMs));
-        Raise(nameof(AddressStart));
-        Raise(nameof(FirstChannel));
-        Raise(nameof(ChannelCount));
     }
 
     public StationHardwareConfig WriteTo(StationHardwareConfig target)

@@ -293,7 +293,7 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task Runner_PreparesRunsAndReleasesForEveryNgAttempt()
+    public async Task Runner_RunsSingleAttemptWithoutImmediateRetry()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         CapacitanceProfileSection profile = CapacitanceProfile();
@@ -301,15 +301,15 @@ public sealed class CapacitanceEngineTests
         CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
 
         CapacitanceRunResult result = await runner.RunAsync(instrument: instrument, profile: profile,
-            subStation: profileStation(), ngRetryCount: 1);
+            subStation: profileStation());
 
-        Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
-        Assert.Equal(2, result.Attempts);
-        Assert.Equal(["Prepare", "Run", "Release", "Prepare", "Run", "Release"], engine.Calls);
+        Assert.Equal(CapacitanceOutcome.Ng, result.Outcome);
+        Assert.Equal(1, result.Attempts);
+        Assert.Equal(["Prepare", "Run", "Release"], engine.Calls);
     }
 
     [Fact]
-    public async Task Runner_UnconfirmedSafetyStopsRetriesLatchesFaultAndRequiresRecovery()
+    public async Task Runner_UnconfirmedSafetyLatchesFaultAndRequiresRecovery()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         CapacitanceProfileSection profile = CapacitanceProfile();
@@ -321,8 +321,8 @@ public sealed class CapacitanceEngineTests
         };
         CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
 
-        CapacitanceRunResult first = await runner.RunAsync(profile, profileStation(), instrument, ngRetryCount: 3);
-        CapacitanceRunResult second = await runner.RunAsync(profile, profileStation(), instrument, ngRetryCount: 3);
+        CapacitanceRunResult first = await runner.RunAsync(profile, profileStation(), instrument);
+        CapacitanceRunResult second = await runner.RunAsync(profile, profileStation(), instrument);
 
         Assert.False(first.SafetyConfirmed);
         Assert.Equal(1, first.Attempts);
@@ -460,9 +460,6 @@ public sealed class CapacitanceEngineTests
     private static CapacitanceSubStation profileStation() => new()
     {
         Name = "工位1",
-        AddressStart = 300,
-        FirstChannel = 1,
-        ChannelCount = 1,
         Enabled = true
     };
 }

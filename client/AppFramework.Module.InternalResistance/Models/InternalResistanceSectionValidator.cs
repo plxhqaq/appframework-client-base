@@ -84,18 +84,6 @@ public static class InternalResistanceSectionValidator
         {
             errors.Add(new("IR_Err_BarcodeLength", nameof(station.BarcodeLength)));
         }
-        if (station.NgRetryCount is < 0 or > 10)
-        {
-            errors.Add(new("IR_Err_NgRetryCount", nameof(station.NgRetryCount)));
-        }
-        if (station.PlcHeartbeatPeriodMs is < 100 or > 60000)
-        {
-            errors.Add(new("PLC_Err_HeartbeatPeriod", nameof(station.PlcHeartbeatPeriodMs)));
-        }
-        if (station.PlcHeartbeatTimeoutMs is < 100 or > 120000 || station.PlcHeartbeatTimeoutMs < station.PlcHeartbeatPeriodMs)
-        {
-            errors.Add(new("PLC_Err_HeartbeatTimeout", nameof(station.PlcHeartbeatTimeoutMs)));
-        }
 
         List<InternalResistanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0)
@@ -113,33 +101,6 @@ public static class InternalResistanceSectionValidator
             else if (enabled.Count(s => string.Equals(s.Name.Trim(), sub.Name.Trim(), StringComparison.OrdinalIgnoreCase)) > 1)
             {
                 errors.Add(new("IR_Err_SubStationNameDuplicate", member));
-            }
-            long end = (long)sub.AddressStart + PlcBlockWords - 1;
-            if (sub.AddressStart < 0 || end > ushort.MaxValue)
-            {
-                errors.Add(new("IR_Err_AddressRange", member));
-            }
-            if (sub.FirstChannel < 1 || sub.ChannelCount < 1 || sub.LastChannel > PhysicalChannelCount)
-            {
-                errors.Add(new("IR_Err_StationChannelRange", member));
-            }
-        }
-
-        for (int i = 0; i < enabled.Count; i++)
-        {
-            for (int j = i + 1; j < enabled.Count; j++)
-            {
-                InternalResistanceSubStation a = enabled[i];
-                InternalResistanceSubStation b = enabled[j];
-                if (a.FirstChannel <= b.LastChannel && b.FirstChannel <= a.LastChannel)
-                {
-                    errors.Add(new("IR_Err_ChannelOverlap", $"{a.Name}/{b.Name}"));
-                }
-                if ((long)a.AddressStart < (long)b.AddressStart + PlcBlockWords
-                    && (long)b.AddressStart < (long)a.AddressStart + PlcBlockWords)
-                {
-                    errors.Add(new("IR_Err_AddressOverlap", $"{a.Name}/{b.Name}"));
-                }
             }
         }
 

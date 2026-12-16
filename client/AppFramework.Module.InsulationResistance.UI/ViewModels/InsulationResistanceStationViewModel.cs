@@ -84,6 +84,7 @@ public sealed class InsulationResistanceStationViewModel : ViewModelBase, IDispo
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
         _profileManager.ProfilesChanged += OnProfilesChanged;
 
+        RefreshPlaceholders();
         StartCommand = ReactiveCommand.CreateFromTask(StartAsync,
             this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode, vm => vm.SelectedProfile,
                 (testing, barcode, profile) => !testing && !string.IsNullOrWhiteSpace(barcode) && !string.IsNullOrWhiteSpace(profile)));
@@ -114,6 +115,7 @@ public sealed class InsulationResistanceStationViewModel : ViewModelBase, IDispo
             _context.Profile = profileName.Length == 0
                 ? null
                 : _profileManager.GetProfile(profileName);
+            RefreshPlaceholders();
             PersistProfileSelection(profileName);
         }
     }
@@ -122,6 +124,18 @@ public sealed class InsulationResistanceStationViewModel : ViewModelBase, IDispo
 
     private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         this.RaisePropertyChanged(nameof(CardColumns));
+
+    private void RefreshPlaceholders()
+    {
+        InsulationResistanceProfileSection? profile = _context.Profile?.ModuleSection as InsulationResistanceProfileSection;
+        int? decimalPlaces = _context.Profile?.EffectiveSavedValueDecimalPlaces;
+        foreach (InsulationResistanceSubStationCardViewModel card in _cards)
+        {
+            InsulationResistanceSubStation? sub = _context.StationSettings.SubStations.FirstOrDefault(s =>
+                string.Equals(s.Name, card.Name, StringComparison.Ordinal));
+            card.ShowPlaceholders(profile, 1, int.MaxValue, decimalPlaces);
+        }
+    }
 
     public string ManualBarcode
     {
@@ -272,6 +286,7 @@ public sealed class InsulationResistanceStationViewModel : ViewModelBase, IDispo
 
         _profiles = profiles;
         this.RaisePropertyChanged(nameof(Profiles));
+        RefreshPlaceholders();
     }
 
     /// <summary>

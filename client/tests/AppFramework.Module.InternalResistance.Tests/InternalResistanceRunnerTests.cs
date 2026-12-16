@@ -21,57 +21,42 @@ public sealed class InternalResistanceRunnerTests
         return profile;
     }
 
-    private static InternalResistanceSubStation Left(int first = 1, int count = 2) =>
-        new() { Name = "左", AddressStart = 300, FirstChannel = first, ChannelCount = count };
+    private static InternalResistanceSubStation Station() =>
+        new() { Name = "工位1" };
 
     [Fact]
-    public async Task RunAsync_ConfiguresSideChannels_Triggers_AndReturnsOk()
+    public async Task RunAsync_ConfiguresAllEnabledChannelsAndFullPhysicalRange_TriggersOnceAndReturnsOk()
     {
-        FakeInstrument instrument = new("CH01,1.5,+01;CH02,9.0,+01");
+        FakeInstrument instrument = new("CH01,1.5,+01;CH02,9.0,+01;CH03,1.0,+01;CH04,2.0,+01");
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Left(), ProfileWith(4), instrument, CancellationToken.None);
+            Station(), ProfileWith(4), instrument, CancellationToken.None);
 
         Assert.True(outcome.Result.IsOk);
         Assert.Null(outcome.Error);
-        Assert.Equal(2, outcome.Result.Channels.Count);
+        Assert.Equal(4, outcome.Result.Channels.Count);
+        Assert.Equal(1, outcome.Result.Attempts);
         Assert.Contains("COMP:MODE ABS", instrument.Sent);
         Assert.Contains("CHAN1:RES:ABS:UPP 10", instrument.Sent);
-        Assert.Contains("CHAN2:STAT ON", instrument.Sent);
-        Assert.DoesNotContain("CHAN3:STAT OFF", instrument.Sent); // 不触碰本侧窗口之外的通道
-        Assert.DoesNotContain("CHAN5:STAT OFF", instrument.Sent); // 不触碰另一侧窗口
+        Assert.Contains("CHAN3:STAT ON", instrument.Sent);
+        Assert.Contains("CHAN5:STAT OFF", instrument.Sent);
+        Assert.Contains("CHAN16:STAT OFF", instrument.Sent);
         Assert.Equal(1, instrument.QueryCount);
     }
 
     [Fact]
-    public async Task RunAsync_NgResult_RetriesConfiguredTimes()
+    public async Task RunAsync_NgResult_RunsSingleAttemptWithoutImmediateRetry()
     {
         FakeInstrument instrument = new("CH01,20,+01;CH02,20,+01");
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
-        InternalResistanceProfileSection profile = ProfileWith(4);
-        InternalResistanceStationSection station = new() { NgRetryCount = 2 };
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Left(), profile, instrument, CancellationToken.None, station.NgRetryCount);
+            Station(), ProfileWith(2), instrument, CancellationToken.None);
 
         Assert.False(outcome.Result.IsOk);
-        Assert.Equal(3, instrument.QueryCount);
-    }
-
-    [Fact]
-    public async Task RunAsync_RetryStopsOnceOk()
-    {
-        FakeInstrument instrument = new(
-            "CH01,20,+01;CH02,20,+01",
-            "CH01,1.0,+01;CH02,2.0,+01");
-        InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
-
-        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Left(), ProfileWith(4), instrument, CancellationToken.None, ngRetryCount: 3);
-
-        Assert.True(outcome.Result.IsOk);
-        Assert.Equal(2, instrument.QueryCount);
+        Assert.Equal(1, outcome.Result.Attempts);
+        Assert.Equal(1, instrument.QueryCount);
     }
 
     [Fact]
@@ -81,10 +66,11 @@ public sealed class InternalResistanceRunnerTests
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Left(), ProfileWith(4), instrument, CancellationToken.None, ngRetryCount: 0);
+            Station(), ProfileWith(4), instrument, CancellationToken.None);
 
         Assert.False(outcome.Result.IsOk);
         Assert.Equal(0, outcome.Result.Channels.Single(c => c.ChannelId == 2).Value);
+        Assert.Equal(4, outcome.Result.Channels.Count);
         Assert.Equal(1, outcome.Result.Attempts);
     }
 
@@ -106,8 +92,8 @@ public sealed class InternalResistanceRunnerTests
         profile.Channels[1].UpperLimit = 22;
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
-        InternalResistanceSubStationRunOutcome ok = await runner.RunAsync(Left(), profile, lower, CancellationToken.None, 0);
-        InternalResistanceSubStationRunOutcome ng = await runner.RunAsync(Left(), profile, upper, CancellationToken.None, 0);
+        InternalResistanceSubStationRunOutcome ok = await runner.RunAsync(Station(), profile, lower, CancellationToken.None);
+        InternalResistanceSubStationRunOutcome ng = await runner.RunAsync(Station(), profile, upper, CancellationToken.None);
 
         Assert.Equal(new[] { 20d, 22d }, ok.Result.Channels.Select(c => c.Value.GetValueOrDefault()));
         Assert.All(ok.Result.Channels, c => Assert.True(c.IsOk));
@@ -131,7 +117,7 @@ public sealed class InternalResistanceRunnerTests
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Left(), profile, instrument, CancellationToken.None, ngRetryCount: 0);
+            Station(), profile, instrument, CancellationToken.None);
 
         Assert.True(outcome.Result.IsOk);
         Assert.Equal(new[] { 7d, 8d }, outcome.Result.Channels.Select(c => c.Value.GetValueOrDefault()));
@@ -144,7 +130,7 @@ public sealed class InternalResistanceRunnerTests
     {
         FakeInstrument instrument = new() { ThrowOnSend = new InvalidOperationException("configure failed") };
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
-        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(Left(), ProfileWith(2), instrument, CancellationToken.None, 0);
+        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(Station(), ProfileWith(2), instrument, CancellationToken.None);
 
         Assert.Equal(0, outcome.Result.Attempts);
         Assert.Equal(new[] { 1, 2 }, outcome.Result.Channels.Select(c => c.ChannelId));
@@ -159,7 +145,7 @@ public sealed class InternalResistanceRunnerTests
         InternalResistanceProfileSection profile = ProfileWith(2);
         foreach (InternalResistanceChannelConfig channel in profile.Channels) channel.Enabled = false;
         InternalResistanceSubStationRunOutcome outcome = await new InternalResistanceSubStationRunner(new SemaphoreSlim(1, 1))
-            .RunAsync(Left(), profile, instrument, CancellationToken.None);
+            .RunAsync(Station(), profile, instrument, CancellationToken.None);
 
         Assert.False(outcome.Result.IsOk);
         Assert.Empty(outcome.Result.Channels);
@@ -174,11 +160,11 @@ public sealed class InternalResistanceRunnerTests
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Left(), ProfileWith(4), instrument, CancellationToken.None);
+            Station(), ProfileWith(4), instrument, CancellationToken.None);
 
         Assert.False(outcome.Result.IsOk);
         Assert.Contains("仪器超时", outcome.Error);
-        Assert.Equal(2, outcome.Result.Channels.Count);
+        Assert.Equal(4, outcome.Result.Channels.Count);
         Assert.All(outcome.Result.Channels, c => Assert.False(c.IsOk));
     }
 

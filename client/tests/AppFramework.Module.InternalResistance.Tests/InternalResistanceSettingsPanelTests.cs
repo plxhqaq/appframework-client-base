@@ -20,12 +20,8 @@ public sealed class InternalResistanceSettingsPanelTests
             InternalResistanceStationSectionSerializer.Parse(config.ModuleSectionJson);
         InternalResistanceSubStation sub = Assert.Single(parsed.SubStations);
         Assert.True(sub.Enabled);
-        Assert.Equal(300, sub.AddressStart);
-        Assert.Equal(1, sub.FirstChannel);
-        Assert.Equal(8, sub.ChannelCount);
-        Assert.Equal(300, vm.AddressStart);
-        Assert.Equal(1, vm.FirstChannel);
-        Assert.Equal(8, vm.ChannelCount);
+        Assert.Equal(19, parsed.BarcodeLength);
+        Assert.Equal(19, vm.BarcodeLength);
         Assert.Equal(0, changed); // 打开面板不是用户改动：载入期不得标脏
     }
 
@@ -37,45 +33,13 @@ public sealed class InternalResistanceSettingsPanelTests
 
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => changed++);
 
-        // 载入期抑制 changed：宿主不会因「打开面板」就启用保存
         Assert.Equal(0, changed);
 
-        vm.AddressStart = 100;
+        vm.BarcodeLength = 24;
         Assert.Equal(1, changed);
 
-        vm.BarcodeLength = 24;
-        Assert.Equal(2, changed);
-
         vm.BarcodeLength = 24; // 同值赋值不重复标脏
-        Assert.Equal(2, changed);
-    }
-
-    [Fact]
-    public void EditRow_UpdatesSection_AndRaisesChanged()
-    {
-        InternalResistanceStationSettingsPanelViewModel vm = new();
-        int changed = 0;
-        vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => changed++);
-
-        vm.FirstChannel = 2;
-        vm.ChannelCount = 6;
-
-        Assert.Equal(2, vm.Section.SubStations[0].FirstChannel);
-        Assert.Equal(6, vm.Section.SubStations[0].ChannelCount);
-        Assert.Equal(2, changed);
-    }
-
-    [Fact]
-    public void Validate_ChannelWindowBeyondPhysicalLimit_ReturnsLocalizedMessage()
-    {
-        InternalResistanceStationSettingsPanelViewModel vm = new();
-        vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => { });
-        vm.FirstChannel = 16;
-        vm.ChannelCount = 16;
-
-        IReadOnlyList<string> errors = vm.Validate();
-
-        Assert.Contains(errors, e => e.Contains("通道", StringComparison.Ordinal) || e.Contains("channel", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1, changed);
     }
 
     [Fact]
@@ -87,15 +51,16 @@ public sealed class InternalResistanceSettingsPanelTests
         Assert.Empty(vm.Validate());
     }
 
-    [Fact]
-    public void Validate_WindowBeyond16Channels_IsRejected()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(24)]
+    public void Validate_BarcodeLengthWithinRange_ReturnsEmpty(int length)
     {
         InternalResistanceStationSettingsPanelViewModel vm = new();
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => { });
-        vm.FirstChannel = 9;
-        vm.ChannelCount = 16;
+        vm.BarcodeLength = length;
 
-        Assert.NotEmpty(vm.Validate());
+        Assert.Empty(vm.Validate());
     }
 
     [Fact]
@@ -104,9 +69,9 @@ public sealed class InternalResistanceSettingsPanelTests
         InternalResistanceStationSection legacy = new();
         legacy.SubStations =
         [
-            new() { Name = "停用", Enabled = false, AddressStart = 100, FirstChannel = 1, ChannelCount = 2 },
-            new() { Name = "保留", Enabled = true, AddressStart = 350, FirstChannel = 3, ChannelCount = 4 },
-            new() { Name = "重复", Enabled = true, AddressStart = 500, FirstChannel = 9, ChannelCount = 4 }
+            new() { Name = "停用", Enabled = false },
+            new() { Name = "保留", Enabled = true },
+            new() { Name = "重复", Enabled = true }
         ];
         StationHardwareConfig config = new()
         {
@@ -122,9 +87,6 @@ public sealed class InternalResistanceSettingsPanelTests
         InternalResistanceSubStation sub = Assert.Single(vm.Section.SubStations);
         Assert.Equal("保留", sub.Name);
         Assert.True(sub.Enabled);
-        Assert.Equal(350, vm.AddressStart);
-        Assert.Equal(3, vm.FirstChannel);
-        Assert.Equal(4, vm.ChannelCount);
         Assert.Empty(vm.Validate());
 
         InternalResistanceStationSection written = InternalResistanceStationSectionSerializer.Parse(
@@ -132,24 +94,17 @@ public sealed class InternalResistanceSettingsPanelTests
         InternalResistanceSubStation writtenSub = Assert.Single(written.SubStations);
         Assert.Equal("保留", writtenSub.Name);
         Assert.True(writtenSub.Enabled);
-        Assert.Equal(350, writtenSub.AddressStart);
     }
 
     [Fact]
-    public void EditingBounds_ClampsBarcodeAndChannelsToPhysicalLimits()
+    public void EditingBounds_ClampsBarcodeToPhysicalLimits()
     {
         InternalResistanceStationSettingsPanelViewModel vm = new();
         vm.Load(new StationHardwareConfig(), new FakeHardwareBinding(), () => { });
 
         vm.BarcodeLength = 64;
-        vm.FirstChannel = 64;
-        vm.ChannelCount = 64;
 
         Assert.Equal(24, vm.BarcodeLength);
-        Assert.Equal(16, vm.FirstChannel);
-        Assert.Equal(16, vm.ChannelCount);
-        Assert.Equal(16, vm.Section.SubStations[0].FirstChannel);
-        Assert.Equal(16, vm.Section.SubStations[0].ChannelCount);
         vm.BarcodeLength = 0;
         Assert.Equal(1, vm.BarcodeLength);
     }

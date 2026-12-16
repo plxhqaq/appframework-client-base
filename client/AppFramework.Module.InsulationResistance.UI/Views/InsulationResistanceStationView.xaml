@@ -15,22 +15,26 @@
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
     <UserControl.Resources>
         <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
-        <!-- 结果卡片：子站判定文本（未测=灰字占位、OK 绿、NG 红） -->
-        <Style x:Key="CardStatusTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
+        <!-- 通道表：表头小字（过长省略并悬浮提示完整文本） -->
+        <Style x:Key="CompactHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontSize" Value="{Binding FontSize50, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding OverallText}" Value="OK">
-                    <Setter Property="Foreground" Value="{DynamicResource DarkSuccessBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding OverallText}" Value="NG">
-                    <Setter Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Style>
-        <!-- 通道表：单项判定文本（OK 绿 / NG 红，与卡片头同一配色语义） -->
-        <Style x:Key="ChannelResultTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+        <!-- 通道表：单元格紧凑正文 -->
+        <Style x:Key="CompactCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontSize" Value="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+        <!-- 通道表：单项判定文本（未测=灰字占位、OK 绿、NG 红） -->
+        <Style x:Key="ChannelResultTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CompactCellTextStyle}">
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Style.Triggers>
@@ -39,6 +43,21 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsOk}" Value="False">
                     <Setter Property="Foreground" Value="{DynamicResource DarkDangerBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 总结果色块文字：未测=次级灰字，OK/NG=反色字（底色在 Border 触发器切换） -->
+        <Style x:Key="TotalResultTextStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding OverallText}" Value="OK">
+                    <Setter Property="Foreground" Value="{DynamicResource ReverseTextBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OverallText}" Value="NG">
+                    <Setter Property="Foreground" Value="{DynamicResource ReverseTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -52,8 +71,9 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 顶栏：上=工位名/工位号/状态徽标与档案选择，下=手动条码（PLC 兜底/无 PLC 启动）+开始测试 -->
-        <Grid Grid.Row="0" Margin="0,0,0,8">
+        <!-- 顶栏：左列=工位名（上）+ 状态徽标（下），右列两行=档案选择（上）+ 手动条码/手动触发（下）；
+             档案下拉横跨到卡片右缘，与下方手动触发按钮右缘对齐 -->
+        <Grid Grid.Row="0" Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -64,24 +84,36 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,4">
-                <TextBlock Text="{Binding StationName}" FontWeight="Bold" VerticalAlignment="Center"
-                           Style="{StaticResource AntTextBlockBaseStyle}"/>
-                <TextBlock Text="{Binding StationNumberText, StringFormat='#{0}'}" Margin="8,0,0,0"
-                           VerticalAlignment="Center" Opacity="0.6" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                <!-- 状态徽标：中性描边胶囊（与共享主页同一份 StateBadgeStyle） -->
-                <ContentControl Content="{Binding StateText}" Margin="10,0,0,0" Style="{StaticResource StateBadgeStyle}"/>
-            </StackPanel>
+            <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,10,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,2" Height="28">
+                    <TextBlock Text="{Binding StationName}" FontWeight="Bold" VerticalAlignment="Center"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <TextBlock Text="{Binding StationNumberText, StringFormat='#{0}'}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" Opacity="0.6" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                </StackPanel>
+                <!-- 状态徽标：中性描边胶囊，位于工位名下方并与第二行输入控件水平对齐 -->
+                <ContentControl Grid.Row="1" Content="{Binding StateText}" HorizontalAlignment="Left"
+                                VerticalAlignment="Center" Style="{StaticResource StateBadgeStyle}"/>
+            </Grid>
 
             <!-- 档案选择：首项为空 = 无档案（无默认档案概念，未选择即无档案） -->
-            <hc:ComboBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4" VerticalAlignment="Center"
+            <hc:ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,2"
+                         Height="28" MinHeight="28" Padding="8,0"
+                         hc:InfoElement.MinContentHeight="28" hc:InfoElement.ContentHeight="28"
+                         FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                         HorizontalAlignment="Stretch" VerticalAlignment="Center"
                          Foreground="{DynamicResource PrimaryTextBrush}"
                          ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
                          IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
                          ToolTip="{Binding [STV_Profile], Source={x:Static lang:LanguageManager.Instance}}">
                 <hc:ComboBox.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock VerticalAlignment="Center">
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
                                     <Setter Property="Text" Value="{Binding}"/>
@@ -98,11 +130,18 @@
             </hc:ComboBox>
 
             <!-- 手动条码：PLC 条码为空时的兜底，也用于无 PLC 手动启动；测试中禁用 -->
-            <hc:TextBox Grid.Row="1" Grid.Column="1" VerticalAlignment="Stretch"
+            <hc:TextBox Grid.Row="1" Grid.Column="1"
+                        Height="28" MinHeight="28" Padding="8,0"
+                        hc:InfoElement.MinContentHeight="28" hc:InfoElement.ContentHeight="28"
+                        FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                        VerticalAlignment="Center"
                         IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
                         Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         hc:InfoElement.Placeholder="{Binding [IR_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <Button Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" MinWidth="88" VerticalAlignment="Center"
+            <Button Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" MinWidth="84"
+                    Height="28" MinHeight="28" Padding="10,0"
+                    FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                    VerticalAlignment="Center"
                     Command="{Binding StartCommand}"
                     Content="{Binding [IR_Start], Source={x:Static lang:LanguageManager.Instance}}"
                     Style="{StaticResource SettingPrimaryButtonStyle}"/>
@@ -117,74 +156,115 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:InsulationResistanceSubStationCardViewModel}">
-                    <Border Margin="4" Padding="12" CornerRadius="8"
-                            Background="{DynamicResource SecondaryRegionBrush}"
-                            BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
+                    <Grid Margin="2,0,2,2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                            <!-- 卡头：子站名 + 本轮判定 -->
-                            <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
-                                <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold"
-                                           VerticalAlignment="Center" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding OverallText}"
-                                           Style="{StaticResource CardStatusTextStyle}"/>
-                            </DockPanel>
-
-                            <!-- 条码行：本轮子站条码（PLC 条码区或主页手动条码） -->
-                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
-                                <TextBlock VerticalAlignment="Center"
-                                           Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                <TextBlock Text="{Binding Barcode}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                           FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
-                            </StackPanel>
-
-                            <!-- 通道读数表：只读，行由结果整体替换（表样式与其他新表同一份 AntDataGridBaseStyle） -->
-                            <DataGrid Grid.Row="2" ItemsSource="{Binding Readings}"
-                                      Style="{StaticResource AntDataGridBaseStyle}"
-                                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                                      CanUserSortColumns="False" CanUserReorderColumns="False"
-                                      HeadersVisibility="All" RowHeaderWidth="32" SelectionMode="Single"
-                                      HorizontalScrollBarVisibility="Auto"
-                                      hc:DataGridAttach.ShowRowNumber="True"
-                                      GridLinesVisibility="Horizontal"
-                                      HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Width="Auto" MinWidth="44"
-                                                        Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Binding="{Binding ChannelId}"/>
-                                    <DataGridTextColumn Width="2*" MinWidth="90"
-                                                        Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Binding="{Binding Label}"/>
-                                    <DataGridTextColumn Width="*" MinWidth="56"
-                                                        Header="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Binding="{Binding ValueText}"/>
-                                    <DataGridTextColumn Width="*" MinWidth="56"
-                                                        Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Binding="{Binding LowerLimitText}"/>
-                                    <DataGridTextColumn Width="*" MinWidth="56"
-                                                        Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                        Binding="{Binding UpperLimitText}"/>
-                                    <DataGridTemplateColumn Width="Auto" MinWidth="44"
-                                                            Header="{Binding [IR_CardResult], Source={x:Static lang:LanguageManager.Instance}}">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding ResultText}"
-                                                           Style="{StaticResource ChannelResultTextStyle}"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
+                        <!-- 信息行：左=序列号卡片（RegionBrush 卡片块），右=总结果色块（仿扭力主页） -->
+                        <Grid Grid.Row="0" Height="30" Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Margin="0,0,6,0" Padding="8,0" CornerRadius="6"
+                                    Background="{DynamicResource RegionBrush}"
+                                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                                <DockPanel VerticalAlignment="Center" LastChildFill="True">
+                                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center"
+                                               Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                    <TextBlock Text="{Binding Barcode}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                               FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+                                               FontSize="{Binding FontSize70, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Column="1" Width="92" Height="30" CornerRadius="6"
+                                    BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
+                                    ToolTip="{Binding [STV_TotalResult], Source={x:Static lang:LanguageManager.Instance}}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OverallText}" Value="OK">
+                                                <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding OverallText}" Value="NG">
+                                                <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding OverallText}" Style="{StaticResource TotalResultTextStyle}"
+                                           FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            </Border>
                         </Grid>
-                    </Border>
+
+                        <!-- 紧凑通道读数表：档案加载即显示占位行，>4 通道自动分两栏并排 -->
+                        <ItemsControl Grid.Row="1" ItemsSource="{Binding ReadingColumns}" VerticalAlignment="Top">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="{Binding ReadingColumnCount}"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:InsulationResistanceReadingColumnViewModel}">
+                                    <Grid Margin="0,0,6,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0" Height="15">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="30"/>
+                                                <ColumnDefinition Width="1.2*"/>
+                                                <ColumnDefinition Width="1.35*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="30"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                            <TextBlock Grid.Column="5" Text="{Binding [IR_CardResult], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                        </Grid>
+                                        <ItemsControl Grid.Row="1" ItemsSource="{Binding Rows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:InsulationResistanceChannelReadViewModel}">
+                                                    <Border Height="18" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0,0,0,1">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="30"/>
+                                                                <ColumnDefinition Width="1.2*"/>
+                                                                <ColumnDefinition Width="1.35*"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="30"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{Binding ChannelId}" Style="{StaticResource CompactCellTextStyle}"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Label}" Style="{StaticResource CompactCellTextStyle}"/>
+                                                            <TextBlock Grid.Column="2" Text="{Binding ValueText}" Style="{StaticResource CompactCellTextStyle}"/>
+                                                            <TextBlock Grid.Column="3" Text="{Binding LowerLimitText}" Style="{StaticResource CompactCellTextStyle}"/>
+                                                            <TextBlock Grid.Column="4" Text="{Binding UpperLimitText}" Style="{StaticResource CompactCellTextStyle}"/>
+                                                            <TextBlock Grid.Column="5" Text="{Binding ResultText}" Style="{StaticResource ChannelResultTextStyle}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

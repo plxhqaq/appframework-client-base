@@ -117,9 +117,7 @@ public sealed class InternalResistancePlcHandshakeTests
     public void AddressTable_BuildsAllPointsFromAddressStart()
     {
         IReadOnlyList<InternalResistanceAddressEntry> points =
-            InternalResistanceAddressTable.ForSubStation(
-                new InternalResistanceSubStation { AddressStart = 700 },
-                HardwareDeviceTypes.KeyenceMc);
+            InternalResistanceAddressTable.ForAddressStart(700, HardwareDeviceTypes.KeyenceMc);
 
         Assert.Equal("DM701", points.Single(p => p.Key == "StartRequest").Address);
         Assert.Equal("DM710", points.Single(p => p.Key == "AckWord").Address);
@@ -127,13 +125,26 @@ public sealed class InternalResistancePlcHandshakeTests
         Assert.Equal("DM720", points.Single(p => p.Key == "Barcode").Address);
     }
 
+    [Theory]
+    [InlineData(1, 300)]
+    [InlineData(2, 500)]
+    [InlineData(0, 300)]
+    [InlineData(3, 300)]
+    public void AddressTable_ForStation_ResolvesMappedBaseWithFirstEntryFallback(int stationNumber, int expectedStart)
+    {
+        IReadOnlyList<InternalResistanceAddressEntry> points =
+            InternalResistanceAddressTable.ForStation(stationNumber, HardwareDeviceTypes.KeyenceMc);
+
+        Assert.Equal($"DM{expectedStart + 1}", points.Single(p => p.Key == "StartRequest").Address);
+        Assert.Equal($"DM{expectedStart + 10}", points.Single(p => p.Key == "AckWord").Address);
+        Assert.Equal($"DM{expectedStart + 20}", points.Single(p => p.Key == "Barcode").Address);
+    }
+
     [Fact]
     public void AddressTable_UsesPlainDecimalForModbus()
     {
         IReadOnlyList<InternalResistanceAddressEntry> points =
-            InternalResistanceAddressTable.ForSubStation(
-                new InternalResistanceSubStation { AddressStart = 700 },
-                HardwareDeviceTypes.ModbusTcp);
+            InternalResistanceAddressTable.ForAddressStart(700, HardwareDeviceTypes.ModbusTcp);
 
         Assert.Equal("701", points.Single(p => p.Key == "StartRequest").Address);
         Assert.Equal("720", points.Single(p => p.Key == "Barcode").Address);

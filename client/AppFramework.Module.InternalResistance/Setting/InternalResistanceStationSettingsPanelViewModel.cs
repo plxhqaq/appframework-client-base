@@ -6,8 +6,7 @@
 //    · 实现宿主 IStationSettingsPanel：把 ModuleSectionJson 反序列化为
 //      InternalResistanceStationSection 供面板编辑，保存时序列化回写；只改写
 //      ModuleSectionJson，其余工位字段原样保留；
-//    · 子站行（名称/地址块/通道窗口/启用）直接读写段实例，编辑即时生效；
-//    · 地址块与通道窗口一律由本面板显式配置，绝不从工位号推导（全局约束 1）。
+//    · 仅保留条码长度；PLC 地址/心跳与通道范围不再开放设置。
 //
 //  为何放非 UI 工程：模块逻辑工程无 WPF 依赖，面板 VM 可被模块自身单测直接引用。
 //  遵 R1 模块隔离：与 Hipot/Torque 面板刻意重复实现，不提取公共基类。
@@ -21,15 +20,14 @@ using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Setting;
 
-/// <summary>工位设置面板：子站地址块/通道窗口/条码长度/重测次数。</summary>
+/// <summary>工位设置面板：条码长度（PLC 地址/心跳/重测由模块映射与框架全局设置接管）。</summary>
 public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPropertyChanged, IStationSettingsPanel
 {
     /// <summary>通道上限（与档案段 ChannelCount 的 ConfigRange 上限一致）</summary>
     internal const int MaxChannelCount = 16;
 
     /// <summary>
-    /// 面板拿不到档案实例：用 16 通道（物理上限）的出厂默认段只做「地址块/通道窗口」校验；
-    /// 限值、通道总数等档案项由启动时 TestingState 用真实档案再校验。
+    /// 面板拿不到档案实例：仅做工位段校验，档案项由启动时 TestingState 用真实档案再校验。
     /// </summary>
     private static readonly InternalResistanceProfileSection ValidationProfile = new()
     {
@@ -58,48 +56,6 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         }
     }
 
-    /// <summary>PLC DM 起始地址（本工位握手块基址）</summary>
-    public int AddressStart
-    {
-        get => Sub.AddressStart;
-        set
-        {
-            int address = Math.Clamp(value, 0, 60000);
-            if (address == Sub.AddressStart) return;
-            Sub.AddressStart = address;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    /// <summary>本侧第一个测量通道号</summary>
-    public int FirstChannel
-    {
-        get => Sub.FirstChannel;
-        set
-        {
-            int channel = Math.Clamp(value, 1, MaxChannelCount);
-            if (channel == Sub.FirstChannel) return;
-            Sub.FirstChannel = channel;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    /// <summary>本侧通道数</summary>
-    public int ChannelCount
-    {
-        get => Sub.ChannelCount;
-        set
-        {
-            int count = Math.Clamp(value, 1, MaxChannelCount);
-            if (count == Sub.ChannelCount) return;
-            Sub.ChannelCount = count;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
     private InternalResistanceSubStation Sub => EnsureSingleSubStation(Section);
 
     /// <summary>条码有效长度</summary>
@@ -115,92 +71,6 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
             }
 
             Section.BarcodeLength = length;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    /// <summary>NG 后自动重测次数</summary>
-    public int NgRetryCount
-    {
-        get => Section.NgRetryCount;
-        set
-        {
-            int count = Math.Clamp(value, 0, 10);
-            if (count == Section.NgRetryCount)
-            {
-                return;
-            }
-
-            Section.NgRetryCount = count;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    public string PlcHeartbeatReadAddress
-    {
-        get => Section.PlcHeartbeatReadAddress;
-        set
-        {
-            string address = value ?? string.Empty;
-            if (string.Equals(address, Section.PlcHeartbeatReadAddress, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            Section.PlcHeartbeatReadAddress = address;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    public string PlcHeartbeatWriteAddress
-    {
-        get => Section.PlcHeartbeatWriteAddress;
-        set
-        {
-            string address = value ?? string.Empty;
-            if (string.Equals(address, Section.PlcHeartbeatWriteAddress, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            Section.PlcHeartbeatWriteAddress = address;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    public int PlcHeartbeatPeriodMs
-    {
-        get => Section.PlcHeartbeatPeriodMs;
-        set
-        {
-            int period = Math.Clamp(value, 100, 60000);
-            if (period == Section.PlcHeartbeatPeriodMs)
-            {
-                return;
-            }
-
-            Section.PlcHeartbeatPeriodMs = period;
-            Raise();
-            NotifyChanged();
-        }
-    }
-
-    public int PlcHeartbeatTimeoutMs
-    {
-        get => Section.PlcHeartbeatTimeoutMs;
-        set
-        {
-            int timeout = Math.Clamp(value, 100, 120000);
-            if (timeout == Section.PlcHeartbeatTimeoutMs)
-            {
-                return;
-            }
-
-            Section.PlcHeartbeatTimeoutMs = timeout;
             Raise();
             NotifyChanged();
         }
@@ -229,14 +99,6 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
 
         Raise(nameof(Hardware));
         Raise(nameof(BarcodeLength));
-        Raise(nameof(NgRetryCount));
-        Raise(nameof(PlcHeartbeatReadAddress));
-        Raise(nameof(PlcHeartbeatWriteAddress));
-        Raise(nameof(PlcHeartbeatPeriodMs));
-        Raise(nameof(PlcHeartbeatTimeoutMs));
-        Raise(nameof(AddressStart));
-        Raise(nameof(FirstChannel));
-        Raise(nameof(ChannelCount));
     }
 
     /// <inheritdoc />

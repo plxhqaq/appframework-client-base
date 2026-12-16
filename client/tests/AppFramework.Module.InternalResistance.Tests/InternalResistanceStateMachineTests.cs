@@ -48,7 +48,7 @@ public sealed class InternalResistanceStateMachineTests
     public async Task TestingState_QueuedSide_RunsInstrument_PublishesOk_AndWritesPlc()
     {
         FakePlcClient plc = new();
-        FakeInstrument instrument = new(OkPayload(1, 8));
+        FakeInstrument instrument = new(OkPayload(1, 16));
         FakeRegistry registry = new(plc, instrument);
         await instrument.ConnectAsync();
         InternalResistanceContext context = CreateContext(plc, registry);
@@ -62,10 +62,10 @@ public sealed class InternalResistanceStateMachineTests
         await new TestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         InternalResistanceSubStationCompletedEventArgs result = Assert.Single(completed);
-        Assert.Equal("左", result.SubStationName);
+        Assert.Equal("工位1", result.SubStationName);
         Assert.Equal("SN-LEFT", result.SerialNumber);
         Assert.True(result.Result.IsOk);
-        Assert.Equal(8, result.Result.Channels.Count);
+        Assert.Equal(16, result.Result.Channels.Count);
         Assert.True(result.Graph.OverallOk);
         Assert.Equal(InternalResistanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
@@ -95,7 +95,7 @@ public sealed class InternalResistanceStateMachineTests
 
         InternalResistanceSubStationCompletedEventArgs result = Assert.Single(completed);
         Assert.False(result.Result.IsOk);
-        Assert.Equal(8, result.Result.Channels.Count);
+        Assert.Equal(16, result.Result.Channels.Count);
         Assert.All(result.Result.Channels, c => { Assert.Equal(0, c.Value); Assert.False(c.IsOk); });
         Assert.Equal(0, result.Result.Attempts);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
@@ -109,7 +109,7 @@ public sealed class InternalResistanceStateMachineTests
     {
         // 档案段不合法（无通道）：逐侧回 NG，绝不带着错误配置触发仪器
         FakePlcClient plc = new();
-        FakeInstrument instrument = new(OkPayload(1, 8));
+        FakeInstrument instrument = new(OkPayload(1, 16));
         FakeRegistry registry = new(plc, instrument);
         await instrument.ConnectAsync();
         InternalResistanceContext context = CreateContext(plc, registry);
@@ -135,7 +135,7 @@ public sealed class InternalResistanceStateMachineTests
     public async Task TestingState_StartworkRejected_WritesNg_WithoutInstrumentCommands()
     {
         FakePlcClient plc = new();
-        FakeInstrument instrument = new(OkPayload(1, 8));
+        FakeInstrument instrument = new(OkPayload(1, 16));
         await instrument.ConnectAsync();
         RecordingValidator validator = new(PreTestValidationResult.Reject("UploadData", "20", "工装未就绪"));
         PreTestValidationPipeline pipeline = new([validator]);
@@ -164,7 +164,7 @@ public sealed class InternalResistanceStateMachineTests
     public async Task TestingState_StartworkPermitted_RunsInstrument()
     {
         FakePlcClient plc = new();
-        FakeInstrument instrument = new(OkPayload(1, 8));
+        FakeInstrument instrument = new(OkPayload(1, 16));
         await instrument.ConnectAsync();
         RecordingValidator validator = new(PreTestValidationResult.Permit("UploadData"));
         InternalResistanceContext context = CreateContext(plc, new FakeRegistry(plc, instrument), new PreTestValidationPipeline([validator]));
@@ -194,10 +194,10 @@ public sealed class InternalResistanceStateMachineTests
 
         // 入队后未启动即复位：队列与条码都不得残留到下一轮
         await context.PollIdleAsync(CancellationToken.None);
-        Assert.Equal(new[] { "左" }, context.TakePendingRuns());
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
         await context.ClearSerialNumberAndResetAsync();
         Assert.Empty(context.TakePendingRuns());
-        Assert.Equal(string.Empty, context.GetBarcode("左"));
+        Assert.Equal(string.Empty, context.GetBarcode("工位1"));
 
         // 回到待机：清错误 + 清残留队列；没有新的 PLC 请求不得重新入队
         plc.Words["DM301"] = 0;
@@ -208,11 +208,11 @@ public sealed class InternalResistanceStateMachineTests
         await new WaitState(context).OnEnterAsync(new TestStateContext(), CancellationToken.None);
         Assert.Null(context.ErrorMessage);
         Assert.Empty(context.TakePendingRuns());
-        Assert.Equal(string.Empty, context.GetBarcode("左"));
+        Assert.Equal(string.Empty, context.GetBarcode("工位1"));
 
         plc.Words["DM301"] = 1;
         await context.PollIdleAsync(CancellationToken.None);
-        Assert.Equal(new[] { "左" }, context.TakePendingRuns());
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
     }
 
     [Fact]
@@ -337,7 +337,7 @@ public sealed class InternalResistanceStateMachineTests
     }
 
     [Fact]
-    public async Task RealFsm_StopDuringFirstOfTwoSides_ReconcilesBothAcknowledgedSides()
+    public async Task RealFsm_StopDuringTesting_ReconcilesAcknowledgedStation()
     {
         FakePlcClient plc = new();
         FakeInstrument instrument = new(OkPayload(1, 16)) { BlockTrigger = true };
@@ -350,31 +350,25 @@ public sealed class InternalResistanceStateMachineTests
         InternalResistanceStateMachineFactory factory = provider.GetRequiredService<InternalResistanceStateMachineFactory>();
         InternalResistanceContext context = factory.CreateStationContext(
             new StationRuntimeRequest("电阻工位", 1, "P1", null, "PLC1", string.Empty) { RootServices = provider });
-        AddSecondStation(context);
         context.Profile = Profile(EnabledProfile());
         await instrument.ConnectAsync();
         IStateMachine machine = factory.CreateMachine(context);
         await machine.StartAsync(InternalResistanceStates.Wait);
         plc.Words["DM301"] = 1;
-        plc.Words["DM501"] = 1;
         plc.Strings["DM320"] = "L";
-        plc.Strings["DM520"] = "R";
         await context.PollIdleAsync();
         await instrument.TriggerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         plc.Words["DM301"] = 0;
-        plc.Words["DM501"] = 0;
 
         await machine.StopAsync();
 
         Assert.Equal((ushort)0, plc.Words["DM310"]);
-        Assert.Equal((ushort)0, plc.Words["DM510"]);
         Assert.Equal((ushort)0, plc.Words["DM313"]);
-        Assert.Equal((ushort)0, plc.Words["DM513"]);
         Assert.Equal(1, instrument.TriggerCount);
     }
 
     [Fact]
-    public async Task RealFsm_ResetDuringTesting_ReconcilesOutstandingSides()
+    public async Task RealFsm_ResetDuringTesting_ReconcilesOutstandingStation()
     {
         FakePlcClient plc = new();
         FakeInstrument instrument = new(OkPayload(1, 16)) { BlockTrigger = true };
@@ -387,25 +381,20 @@ public sealed class InternalResistanceStateMachineTests
         InternalResistanceStateMachineFactory factory = provider.GetRequiredService<InternalResistanceStateMachineFactory>();
         InternalResistanceContext context = factory.CreateStationContext(
             new StationRuntimeRequest("电阻工位", 1, "P1", null, "PLC1", string.Empty) { RootServices = provider });
-        AddSecondStation(context);
         context.Profile = Profile(EnabledProfile());
         await instrument.ConnectAsync();
         IStateMachine machine = factory.CreateMachine(context);
         await machine.StartAsync(InternalResistanceStates.Wait);
         plc.Words["DM301"] = 1;
-        plc.Words["DM501"] = 1;
         plc.Strings["DM320"] = "L";
-        plc.Strings["DM520"] = "R";
         await context.PollIdleAsync();
         await instrument.TriggerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         plc.Words["DM301"] = 0;
-        plc.Words["DM501"] = 0;
 
         await context.ClearSerialNumberAndResetAsync();
         await WaitUntilAsync(() => machine.CurrentState == InternalResistanceStates.Wait);
 
         Assert.Equal((ushort)0, plc.Words["DM310"]);
-        Assert.Equal((ushort)0, plc.Words["DM510"]);
         await machine.StopAsync();
     }
 
@@ -423,7 +412,6 @@ public sealed class InternalResistanceStateMachineTests
         InternalResistanceStateMachineFactory factory = provider.GetRequiredService<InternalResistanceStateMachineFactory>();
         InternalResistanceContext context = factory.CreateStationContext(
             new StationRuntimeRequest("电阻工位", 1, "P1", null, "PLC1", string.Empty) { RootServices = provider });
-        AddSecondStation(context);
         context.Profile = Profile(EnabledProfile());
         await instrument.ConnectAsync();
         IStateMachine machine = factory.CreateMachine(context);
@@ -443,7 +431,7 @@ public sealed class InternalResistanceStateMachineTests
         plc.Words["DM301"] = 1;
         await context.PollIdleAsync();
         Assert.Equal((ushort)2, plc.Words["DM310"]);
-        Assert.Equal(new[] { "左" }, context.TakePendingRuns());
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
         await machine.StopAsync();
     }
 
@@ -487,9 +475,8 @@ public sealed class InternalResistanceStateMachineTests
         await context.StartFromIdleAsync();
 
         Assert.Contains(InternalResistanceEvents.Start, machine.Events);
-        Assert.Equal("MANUAL", context.GetBarcode("左"));
-        Assert.Equal("MANUAL", context.GetBarcode("右"));
-        Assert.Equal(["左", "右"], context.TakePendingRuns());
+        Assert.Equal("MANUAL", context.GetBarcode("工位1"));
+        Assert.Equal(["工位1"], context.TakePendingRuns());
         Assert.Empty(plc.Words);
     }
 
@@ -545,46 +532,13 @@ public sealed class InternalResistanceStateMachineTests
             profileName: "P1",
             instrumentName: string.Empty,
             plcName: "PLC1",
-            moduleSectionJson: LegacyTwoStationSectionJson(),
+            moduleSectionJson: InternalResistanceStationSectionSerializer.Serialize(new InternalResistanceStationSection()),
             hardwareRegistry: registry)
         {
             Profile = Profile(EnabledProfile()),
             Runner = new InternalResistanceSubStationRunner(new SemaphoreSlim(1, 1)),
             PreTestValidation = preTestValidation
         };
-
-    private static string LegacyTwoStationSectionJson()
-    {
-        InternalResistanceStationSection station = new();
-        station.SubStations.Clear();
-        station.SubStations.Add(new InternalResistanceSubStation
-        {
-            Name = "左",
-            AddressStart = 300,
-            FirstChannel = 1,
-            ChannelCount = 8,
-        });
-        station.SubStations.Add(new InternalResistanceSubStation
-        {
-            Name = "右",
-            AddressStart = 500,
-            FirstChannel = 9,
-            ChannelCount = 8,
-        });
-        return InternalResistanceStationSectionSerializer.Serialize(station);
-    }
-
-    private static void AddSecondStation(InternalResistanceContext context)
-    {
-        context.StationSettings.SubStations[0].Name = "左";
-        context.StationSettings.SubStations.Add(new InternalResistanceSubStation
-        {
-            Name = "右",
-            AddressStart = 500,
-            FirstChannel = 9,
-            ChannelCount = 8,
-        });
-    }
 
     private static TestProfile Profile(InternalResistanceProfileSection section)
         => new() { ProfileName = "P1", ModuleId = InternalResistanceContext.ModuleIdValue, ModuleSection = section };

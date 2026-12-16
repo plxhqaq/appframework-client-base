@@ -6,7 +6,7 @@ using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Testing;
 
-/// <summary>子站执行器：配置本侧通道 → TRIG → 解析 → 判限 → NG 重测。</summary>
+/// <summary>子站执行器：配置启用通道 → TRIG → 解析 → 判限（NG 重测由框架全局重测限制闸口控制）。</summary>
 public sealed class InternalResistanceSubStationRunner
 {
     private readonly InstrumentCommandCoordinator _coordinator;
@@ -27,28 +27,23 @@ public sealed class InternalResistanceSubStationRunner
         InternalResistanceProfileSection profile,
         IInstrumentCommandChannel instrument,
         CancellationToken cancellationToken,
-        int ngRetryCount = 2,
         IInstrumentDevice? device = null)
     {
         ArgumentNullException.ThrowIfNull(subStation);
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(instrument);
-        if (ngRetryCount is < 0 or > 10)
-        {
-            throw new ArgumentOutOfRangeException(nameof(ngRetryCount));
-        }
 
         DateTimeOffset startedAt = DateTimeOffset.Now;
         List<InternalResistanceChannelConfig> channels =
         [
             .. profile.Channels
-                .Where(c => c.Enabled && c.ChannelId >= subStation.FirstChannel && c.ChannelId <= subStation.LastChannel)
+                .Where(c => c.Enabled)
                 .OrderBy(c => c.ChannelId)
         ];
 
         if (channels.Count == 0)
         {
-            return Failure(subStation, startedAt, "本侧没有启用的测量通道", channels, 0);
+            return Failure(subStation, startedAt, "档案没有启用的测量通道", channels, 0);
         }
 
         int attempts = 0;
@@ -59,33 +54,24 @@ public sealed class InternalResistanceSubStationRunner
                 TimeSpan timeout = TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs);
                 await ConfigureAsync(subStation, profile, channels, profile.ComparatorMode, instrument, operationToken).ConfigureAwait(false);
 
-                int maximumAttempts = checked(ngRetryCount + 1);
-                IReadOnlyList<InternalResistanceChannelReading> readings = [];
-                for (int attempt = 1; attempt <= maximumAttempts; attempt++)
+                operationToken.ThrowIfCancellationRequested();
+                attempts = 1;
+                string raw;
+                try
                 {
-                    operationToken.ThrowIfCancellationRequested();
-                    attempts = attempt;
-                    string raw;
-                    try
-                    {
-                        raw = await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        AppLogger.Warn($"[{subStation.Name}] TRIG 第 {attempt}/{maximumAttempts} 次未取得响应：{ex.Message}",
-                            "InternalResistance", category: LogCategory.Test);
-                        throw;
-                    }
-
-                    AppLogger.Info($"[{subStation.Name}] TRIG 第 {attempt}/{maximumAttempts} 次原始响应：{raw}",
-                        "InternalResistance", category: LogCategory.Test);
-                    IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
-                    readings = BuildReadings(subStation.Name, channels, parsed, raw, attempt);
-                    if (readings.All(c => c.IsOk))
-                    {
-                        break;
-                    }
+                    raw = await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
                 }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    AppLogger.Warn($"[{subStation.Name}] TRIG 未取得响应：{ex.Message}",
+                        "InternalResistance", category: LogCategory.Test);
+                    throw;
+                }
+
+                AppLogger.Info($"[{subStation.Name}] TRIG 原始响应：{raw}",
+                    "InternalResistance", category: LogCategory.Test);
+                IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
+                IReadOnlyList<InternalResistanceChannelReading> readings = BuildReadings(subStation.Name, channels, parsed, raw);
 
                 InternalResistanceSubStationResult result = new(
                     subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts);
@@ -120,7 +106,7 @@ public sealed class InternalResistanceSubStationRunner
         Dictionary<int, InternalResistanceChannelConfig> byId = enabled.ToDictionary(c => c.ChannelId);
         if (profile.ForceScanMode)
         {
-            for (int channelId = subStation.FirstChannel; channelId <= subStation.LastChannel; channelId++)
+            for (int channelId = 1; channelId <= InternalResistanceSectionValidator.PhysicalChannelCount; channelId++)
             {
                 if (byId.TryGetValue(channelId, out InternalResistanceChannelConfig? channel))
                 {
@@ -145,7 +131,7 @@ public sealed class InternalResistanceSubStationRunner
         double lowerLimit = enabled.Where(c => c.LowerLimit is not null).Select(c => c.LowerLimit!.Value).DefaultIfEmpty(0).Min();
         await instrument.SendAsync(Th2518A30Commands.GlobalLimit(mode, true, upperLimit), cancellationToken).ConfigureAwait(false);
         await instrument.SendAsync(Th2518A30Commands.GlobalLimit(mode, false, lowerLimit), cancellationToken).ConfigureAwait(false);
-        for (int channelId = subStation.FirstChannel; channelId <= subStation.LastChannel; channelId++)
+        for (int channelId = 1; channelId <= InternalResistanceSectionValidator.PhysicalChannelCount; channelId++)
         {
             await instrument.SendAsync(
                 Th2518A30Commands.ChannelState(channelId, byId.ContainsKey(channelId)), cancellationToken).ConfigureAwait(false);
@@ -156,15 +142,14 @@ public sealed class InternalResistanceSubStationRunner
         string sideName,
         IReadOnlyList<InternalResistanceChannelConfig> channels,
         IReadOnlyDictionary<int, Th2518A30Reading> parsed,
-        string rawResponse,
-        int attempt)
+        string rawResponse)
     {
         List<InternalResistanceChannelReading> readings = [];
         foreach (InternalResistanceChannelConfig channel in channels)
         {
             if (!parsed.TryGetValue(channel.ChannelId, out Th2518A30Reading reading))
             {
-                AppLogger.Warn($"[{sideName}] CH{channel.ChannelId} 第 {attempt} 次响应缺失，记 NG/0",
+                AppLogger.Warn($"[{sideName}] CH{channel.ChannelId} 响应缺失，记 NG/0",
                     "InternalResistance", category: LogCategory.Test);
                 readings.Add(new(channel.ChannelId, Label(channel), 0, channel.LowerLimit, channel.UpperLimit, false,
                     RawResponse: rawResponse));

@@ -85,11 +85,11 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
 
         IReadOnlyList<SectionValidationError> errors = CapacitanceSectionValidator.ValidateProfile(profile, null, this);
         List<CapacitanceChannelConfig> channels = [.. profile.Channels
-            .Where(c => c.Enabled && c.ChannelId >= subStation.FirstChannel && c.ChannelId <= subStation.LastChannel)
+            .Where(c => c.Enabled)
             .OrderBy(c => c.ChannelId)];
         if (errors.Count > 0 || channels.Count == 0)
             return CapacitanceEngineSupport.Failure(profile, subStation,
-                "LCR 配置无效或本发站无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
+                "LCR 配置无效或无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
 
         InstrumentCommandAdapter adapter = new(instrument);
         LcrSettingWriter writer = new(adapter, TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000)));

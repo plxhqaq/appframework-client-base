@@ -5,7 +5,7 @@ using AppFramework.Module.Capacitance.Models;
 
 namespace AppFramework.Module.Capacitance.Testing;
 
-/// <summary>逐子站串行执行；每次 NG 重测都独立准备与释放，未确认安全时禁止重试。</summary>
+/// <summary>逐子站串行执行一次测试（NG 重测由框架全局重测限制闸口控制），异常/未确认安全时禁止继续。</summary>
 public sealed class CapacitanceSubStationRunner
 {
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(10);
@@ -46,7 +46,7 @@ public sealed class CapacitanceSubStationRunner
 
     public async Task<CapacitanceRunResult> RunAsync(
         CapacitanceProfileSection profile, CapacitanceSubStation subStation, IInstrumentDevice instrument,
-        CancellationToken cancellationToken = default, int ngRetryCount = 2)
+        CancellationToken cancellationToken = default)
     {
         DateTimeOffset startedAt = DateTimeOffset.Now;
         bool requiresSafetyConfirmation = _engine.RequiresSafetyConfirmation;
@@ -84,20 +84,14 @@ public sealed class CapacitanceSubStationRunner
                 if (IsSafetyFaulted)
                     return Failure(profile, subStation,
                         "安全故障已锁存，禁止后续测试：" + SafetyFault, startedAt, safetyConfirmed: false);
-                CapacitanceRunResult runResult = CapacitanceEngineSupport.Failure(profile, subStation, "未执行", startedAt);
-                int maximumAttempts = Math.Clamp(ngRetryCount, 0, 10) + 1;
-                for (int attempt = 1; attempt <= maximumAttempts; attempt++)
-                {
-                    lastAttempt = attempt;
-                    operationToken.ThrowIfCancellationRequested();
-                    runResult = await RunAttemptAsync(profile, subStation, instrument, startedAt, attempt,
-                        requiresSafetyConfirmation, operationToken).ConfigureAwait(false);
-                    AppLogger.Info($"[{subStation.Name}] {_definition.ModuleId} 第 {attempt} 次：{runResult.Outcome}",
-                        _definition.ModuleId, category: LogCategory.Test);
-                    if (requiresSafetyConfirmation && !runResult.SafetyConfirmed && _engine.LatchesSafetyFaultFor(profile))
-                        LatchSafetyFault(runResult.Error ?? "安全确认失败");
-                    if (runResult.Outcome != CapacitanceOutcome.Ng || !runResult.SafetyConfirmed || IsSafetyFaulted) break;
-                }
+                lastAttempt = 1;
+                operationToken.ThrowIfCancellationRequested();
+                CapacitanceRunResult runResult = await RunAttemptAsync(profile, subStation, instrument, startedAt, 1,
+                    requiresSafetyConfirmation, operationToken).ConfigureAwait(false);
+                AppLogger.Info($"[{subStation.Name}] {_definition.ModuleId}：{runResult.Outcome}",
+                    _definition.ModuleId, category: LogCategory.Test);
+                if (requiresSafetyConfirmation && !runResult.SafetyConfirmed && _engine.LatchesSafetyFaultFor(profile))
+                    LatchSafetyFault(runResult.Error ?? "安全确认失败");
                 return runResult;
             }, cancellationToken).ConfigureAwait(false);
         }

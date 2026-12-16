@@ -34,6 +34,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
     private static readonly TimeSpan PollBackoff = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan CleanupIoTimeout = TimeSpan.FromSeconds(2);
     private IPlcClient? _plc;
+    private int _plcStationNumber;
     private IPlcWordAccess? _testWordAccess;
     private IInstrumentDevice? _instrument;
     private DateTime _lastResolveAttempt = DateTime.MinValue;
@@ -52,6 +53,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         StationNumber = stationNumber;
+        _plcStationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName ?? string.Empty;
         InstrumentName = instrumentName ?? string.Empty;
@@ -66,6 +68,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         StationNumber = stationNumber;
+        _plcStationNumber = stationNumber;
         StationName = stationName;
         ProfileName = string.Empty;
         InstrumentName = string.Empty;
@@ -77,6 +80,8 @@ public sealed class InsulationResistanceContext : IStationRuntime
 
     public InsulationResistanceDefinition Definition { get; }
     public int StationNumber { get; }
+    public int PlcStationNumber => _plcStationNumber;
+    public int PlcAddressStart => InsulationResistancePlcStationMap.Resolve(_plcStationNumber).AddressStart;
     public string StationName { get; }
     public string ProfileName { get; set; }
     public string InstrumentName { get; }
@@ -247,7 +252,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         _testWordAccess = bound is null ? null : new PlcClientWordAccess(bound);
         lock (_pendingLock) _pollBackoff.Clear();
         // 地址权限表按实际绑定的 PLC 类型生成地址串（基恩士 DM / Modbus 数字）。
-        InsulationResistancePlcAddressTables.Publish(StationNumber, StationSettings, bound?.TypeId);
+        InsulationResistancePlcAddressTables.Publish(StationNumber, _plcStationNumber, StationSettings, bound?.TypeId);
         return true;
     }
 
@@ -321,7 +326,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
             foreach (InsulationResistanceSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
             {
                 if (_pollBackoff.TryGetValue(sub.Name, out DateTimeOffset retryAt) && _clock() < retryAt) continue;
-                InsulationResistancePlcHandshake handshake = new(plc, sub.AddressStart);
+                InsulationResistancePlcHandshake handshake = InsulationResistancePlcHandshake.CreateForStation(plc, _plcStationNumber);
                 try
                 {
                     InsulationResistancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -411,7 +416,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
     private async Task ReconcileSideAsync(IPlcWordAccess plc, InsulationResistanceSubStation sub,
         CancellationToken cancellationToken, bool abort = false)
     {
-        InsulationResistancePlcHandshake handshake = new(plc, sub.AddressStart);
+        InsulationResistancePlcHandshake handshake = InsulationResistancePlcHandshake.CreateForStation(plc, _plcStationNumber);
         InsulationResistancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
         if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站 {sub.Name} 应答字非法：{snapshot.AckWord}");
         PlcAcknowledgementStage stage;
@@ -531,15 +536,16 @@ public sealed class InsulationResistanceContext : IStationRuntime
 
     private async Task<bool> PollInternalHeartbeatAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
     {
-        string key = string.Join('|', StationSettings.PlcHeartbeatReadAddress, StationSettings.PlcHeartbeatWriteAddress,
-            StationSettings.PlcHeartbeatPeriodMs, StationSettings.PlcHeartbeatTimeoutMs);
+        InsulationResistancePlcStationConfig stationConfig = InsulationResistancePlcStationMap.Resolve(_plcStationNumber);
+        string key = string.Join('|', stationConfig.PlcStationNumber, stationConfig.HeartbeatReadAddress,
+            stationConfig.HeartbeatWriteAddress, stationConfig.HeartbeatPeriodMs, stationConfig.HeartbeatTimeoutMs);
         if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
         {
             _internalHeartbeat = new PlcInternalHeartbeatChannel(
-                StationSettings.PlcHeartbeatReadAddress,
-                StationSettings.PlcHeartbeatWriteAddress,
-                StationSettings.PlcHeartbeatPeriodMs,
-                StationSettings.PlcHeartbeatTimeoutMs,
+                stationConfig.HeartbeatReadAddress,
+                stationConfig.HeartbeatWriteAddress,
+                stationConfig.HeartbeatPeriodMs,
+                stationConfig.HeartbeatTimeoutMs,
                 _clock);
             _internalHeartbeatKey = key;
         }
@@ -624,12 +630,12 @@ public sealed class InsulationResistanceContext : IStationRuntime
     public void RebindPlc(IPlcClient plc, int stationNumber)
     {
         ArgumentNullException.ThrowIfNull(plc);
-        // 站号不参与本模块地址计算（地址 = DM{AddressStart + 偏移}），只需换掉客户端实例。
+        _plcStationNumber = stationNumber;
         _plc = plc;
         _testWordAccess = new PlcClientWordAccess(plc);
         _lastResolveAttempt = DateTime.MinValue;
         lock (_pendingLock) _pollBackoff.Clear();
-        InsulationResistancePlcAddressTables.Publish(StationNumber, StationSettings, plc.TypeId);
+        InsulationResistancePlcAddressTables.Publish(StationNumber, _plcStationNumber, StationSettings, plc.TypeId);
     }
     public bool IsScanAwaitingState(string stateName) => false;
     public Task SignalPreemptiveScanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;

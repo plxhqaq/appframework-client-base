@@ -216,6 +216,63 @@ public sealed class CapacitanceStateMachineTests
     }
 
     [Fact]
+    public void StationViewModel_SelectedProfileShowsChannelPlaceholdersAndClearingRemovesThem()
+    {
+        using TempConfig temp = new();
+        CapacitanceContext context = CreateViewModelContext();
+        context.ProfileName = string.Empty;
+        context.Profile = null;
+        context.StationSettings.SubStations.Clear();
+        context.StationSettings.SubStations.Add(new CapacitanceSubStation
+        {
+            Name = "工位1",
+            Enabled = true
+        });
+        TestProfile profile = new()
+        {
+            ProfileName = "P-CAP",
+            ModuleId = context.ModuleId,
+            ModuleSection = new CapacitanceProfileSection
+            {
+                Channels =
+                [
+                    .. Enumerable.Range(1, 8).Select(id => new CapacitanceChannelConfig
+                    {
+                        ChannelId = id,
+                        Label = id == 2 ? string.Empty : $"CH{id}",
+                        LowerLimit = 1e-9,
+                        UpperLimit = 1e-6,
+                        Enabled = id != 8
+                    })
+                ]
+            }
+        };
+        using CapacitanceStationViewModel viewModel = CreateViewModel(
+            context, new ImmediatePersistence(), temp.Config, profileManager: new SingleProfileManager(profile));
+
+        Assert.Equal("--", viewModel.Cards[0].OverallText);
+        Assert.Empty(viewModel.Cards[0].Readings);
+
+        viewModel.SelectedProfile = "P-CAP";
+
+        CapacitanceSubStationCardViewModel card = viewModel.Cards[0];
+        Assert.Equal(Enumerable.Range(1, 7), card.Readings.Select(r => r.ChannelId));
+        Assert.Equal("CH2", card.Readings[1].Label);
+        Assert.Equal("--", card.Readings[0].ValueText);
+        Assert.Equal("--", card.Readings[0].ResultText);
+        Assert.Equal(2, card.ReadingColumnCount);
+        Assert.Equal("--", card.Barcode);
+        Assert.Equal("--", card.OverallText);
+        Assert.Null(card.IsOk);
+
+        viewModel.SelectedProfile = string.Empty;
+
+        Assert.Empty(card.Readings);
+        Assert.Equal(1, card.ReadingColumnCount);
+        Assert.Empty(card.ReadingColumns[0].Rows);
+    }
+
+    [Fact]
     public void ProfileEditor_ModuleTitleUsesDefinitionResourceKey()
     {
         using CapacitanceProfileSectionEditorViewModel editor = new();
@@ -313,7 +370,7 @@ public sealed class CapacitanceStateMachineTests
     }
 
     [Fact]
-    public void SettingsPanel_OnlyChangesModuleSection_AndRejectsInvalidChannelWindow()
+    public void SettingsPanel_OnlyChangesModuleSection_AndRejectsInvalidBarcodeLength()
     {
         CapacitanceStationSettingsPanelViewModel panel = new();
         StationHardwareConfig target = new()
@@ -328,12 +385,10 @@ public sealed class CapacitanceStateMachineTests
         Assert.Single(panel.Section.SubStations);
         Assert.True(panel.Section.SubStations[0].Enabled);
 
-        panel.AddressStart = 340;
-        panel.FirstChannel = 2;
-        panel.ChannelCount = 16;
+        panel.Section.BarcodeLength = 0;
         Assert.NotEmpty(panel.Validate());
 
-        panel.ChannelCount = 15;
+        panel.BarcodeLength = 24;
         Assert.Empty(panel.Validate());
 
         StationHardwareConfig written = panel.WriteTo(target);
@@ -345,9 +400,7 @@ public sealed class CapacitanceStateMachineTests
         Assert.NotEqual("{}", written.ModuleSectionJson);
         CapacitanceStationSection parsed = CapacitanceStationSectionSerializer.Parse(written.ModuleSectionJson);
         CapacitanceSubStation sub = Assert.Single(parsed.SubStations);
-        Assert.Equal(340, sub.AddressStart);
-        Assert.Equal(2, sub.FirstChannel);
-        Assert.Equal(15, sub.ChannelCount);
+        Assert.Equal(24, parsed.BarcodeLength);
         Assert.True(sub.Enabled);
     }
 
@@ -357,9 +410,9 @@ public sealed class CapacitanceStateMachineTests
         CapacitanceStationSection legacy = new();
         legacy.SubStations =
         [
-            new() { Name = "停用", Enabled = false, AddressStart = 100, FirstChannel = 1, ChannelCount = 1 },
-            new() { Name = "保留", Enabled = true, AddressStart = 360, FirstChannel = 3, ChannelCount = 4 },
-            new() { Name = "重复", Enabled = true, AddressStart = 500, FirstChannel = 8, ChannelCount = 4 }
+            new() { Name = "停用", Enabled = false },
+            new() { Name = "保留", Enabled = true },
+            new() { Name = "重复", Enabled = true }
         ];
         StationHardwareConfig target = new()
         {
@@ -376,9 +429,6 @@ public sealed class CapacitanceStateMachineTests
         CapacitanceSubStation sub = Assert.Single(panel.Section.SubStations);
         Assert.Equal("保留", sub.Name);
         Assert.True(sub.Enabled);
-        Assert.Equal(360, panel.AddressStart);
-        Assert.Equal(3, panel.FirstChannel);
-        Assert.Equal(4, panel.ChannelCount);
         CapacitanceStationSection written = CapacitanceStationSectionSerializer.Parse(panel.WriteTo(target).ModuleSectionJson);
         Assert.Equal("保留", Assert.Single(written.SubStations).Name);
         Assert.True(Assert.Single(written.SubStations).Enabled);
@@ -471,8 +521,9 @@ public sealed class CapacitanceStateMachineTests
         CapacitanceContext context,
         ITestResultPersistenceService persistence,
         IConfigManager configManager,
-        ResultUploadDispatcher? dispatcher = null) =>
-        new(context, new EmptyProfileManager(), configManager, persistence, new SilentNotification(),
+        ResultUploadDispatcher? dispatcher = null,
+        IProfileManager? profileManager = null) =>
+        new(context, profileManager ?? new EmptyProfileManager(), configManager, persistence, new SilentNotification(),
             (SysSharedResources)RuntimeHelpers.GetUninitializedObject(typeof(SysSharedResources)),
             new ResultUploadPayloadAssembler(), dispatcher);
 
@@ -559,6 +610,25 @@ public sealed class CapacitanceStateMachineTests
         public void Error(string message) { }
         public void WarningGlobal(string message) { }
         public void RaiseCard(string key, AppMessageLevel level, string title, string message, bool ack, bool sticky = false) { }
+    }
+
+    private sealed class SingleProfileManager(params TestProfile[] profiles) : IProfileManager
+    {
+        public event EventHandler? ProfilesChanged { add { } remove { } }
+        public string ProfilesDirectory => string.Empty;
+        public IReadOnlyList<string> GetAllProfileNames() => [.. profiles.Select(p => p.ProfileName)];
+        public IReadOnlyList<string> GetProfileNamesByModule(string moduleId) =>
+            [.. profiles.Where(p => string.Equals(p.ModuleId, moduleId, StringComparison.Ordinal)).Select(p => p.ProfileName)];
+        public IReadOnlyList<TestProfile> GetProfilesByModule(string moduleId) =>
+            [.. profiles.Where(p => string.Equals(p.ModuleId, moduleId, StringComparison.Ordinal))];
+        public TestProfile? GetProfile(string name) =>
+            profiles.FirstOrDefault(p => string.Equals(p.ProfileName, name, StringComparison.Ordinal));
+        public void SaveProfile(TestProfile profile) => throw new NotSupportedException();
+        public TestProfile Create(string moduleId, string name) => throw new NotSupportedException();
+        public bool DeleteProfile(string name) => throw new NotSupportedException();
+        public bool Exists(string name) => GetProfile(name) is not null;
+        public IReadOnlyList<TestProfile> ReadProfilesFromFile(string filePath) => throw new NotSupportedException();
+        public void ExportProfilesToFile(IReadOnlyList<string> names, string filePath) => throw new NotSupportedException();
     }
 
     private sealed class EmptyProfileManager : IProfileManager

@@ -63,7 +63,7 @@ public static class InsulationResistanceEngineSupport
     public static List<InsulationResistanceReading> FailureReadings(
         InsulationResistanceProfileSection profile, InsulationResistanceSubStation sub, string? error = null) =>
     [
-        .. profile.Channels.Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
+        .. profile.Channels.Where(c => c.Enabled)
             .OrderBy(c => c.ChannelId)
             .Select(c => new InsulationResistanceReading(c.ChannelId,
                 string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),

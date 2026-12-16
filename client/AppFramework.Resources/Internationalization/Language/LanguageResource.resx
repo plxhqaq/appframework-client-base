@@ -12105,7 +12105,7 @@
     <value>手动条码</value>
   </data>
   <data name="IR_Start" xml:space="preserve">
-    <value>开始测试</value>
+    <value>手动触发</value>
   </data>
   <data name="IR_CardChannel" xml:space="preserve">
     <value>通道</value>

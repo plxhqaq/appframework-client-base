@@ -40,73 +40,11 @@
                               Value="{Binding BarcodeLength, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         </ui:LabeledField>
 
-        <!-- NG 后自动重测次数（0 = 不重测，直接回写 NG） -->
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationNgRetry], Source={x:Static lang:LanguageManager.Instance}}">
-            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
-                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=Minimum}"
-                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=Maximum}"
-                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=DecimalPlaces}"
-                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=NgRetryCount, Field=Increment}"
-                              Value="{Binding NgRetryCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-
-        <!-- 条码为空时是否使用时间戳兜底；PLC 地址与通道窗口仍须显式配置。 -->
+        <!-- 条码为空时是否使用时间戳兜底 -->
         <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_StationTimestampFallback], Source={x:Static lang:LanguageManager.Instance}}">
             <ToggleButton Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                           IsChecked="{Binding TimestampFallbackWhenBarcodeEmpty, Mode=TwoWay}"/>
         </ui:LabeledField>
 
-        <TextBlock Margin="0,10,0,4" Style="{StaticResource SettingCardTitleStyle}"
-                   Text="{Binding [PLC_HeartbeatHint], Source={x:Static lang:LanguageManager.Instance}}" TextWrapping="Wrap"/>
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatReadAddress], Source={x:Static lang:LanguageManager.Instance}}">
-            <TextBox x:Name="PlcHeartbeatReadAddressTextBox" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
-                     Text="{Binding PlcHeartbeatReadAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatWriteAddress], Source={x:Static lang:LanguageManager.Instance}}">
-            <TextBox x:Name="PlcHeartbeatWriteAddressTextBox" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
-                     Text="{Binding PlcHeartbeatWriteAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatPeriodMs], Source={x:Static lang:LanguageManager.Instance}}">
-            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
-                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Minimum}"
-                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Maximum}"
-                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=DecimalPlaces}"
-                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Increment}"
-                              Value="{Binding PlcHeartbeatPeriodMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [PLC_HeartbeatTimeoutMs], Source={x:Static lang:LanguageManager.Instance}}">
-            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
-                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Minimum}"
-                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Maximum}"
-                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=DecimalPlaces}"
-                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Increment}"
-                              Value="{Binding PlcHeartbeatTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-
-        <!-- 工位 PLC 地址块与通道窗口（单工位隐式子站，显式配置） -->
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationAddressStart], Source={x:Static lang:LanguageManager.Instance}}">
-            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
-                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=Minimum}"
-                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=Maximum}"
-                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=DecimalPlaces}"
-                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=AddressStart, Field=Increment}"
-                              Value="{Binding AddressStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationFirstChannel], Source={x:Static lang:LanguageManager.Instance}}">
-            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
-                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=Minimum}"
-                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=Maximum}"
-                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=DecimalPlaces}"
-                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=FirstChannel, Field=Increment}"
-                              Value="{Binding FirstChannel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
-        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationChannelCount], Source={x:Static lang:LanguageManager.Instance}}">
-            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
-                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=Minimum}"
-                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=Maximum}"
-                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=DecimalPlaces}"
-                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceSubStation}, Property=ChannelCount, Field=Increment}"
-                              Value="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </ui:LabeledField>
     </StackPanel>
 </UserControl>

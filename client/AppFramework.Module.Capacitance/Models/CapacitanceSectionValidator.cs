@@ -64,10 +64,6 @@ public static class CapacitanceSectionValidator
         List<SectionValidationError> errors = [];
         if (station.BarcodeLength is < 1 or > CapacitanceAddressTable.BarcodeCharCount)
             errors.Add(new("RT_Err_BarcodeLength", nameof(station.BarcodeLength)));
-        if (station.NgRetryCount is < 0 or > 10) errors.Add(new("RT_Err_RetryCount", nameof(station.NgRetryCount)));
-        if (station.PlcHeartbeatPeriodMs is < 100 or > 60000) errors.Add(new("PLC_Err_HeartbeatPeriod", nameof(station.PlcHeartbeatPeriodMs)));
-        if (station.PlcHeartbeatTimeoutMs is < 100 or > 120000 || station.PlcHeartbeatTimeoutMs < station.PlcHeartbeatPeriodMs)
-            errors.Add(new("PLC_Err_HeartbeatTimeout", nameof(station.PlcHeartbeatTimeoutMs)));
         List<CapacitanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0) errors.Add(new("RT_Err_NoEnabledSubStation", nameof(station.SubStations)));
         foreach (CapacitanceSubStation sub in enabled)
@@ -76,22 +72,7 @@ public static class CapacitanceSectionValidator
             if (string.IsNullOrWhiteSpace(sub.Name)) errors.Add(new("RT_Err_SubStationName", member));
             else if (enabled.Count(s => string.Equals(s.Name.Trim(), sub.Name.Trim(), StringComparison.OrdinalIgnoreCase)) > 1)
                 errors.Add(new("RT_Err_SubStationNameDuplicate", member));
-            if (sub.AddressStart < 0 || (long)sub.AddressStart + PlcBlockWords - 1 > ushort.MaxValue)
-                errors.Add(new("RT_Err_AddressRange", member));
-            if (sub.FirstChannel < 1 || sub.ChannelCount < 1 || sub.LastChannel > PhysicalChannelCount)
-                errors.Add(new("RT_Err_ChannelRange", member));
-            if (profile.Channels.Where(c => c.Enabled).All(c => c.ChannelId < sub.FirstChannel || c.ChannelId > sub.LastChannel))
-                errors.Add(new("RT_Err_NoEnabledTestItem", member));
         }
-        for (int i = 0; i < enabled.Count; i++)
-            for (int j = i + 1; j < enabled.Count; j++)
-            {
-                CapacitanceSubStation a = enabled[i], b = enabled[j];
-                if (a.FirstChannel <= b.LastChannel && b.FirstChannel <= a.LastChannel)
-                    errors.Add(new("RT_Err_ChannelOverlap", $"{a.Name}/{b.Name}"));
-                if ((long)a.AddressStart < (long)b.AddressStart + PlcBlockWords && (long)b.AddressStart < (long)a.AddressStart + PlcBlockWords)
-                    errors.Add(new("RT_Err_AddressOverlap", $"{a.Name}/{b.Name}"));
-            }
         return errors;
     }
 

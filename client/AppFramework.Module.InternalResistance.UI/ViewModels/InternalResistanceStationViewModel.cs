@@ -119,6 +119,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
         _profileManager.ProfilesChanged += OnProfilesChanged;
 
+        RefreshPlaceholders();
         StartCommand = ReactiveCommand.CreateFromTask(StartAsync,
             this.WhenAnyValue(vm => vm.IsTesting, vm => vm.ManualBarcode, vm => vm.SelectedProfile,
                 (testing, barcode, profile) => !testing && !string.IsNullOrWhiteSpace(barcode) && !string.IsNullOrWhiteSpace(profile)));
@@ -163,6 +164,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
             _context.Profile = profileName.Length == 0
                 ? null
                 : _profileManager.GetProfile(profileName);
+            RefreshPlaceholders();
             PersistProfileSelection(profileName);
         }
     }
@@ -230,6 +232,18 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
     private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         this.RaisePropertyChanged(nameof(CardColumns));
+
+    private void RefreshPlaceholders()
+    {
+        InternalResistanceProfileSection? profile = _context.Profile?.ModuleSection as InternalResistanceProfileSection;
+        int? decimalPlaces = _context.Profile?.EffectiveSavedValueDecimalPlaces;
+        foreach (InternalResistanceSubStationCardViewModel card in _cards)
+        {
+            InternalResistanceSubStation? sub = _context.StationSettings.SubStations.FirstOrDefault(s =>
+                string.Equals(s.Name, card.Name, StringComparison.Ordinal));
+            card.ShowPlaceholders(profile, 1, int.MaxValue, decimalPlaces);
+        }
+    }
 
     /// <summary>子站完成回调（状态机线程）：接受结果后更新卡片，并跟踪保存/上传至完成。</summary>
     private void OnSubStationCompleted(object? sender, InternalResistanceSubStationCompletedEventArgs e)
@@ -412,6 +426,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
 
         _profiles = profiles;
         this.RaisePropertyChanged(nameof(Profiles));
+        RefreshPlaceholders();
     }
 
     #endregion

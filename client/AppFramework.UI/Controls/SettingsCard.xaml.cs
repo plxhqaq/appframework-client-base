@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace AppFramework.UI.Controls
 {
@@ -26,6 +27,36 @@ namespace AppFramework.UI.Controls
         {
             get => (string?)GetValue(TitleProperty);
             set => SetValue(TitleProperty, value);
+        }
+
+        #endregion
+
+        #region IsCollapsible
+
+        public static readonly DependencyProperty IsCollapsibleProperty = DependencyProperty.Register(
+            nameof(IsCollapsible), typeof(bool), typeof(SettingsCard),
+            new PropertyMetadata(false, OnRegionPropertyChanged));
+
+        /// <summary>标题栏是否可点击折叠正文与底部操作区。</summary>
+        public bool IsCollapsible
+        {
+            get => (bool)GetValue(IsCollapsibleProperty);
+            set => SetValue(IsCollapsibleProperty, value);
+        }
+
+        #endregion
+
+        #region IsExpanded
+
+        public static readonly DependencyProperty IsExpandedProperty = DependencyProperty.Register(
+            nameof(IsExpanded), typeof(bool), typeof(SettingsCard),
+            new PropertyMetadata(true, OnRegionPropertyChanged));
+
+        /// <summary>可折叠卡片当前是否展开。</summary>
+        public bool IsExpanded
+        {
+            get => (bool)GetValue(IsExpandedProperty);
+            set => SetValue(IsExpandedProperty, value);
         }
 
         #endregion
@@ -85,15 +116,31 @@ namespace AppFramework.UI.Controls
             }
         }
 
+        private void OnHeaderClick(object sender, MouseButtonEventArgs e)
+        {
+            if (!IsCollapsible)
+            {
+                return;
+            }
+            IsExpanded = !IsExpanded;
+            e.Handled = true;
+        }
+
         private void UpdateRegions()
         {
             bool hasTitle = !string.IsNullOrWhiteSpace(Title);
             bool hasHeaderExtra = HeaderExtra is not null;
+            bool collapsible = IsCollapsible;
+            bool contentVisible = !collapsible || IsExpanded;
 
+            CollapseGlyph.Visibility = collapsible ? Visibility.Visible : Visibility.Collapsed;
+            CollapseGlyph.Text = IsExpanded ? "" : "";
+            HeaderRow.Cursor = collapsible ? Cursors.Hand : Cursors.Arrow;
             TitleText.Visibility = hasTitle ? Visibility.Visible : Visibility.Collapsed;
             HeaderExtraPresenter.Visibility = hasHeaderExtra ? Visibility.Visible : Visibility.Collapsed;
-            HeaderRow.Visibility = hasTitle || hasHeaderExtra ? Visibility.Visible : Visibility.Collapsed;
-            FooterRow.Visibility = Footer is not null ? Visibility.Visible : Visibility.Collapsed;
+            HeaderRow.Visibility = hasTitle || hasHeaderExtra || collapsible ? Visibility.Visible : Visibility.Collapsed;
+            BodyPresenter.Visibility = contentVisible ? Visibility.Visible : Visibility.Collapsed;
+            FooterRow.Visibility = contentVisible && Footer is not null ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 }

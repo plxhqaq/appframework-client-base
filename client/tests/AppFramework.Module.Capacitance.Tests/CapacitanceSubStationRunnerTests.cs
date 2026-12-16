@@ -64,9 +64,6 @@ public sealed class CapacitanceSubStationRunnerTests
     private static CapacitanceSubStation Station() => new()
     {
         Name = "工位1",
-        AddressStart = 300,
-        FirstChannel = 1,
-        ChannelCount = 1,
         Enabled = true
     };
 

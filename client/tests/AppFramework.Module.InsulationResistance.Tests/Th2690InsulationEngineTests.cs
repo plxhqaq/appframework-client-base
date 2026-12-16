@@ -300,9 +300,6 @@ public sealed class Th2690InsulationEngineTests
     private static InsulationResistanceSubStation Station() => new()
     {
         Name = "工位1",
-        AddressStart = 300,
-        FirstChannel = 1,
-        ChannelCount = 1,
         Enabled = true
     };
 }

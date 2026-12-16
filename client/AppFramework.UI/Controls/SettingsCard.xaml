@@ -22,25 +22,35 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <Grid x:Name="HeaderRow" Grid.Row="0" Margin="0,0,0,10">
+            <Grid x:Name="HeaderRow" Grid.Row="0" Margin="0,0,0,10" Background="Transparent" MouseLeftButtonUp="OnHeaderClick">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CollapseGlyph"
+                           Grid.Column="0"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="12"
+                           Margin="0,0,6,0"
+                           VerticalAlignment="Center"
+                           Visibility="Collapsed"/>
                 <TextBlock x:Name="TitleText"
+                           Grid.Column="1"
                            Text="{Binding Title, RelativeSource={RelativeSource AncestorType=UserControl}}"
                            Style="{StaticResource SettingCardTitleStyle}"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"/>
                 <ContentPresenter x:Name="HeaderExtraPresenter"
-                                  Grid.Column="1"
+                                  Grid.Column="2"
                                   Content="{Binding HeaderExtra, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Margin="12,0,0,0"
                                   VerticalAlignment="Center"
                                   HorizontalAlignment="Right"/>
             </Grid>
 
-            <ContentPresenter Grid.Row="1"
+            <ContentPresenter x:Name="BodyPresenter"
+                              Grid.Row="1"
                               Content="{Binding Body, RelativeSource={RelativeSource AncestorType=UserControl}}"
                               HorizontalAlignment="Stretch"/>
 

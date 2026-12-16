@@ -186,6 +186,63 @@ public sealed class InternalResistanceStationViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SelectedProfile_ShowsChannelPlaceholders_AndClearingRemovesThem()
+    {
+        InternalResistanceContext context = CreateContext();
+        context.ProfileName = string.Empty;
+        context.Profile = null;
+        context.StationSettings.SubStations.Clear();
+        context.StationSettings.SubStations.Add(new InternalResistanceSubStation
+        {
+            Name = "工位1",
+            Enabled = true
+        });
+        TestProfile profile = new()
+        {
+            ProfileName = "P-IR",
+            ModuleId = context.ModuleId,
+            ModuleSection = new InternalResistanceProfileSection
+            {
+                Channels =
+                [
+                    .. Enumerable.Range(1, 6).Select(id => new InternalResistanceChannelConfig
+                    {
+                        ChannelId = id,
+                        Label = $"CH{id}",
+                        DetectionPoint = id == 1 ? "P1" : string.Empty,
+                        LowerLimit = 0,
+                        UpperLimit = 1000,
+                        Enabled = true
+                    })
+                ]
+            }
+        };
+        using InternalResistanceStationViewModel viewModel = CreateViewModel(
+            context, new ImmediatePersistence(), profileManager: new FakeProfileManager(profile));
+
+        Assert.Equal("--", viewModel.Cards[0].OverallText);
+        Assert.Empty(viewModel.Cards[0].Readings);
+
+        viewModel.SelectedProfile = "P-IR";
+
+        InternalResistanceSubStationCardViewModel card = viewModel.Cards[0];
+        Assert.Equal(Enumerable.Range(1, 6), card.Readings.Select(r => r.ChannelId));
+        Assert.Equal("1(P1)", card.Readings[0].Label);
+        Assert.Equal("--", card.Readings[0].ValueText);
+        Assert.Equal("--", card.Readings[0].ResultText);
+        Assert.Equal(2, card.ReadingColumnCount);
+        Assert.Equal("--", card.Barcode);
+        Assert.Equal("--", card.OverallText);
+        Assert.Null(card.IsOk);
+
+        viewModel.SelectedProfile = string.Empty;
+
+        Assert.Empty(card.Readings);
+        Assert.Equal(1, card.ReadingColumnCount);
+        Assert.Empty(card.ReadingColumns[0].Rows);
+    }
+
+    [Fact]
     public void StartCommand_DisabledWithoutProfile_WhenBarcodeEntered()
     {
         InternalResistanceContext context = CreateContext();
@@ -221,8 +278,9 @@ public sealed class InternalResistanceStationViewModelTests : IDisposable
         InternalResistanceContext context,
         ITestResultPersistenceService persistence,
         ResultUploadPayloadAssembler? uploadAssembler = null,
-        ResultUploadDispatcher? uploadDispatcher = null) =>
-        new(context, new FakeProfileManager(), _config, persistence, new SilentNotification(),
+        ResultUploadDispatcher? uploadDispatcher = null,
+        IProfileManager? profileManager = null) =>
+        new(context, profileManager ?? new FakeProfileManager(), _config, persistence, new SilentNotification(),
             (SysSharedResources)RuntimeHelpers.GetUninitializedObject(typeof(SysSharedResources)),
             uploadAssembler, uploadDispatcher);
 
@@ -266,18 +324,21 @@ public sealed class InternalResistanceStationViewModelTests : IDisposable
         }
     }
 
-    private sealed class FakeProfileManager : IProfileManager
+    private sealed class FakeProfileManager(params TestProfile[] profiles) : IProfileManager
     {
         public event EventHandler? ProfilesChanged { add { } remove { } }
         public string ProfilesDirectory => string.Empty;
-        public IReadOnlyList<string> GetAllProfileNames() => [];
-        public IReadOnlyList<string> GetProfileNamesByModule(string moduleId) => [];
-        public IReadOnlyList<TestProfile> GetProfilesByModule(string moduleId) => [];
-        public TestProfile? GetProfile(string name) => null;
+        public IReadOnlyList<string> GetAllProfileNames() => [.. profiles.Select(p => p.ProfileName)];
+        public IReadOnlyList<string> GetProfileNamesByModule(string moduleId) =>
+            [.. profiles.Where(p => string.Equals(p.ModuleId, moduleId, StringComparison.Ordinal)).Select(p => p.ProfileName)];
+        public IReadOnlyList<TestProfile> GetProfilesByModule(string moduleId) =>
+            [.. profiles.Where(p => string.Equals(p.ModuleId, moduleId, StringComparison.Ordinal))];
+        public TestProfile? GetProfile(string name) =>
+            profiles.FirstOrDefault(p => string.Equals(p.ProfileName, name, StringComparison.Ordinal));
         public void SaveProfile(TestProfile profile) => throw new NotSupportedException();
         public TestProfile Create(string moduleId, string name) => throw new NotSupportedException();
         public bool DeleteProfile(string name) => throw new NotSupportedException();
-        public bool Exists(string name) => false;
+        public bool Exists(string name) => GetProfile(name) is not null;
         public IReadOnlyList<TestProfile> ReadProfilesFromFile(string filePath) => throw new NotSupportedException();
         public void ExportProfilesToFile(IReadOnlyList<string> names, string filePath) => throw new NotSupportedException();
     }

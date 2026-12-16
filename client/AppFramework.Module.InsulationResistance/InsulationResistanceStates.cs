@@ -154,7 +154,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 {
                     InsulationResistanceSubStationRunner runner = Context.Runner ?? throw new InvalidOperationException("测试执行器未注入");
                     InsulationResistanceRunResult result = await runner.RunAsync(profile, sub, instrument,
-                        cancellationToken, Context.StationSettings.NgRetryCount).ConfigureAwait(false);
+                        cancellationToken).ConfigureAwait(false);
                     await CompleteAsync(sub, profile, result with { SerialNumber = barcode }, result.Error, cancellationToken,
                         latchSafetyFault: true).ConfigureAwait(false);
                 }
@@ -217,7 +217,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
-            InsulationResistancePlcHandshake handshake = new(words, sub.AddressStart);
+            InsulationResistancePlcHandshake handshake = InsulationResistancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
             try
             {
                 await handshake.WriteResultAsync(result.IsOk ? InsulationResistanceAddressTable.ResultOk : InsulationResistanceAddressTable.ResultNg,

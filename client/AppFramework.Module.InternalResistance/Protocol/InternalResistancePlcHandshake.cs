@@ -15,7 +15,7 @@ public readonly record struct InternalResistancePlcSnapshot(
     public bool IsResultReady => AckWord == InternalResistanceAddressTable.AckResultReady;
 }
 
-/// <summary>子站握手协议读写（地址由子站 AddressStart 决定）。</summary>
+/// <summary>子站握手协议读写（地址块基址由 PLC 工位号映射写死）。</summary>
 public sealed class InternalResistancePlcHandshake
 {
     private readonly IPlcWordAccess _plc;
@@ -25,6 +25,9 @@ public sealed class InternalResistancePlcHandshake
         _plc = plc ?? throw new ArgumentNullException(nameof(plc));
         AddressStart = addressStart;
     }
+
+    public static InternalResistancePlcHandshake CreateForStation(IPlcWordAccess plc, int plcStationNumber) =>
+        new(plc, InternalResistancePlcStationMap.Resolve(plcStationNumber).AddressStart);
 
     public int AddressStart { get; }
 

@@ -5,7 +5,7 @@ namespace AppFramework.Module.Capacitance.Protocol;
 
 /// <summary>
 /// 整字协议唯一地址表：偏移 +1 启动（bit0）/复位（bit1）、+10 应答 0/1/2、+13 结果、+20 条码；
-/// 地址串按 PLC 类型生成（基恩士 <c>DM{b+偏移}</c>，Modbus 纯数字）。站号不参与任何地址计算。
+/// 地址串按 PLC 类型生成（基恩士 <c>DM{b+偏移}</c>，Modbus 纯数字）；块基址按 PLC 工位号查写死映射。
 /// </summary>
 public static class CapacitanceAddressTable
 {
@@ -26,15 +26,19 @@ public static class CapacitanceAddressTable
     public static string Word(string? plcTypeId, int addressStart, int offset)
         => PlcAddressFormat.Word(plcTypeId, addressStart, offset);
 
-    public static IReadOnlyList<CapacitanceAddressEntry> ForSubStation(
-        CapacitanceSubStation sub, string? plcTypeId = null) =>
+    public static IReadOnlyList<CapacitanceAddressEntry> ForStation(
+        int plcStationNumber, string? plcTypeId = null) =>
+        ForAddressStart(CapacitancePlcStationMap.Resolve(plcStationNumber).AddressStart, plcTypeId);
+
+    public static IReadOnlyList<CapacitanceAddressEntry> ForAddressStart(
+        int addressStart, string? plcTypeId = null) =>
     [
-        new("StartRequest", "RT_Addr_StartRequest", Word(plcTypeId, sub.AddressStart, 1), "bit0"),
-        new("ResetRequest", "RT_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, 1), "bit1"),
-        new("AckWord", "RT_Addr_AckWord", Word(plcTypeId, sub.AddressStart, 10), "ushort"),
-        new("ResultWord", "RT_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, 13), "ushort"),
-        new("ValidationFail", "RT_Addr_ValidationFail", Word(plcTypeId, sub.AddressStart, 14), "bit0"),
-        new("Barcode", "RT_Addr_Barcode", Word(plcTypeId, sub.AddressStart, 20), "string24")
+        new("StartRequest", "RT_Addr_StartRequest", Word(plcTypeId, addressStart, 1), "bit0"),
+        new("ResetRequest", "RT_Addr_ResetRequest", Word(plcTypeId, addressStart, 1), "bit1"),
+        new("AckWord", "RT_Addr_AckWord", Word(plcTypeId, addressStart, 10), "ushort"),
+        new("ResultWord", "RT_Addr_ResultWord", Word(plcTypeId, addressStart, 13), "ushort"),
+        new("ValidationFail", "RT_Addr_ValidationFail", Word(plcTypeId, addressStart, 14), "bit0"),
+        new("Barcode", "RT_Addr_Barcode", Word(plcTypeId, addressStart, 20), "string24")
     ];
 }
 
@@ -58,6 +62,9 @@ public sealed class CapacitancePlcHandshake
         _plc = plc ?? throw new ArgumentNullException(nameof(plc));
         _addressStart = addressStart;
     }
+
+    public static CapacitancePlcHandshake CreateForStation(IPlcWordAccess plc, int plcStationNumber) =>
+        new(plc, CapacitancePlcStationMap.Resolve(plcStationNumber).AddressStart);
 
     public int AddressStart => _addressStart;
     public string RequestAddress => _plc.Word(_addressStart, 1);

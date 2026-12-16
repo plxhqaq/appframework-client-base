@@ -30,16 +30,13 @@
          （DataContext 即 InternalResistanceDebugPanelViewModel）。
          自上而下四区：仪器状态 / 预置命令 / 自由命令 / 响应回显；
          命令全部经共享仪器闸与自动化测试串行，测试中与命令执行/冷却期禁用命令区。 -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <!-- 卡片外框固定占位；仅卡片内容区在边框内部滚动，标题不随滚动移出 -->
     <Border BorderThickness="1" CornerRadius="8" Padding="10" Margin="4"
             BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource RegionBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
             <!-- 卡片标题：工位名 + 仪器名 + 连接状态 -->
@@ -50,77 +47,87 @@
                            TextTrimming="CharacterEllipsis" Style="{StaticResource ConnectionStateTextStyle}"/>
             </StackPanel>
 
-            <!-- 预置命令：按钮文字直接取 Th2518A30Commands 常量（SCPI 拼写单点维护，不在视图硬编码） -->
-            <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,6" IsEnabled="{Binding CanSendCommands}">
-                <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.Identity}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding IdentityCommand}"/>
-                <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.Trigger}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding TriggerCommand}"/>
-                <Button Margin="0,0,0,4" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.DisplayPageQuery}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding DisplayPageCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.ComparatorStateQuery}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorStateCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.ComparatorOn}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorOnCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.ComparatorOff}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorOffCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.MeasureModeQuery}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding MeasureModeCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.DisplayPageMeasure}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding DisplayPageMeasureCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.Fetch}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding FetchCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.ExecuteAdjustment}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding ExecuteAdjustmentCommand}"/>
-                <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                        Content="{x:Static instr:Th2518A30Commands.ClearAdjustment}"
-                        Style="{StaticResource SettingButtonStyle}" Command="{Binding ClearAdjustmentCommand}"/>
-            </UniformGrid>
+            <ScrollViewer x:Name="PanelScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid MinHeight="{Binding ViewportHeight, ElementName=PanelScroll}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-            <!-- 自由命令行：输入 + 查询 + 发送（回车等同发送） -->
-            <DockPanel Grid.Row="2" Margin="0,0,0,6" LastChildFill="True" IsEnabled="{Binding CanSendCommands}">
-                <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="60" Margin="4,0,0,0"
-                        Content="{Binding [IR_DebugSend], Source={x:Static lang:LanguageManager.Instance}}"
-                        Command="{Binding SendCommand}"
-                        Style="{StaticResource SettingButtonStyle}"/>
-                <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;" MinWidth="70" Margin="4,0,0,0"
-                        Content="{Binding [IR_DebugQuery], Source={x:Static lang:LanguageManager.Instance}}"
-                        Command="{Binding QueryCommand}"
-                        Style="{StaticResource ButtonPrimary}"/>
-                <hc:TextBox VerticalAlignment="Stretch"
-                            Text="{Binding CommandText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                    <hc:TextBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding SendCommand}"/>
-                    </hc:TextBox.InputBindings>
-                </hc:TextBox>
-            </DockPanel>
+                    <!-- 预置命令：按钮文字直接取 Th2518A30Commands 常量（SCPI 拼写单点维护，不在视图硬编码） -->
+                    <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,6" IsEnabled="{Binding CanSendCommands}">
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.Identity}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding IdentityCommand}"/>
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.Trigger}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding TriggerCommand}"/>
+                        <Button Margin="0,0,0,4" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.DisplayPageQuery}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding DisplayPageCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.ComparatorStateQuery}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorStateCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.ComparatorOn}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorOnCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.ComparatorOff}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorOffCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.MeasureModeQuery}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding MeasureModeCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.DisplayPageMeasure}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding DisplayPageMeasureCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.Fetch}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding FetchCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.ExecuteAdjustment}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding ExecuteAdjustmentCommand}"/>
+                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                                Content="{x:Static instr:Th2518A30Commands.ClearAdjustment}"
+                                Style="{StaticResource SettingButtonStyle}" Command="{Binding ClearAdjustmentCommand}"/>
+                    </UniformGrid>
 
-            <!-- 响应标题 -->
-            <TextBlock Grid.Row="3" Margin="0,0,0,4"
-                       Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
-                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                       Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <!-- 自由命令行：输入 + 查询 + 发送（回车等同发送） -->
+                    <DockPanel Grid.Row="1" Margin="0,0,0,6" LastChildFill="True" IsEnabled="{Binding CanSendCommands}">
+                        <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="60" Margin="4,0,0,0"
+                                Content="{Binding [IR_DebugSend], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding SendCommand}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                        <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;" MinWidth="70" Margin="4,0,0,0"
+                                Content="{Binding [IR_DebugQuery], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding QueryCommand}"
+                                Style="{StaticResource ButtonPrimary}"/>
+                        <hc:TextBox VerticalAlignment="Stretch"
+                                    Text="{Binding CommandText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <hc:TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SendCommand}"/>
+                            </hc:TextBox.InputBindings>
+                        </hc:TextBox>
+                    </DockPanel>
 
-            <!-- 响应回显（命令 "> "、响应 "< "、错误 "! " 前缀；只读，自动滚动到底部） -->
-            <Border Grid.Row="4" MinHeight="160" Padding="6" CornerRadius="4" BorderThickness="1"
-                    BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
-                <TextBox x:Name="ResponseBox" IsReadOnly="True" BorderThickness="0" Background="Transparent"
-                         AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas"
-                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MinHeight="140"
-                         TextChanged="OnResponseTextChanged"
-                         Text="{Binding ResponseText, Mode=OneWay}"/>
-            </Border>
+                    <!-- 响应标题 -->
+                    <TextBlock Grid.Row="2" Margin="0,0,0,4"
+                               Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
+                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+
+                    <!-- 响应回显（命令 "> "、响应 "< "、错误 "! " 前缀；只读，自动滚动到底部） -->
+                    <Border Grid.Row="3" MinHeight="160" Padding="6" CornerRadius="4" BorderThickness="1"
+                            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                        <TextBox x:Name="ResponseBox" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                 AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MinHeight="140"
+                                 TextChanged="OnResponseTextChanged"
+                                 Text="{Binding ResponseText, Mode=OneWay}"/>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
         </Grid>
     </Border>
-    </ScrollViewer>
 </UserControl>

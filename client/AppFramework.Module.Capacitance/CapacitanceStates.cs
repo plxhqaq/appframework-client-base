@@ -154,7 +154,7 @@ public sealed class CapacitanceTestingState(CapacitanceContext context) : Capaci
                 {
                     CapacitanceSubStationRunner runner = Context.Runner ?? throw new InvalidOperationException("测试执行器未注入");
                     CapacitanceRunResult result = await runner.RunAsync(profile, sub, instrument,
-                        cancellationToken, Context.StationSettings.NgRetryCount).ConfigureAwait(false);
+                        cancellationToken).ConfigureAwait(false);
                     await CompleteAsync(sub, profile, result with { SerialNumber = barcode }, result.Error, cancellationToken,
                         latchSafetyFault: true).ConfigureAwait(false);
                 }
@@ -217,7 +217,7 @@ public sealed class CapacitanceTestingState(CapacitanceContext context) : Capaci
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
-            CapacitancePlcHandshake handshake = new(words, sub.AddressStart);
+            CapacitancePlcHandshake handshake = CapacitancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
             try
             {
                 await handshake.WriteResultAsync(result.IsOk ? CapacitanceAddressTable.ResultOk : CapacitanceAddressTable.ResultNg,

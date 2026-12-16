@@ -176,7 +176,7 @@ client/tests/AppFramework.Module.{M}.Tests/
 
 ### 附带：PLC 地址权限表已按工位发布
 
-- 三个模块描述符都覆盖 `AddressTableFactory`（`{M}PlcAddressTables.Create`），由工位上下文在 PLC 解析/换绑时按**实际子站的 `AddressStart`** 发布。
+- 三个模块描述符都覆盖 `AddressTableFactory`（`{M}PlcAddressTables.Create`），由工位上下文在 PLC 解析/换绑时按**模块内按 PLC 工位号写死的地址块基址映射**（工位 1 → 300、工位 2 → 500，0 或越界回落首个有效映射）发布。
 - 工位尚未装配时功能页显示「无声明地址」；装配后即可在 PLC 功能页读写/验证寄存器。
 
 ### 档案字段裁剪对照（升级后旧档案会缺字段）
@@ -294,7 +294,7 @@ PLC 启动请求（DM+1 bit0）
 
 ### 4.2 地址表（四模块逐字相同）
 
-块宽 **32 字**（`BlockWords = 32`，各模块校验器里）。地址 = `AddressStart + 偏移`；
+块宽 **32 字**（`BlockWords = 32`，各模块校验器里）。地址 = `PlcStationMap` 解析出的基址 + 偏移（工位 1 基址 300、工位 2 基址 500，0 或越界回落首个有效映射）；
 **基恩士带 `DM` 前缀，Modbus 为纯数字**（下表示例按基恩士写法）。
 
 | 寄存器 | 偏移 | 示例（AddressStart=300） | 类型 | 方向 | 含义 |
@@ -307,7 +307,7 @@ PLC 启动请求（DM+1 bit0）
 
 定义位置：各模块 `Protocol/{M}PlcHandshake.cs` 头部的 `{M}AddressTable` 常量类；权限表在 `Protocol/{M}PlcAddressTables.cs`。
 
-**校验规则**（四个模块都有）：`AddressStart + 32 - 1 <= 65535`；子站之间**地址块不得重叠**、**通道窗口不得重叠**、子站名不得重复。任一不满足 → `RT_Err_AddressRange` / `RT_Err_AddressOverlap` / `RT_Err_ChannelOverlap` 等。
+**校验规则**：工位段仅校验条码长度（1–24）、至少一个启用子站、子站名非空且不重复。地址块基址与内部心跳地址由模块 `Protocol/{M}PlcStationMap.cs` 按 PLC 工位号映射写死（工位 1/2，0 或越界回落首个有效映射），不再开放设置；通道窗口（首通道/本侧通道数）已删除，模块使用档案内全部启用通道与物理通道范围 1–16。
 
 > ⚠️ 条码上限两边不一致：模块侧 `BarcodeLength` 上限 24 字符（=12 字），Keyence 驱动侧上限 32 字（`KeyenceMcPlcClient.cs`）。把条码长度调大可能撞 `ArgumentOutOfRangeException`。
 
@@ -334,7 +334,7 @@ PLC 启动请求（DM+1 bit0）
 | --- | --- |
 | 改偏移或取值 | 改该模块 `Protocol/{M}PlcHandshake.cs` 的地址常量（只影响本模块） |
 | 改握手顺序 / 条码清洗 | 改 `{M}PlcHandshake.cs` 的 `ReadAsync` / `WriteAckAsync` / `ReadBarcodeAsync`；恢复路径在 `{M}Context.ReconcileSideAsync` |
-| 加一个子站 | 不用改代码：工位设置面板 → 子站列表 → 新增（自动按 `max(AddressStart)+32`、首通道 `max(LastChannel)+1` 分配） |
+| 改 PLC 工位号映射（地址块基址/内部心跳） | 改模块 `Protocol/{M}PlcStationMap.cs` 内写死的映射（当前工位 1 基址 300、工位 2 基址 500，心跳读写地址为空即关闭；0 或越界回落首个有效映射） |
 | 换 PLC 型号 | 已内置 `KeyenceMc` / `ModbusTcp` / `ModbusRtu`；换其他协议需新增 PLC 插件，并在 `PlcAddressFormat.Word` 里补地址串写法、把类型加进 `AllowedPlcTypeIds` |
 | 加 PLC 调试能力 | 地址表已按工位发布；新增地址点在 `{M}PlcAddressTables.Publish` 里追加即可 |
 
@@ -344,7 +344,7 @@ PLC 启动请求（DM+1 bit0）
    按类型填连接参数（基恩士：IP/端口 5000/心跳地址如 `DM0`；Modbus TCP：IP/端口 502/站号/心跳地址/字符串长度/字序/字节序；
    Modbus RTU：串口参数/站号/心跳地址/字符串长度/字序/字节序），勾 `AutoStart`（`AutoReconnect` 默认 **false**）。
 2. **硬件设置 → 工位**：给工位选该 PLC 名 + 仪器名。
-3. **工位模块面板**：配 `BarcodeLength`(1–24) / `NgRetryCount`(0–10) / `TimestampFallbackWhenBarcodeEmpty` / **子站 `AddressStart`**（32 字一块，不得重叠）。
+3. **工位模块面板**：配 `BarcodeLength`(1–24) / `TimestampFallbackWhenBarcodeEmpty`（内阻仅 `BarcodeLength`）。地址块基址与心跳由模块 `{M}PlcStationMap.cs` 按 PLC 工位号映射写死，NG 重测统一走软件设置里的框架全局重测限制。
 4. **保存**（必须经设置页保存才会触发硬件热重载；**手改 JSON 只会刷新配置缓存，不会创建/连接/重绑设备**）。
 5. 改 PLC 连接参数后**不需要重启**（B4 已修）；但保存后请确认 PLC 设备功能窗状态恢复在线。
 6. 工位数量 / 工位名 / 测试类型变化 → 仍需要重启客户端。
@@ -381,7 +381,7 @@ PLC 启动请求（DM+1 bit0）
 | 复位 | 写 `DM+10=0`；复位完成清 `DM+10=0`、`DM+13=0` | 同（`ReconcileSideAsync` 对账） |
 | 扫描周期 | `appsettings` 的 `ScanInterval=400ms`，一轮里先执行命令再 `ReadPLCData()` | `StandbyPollMonitor` 默认 100ms（`StandbyPollIntervalMs`，建议 200–300）；读请求/取条码/写应答在 `PollIdleAsync`，结果回写在 `TestingState.CompleteAsync` |
 
-> 老程序还有一层通用回显握手（`PLCHeadTask`：`DM{AddressStart}` ↔ `DM{AddressStart+2}`），现模块提供独立的**工站内部 PLC 心跳**（每工位在工位设置面板配置读回显地址/写心跳地址/周期 1000ms/超时 3000ms，两者留空即关闭；写入递增序号并读非零回显，超时暂停接单、收到回显自动恢复），与硬件链路心跳互不干扰。校验失败路径还会在 `+14` 字 bit0 置 1（读改写保留其他位；不落库不上传），复位/正常启动时清除。
+> 老程序还有一层通用回显握手（`PLCHeadTask`），现模块提供独立的**工站内部 PLC 心跳**（读回显地址/写心跳地址/周期 1000ms/超时 3000ms 均按 PLC 工位号写死在模块 `{M}PlcStationMap.cs` 中，当前读/写地址为空即关闭；写入递增序号并读非零回显，超时暂停接单、收到回显自动恢复），与硬件链路心跳互不干扰。校验失败路径还会在 `+14` 字 bit0 置 1（读改写保留其他位；不落库不上传），复位/正常启动时清除。
 
 **怎么改**
 
@@ -390,7 +390,7 @@ PLC 启动请求（DM+1 bit0）
 | 链路心跳地址 | 硬件设置 → PLC → 心跳地址（基恩士 `DM0` / Modbus 数字地址）；保存即热重载 |
 | 心跳节奏 / 失联阈值 / 重连退避 | `HardwareWatchdog.json`；改后重启 |
 | 握手偏移（+1/+10/+13/+14/+20） | 各模块 `Protocol/{M}PlcHandshake.cs` 的 `{M}AddressTable` 常量（三个模块**各自独立**，要逐个确认） |
-| 工站内部心跳（读回显/写心跳地址、周期、超时） | 工位设置 → 模块参数面板（`PlcHeartbeatReadAddress` / `PlcHeartbeatWriteAddress` / `PlcHeartbeatPeriodMs` / `PlcHeartbeatTimeoutMs`），每工位独立配置；留空即关闭 |
+| 工站内部心跳（读回显/写心跳地址、周期、超时） | 模块 `Protocol/{M}PlcStationMap.cs` 按 PLC 工位号写死（当前读/写地址为空即关闭，周期 1000ms / 超时 3000ms）；工位设置面板不再暴露这些字段 |
 | 握手位 / 取值语义（启动/复位同字位掩码、Ack 0/1/2、结果 1/2） | `{M}PlcHandshake.cs` + `{M}Context.PollIdleAsync` / `ReconcileSideAsync`；保持「先回写结果再发布」硬约束 |
 | 待机轮询频率 | `SoftwareSettings.StandbyPollIntervalMs`（现场 200–300 推荐） |
 
@@ -1083,7 +1083,7 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | --- | --- | --- |
 | 「未配置真实安全夹具，禁止加压测试」 | `IInsulationSafetyFixture` 无生产实现 | B1；必须补真实夹具适配，不得改 `RequiresSafetyFixture` |
 | TH2690 测量结果 Invalid / 「疑似未产生新样本」 | 回包格式或时间戳判据与实机不符 | B2；抓 `TH2690 measurement captured` 日志，按实机格式改解析器 |
-| 「LCR 配置无效或本子站无启用测试项」 | 档案校验失败或通道窗口内无启用通道 | 看错误串里的 `RT_Err_*` 键；检查子站 `FirstChannel`/`ChannelCount` 与档案启用通道是否对得上 |
+| 「LCR 配置无效或无启用测试项」 | 档案校验失败或档案内没有启用通道 | 看错误串里的 `RT_Err_*` 键；检查档案通道列表里是否有启用项（已无首通道/本侧通道数窗口设置） |
 | 「LCR 响应没有可识别的数值/电容单位」 | 解析器只认带电容单位的数值 | 抓 RawTraffic，按实机格式改 `LcrResponseParser` |
 | 「仪器未连接」 | 仪器实例未创建 / 未连接 / TypeId 不匹配 | 硬件设置确认绑定；注意 `InstrumentDeviceResolver` 会回落同型首台 |
 | 仪表读数不随档案频率/电压变化 | LCR 三字段只校验不下发 | B3；把 SCPI 写进 `SetupCommands` |

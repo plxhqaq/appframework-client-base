@@ -24,15 +24,19 @@ public static class InternalResistanceAddressTable
     public static string Word(string? plcTypeId, int addressStart, int offset)
         => PlcAddressFormat.Word(plcTypeId, addressStart, offset);
 
-    public static IReadOnlyList<InternalResistanceAddressEntry> ForSubStation(
-        InternalResistanceSubStation sub, string? plcTypeId = null) =>
+    public static IReadOnlyList<InternalResistanceAddressEntry> ForStation(
+        int plcStationNumber, string? plcTypeId = null) =>
+        ForAddressStart(InternalResistancePlcStationMap.Resolve(plcStationNumber).AddressStart, plcTypeId);
+
+    public static IReadOnlyList<InternalResistanceAddressEntry> ForAddressStart(
+        int addressStart, string? plcTypeId = null) =>
     [
-        new("StartRequest", "IR_Addr_StartRequest", Word(plcTypeId, sub.AddressStart, StartRequestWordOffset), "bit0"),
-        new("ResetRequest", "IR_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, StartRequestWordOffset), "bit1"),
-        new("AckWord", "IR_Addr_AckWord", Word(plcTypeId, sub.AddressStart, AckWordOffset), "ushort"),
-        new("ResultWord", "IR_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, ResultWordOffset), "ushort"),
-        new("ValidationFail", "IR_Addr_ValidationFail", Word(plcTypeId, sub.AddressStart, ValidationFailWordOffset), "bit0"),
-        new("Barcode", "IR_Addr_Barcode", Word(plcTypeId, sub.AddressStart, BarcodeWordOffset), "string24")
+        new("StartRequest", "IR_Addr_StartRequest", Word(plcTypeId, addressStart, StartRequestWordOffset), "bit0"),
+        new("ResetRequest", "IR_Addr_ResetRequest", Word(plcTypeId, addressStart, StartRequestWordOffset), "bit1"),
+        new("AckWord", "IR_Addr_AckWord", Word(plcTypeId, addressStart, AckWordOffset), "ushort"),
+        new("ResultWord", "IR_Addr_ResultWord", Word(plcTypeId, addressStart, ResultWordOffset), "ushort"),
+        new("ValidationFail", "IR_Addr_ValidationFail", Word(plcTypeId, addressStart, ValidationFailWordOffset), "bit0"),
+        new("Barcode", "IR_Addr_Barcode", Word(plcTypeId, addressStart, BarcodeWordOffset), "string24")
     ];
 }
 

@@ -160,7 +160,6 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                 Context.ResolveRunSettings(),
                 new InstrumentCommandAdapter(instrument),
                 cancellationToken,
-                Context.StationSettings.NgRetryCount,
                 instrument).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -195,7 +194,7 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
         List<InternalResistanceChannelReading> channels =
         [
             .. Context.ResolveRunSettings().Channels
-                .Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
+                .Where(c => c.Enabled)
                 .OrderBy(c => c.ChannelId)
                 .Select(c => new InternalResistanceChannelReading(c.ChannelId,
                     !string.IsNullOrWhiteSpace(c.DetectionPoint)
@@ -229,7 +228,7 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
-            InternalResistancePlcHandshake handshake = new(words, sub.AddressStart);
+            InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
             try
             {
                 await handshake.WriteResultAsync(

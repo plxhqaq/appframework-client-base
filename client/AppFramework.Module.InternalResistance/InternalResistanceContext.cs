@@ -17,7 +17,7 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.InternalResistance;
 
-/// <summary>ECG内阻测试工位上下文（每个平台工位独立一份，配置单个通道窗口/PLC 地址块）。</summary>
+/// <summary>ECG内阻测试工位上下文（每个平台工位独立一份，PLC 地址块按 PLC 工位号映射写死）。</summary>
 public sealed partial class InternalResistanceContext : IStationRuntime
 {
     /// <summary>本上下文所属测试模块 ID（运行时抽象与档案分区的归属键）</summary>
@@ -38,6 +38,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     private static readonly TimeSpan CleanupIoTimeout = TimeSpan.FromSeconds(2);
 
     private IPlcClient? _plc;
+    private int _plcStationNumber;
     private IPlcWordAccess? _testWordAccess;
     private IInstrumentDevice? _instrument;
     private DateTime _lastResolveAttempt = DateTime.MinValue;
@@ -69,6 +70,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
         StationNumber = stationNumber;
+        _plcStationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName ?? string.Empty;
         InstrumentName = instrumentName ?? string.Empty;
@@ -89,6 +91,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     {
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         StationNumber = stationNumber;
+        _plcStationNumber = stationNumber;
         StationName = stationName;
         ProfileName = profileName ?? string.Empty;
         InstrumentName = instrumentName ?? string.Empty;
@@ -99,6 +102,8 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
     /// <summary>工位号（从 1 开始）</summary>
     public int StationNumber { get; }
+    public int PlcStationNumber => _plcStationNumber;
+    public int PlcAddressStart => InternalResistancePlcStationMap.Resolve(_plcStationNumber).AddressStart;
 
     /// <summary>工位名称（与状态机同名）</summary>
     public string StationName { get; }
@@ -112,7 +117,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     /// <summary>工位绑定的 PLC 客户端逻辑名（空 = 无 PLC 工位）</summary>
     public string PlcName { get; }
 
-    /// <summary>工位段（子站地址块/通道窗口/条码长度/重测次数）</summary>
+    /// <summary>工位段（条码长度/子站显示名）</summary>
     public InternalResistanceStationSection StationSettings { get; }
 
     /// <summary>当前测试档案（工厂创建时加载）</summary>
@@ -247,7 +252,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                 _testWordAccess = bound is null ? null : new PlcClientWordAccess(bound);
                 lock (_pendingLock) _pollBackoff.Clear();
                 // 地址权限表按实际绑定的 PLC 类型生成地址串（基恩士 DM / Modbus 数字）。
-                InternalResistancePlcAddressTables.Publish(StationNumber, StationSettings, bound?.TypeId);
+                InternalResistancePlcAddressTables.Publish(StationNumber, _plcStationNumber, StationSettings, bound?.TypeId);
             }
         }
 
@@ -327,7 +332,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
                 try
                 {
-                    InternalResistancePlcHandshake handshake = new(plc, sub.AddressStart);
+                    InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(plc, _plcStationNumber);
                     InternalResistancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                     if (!snapshot.IsValidAck)
                     {
@@ -476,7 +481,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     private async Task ReconcileSideAsync(IPlcWordAccess plc, InternalResistanceSubStation sub, CancellationToken cancellationToken,
         bool abort = false)
     {
-        InternalResistancePlcHandshake handshake = new(plc, sub.AddressStart);
+        InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(plc, _plcStationNumber);
         InternalResistancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken)
             .ConfigureAwait(false);
         if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站「{sub.Name}」应答字非法：{snapshot.AckWord}");
@@ -669,15 +674,16 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
     private async Task<bool> PollInternalHeartbeatAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
     {
-        string key = string.Join('|', StationSettings.PlcHeartbeatReadAddress, StationSettings.PlcHeartbeatWriteAddress,
-            StationSettings.PlcHeartbeatPeriodMs, StationSettings.PlcHeartbeatTimeoutMs);
+        InternalResistancePlcStationConfig stationConfig = InternalResistancePlcStationMap.Resolve(_plcStationNumber);
+        string key = string.Join('|', stationConfig.PlcStationNumber, stationConfig.HeartbeatReadAddress,
+            stationConfig.HeartbeatWriteAddress, stationConfig.HeartbeatPeriodMs, stationConfig.HeartbeatTimeoutMs);
         if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
         {
             _internalHeartbeat = new PlcInternalHeartbeatChannel(
-                StationSettings.PlcHeartbeatReadAddress,
-                StationSettings.PlcHeartbeatWriteAddress,
-                StationSettings.PlcHeartbeatPeriodMs,
-                StationSettings.PlcHeartbeatTimeoutMs,
+                stationConfig.HeartbeatReadAddress,
+                stationConfig.HeartbeatWriteAddress,
+                stationConfig.HeartbeatPeriodMs,
+                stationConfig.HeartbeatTimeoutMs,
                 _clock);
             _internalHeartbeatKey = key;
         }
@@ -853,12 +859,12 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     public void RebindPlc(IPlcClient plc, int stationNumber)
     {
         ArgumentNullException.ThrowIfNull(plc);
-        // 站号不参与本模块地址计算（地址 = DM{AddressStart + 偏移}），只需换掉客户端实例。
+        _plcStationNumber = stationNumber;
         _plc = plc;
         _testWordAccess = new PlcClientWordAccess(plc);
         _lastResolveAttempt = DateTime.MinValue;
         lock (_pendingLock) _pollBackoff.Clear();
-        InternalResistancePlcAddressTables.Publish(StationNumber, StationSettings, plc.TypeId);
+        InternalResistancePlcAddressTables.Publish(StationNumber, _plcStationNumber, StationSettings, plc.TypeId);
     }
 
     /// <inheritdoc />

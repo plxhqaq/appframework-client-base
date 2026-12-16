@@ -11584,7 +11584,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Manual barcode</value>
   </data>
   <data name="IR_Start" xml:space="preserve">
-    <value>Start Test</value>
+    <value>Manual Trigger</value>
   </data>
   <data name="IR_CardChannel" xml:space="preserve">
     <value>Channel</value>

@@ -66,7 +66,7 @@ public static class CapacitanceEngineSupport
         string unit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
         return
         [
-            .. profile.Channels.Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
+            .. profile.Channels.Where(c => c.Enabled)
                 .OrderBy(c => c.ChannelId)
                 .Select(c => new CapacitanceReading(c.ChannelId,
                     string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),

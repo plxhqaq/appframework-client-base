@@ -13,9 +13,9 @@ namespace AppFramework.Module.InternalResistance.Tests;
 public sealed class InternalResistanceContextPollTests
 {
     private static InternalResistanceContext Create(FakeWordAccess plc, InternalResistanceStationSection? station = null,
-        Func<DateTimeOffset>? clock = null)
+        Func<DateTimeOffset>? clock = null, int stationNumber = 1)
         => new(
-            stationNumber: 1,
+            stationNumber: stationNumber,
             stationName: "电阻工位",
             profileName: "P1",
             instrumentName: string.Empty,
@@ -40,20 +40,19 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task PollIdle_BothSidesStart_QueuesBoth_AndAcksBoth()
+    public async Task PollIdle_Station2_UsesMappedAddressBlock()
     {
         FakeWordAccess plc = new();
-        plc.Words["DM301"] = 1;
         plc.Words["DM501"] = 1;
-        plc.Strings["DM320"] = "L";
         plc.Strings["DM520"] = "R";
-        InternalResistanceContext context = Create(plc, TwoStationSection());
+        InternalResistanceContext context = Create(plc, stationNumber: 2);
 
         await context.PollIdleAsync(CancellationToken.None);
 
-        Assert.Equal(new[] { "左", "右" }, context.TakePendingRuns());
-        Assert.Equal((ushort)2, plc.Words["DM310"]);
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
+        Assert.Equal("R", context.GetBarcode("工位1"));
         Assert.Equal((ushort)2, plc.Words["DM510"]);
+        Assert.False(plc.Words.ContainsKey("DM310"));
     }
 
     [Fact]
@@ -109,24 +108,19 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task PollIdle_WriteFailure_IsContained_AndSiblingSubStationStillProcessed()
+    public async Task PollIdle_WriteFailure_IsContained_AndDoesNotQueue()
     {
-        // 左侧应答字写失败不得逃出 PollIdleAsync，也不得挡住右侧子站
         FakeWordAccess plc = new();
         plc.Words["DM301"] = 1;
-        plc.Words["DM501"] = 1;
         plc.Strings["DM320"] = "L";
-        plc.Strings["DM520"] = "R";
         plc.ThrowOnWrite.Add("DM310");
-        InternalResistanceContext context = Create(plc, TwoStationSection());
+        InternalResistanceContext context = Create(plc);
 
         await context.PollIdleAsync(CancellationToken.None);
 
-        Assert.Equal((ushort)2, plc.Words["DM510"]);
-        Assert.Equal(new[] { "右" }, context.TakePendingRuns());
-        Assert.Equal("R", context.GetBarcode("右"));
-        Assert.False(plc.Words.ContainsKey("DM310")); // 应答没写出去，左侧不得入队
-        Assert.Equal(string.Empty, context.GetBarcode("左"));
+        Assert.Empty(context.TakePendingRuns());
+        Assert.False(plc.Words.ContainsKey("DM310")); // 应答没写出去不得入队
+        Assert.Equal(string.Empty, context.GetBarcode("工位1"));
     }
 
     [Fact]
@@ -222,21 +216,19 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task Poll_InvalidAckAndIoFailure_BackOffOnlyThatSide_AndSuccessClearsError()
+    public async Task Poll_InvalidAckAndIoFailure_BackOffAndSuccessClearsError()
     {
         FakeWordAccess plc = new();
         plc.Words["DM301"] = 1;
-        plc.Words["DM501"] = 1;
         plc.Words["DM310"] = 3;
         plc.Strings["DM320"] = "L";
-        plc.Strings["DM520"] = "R";
         DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        InternalResistanceContext context = Create(plc, TwoStationSection(), clock: () => now);
+        InternalResistanceContext context = Create(plc, clock: () => now);
         int reads = 0;
         plc.BeforeReadWord = address => { if (address == "DM310") reads++; };
 
         await context.PollIdleAsync();
-        Assert.Equal(new[] { "右" }, context.TakePendingRuns());
+        Assert.Empty(context.TakePendingRuns());
         Assert.Equal(1, reads);
         now = now.AddMilliseconds(999);
         await context.PollIdleAsync();
@@ -245,7 +237,7 @@ public sealed class InternalResistanceContextPollTests
         plc.Words["DM310"] = 0;
         await context.PollIdleAsync();
         Assert.Equal(2, reads);
-        Assert.Equal(new[] { "左" }, context.TakePendingRuns());
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
 
         plc.ThrowOnRead.Add("DM310");
         await context.PollIdleAsync();
@@ -283,27 +275,6 @@ public sealed class InternalResistanceContextPollTests
         plc.ThrowOnRead.Clear();
         await context.PollIdleAsync();
         Assert.Equal(2, reads);
-    }
-
-    private static InternalResistanceStationSection TwoStationSection()
-    {
-        InternalResistanceStationSection station = new();
-        station.SubStations.Clear();
-        station.SubStations.Add(new InternalResistanceSubStation
-        {
-            Name = "左",
-            AddressStart = 300,
-            FirstChannel = 1,
-            ChannelCount = 8,
-        });
-        station.SubStations.Add(new InternalResistanceSubStation
-        {
-            Name = "右",
-            AddressStart = 500,
-            FirstChannel = 9,
-            ChannelCount = 8,
-        });
-        return station;
     }
 
     internal sealed class FakeWordAccess : IPlcWordAccess

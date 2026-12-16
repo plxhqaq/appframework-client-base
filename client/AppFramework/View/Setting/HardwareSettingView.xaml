@@ -263,7 +263,7 @@
                         <ItemsControl x:Name="StationsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:StationSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding StationName}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>
@@ -304,7 +304,7 @@
                         <ItemsControl x:Name="CollectorsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:CollectorSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>
@@ -384,7 +384,7 @@
                         <ItemsControl x:Name="PlcsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:PlcSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>
@@ -438,7 +438,7 @@
                         <ItemsControl x:Name="ScannersItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ScanSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>
@@ -541,7 +541,7 @@
                         <ItemsControl x:Name="InstrumentsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:InstrumentSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>
@@ -594,7 +594,7 @@
                         <ItemsControl x:Name="AndroidDevicesItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:AndroidDeviceSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>
@@ -647,7 +647,7 @@
                         <ItemsControl x:Name="ServoPressesItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ServoPressSettingItemViewModel}">
-                                    <customControls:SettingsCard>
+                                    <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
                                         <customControls:SettingsCard.Body>
                                             <StackPanel>
                                                 <Grid>

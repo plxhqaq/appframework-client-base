@@ -35,7 +35,7 @@ public sealed class CapacitanceModuleDescriptor : ITestModuleDescriptor
     public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
 
-    /// <summary>PLC 地址权限表按工位发布（地址来自子站 AddressStart），供 PLC 设备功能页调试。</summary>
+    /// <summary>PLC 地址权限表按工位发布（地址块基址由 PLC 工位号映射写死），供 PLC 设备功能页调试。</summary>
     public Func<int, IPlcAddressTable>? AddressTableFactory => CapacitancePlcAddressTables.Create;
     public IModulePersistenceContribution? PersistenceContribution => null;
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
