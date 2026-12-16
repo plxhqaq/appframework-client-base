@@ -192,9 +192,20 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     {
         if (_disposed || e.PropertyName != "item[]") return;
         Raise(nameof(ModuleTitle));
+        RefreshLabels(MeasurementFunctionOptions);
+        RefreshLabels(ManualRangeOptions);
+        RefreshLabels(ApertureOptions);
+        RefreshLabels(TriggerSourceOptions);
         Raise(nameof(MeasurementFunctionOptions));
+        Raise(nameof(ManualRangeOptions));
         Raise(nameof(ApertureOptions));
         Raise(nameof(TriggerSourceOptions));
+    }
+
+    private static void RefreshLabels<T>(IEnumerable<CapacitanceEditorOption<T>> options)
+    {
+        foreach (CapacitanceEditorOption<T> option in options)
+            option.RefreshLabel();
     }
 
     public void Dispose()
@@ -209,9 +220,20 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public sealed record CapacitanceEditorOption<T>(T Value, string LabelKey)
+public sealed class CapacitanceEditorOption<T> : INotifyPropertyChanged
 {
+    public CapacitanceEditorOption(T value, string labelKey)
+    {
+        Value = value;
+        LabelKey = labelKey;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public T Value { get; }
+    public string LabelKey { get; }
     public string Label => LanguageManager.Instance.TryGet(LabelKey) ?? LabelKey;
+
+    internal void RefreshLabel() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
 }
 
 public sealed class CapacitanceChannelRowViewModel : INotifyPropertyChanged

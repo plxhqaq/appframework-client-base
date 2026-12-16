@@ -301,8 +301,30 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     }
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!_disposed && e.PropertyName == "item[]")
-            Raise(nameof(ModuleTitle));
+        if (_disposed || e.PropertyName != "item[]") return;
+        Raise(nameof(ModuleTitle));
+        RefreshLabels(TestSpeedOptions);
+        RefreshLabels(CalculationModeOptions);
+        RefreshLabels(GroundModeOptions);
+        RefreshLabels(SourceOffStateOptions);
+        RefreshLabels(CurrentLimitResistorOptions);
+        RefreshLabels(SamplingModeOptions);
+        RefreshLabels(AggregationOptions);
+        RefreshLabels(CorrectionModeOptions);
+        Raise(nameof(TestSpeedOptions));
+        Raise(nameof(CalculationModeOptions));
+        Raise(nameof(GroundModeOptions));
+        Raise(nameof(SourceOffStateOptions));
+        Raise(nameof(CurrentLimitResistorOptions));
+        Raise(nameof(SamplingModeOptions));
+        Raise(nameof(AggregationOptions));
+        Raise(nameof(CorrectionModeOptions));
+    }
+
+    private static void RefreshLabels<T>(IEnumerable<InsulationResistanceEditorOption<T>> options)
+    {
+        foreach (InsulationResistanceEditorOption<T> option in options)
+            option.RefreshLabel();
     }
 
     public void Dispose()
@@ -317,9 +339,20 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public sealed record InsulationResistanceEditorOption<T>(T Value, string LabelKey)
+public sealed class InsulationResistanceEditorOption<T> : INotifyPropertyChanged
 {
+    public InsulationResistanceEditorOption(T value, string labelKey)
+    {
+        Value = value;
+        LabelKey = labelKey;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public T Value { get; }
+    public string LabelKey { get; }
     public string Label => LanguageManager.Instance.TryGet(LabelKey) ?? LabelKey;
+
+    internal void RefreshLabel() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
 }
 
 public sealed class InsulationResistanceChannelRowViewModel : INotifyPropertyChanged

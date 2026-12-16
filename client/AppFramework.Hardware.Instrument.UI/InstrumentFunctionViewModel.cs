@@ -157,9 +157,18 @@ public abstract class InstrumentFunctionViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            this.RaiseAndSetIfChanged(ref _busy, value);
-            this.RaisePropertyChanged(nameof(CanEditCommand));
-            this.RaisePropertyChanged(nameof(CanOperate));
+            _busy = value;
+            RunOnUiThread(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                this.RaisePropertyChanged(nameof(IsBusy));
+                this.RaisePropertyChanged(nameof(CanEditCommand));
+                this.RaisePropertyChanged(nameof(CanOperate));
+            });
         }
     }
 
