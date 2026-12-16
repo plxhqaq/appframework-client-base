@@ -11,9 +11,9 @@ Inno Setup 6 工程，产出框架应用的单文件安装包 `Setup-{branch}-{v
 |---|---|
 | `AppFramework.iss` | 主 Inno 脚本（ISPP 参数化：`MyAppVersion`/`MyAppBranch`/`PublishDir`/`MediaRoot`） |
 | `scripts/install_python_packages.ps1` | 顺序离线 `pip` 安装 whl + `-I` 隔离模式 import 自检 + 写状态文件 |
-| `build-installer.ps1` | 读版本 → 自包含发布 → gmm 单源校验 → 品牌资源 → ISCC 编译 → 产包并打印 sha256 |
+| `build-installer.ps1` | 读版本 → 自包含发布 → gmm 单源校验 → 向导位图 → ISCC 编译 → 产包并打印 sha256 |
 | `assets/make-wizard-bitmaps.ps1` | 用主蓝体系生成向导位图（缺图时 `.iss` 回退 Inno 默认，不阻断构建） |
-| `assets/`、`Output/`、`publish/`、`media/` | 构建产物/中间目录（已在 `.gitignore` 忽略；`assets/Setup.ico` 由脚本从应用 `256x256.ico` 复制）。`Output/` 下按**产品身份键**分目录：`Output/{productKey}/` 存该产品的包与两份清单（`full` 与 `full-lic` 是两个产品，互不覆盖），`Output/media/` 各产品共用 |
+| `assets/`、`Output/`、`publish/`、`media/` | 构建产物/中间目录（已在 `.gitignore` 忽略；`assets/Setup.ico` 为可选安装器图标，缺省走系统默认）。`Output/` 下按**产品身份键**分目录：`Output/{productKey}/` 存该产品的包与两份清单（`full` 与 `full-lic` 是两个产品，互不覆盖），`Output/media/` 各产品共用 |
 
 ## 2. 前置条件
 
@@ -134,7 +134,7 @@ other/驱动/
 
 ## 9. UI 品牌化与边界
 
-- 复用应用 `256x256.ico`（→ `assets/Setup.ico`）、`WizardStyle=modern`、主蓝 `#125FD8`/强调 `#0C3E8C` 向导位图、简体中文文案、组件选择页与素材分类同词。
+- 应用与安装器默认使用系统图标（旧公司图标已移除）；新图标就绪后在应用 csproj 配置 `ApplicationIcon` 并提供 `assets/Setup.ico` 即可。另含 `WizardStyle=modern`、主蓝 `#125FD8`/强调 `#0C3E8C` 向导位图、简体中文文案、组件选择页与素材分类同词。
 - **边界**：Inno 向导为原生 Win32，按钮/进度条配色与控件样式**不可**深度重绘，且**不随应用内 8 套主题换肤**。如需 100% HandyControl 保真，另做 WPF 引导器（二期备选，本期不做）。
 
 ## 10. 风险与自测

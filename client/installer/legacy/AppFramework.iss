@@ -53,7 +53,7 @@ PrivilegesRequired=admin
 ; 素材均为 64 位；卸载键走 64 位注册表视图
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; 品牌化：复用应用图标 + 现代向导样式（见 T11）。资源缺失时回退 Inno 默认，不阻断构建。
+; 品牌化：可选安装器图标 + 现代向导样式（见 T11）。资源缺失时回退 Inno 默认，不阻断构建。
 WizardStyle=modern
 #if FileExists(AddBackslash(SourcePath) + "assets\Setup.ico")
   SetupIconFile=assets\Setup.ico

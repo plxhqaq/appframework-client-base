@@ -472,13 +472,7 @@ foreach ($f in $mustNotExist) {
 }
 Write-Step "分支裁剪断言通过：$Branch（必存 $($mustExist.Count) 项，禁存 $($mustNotExist.Count) 项）"
 
-# —— 4) 品牌化资源：复制应用图标；如提供生成脚本则产出向导位图（缺失回退 Inno 默认）——
-$AppIco = Join-Path $ClientDir 'AppFramework\256x256.ico'
-if ((Test-Path $AppIco) -and -not (Test-Path (Join-Path $AssetsDir 'Setup.ico'))) {
-    if (-not (Test-Path $AssetsDir)) { New-Item -ItemType Directory -Path $AssetsDir | Out-Null }
-    Copy-Item $AppIco (Join-Path $AssetsDir 'Setup.ico')
-    Write-Step '已复制 Setup.ico → assets/'
-}
+# —— 4) 品牌化资源：生成向导位图（缺失回退 Inno 默认）；安装器图标缺省走系统默认 ——
 $MakeBmp = Join-Path $AssetsDir 'make-wizard-bitmaps.ps1'
 if (Test-Path $MakeBmp) {
     Write-Step '生成向导位图（主蓝品牌）'

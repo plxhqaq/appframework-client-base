@@ -95,9 +95,8 @@ client/installer/updater-publish/
 # 属构建期生成物，源头（发布产物）不入库，故此处显式忽略避免误提交数百 MB 的 zip。
 client/installer/bootstrapper/payload/app.zip
 
-# Setup.ico 由 build-installer.ps1 从应用的 256x256.ico 复制而来；
-# *.bmp 由 make-wizard-bitmaps.ps1 生成（Wizard.bmp / WizSmall.bmp）。
-# 两者都是构建期生成物，源头（.ico 与生成脚本）已入库。
+# Setup.ico 为可选安装器图标（新图标就绪后于构建期放入，不入库）；
+# *.bmp 由 make-wizard-bitmaps.ps1 生成（Wizard.bmp / WizSmall.bmp），均为构建期生成物。
 client/installer/assets/Setup.ico
 client/installer/assets/*.bmp
 # 上传模拟服务端运行期数据（捕获与行为配置）

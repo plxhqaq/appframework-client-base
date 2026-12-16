@@ -6,7 +6,6 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>$(MSBuildProjectName)</AssemblyName>
-    <ApplicationIcon>256x256.ico</ApplicationIcon>
     <!-- 阶段 2（性能优化 B1）：启用 Server GC + Concurrent GC。
          依据：docs/performance-optimization/direction-b-memory-efficiency.md §B1 与
          .qoder/architecture/performance-optimization-decisions.md §二 既定策略。
@@ -102,7 +101,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="256x256.ico" />
     <Content Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

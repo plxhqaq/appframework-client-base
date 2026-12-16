@@ -24,7 +24,7 @@
          服务端读取安装包 Comments 即可拿到版本/分支/发布时间，避免人工登记与包内容不一致。
          默认留空：dev 构建及普通发布不受影响。 -->
     <Description Condition="'$(BuildManifestDoc)' != ''">$(BuildManifestDoc)</Description>
-    <!-- 应用图标由构建脚本从应用 256x256.ico 复制到 ..\assets\Setup.ico；缺失则回退默认（不阻断 dev 构建） -->
+    <!-- 安装器图标：assets\Setup.ico 存在时使用，否则回退系统默认（新图标就绪后放入即可，不阻断 dev 构建） -->
     <ApplicationIcon Condition="Exists('..\assets\Setup.ico')">..\assets\Setup.ico</ApplicationIcon>
   </PropertyGroup>
 
