@@ -21,7 +21,7 @@ using AppFramework.Hardware.Instrument;
 namespace AppFramework.Hardware.Instrument.TH9110;
 
 /// <summary>TH9110 仪器设备（串口/串口转网口透传，命令-响应交互）。</summary>
-public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl
+public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, IInstrumentCommandSetProvider
 {
     /// <summary>握手/短查询超时</summary>
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
@@ -41,12 +41,17 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         : base(name, HardwareDeviceTypes.TH9110, "HSW_PluginTh9110", HardwareCategory.Instrument)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _transport = new Th9110Transport();
+        _options.Validate();
+        _transport = new Th9110Transport(_options.CommandFormat);
         _transport.DataReceived += OnTransportDataReceived;
+        _transport.Trace += OnTransportTrace;
     }
 
     /// <inheritdoc />
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
+
+    /// <inheritdoc />
+    public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     /// <inheritdoc />
     public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
@@ -178,6 +183,20 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     private void OnTransportDataReceived(object? sender, InstrumentDataReceivedEventArgs e)
         => DataReceived?.Invoke(this, e);
 
+    private void OnTransportTrace(object? sender, Th9110TraceEventArgs e)
+    {
+        string direction = e.Direction == Th9110TraceDirection.Transmit ? "TX" : "RX";
+        string text = System.Text.Encoding.ASCII.GetString(e.Data);
+        string hex = Convert.ToHexString(e.Data);
+        AppendLog(HardwareLogLevel.Info, $"[{direction}] text=\"{Escape(text)}\" hex={hex}");
+    }
+
+    private static string Escape(string value) => value
+        .Replace("\\", "\\\\", StringComparison.Ordinal)
+        .Replace("\r", "\\r", StringComparison.Ordinal)
+        .Replace("\n", "\\n", StringComparison.Ordinal)
+        .Replace("\0", "\\0", StringComparison.Ordinal);
+
     /// <summary>触发方式数值 → 中文描述（未知值原样回显）</summary>
     private static string DescribeTriggerMode(string mode) => mode switch
     {
@@ -200,6 +219,7 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         if (disposing)
         {
             _transport.DataReceived -= OnTransportDataReceived;
+            _transport.Trace -= OnTransportTrace;
             _transport.Dispose();
         }
         base.Dispose(disposing);

@@ -41,5 +41,8 @@ public sealed class InternalResistanceChannelConfig
     public double? LowerLimit { get; set; } = 0;
     public double? UpperLimit { get; set; } = 1000;
     public double Compensation { get; set; }
+
+    /// <summary>检测点（旧程序 Detectionpoint；非空时通道显示标签形如 1(2)，支持分号分段由现场约定填写）。</summary>
+    public string DetectionPoint { get; set; } = string.Empty;
     public bool Enabled { get; set; }
 }

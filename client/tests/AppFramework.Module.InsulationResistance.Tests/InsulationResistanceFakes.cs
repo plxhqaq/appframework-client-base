@@ -1,7 +1,9 @@
+using System.Globalization;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
+using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.Integration;
@@ -14,9 +16,16 @@ namespace AppFramework.Module.InsulationResistance.Tests;
 internal static class InsulationResistanceFakes
 {
     public static FakePlcClient CreatePlc() => new();
-    public static FakeInstrument CreateInstrument(string payload, string typeId = "Keithley2602", string? name = null) =>
+    public static FakeInstrument CreateInstrument(string payload = "", string typeId = HardwareDeviceTypes.TH2690, string? name = null) =>
         new(payload, typeId, name);
     public static FakeRegistry CreateRegistry(params IHardwareDevice[] devices) => new(devices);
+
+    public static string Frame(double ohms, int errorCode = 0, string? invalidMarker = null) =>
+        string.Join(',',
+            "1.00E+00", "2.00E-05", "1.00E+01", "1.00E+00", "2026/12/15 10:00:00", "5.00E+00",
+            invalidMarker ?? ohms.ToString("E3", CultureInfo.InvariantCulture),
+            "1.00E+01", "1.00E+00", "1.00E+00", "1.00E+00", "1.00E+00",
+            errorCode.ToString(CultureInfo.InvariantCulture));
 
     public static InsulationResistanceContext CreateContext(
         InsulationResistanceDefinition definition,
@@ -24,11 +33,10 @@ internal static class InsulationResistanceFakes
         FakeRegistry registry,
         FakeInstrument? instrument = null,
         PreTestValidationPipeline? validation = null,
-        IInsulationSafetyFixture? fixture = null,
         Func<DateTimeOffset>? clock = null)
     {
         FakeInstrument? resolvedInstrument = instrument;
-        InsulationResistanceEngineDispatcher engine = new(new Keithley2602InsulationEngine(fixture), new Th2690InsulationEngine());
+        Th2690InsulationEngine engine = new();
         return new InsulationResistanceContext(
             definition, 1, "电阻工位", "P1", resolvedInstrument?.Name ?? string.Empty,
             plc.Name, string.Empty, registry, clock)
@@ -46,30 +54,129 @@ internal static class InsulationResistanceFakes
     }
 }
 
-/// <summary>记录命令并按脚本返回响应的假仪表。</summary>
-internal sealed class FakeInstrument(string payload, string typeId, string? name = null)
-    : HardwareDeviceBase(name ?? $"仪表-{Guid.NewGuid():N}", typeId, "FakeInstrument", HardwareCategory.Instrument), IInstrumentDevice
+/// <summary>记录命令并按脚本响应的 TH2690 假仪表；实现自动返回测量协议。</summary>
+internal sealed class FakeInstrument : HardwareDeviceBase, ITh2690AutoReturnDevice
 {
+    private static readonly Dictionary<string, string> DefaultQueries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [Th2690Commands.FunctionQuery] = "RES",
+        [Th2690Commands.MeasureModeQuery] = "SING",
+        [Th2690Commands.InterlockQuery] = "ON",
+        [Th2690Commands.GroundModeQuery] = "CCOM",
+        [Th2690Commands.CurrentLimitResistorQuery] = "HIGH",
+        [Th2690Commands.SourceOffStateQuery] = "HIGHZ",
+        [Th2690Commands.SourceRangeQuery] = "1",
+        [Th2690Commands.SourceValueQuery] = "5",
+        [Th2690Commands.ResistanceRangeQuery] = "1",
+        [Th2690Commands.ResistanceSpeedQuery] = "SLOW",
+        [Th2690Commands.CalculationModeQuery] = "VM",
+        [Th2690Commands.TriggerDelayQuery] = "0",
+        [Th2690Commands.SourceStartDelayQuery] = "0",
+        [Th2690Commands.IdentityQuery] = "Tonghui,TH2690,000000,1.8"
+    };
+
+    private bool _sourceOn;
+    private bool _ammeterOn;
+    private bool _autoReturnOn;
+
+    public FakeInstrument(string payload, string typeId, string? name = null)
+        : base(name ?? $"仪表-{Guid.NewGuid():N}", typeId, "FakeInstrument", HardwareCategory.Instrument)
+    {
+        Payload = payload;
+        if (string.Equals(typeId, HardwareDeviceTypes.TH2690, StringComparison.OrdinalIgnoreCase))
+            AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
+    }
+
     public List<string> SentCommands { get; } = [];
     public List<string> QueriedCommands { get; } = [];
     public int QueryCount { get; private set; }
     public int? FailCommandNumber { get; set; }
-    public string Payload { get; set; } = payload;
+    public string Payload { get; set; }
+    public Dictionary<string, string> QueryResponses { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, int> QueryFailuresRemaining { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool AutoReturnQueriesUsePayload { get; set; }
+    public List<string> AutoReturnFrames { get; } = [];
+    public int AutoReturnCalls { get; private set; }
+    public int SafetyStopCalls { get; private set; }
+    public TimeSpan AutoReturnFrameDelay { get; set; }
+    public Exception? AutoReturnException { get; set; }
+    public Exception? SafetyStopException { get; set; }
 
     protected override Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken) => Task.FromResult(true);
     protected override Task OnDisconnectCoreAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
     {
-        QueriedCommands.Add(command);
+        string normalized = command.Trim();
+        QueriedCommands.Add(normalized);
         QueryCount++;
+        if (QueryFailuresRemaining.TryGetValue(normalized, out int remaining) && remaining > 0)
+        {
+            QueryFailuresRemaining[normalized] = remaining - 1;
+            throw new TimeoutException($"模拟查询失败：{normalized}");
+        }
+        if (QueryResponses.TryGetValue(normalized, out string? configured)) return Task.FromResult(configured);
+        if (normalized.Equals(Th2690Commands.AutoReturnQuery, StringComparison.OrdinalIgnoreCase))
+            return Task.FromResult(_autoReturnOn ? "ON" : "OFF");
+        if (normalized.Equals(Th2690Commands.SourceFunctionQuery, StringComparison.OrdinalIgnoreCase))
+            return Task.FromResult(_sourceOn ? "ON" : "OFF");
+        if (normalized.Equals(Th2690Commands.AmmeterFunctionQuery, StringComparison.OrdinalIgnoreCase))
+            return Task.FromResult(_ammeterOn ? "ON" : "OFF");
+        if (DefaultQueries.TryGetValue(normalized, out string? value)) return Task.FromResult(value);
         return Task.FromResult(Payload);
     }
 
     public Task SendAsync(string command, CancellationToken cancellationToken = default)
     {
-        SentCommands.Add(command);
+        string normalized = command.Trim();
+        SentCommands.Add(normalized);
         if (FailCommandNumber == SentCommands.Count) throw new InvalidOperationException($"模拟第 {SentCommands.Count} 条命令失败");
+        if (normalized.Equals("FUNC:SRC ON", StringComparison.OrdinalIgnoreCase)) _sourceOn = true;
+        else if (normalized.Equals(Th2690Commands.SourceOff, StringComparison.OrdinalIgnoreCase)) _sourceOn = false;
+        else if (normalized.Equals("FUNC:AMMET ON", StringComparison.OrdinalIgnoreCase)) _ammeterOn = true;
+        else if (normalized.Equals(Th2690Commands.AmmeterOff, StringComparison.OrdinalIgnoreCase)) _ammeterOn = false;
+        else if (normalized.Equals(Th2690Commands.AutoReturnOn, StringComparison.OrdinalIgnoreCase)) _autoReturnOn = true;
+        else if (normalized.Equals(Th2690Commands.AutoReturnOff, StringComparison.OrdinalIgnoreCase)) _autoReturnOn = false;
+        return Task.CompletedTask;
+    }
+
+    public async Task<Th2690AutoReturnOutcome> ExecuteAutoReturnMeasurementAsync(
+        Th2690AutoReturnRequest request, Func<string, bool>? onFrame = null, CancellationToken cancellationToken = default)
+    {
+        AutoReturnCalls++;
+        _sourceOn = true;
+        _ammeterOn = true;
+        _autoReturnOn = true;
+        List<string> frames = [];
+        try
+        {
+            if (AutoReturnException is not null) throw AutoReturnException;
+            for (int index = 0; index < AutoReturnFrames.Count; index++)
+            {
+                if (index > 0 && AutoReturnFrameDelay > TimeSpan.Zero)
+                    await Task.Delay(AutoReturnFrameDelay, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                string frame = AutoReturnFrames[index];
+                frames.Add(frame);
+                if (onFrame?.Invoke(frame) == true) break;
+            }
+            return new Th2690AutoReturnOutcome(frames);
+        }
+        finally
+        {
+            _sourceOn = false;
+            _ammeterOn = false;
+            _autoReturnOn = false;
+        }
+    }
+
+    public Task ExecuteControlledSafetyStopAsync(CancellationToken cancellationToken = default)
+    {
+        SafetyStopCalls++;
+        _sourceOn = false;
+        _ammeterOn = false;
+        _autoReturnOn = false;
+        if (SafetyStopException is not null) return Task.FromException(SafetyStopException);
         return Task.CompletedTask;
     }
 
@@ -172,30 +279,5 @@ internal sealed class RecordingValidator(PreTestValidationResult result) : IPreT
     {
         Request = request;
         return Task.FromResult(result);
-    }
-}
-
-/// <summary>安全夹具生命周期脚本；所有状态均可观测。</summary>
-internal sealed class RecordingSafetyFixture(bool safe = true, bool dischargeSucceeds = true) : IInsulationSafetyFixture
-{
-    public bool Safe { get; set; } = safe;
-    public bool DischargeSucceeds { get; set; } = dischargeSucceeds;
-    public int SafeChecks { get; private set; }
-    public int ConnectCount { get; private set; }
-    public int DisconnectCount { get; private set; }
-    public Task<bool> IsSafeAsync(CancellationToken cancellationToken = default)
-    {
-        SafeChecks++;
-        return Task.FromResult(Safe);
-    }
-    public Task ConnectAsync(CancellationToken cancellationToken = default)
-    {
-        ConnectCount++;
-        return Task.CompletedTask;
-    }
-    public Task DisconnectAndDischargeAsync(CancellationToken cancellationToken = default)
-    {
-        DisconnectCount++;
-        return DischargeSucceeds ? Task.CompletedTask : throw new InvalidOperationException("模拟放电失败");
     }
 }

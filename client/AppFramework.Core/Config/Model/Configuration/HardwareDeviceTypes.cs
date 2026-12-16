@@ -43,9 +43,6 @@ namespace AppFramework.Core.Config.Model.Configuration
         /// <summary>同惠 TH2518A-30 直流电阻测试仪（TCP SCPI）</summary>
         public const string TH2518A30 = "TH2518A30";
 
-        /// <summary>Keithley 2602 源表（RS-232 TSP）</summary>
-        public const string Keithley2602 = "Keithley2602";
-
         /// <summary>同惠 TH2690 高阻绝缘电阻测试仪（RS232 / 仪器原生 LAN，SCPI）</summary>
         public const string TH2690 = "TH2690";
 

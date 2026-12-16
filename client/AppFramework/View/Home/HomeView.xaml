@@ -37,7 +37,8 @@
 
         <!-- 工位宿主：滚动容器 + 自适应网格（每行最多 3 个工位，按站号从左到右、从上到下排列，1# 工位在左上角） -->
         <Grid Grid.Row="1">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 扁平布局：单一测试类型或未识别模块时保持原有网格 -->
+            <ScrollViewer x:Name="FlatScrollViewer" VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="StationsItemsControl">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -48,6 +49,37 @@
                         <DataTemplate>
                             <!-- 混合主页：内容控件按元素 VM 类型解析隐式模板（共享默认页/模块自定义页） -->
                             <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 分组布局：多个测试类型共存时按类型分区，区块内仍为互相独立的工位卡片 -->
+            <ScrollViewer x:Name="GroupedScrollViewer" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <ItemsControl x:Name="StationGroupsItemsControl">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="2,0,2,10" Padding="10,8,10,4" CornerRadius="8"
+                                    Background="{DynamicResource RegionBrush}"
+                                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                               Margin="4,0,0,8"
+                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="{Binding Columns}"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

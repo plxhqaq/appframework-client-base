@@ -1,3 +1,4 @@
+using AppFramework.Data.Processing.Models;
 using AppFramework.Module.InsulationResistance.Protocol;
 using AppFramework.Module.InsulationResistance.Testing;
 
@@ -18,15 +19,13 @@ public static class InsulationResistanceSectionValidator
         List<SectionValidationError> errors = [];
         if (definition is not null && profile.ModuleId != definition.ModuleId)
             errors.Add(new("RT_Err_ModuleId", nameof(profile.ModuleId)));
-        if (definition is not null && !definition.SupportedEngineKinds.Contains(profile.EngineKind))
-            errors.Add(new("RT_Err_EngineDefinitionMismatch", nameof(profile.EngineKind)));
         if (profile.ChannelCount is < 1 or > PhysicalChannelCount)
             errors.Add(new("RT_Err_ChannelCount", nameof(profile.ChannelCount)));
         if (profile.Channels.Count != profile.ChannelCount)
             errors.Add(new("RT_Err_ChannelCountMismatch", nameof(profile.Channels)));
         if (!profile.Channels.Any(c => c.Enabled))
             errors.Add(new("RT_Err_NoEnabledTestItem", nameof(profile.Channels)));
-        if (profile.TriggerTimeoutMs is < 1000 or > 120000)
+        if (profile.TriggerTimeoutMs is < 1000 or > 3600000)
             errors.Add(new("RT_Err_TriggerTimeout", nameof(profile.TriggerTimeoutMs)));
         if (!double.IsFinite(profile.Compensation))
             errors.Add(new("RT_Err_Compensation", nameof(profile.Compensation)));
@@ -41,7 +40,13 @@ public static class InsulationResistanceSectionValidator
         {
             string member = $"CH{channel.ChannelId}";
             if (!double.IsFinite(channel.Compensation)) errors.Add(new("RT_Err_Compensation", member));
-            if (channel.LowerLimit is null || channel.UpperLimit is null)
+            if (!string.IsNullOrWhiteSpace(channel.RangeText))
+            {
+                RangeCollection range = RangeCollection.Parse(channel.RangeText);
+                if (range.IsEmpty || range.Segments.Any(s => !double.IsFinite(s.Low) || !double.IsFinite(s.High) || s.High <= s.Low))
+                    errors.Add(new("RT_Err_Limits", member));
+            }
+            else if (channel.LowerLimit is null || channel.UpperLimit is null)
                 errors.Add(new("RT_Err_Limits", member));
             else if (!double.IsFinite(channel.LowerLimit.Value) || !double.IsFinite(channel.UpperLimit.Value)
                      || channel.LowerLimit >= channel.UpperLimit)
@@ -58,6 +63,9 @@ public static class InsulationResistanceSectionValidator
         if (station.BarcodeLength is < 1 or > InsulationResistanceAddressTable.BarcodeCharCount)
             errors.Add(new("RT_Err_BarcodeLength", nameof(station.BarcodeLength)));
         if (station.NgRetryCount is < 0 or > 10) errors.Add(new("RT_Err_RetryCount", nameof(station.NgRetryCount)));
+        if (station.PlcHeartbeatPeriodMs is < 100 or > 60000) errors.Add(new("PLC_Err_HeartbeatPeriod", nameof(station.PlcHeartbeatPeriodMs)));
+        if (station.PlcHeartbeatTimeoutMs is < 100 or > 120000 || station.PlcHeartbeatTimeoutMs < station.PlcHeartbeatPeriodMs)
+            errors.Add(new("PLC_Err_HeartbeatTimeout", nameof(station.PlcHeartbeatTimeoutMs)));
         List<InsulationResistanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0) errors.Add(new("RT_Err_NoEnabledSubStation", nameof(station.SubStations)));
         foreach (InsulationResistanceSubStation sub in enabled)
@@ -84,7 +92,4 @@ public static class InsulationResistanceSectionValidator
             }
         return errors;
     }
-
-    private static bool PositiveFinite(double value) => double.IsFinite(value) && value > 0;
-    private static bool NonNegativeFinite(double value) => double.IsFinite(value) && value >= 0;
 }

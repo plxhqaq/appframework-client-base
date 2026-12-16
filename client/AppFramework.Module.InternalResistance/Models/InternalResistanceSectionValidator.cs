@@ -84,6 +84,14 @@ public static class InternalResistanceSectionValidator
         {
             errors.Add(new("IR_Err_NgRetryCount", nameof(station.NgRetryCount)));
         }
+        if (station.PlcHeartbeatPeriodMs is < 100 or > 60000)
+        {
+            errors.Add(new("PLC_Err_HeartbeatPeriod", nameof(station.PlcHeartbeatPeriodMs)));
+        }
+        if (station.PlcHeartbeatTimeoutMs is < 100 or > 120000 || station.PlcHeartbeatTimeoutMs < station.PlcHeartbeatPeriodMs)
+        {
+            errors.Add(new("PLC_Err_HeartbeatTimeout", nameof(station.PlcHeartbeatTimeoutMs)));
+        }
 
         List<InternalResistanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0)

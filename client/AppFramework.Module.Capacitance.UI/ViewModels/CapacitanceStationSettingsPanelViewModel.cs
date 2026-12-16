@@ -21,6 +21,7 @@ public sealed class CapacitanceStationSettingsPanelViewModel : INotifyPropertyCh
     private bool _suppressChanged;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public IStationHardwareBinding Hardware { get; private set; } = null!;
     public CapacitanceStationSection Section
     {
         get => _section;
@@ -62,10 +63,59 @@ public sealed class CapacitanceStationSettingsPanelViewModel : INotifyPropertyCh
             NotifyChanged();
         }
     }
+    public string PlcHeartbeatReadAddress
+    {
+        get => Section.PlcHeartbeatReadAddress;
+        set
+        {
+            string address = value ?? string.Empty;
+            if (string.Equals(address, Section.PlcHeartbeatReadAddress, StringComparison.Ordinal)) return;
+            Section.PlcHeartbeatReadAddress = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    public string PlcHeartbeatWriteAddress
+    {
+        get => Section.PlcHeartbeatWriteAddress;
+        set
+        {
+            string address = value ?? string.Empty;
+            if (string.Equals(address, Section.PlcHeartbeatWriteAddress, StringComparison.Ordinal)) return;
+            Section.PlcHeartbeatWriteAddress = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    public int PlcHeartbeatPeriodMs
+    {
+        get => Section.PlcHeartbeatPeriodMs;
+        set
+        {
+            int period = Math.Clamp(value, 100, 60000);
+            if (period == Section.PlcHeartbeatPeriodMs) return;
+            Section.PlcHeartbeatPeriodMs = period;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    public int PlcHeartbeatTimeoutMs
+    {
+        get => Section.PlcHeartbeatTimeoutMs;
+        set
+        {
+            int timeout = Math.Clamp(value, 100, 120000);
+            if (timeout == Section.PlcHeartbeatTimeoutMs) return;
+            Section.PlcHeartbeatTimeoutMs = timeout;
+            Raise();
+            NotifyChanged();
+        }
+    }
 
     public void Load(StationHardwareConfig config, IStationHardwareBinding hardware, Action changed)
     {
         ArgumentNullException.ThrowIfNull(config);
+        Hardware = hardware ?? throw new ArgumentNullException(nameof(hardware));
         _changed = changed;
         _suppressChanged = true;
         try
@@ -76,9 +126,14 @@ public sealed class CapacitanceStationSettingsPanelViewModel : INotifyPropertyCh
                 SubStations.Add(new CapacitanceSubStationRowViewModel(sub, NotifyChanged));
         }
         finally { _suppressChanged = false; }
+        Raise(nameof(Hardware));
         Raise(nameof(BarcodeLength));
         Raise(nameof(NgRetryCount));
         Raise(nameof(TimestampFallbackWhenBarcodeEmpty));
+        Raise(nameof(PlcHeartbeatReadAddress));
+        Raise(nameof(PlcHeartbeatWriteAddress));
+        Raise(nameof(PlcHeartbeatPeriodMs));
+        Raise(nameof(PlcHeartbeatTimeoutMs));
     }
 
     public StationHardwareConfig WriteTo(StationHardwareConfig target)

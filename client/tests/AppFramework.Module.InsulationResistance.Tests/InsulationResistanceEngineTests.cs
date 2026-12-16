@@ -1,6 +1,5 @@
-using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
-using AppFramework.Module.InsulationResistance.UI;
+using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Testing;
 
@@ -8,338 +7,228 @@ namespace AppFramework.Module.InsulationResistance.Tests;
 
 public sealed class InsulationResistanceEngineTests
 {
-    [Theory]
-    [InlineData("+1e-6,5", 5_000_000d)]
-    public async Task Keithley_UsesSensedVoltageAndFixed5V(string response, double expectedResistance)
+    [Fact]
+    public async Task Run_SkipsMatchingSettings_EnablesAutoReturn_AndJudgesRange()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument(response, "Keithley2602");
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
-        RecordingSafetyFixture fixture = new();
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.SoakSeconds = 0;
-        profile.SampleOffsetSeconds = 0;
+        instrument.AutoReturnFrames.Clear();
+        instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(5e9));
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        Th2690InsulationEngine engine = new();
 
-        InsulationResistanceRunResult result = await new Keithley2602InsulationEngine(fixture).RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
+        InsulationResistanceRunResult result = await engine.RunAsync(instrument, profile, Station());
 
         Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-        Assert.Equal(expectedResistance, Assert.Single(result.Readings).Value);
-        Assert.Equal(expectedResistance, result.Readings[0].RawValue);
-        Assert.Contains(",5", result.Readings[0].RawResponse);
-        Assert.Contains("smua.source.levelv = 5", string.Join('\n', instrument.SentCommands));
-        Assert.Contains(Keithley2602Commands.Energize(profile), instrument.SentCommands);
-        Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
+        InsulationResistanceReading reading = Assert.Single(result.Readings);
+        Assert.Equal(5e9, reading.Value);
+        Assert.Equal(5e9, reading.RawValue);
+        Assert.True(reading.IsOk);
+        Assert.Equal(Th2690Commands.AutoReturnOn, Assert.Single(instrument.SentCommands));
+        Assert.Equal(1, instrument.AutoReturnCalls);
+
+        await engine.ReleaseAsync(instrument, profile, Station());
+        Assert.Equal(1, instrument.SafetyStopCalls);
+        Assert.Equal(Th2690Commands.AutoReturnOff, instrument.SentCommands[^1]);
     }
 
-    [Theory]
-    [InlineData(1, "smua")]
-    [InlineData(2, "smub")]
-    public async Task Keithley_SelectedSourceMeterChannelControlsConfigureEnergizeAndSample(int serialChannel, string smu)
+    [Fact]
+    public async Task Run_AggregatesSamplesByCount()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
-        RecordingSafetyFixture fixture = new();
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.SerialChannel = serialChannel;
-        profile.SoakSeconds = 0;
-        profile.SampleOffsetSeconds = 0;
+        instrument.AutoReturnFrames.Clear();
+        instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
+        instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(3e9));
+        instrument.AutoReturnFrameDelay = TimeSpan.FromMilliseconds(1050);
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
+        profile.Th2690.SampleCount = 2;
+        profile.Th2690.SamplingIntervalSeconds = 1;
+        profile.Th2690.Aggregation = Th2690AggregationMode.Average;
 
-        InsulationResistanceRunResult result = await new Keithley2602InsulationEngine(fixture).RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
+        InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
         Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-        Assert.Contains($"{smu}.source.levelv = 5", string.Join('\n', instrument.SentCommands));
-        Assert.Contains($"{smu}.output = {smu}.OUTPUT_ON", instrument.SentCommands);
-        Assert.Contains($"{smu}.measure.iv()", string.Join('\n', instrument.QueriedCommands));
-        Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public void KeithleyConfigure_RejectsUnsupportedSourceMeterChannel(int serialChannel)
-    {
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.SerialChannel = serialChannel;
-        Assert.Throws<InvalidOperationException>(() => Keithley2602Commands.Configure(profile));
-        Assert.Contains(new Keithley2602InsulationEngine().ValidateProfile(profile),
-            error => error.Key == "RT_Err_SerialChannel");
+        InsulationResistanceReading reading = Assert.Single(result.Readings);
+        Assert.Equal(2e9, reading.RawValue);
+        Assert.Equal(2e9, reading.Value);
     }
 
     [Fact]
-    public void KeithleyConfigure_RejectsAnyVoltageOtherThan5V()
+    public async Task Run_AppliesCompensationBeforeSimpleCorrectionModes()
     {
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.TestVoltage = 10;
-        Assert.Throws<InvalidOperationException>(() => Keithley2602Commands.Configure(profile));
-        Assert.Contains(new Keithley2602InsulationEngine().ValidateProfile(profile),
-            error => error.Key == "RT_Err_Fixed5V");
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        profile.Compensation = 10;
+        profile.Channels[0].Compensation = 5;
+        profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
+        profile.Th2690.SampleCount = 1;
+
+        (InsulationCorrectionMode Mode, double K, double B, double Expected)[] cases =
+        [
+            (InsulationCorrectionMode.None, 9, 9, 1e9 + 15),
+            (InsulationCorrectionMode.Offset, 9, -15, 1e9),
+            (InsulationCorrectionMode.Scale, 2, 9, 2 * (1e9 + 15)),
+            (InsulationCorrectionMode.Linear, 2, 1, 2 * (1e9 + 15) + 1)
+        ];
+        foreach ((InsulationCorrectionMode mode, double k, double b, double expected) in cases)
+        {
+            FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+            await instrument.ConnectAsync();
+            instrument.AutoReturnFrames.Clear();
+            instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
+            profile.Th2690.CorrectionMode = mode;
+            profile.Th2690.CorrectionK = k;
+            profile.Th2690.CorrectionB = b;
+
+            InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
+
+            Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
+            Assert.Equal(1e9, Assert.Single(result.Readings).RawValue);
+            Assert.Equal(expected, Assert.Single(result.Readings).Value!.Value, 6);
+        }
     }
 
-    [Theory]
-    [InlineData("garbage,5")]
-    [InlineData("1e-6,4")]
-    [InlineData("1e-2,5")]
-    [InlineData("0,5")]
-    public async Task KeithleyInvalidSample_ReturnsInvalidAndAlwaysSafeOff(string response)
+    [Fact]
+    public async Task Run_UsesFrameworkRangeStringForMultiSegmentJudgment()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument(response, "Keithley2602");
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.SoakSeconds = 0;
-        profile.SampleOffsetSeconds = 0;
+        instrument.AutoReturnFrames.Clear();
+        instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(5e9));
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
+        profile.Th2690.SampleCount = 1;
+        profile.Channels[0].RangeText = "[1E6,2E9];[4E9,6E9]";
 
-        InsulationResistanceRunResult result = await new Keithley2602InsulationEngine(new RecordingSafetyFixture()).RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
+        InsulationResistanceRunResult ok = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
+        Assert.Equal(InsulationResistanceOutcome.Ok, ok.Outcome);
 
-        Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.All(result.Readings, reading => Assert.False(reading.IsOk));
-        Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
+        instrument.AutoReturnFrames[0] = InsulationResistanceFakes.Frame(3e9);
+        InsulationResistanceRunResult ng = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
+        Assert.Equal(InsulationResistanceOutcome.Ng, ng.Outcome);
+        Assert.False(Assert.Single(ng.Readings).IsOk);
     }
 
     [Fact]
-    public async Task KeithleyMissingFixture_DoesNotSendOutputOn()
+    public async Task Run_InvalidFrame_InstrumentError_OrEmptyFrames_ReturnInvalid()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1e-6,5", "Keithley2602");
+        (Action<FakeInstrument> Arrange, string Expected)[] cases =
+        [
+            (i => i.AutoReturnFrames.Clear(), "未采集到有效样本"),
+            (i => i.AutoReturnFrames[0] = InsulationResistanceFakes.Frame(0, 6), "错误码 6"),
+            (i => i.AutoReturnFrames[0] = InsulationResistanceFakes.Frame(0, invalidMarker: "--.--"), "无有效电阻读数")
+        ];
+        foreach ((Action<FakeInstrument> arrange, string expected) in cases)
+        {
+            FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+            await instrument.ConnectAsync();
+            instrument.AutoReturnFrames.Clear();
+            instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
+            arrange(instrument);
+            InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+            profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
+            profile.Th2690.SampleCount = 1;
+
+            InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
+
+            Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
+            Assert.Contains(expected, result.Error);
+            Assert.False(Assert.Single(result.Readings).IsOk);
+        }
+    }
+
+    [Fact]
+    public async Task Run_AutoReturnException_ReturnsSafetyUnconfirmedFailure()
+    {
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
+        instrument.AutoReturnException = new InvalidOperationException("模拟自动返回失败");
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
 
-        InsulationResistanceRunResult result = await new Keithley2602InsulationEngine().RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
-
-        Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.Empty(instrument.SentCommands);
-        Assert.Equal(0, instrument.QueryCount);
-    }
-
-    [Fact]
-    public async Task KeithleyInvalidProfile_DoesNotClaimSafetyConfirmedOrSendCommands()
-    {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1e-6,5", "Keithley2602");
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.TestVoltage = 10;
-
-        InsulationResistanceRunResult result = await new Keithley2602InsulationEngine(new RecordingSafetyFixture()).RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
+        InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
         Assert.False(result.SafetyConfirmed);
-        Assert.Empty(instrument.SentCommands);
-        Assert.Empty(instrument.QueriedCommands);
-    }
-
-    [Theory]
-    [InlineData(1, "初始 SafeOff")]
-    [InlineData(4, "最终 SafeOff")]
-    public async Task KeithleySafeOffFailure_ReturnsInvalidWithoutSafetyConfirmation(int failedCommand, string expectedError)
-    {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1e-6,5", "Keithley2602");
-        instrument.FailCommandNumber = failedCommand;
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.SoakSeconds = 0;
-        profile.SampleOffsetSeconds = 0;
-
-        InsulationResistanceRunResult result = await new Keithley2602InsulationEngine(new RecordingSafetyFixture()).RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
-
-        Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
-        Assert.Contains(expectedError, result.Error);
-        Assert.Equal(Keithley2602Commands.SafeOff, instrument.SentCommands[^1]);
-        if (failedCommand == 1)
-        {
-            Assert.DoesNotContain(Keithley2602Commands.Configure(profile), instrument.SentCommands);
-            Assert.DoesNotContain(Keithley2602Commands.Energize(profile), instrument.SentCommands);
-        }
-        else
-        {
-            Assert.Single(result.Readings);
-        }
+        Assert.Contains("模拟自动返回失败", result.Error);
     }
 
     [Fact]
-    public void ResultComposer_UnconfirmedSafetyCannotProduceSuccessfulItem()
+    public async Task Run_SettingsConfirmationFailure_StopsBeforeEnergizing()
     {
-        InsulationResistanceProfileSection profile = InsulationProfile();
-        InsulationResistanceRunResult result = EngineResult(profile, InsulationResistanceOutcome.Ok, safetyConfirmed: false);
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.QueryResponses[Th2690Commands.ResistanceSpeedQuery] = "FAST";
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
 
-        GraphExecutionResult graph = InsulationResistanceResultComposer.Compose(result, InsulationResistanceDefinition.Instance);
+        InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
-        Assert.False(graph.OverallOk);
-        Assert.False(Assert.Single(graph.ItemResults).IsSuccess);
+        Assert.Equal(InsulationResistanceOutcome.Ng, result.Outcome);
+        Assert.True(result.SafetyConfirmed);
+        Assert.Contains("RES:SPEED", result.Error);
+        Assert.Equal(0, instrument.AutoReturnCalls);
+        Assert.Equal(1, instrument.SafetyStopCalls);
+        Assert.DoesNotContain(instrument.SentCommands, command => command.Contains("SRC ON"));
     }
 
     [Fact]
-    public async Task Runner_PreparesRunsAndReleasesForEveryNgAttempt()
+    public async Task SettingWriter_RetriesConfirmQueriesAndSucceedsOnThirdAttempt()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1nF");
-        InsulationResistanceProfileSection profile = InsulationProfile();
-        LifecycleEngine engine = new([EngineResult(profile, InsulationResistanceOutcome.Ng), EngineResult(profile, InsulationResistanceOutcome.Ok)]);
-        InsulationResistanceSubStationRunner runner = new(InsulationResistanceDefinition.Instance, engine);
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.QueryFailuresRemaining[Th2690Commands.ResistanceSpeedQuery] = 3;
+        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
 
-        InsulationResistanceRunResult result = await runner.RunAsync(instrument: instrument, profile: profile,
-            subStation: profileStation(), ngRetryCount: 1);
+        await writer.ApplyProfileAsync(InsulationResistanceFakesProfiles.ValidProfile().Th2690);
 
-        Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-        Assert.Equal(2, result.Attempts);
-        Assert.Equal(["Prepare", "Run", "Release", "Prepare", "Run", "Release"], engine.Calls);
+        Assert.Contains(Th2690Commands.ResistanceSpeed("SLOW"), instrument.SentCommands);
+        Assert.Equal(4, instrument.QueriedCommands.Count(c => c == Th2690Commands.ResistanceSpeedQuery));
     }
 
     [Fact]
-    public async Task Runner_UnconfirmedSafetyStopsRetriesLatchesFaultAndRequiresRecovery()
+    public async Task SettingWriter_ThrowsAfterThreeFailedConfirmQueries()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1nF");
-        InsulationResistanceProfileSection profile = InsulationProfile();
-        LifecycleEngine engine = new([EngineResult(profile, InsulationResistanceOutcome.Ng, safetyConfirmed: false)])
-        {
-            RequiresSafetyConfirmation = true,
-            LatchesSafetyFault = true,
-            RecoverySafe = false
-        };
-        InsulationResistanceSubStationRunner runner = new(InsulationResistanceDefinition.Instance, engine);
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.QueryResponses[Th2690Commands.ResistanceSpeedQuery] = "FAST";
+        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
 
-        InsulationResistanceRunResult first = await runner.RunAsync(profile, profileStation(), instrument, ngRetryCount: 3);
-        InsulationResistanceRunResult second = await runner.RunAsync(profile, profileStation(), instrument, ngRetryCount: 3);
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            writer.ApplyProfileAsync(InsulationResistanceFakesProfiles.ValidProfile().Th2690));
 
-        Assert.False(first.SafetyConfirmed);
-        Assert.Equal(1, first.Attempts);
-        Assert.True(runner.IsSafetyFaulted);
-        Assert.False(second.SafetyConfirmed);
-        Assert.Equal(["Prepare", "Run", "Release"], engine.Calls);
-        Assert.False(await runner.ResetSafetyFaultAsync(profile, instrument));
-        Assert.True(runner.IsSafetyFaulted);
-        engine.RecoverySafe = true;
-        Assert.True(await runner.ResetSafetyFaultAsync(profile, instrument));
-        Assert.False(runner.IsSafetyFaulted);
+        Assert.Contains("RES:SPEED", error.Message);
+        Assert.Contains("已查询 3 次", error.Message);
+        Assert.Equal(4, instrument.QueriedCommands.Count(c => c == Th2690Commands.ResistanceSpeedQuery));
+        Assert.Contains(Th2690Commands.ResistanceSpeed("SLOW"), instrument.SentCommands);
     }
 
     [Fact]
-    public async Task Runner_ReleaseFailurePreservesReadingsAndLatchesFault()
+    public void ValidateProfile_ChecksSamplingAndCorrectionSettings()
     {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1nF");
-        InsulationResistanceProfileSection profile = InsulationProfile();
-        LifecycleEngine engine = new([EngineResult(profile, InsulationResistanceOutcome.Ok)])
-        {
-            RequiresSafetyConfirmation = true,
-            ReleaseError = "模拟放电失败"
-        };
-        InsulationResistanceSubStationRunner runner = new(InsulationResistanceDefinition.Instance, engine);
+        Th2690InsulationEngine engine = new();
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        Assert.Empty(engine.ValidateProfile(profile));
 
-        InsulationResistanceRunResult result = await runner.RunAsync(profile, profileStation(), instrument);
+        profile.Th2690.SamplingMode = (Th2690SamplingMode)99;
+        profile.Th2690.SampleCount = 0;
+        profile.Th2690.SamplingDurationSeconds = 0.5;
+        profile.Th2690.SamplingIntervalSeconds = 0;
+        profile.Th2690.Aggregation = (Th2690AggregationMode)99;
+        profile.Th2690.CorrectionMode = (InsulationCorrectionMode)99;
+        profile.Th2690.CorrectionK = double.NaN;
+        profile.Th2690.CorrectionB = double.PositiveInfinity;
 
-        Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
-        Assert.Equal(1, result.Attempts);
-        Assert.Single(result.Readings);
-        Assert.Contains("模拟放电失败", result.Error);
-        Assert.True(runner.IsSafetyFaulted);
+        IReadOnlyList<SectionValidationError> errors = engine.ValidateProfile(profile);
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SamplingMode");
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SampleCount");
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SamplingDuration");
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690SamplingInterval");
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690Aggregation");
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690CorrectionMode");
+        Assert.Contains(errors, error => error.Key == "RT_Err_Th2690Correction");
     }
 
-    [Fact]
-    public async Task Runner_ReleaseTimeoutLatchesFaultWithoutWaitingForEngine()
-    {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1nF");
-        InsulationResistanceProfileSection profile = InsulationProfile();
-        LifecycleEngine engine = new([EngineResult(profile, InsulationResistanceOutcome.Ok)])
-        {
-            RequiresSafetyConfirmation = true,
-            Release = _ => new TaskCompletionSource().Task
-        };
-        InsulationResistanceSubStationRunner runner = new(InsulationResistanceDefinition.Instance, engine);
-
-        InsulationResistanceRunResult result = await runner.RunAsync(profile, profileStation(), instrument)
-            .WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
-        Assert.Contains("释放超时", result.Error);
-        Assert.True(runner.IsSafetyFaulted);
-    }
-
-    [Fact]
-    public async Task Runner_ConcurrentCallerRechecksLatchedFaultInsideCommandGate()
-    {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("1nF");
-        InsulationResistanceProfileSection profile = InsulationProfile();
-        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        LifecycleEngine engine = new([EngineResult(profile, InsulationResistanceOutcome.Ok)])
-        {
-            RequiresSafetyConfirmation = true,
-            ReleaseError = "模拟放电失败",
-            Run = async () =>
-            {
-                entered.SetResult();
-                await release.Task;
-            }
-        };
-        InsulationResistanceSubStationRunner runner = new(InsulationResistanceDefinition.Instance, engine);
-        Task<InsulationResistanceRunResult> first = runner.RunAsync(profile, profileStation(), instrument);
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Task<InsulationResistanceRunResult> second = runner.RunAsync(profile, profileStation(), instrument);
-        release.SetResult();
-
-        InsulationResistanceRunResult[] results = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.All(results, result => Assert.False(result.SafetyConfirmed));
-        Assert.Equal(["Prepare", "Run", "Release"], engine.Calls);
-    }
-
-    private static InsulationResistanceRunResult EngineResult(InsulationResistanceProfileSection profile,
-        InsulationResistanceOutcome outcome, bool safetyConfirmed = true)
-    {
-        InsulationResistanceChannelConfig channel = profile.Channels[0];
-        return new("工位1", string.Empty, DateTimeOffset.Now, DateTimeOffset.Now,
-            [new InsulationResistanceReading(1, "CH1", 1e-6, 1e-6, channel.LowerLimit, channel.UpperLimit,
-                outcome == InsulationResistanceOutcome.Ok, Error: outcome == InsulationResistanceOutcome.Ok ? null : "stub")],
-            outcome, SafetyConfirmed: safetyConfirmed);
-    }
-
-    private sealed class LifecycleEngine(IReadOnlyList<InsulationResistanceRunResult> results) : IInsulationResistanceEngine
-    {
-        private int _index;
-        public List<string> Calls { get; } = [];
-        public bool RequiresSafetyConfirmation { get; init; }
-        public bool LatchesSafetyFault { get; init; }
-        public bool RecoverySafe { get; set; } = true;
-        public string? ReleaseError { get; init; }
-        public Func<Task>? Run { get; init; }
-        public Func<CancellationToken, Task>? Release { get; init; }
-        public IReadOnlyList<SectionValidationError> ValidateProfile(InsulationResistanceProfileSection profile) => [];
-        public Task PrepareAsync(IInstrumentDevice instrument, InsulationResistanceProfileSection profile,
-            InsulationResistanceSubStation subStation, CancellationToken cancellationToken = default)
-        {
-            Calls.Add("Prepare");
-            return Task.CompletedTask;
-        }
-        public Task ReleaseAsync(IInstrumentDevice instrument, InsulationResistanceProfileSection profile,
-            InsulationResistanceSubStation subStation, CancellationToken cancellationToken = default)
-        {
-            Calls.Add("Release");
-            if (Release is not null) return Release(cancellationToken);
-            return ReleaseError is null ? Task.CompletedTask : throw new InvalidOperationException(ReleaseError);
-        }
-        public async Task<InsulationResistanceRunResult> RunAsync(IInstrumentDevice instrument,
-            InsulationResistanceProfileSection profile, InsulationResistanceSubStation subStation,
-            CancellationToken cancellationToken = default)
-        {
-            Calls.Add("Run");
-            if (Run is not null) await Run();
-            return results[Math.Min(_index++, results.Count - 1)];
-        }
-        public Task<bool> IsSafetyRecoveredAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(RecoverySafe);
-    }
-
-    private static InsulationResistanceProfileSection InsulationProfile()
-    {
-        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
-        profile.SoakSeconds = 0;
-        profile.SampleOffsetSeconds = 0;
-        return profile;
-    }
-
-    private static InsulationResistanceSubStation profileStation() => new()
+    private static InsulationResistanceSubStation Station() => new()
     {
         Name = "工位1",
         AddressStart = 300,
@@ -347,4 +236,18 @@ public sealed class InsulationResistanceEngineTests
         ChannelCount = 1,
         Enabled = true
     };
+}
+
+internal static class InsulationResistanceFakesProfiles
+{
+    public static InsulationResistanceProfileSection ValidProfile()
+    {
+        InsulationResistanceProfileSection profile = InsulationResistanceDefinition.Instance.CreateProfile();
+        profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
+        profile.Th2690.SampleCount = 1;
+        profile.Channels[0].RangeText = "[1E6,1E12]";
+        profile.Channels[0].LowerLimit = 1e6;
+        profile.Channels[0].UpperLimit = 1e12;
+        return profile;
+    }
 }

@@ -2,8 +2,12 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using AppFramework.Core.Internationalization;
+using AppFramework.Data.Processing.Models;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Service.Profile.Models;
+using AppFramework.UI.Services;
+using ReactiveUI;
+using ReactiveUI.Primitives;
 
 namespace AppFramework.Module.InsulationResistance.UI.ViewModels;
 
@@ -31,15 +35,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     public IModuleProfileSection? Section => _section;
     public string ModuleTitle => LanguageManager.Instance[_definition.DisplayNameKey];
     public ObservableCollection<InsulationResistanceChannelRowViewModel> Channels { get; } = [];
-    public bool ShowKeithley => _definition.EngineKind == InsulationResistanceEngineKind.Keithley2602
-        && _section.EngineKind == InsulationResistanceEngineKind.Keithley2602;
-    public bool ShowTh2690 => _definition.SupportsEngineSelection && _section.EngineKind == InsulationResistanceEngineKind.Th2690;
-    public bool ShowEngineSelector => _definition.SupportsEngineSelection;
-    public IReadOnlyList<InsulationResistanceEditorOption<InsulationResistanceEngineKind>> EngineOptions { get; } =
-    [
-        new(InsulationResistanceEngineKind.Keithley2602, "RT_ProfileKeithley"),
-        new(InsulationResistanceEngineKind.Th2690, "RT_ProfileTh2690")
-    ];
     public IReadOnlyList<InsulationResistanceEditorOption<Th2690TestSpeed>> TestSpeedOptions { get; } =
     [
         new(Th2690TestSpeed.Fast, "RT_Th2690SpeedFast"),
@@ -67,34 +62,32 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         new(Th2690CurrentLimitResistor.Zero, "RT_Th2690LimitZero"),
         new(Th2690CurrentLimitResistor.High20M, "RT_Th2690Limit20M")
     ];
-
-    public InsulationResistanceEngineKind SelectedEngineKind
-    {
-        get => _section.EngineKind;
-        set
-        {
-            if (!_definition.SupportsEngineSelection || _section.EngineKind == value) return;
-            _section.EngineKind = value;
-            if (value == InsulationResistanceEngineKind.Th2690)
-            {
-                _section.ChannelCount = 1;
-                _channelCount = 1;
-                ResizeChannels();
-                _section.Th2690.SourceRange = _section.Th2690.SourceVoltageV <= 20 ? 1 : 2;
-            }
-            Raise();
-            Raise(nameof(ShowKeithley));
-            Raise(nameof(ShowTh2690));
-            NotifyChanged();
-        }
-    }
+    public IReadOnlyList<InsulationResistanceEditorOption<Th2690SamplingMode>> SamplingModeOptions { get; } =
+    [
+        new(Th2690SamplingMode.ByCount, "RT_Th2690SamplingByCount"),
+        new(Th2690SamplingMode.ByDuration, "RT_Th2690SamplingByDuration")
+    ];
+    public IReadOnlyList<InsulationResistanceEditorOption<Th2690AggregationMode>> AggregationOptions { get; } =
+    [
+        new(Th2690AggregationMode.Max, "RT_Th2690AggMax"),
+        new(Th2690AggregationMode.Min, "RT_Th2690AggMin"),
+        new(Th2690AggregationMode.Average, "RT_Th2690AggAverage"),
+        new(Th2690AggregationMode.Median, "RT_Th2690AggMedian")
+    ];
+    public IReadOnlyList<InsulationResistanceEditorOption<InsulationCorrectionMode>> CorrectionModeOptions { get; } =
+    [
+        new(InsulationCorrectionMode.None, "RT_Th2690CorrectionNone"),
+        new(InsulationCorrectionMode.Offset, "RT_Th2690CorrectionOffset"),
+        new(InsulationCorrectionMode.Scale, "RT_Th2690CorrectionScale"),
+        new(InsulationCorrectionMode.Linear, "RT_Th2690CorrectionLinear")
+    ];
 
     public int ChannelCount
     {
         get => _channelCount;
         set
         {
-            int count = Math.Clamp(value, 1, _section.EngineKind == InsulationResistanceEngineKind.Th2690 ? 1 : 16);
+            const int count = 1;
             if (count == _channelCount) return;
             _channelCount = count;
             _section.ChannelCount = count;
@@ -106,57 +99,12 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     public int TriggerTimeoutMs
     {
         get => _triggerTimeoutMs;
-        set => SetSection(Math.Clamp(value, 1000, 120000), ref _triggerTimeoutMs, v => _section.TriggerTimeoutMs = v);
+        set => SetSection(Math.Clamp(value, 1000, 3600000), ref _triggerTimeoutMs, v => _section.TriggerTimeoutMs = v);
     }
     public double Compensation
     {
         get => _compensation;
         set => SetSection(value, ref _compensation, v => _section.Compensation = v);
-    }
-    public double TestVoltage
-    {
-        get => _section.TestVoltage;
-        set => SetSection(5, v => _section.TestVoltage = v);
-    }
-    public double CurrentLimitA
-    {
-        get => _section.CurrentLimitA;
-        set => SetSection(Math.Clamp(value, 1e-9, 1), v => _section.CurrentLimitA = v);
-    }
-    public double CurrentRangeA
-    {
-        get => _section.CurrentRangeA;
-        set => SetSection(Math.Clamp(value, 1e-9, 1), v => _section.CurrentRangeA = v);
-    }
-    public double Nplc
-    {
-        get => _section.Nplc;
-        set => SetSection(Math.Clamp(value, 0.001, 10), v => _section.Nplc = v);
-    }
-    public double SoakSeconds
-    {
-        get => _section.SoakSeconds;
-        set => SetSection(Math.Clamp(value, 0, 3600), v => _section.SoakSeconds = v);
-    }
-    public double SampleOffsetSeconds
-    {
-        get => _section.SampleOffsetSeconds;
-        set => SetSection(Math.Clamp(value, 0, 3600), v => _section.SampleOffsetSeconds = v);
-    }
-    public double VoltageTolerancePercent
-    {
-        get => _section.VoltageTolerancePercent;
-        set => SetSection(Math.Clamp(value, 0.001, 100), v => _section.VoltageTolerancePercent = v);
-    }
-    public double MinReportableCurrentA
-    {
-        get => _section.MinReportableCurrentA;
-        set => SetSection(Math.Clamp(value, 1e-9, 1), v => _section.MinReportableCurrentA = v);
-    }
-    public int SerialChannel
-    {
-        get => _section.SerialChannel;
-        set => SetSection(Math.Clamp(value, 1, 2), v => _section.SerialChannel = v);
     }
     public double Th2690SourceVoltageV
     {
@@ -223,6 +171,58 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         get => _section.Th2690.InterlockConfirmed;
         set => SetTh2690(value, v => _section.Th2690.InterlockConfirmed = v);
     }
+    public Th2690SamplingMode Th2690SamplingMode
+    {
+        get => _section.Th2690.SamplingMode;
+        set => SetTh2690(value, v => _section.Th2690.SamplingMode = v);
+    }
+    public int Th2690SampleCount
+    {
+        get => _section.Th2690.SampleCount;
+        set => SetTh2690(Math.Clamp(value, 1, 10000), v => _section.Th2690.SampleCount = v);
+    }
+    public double Th2690SamplingDurationSeconds
+    {
+        get => _section.Th2690.SamplingDurationSeconds;
+        set => SetTh2690(Math.Clamp(value, 1, 86400), v => _section.Th2690.SamplingDurationSeconds = v);
+    }
+    public double Th2690SamplingIntervalSeconds
+    {
+        get => _section.Th2690.SamplingIntervalSeconds;
+        set => SetTh2690(Math.Clamp(value, 1, 86400), v => _section.Th2690.SamplingIntervalSeconds = v);
+    }
+    public Th2690AggregationMode Th2690Aggregation
+    {
+        get => _section.Th2690.Aggregation;
+        set => SetTh2690(value, v => _section.Th2690.Aggregation = v);
+    }
+    public InsulationCorrectionMode Th2690CorrectionMode
+    {
+        get => _section.Th2690.CorrectionMode;
+        set
+        {
+            if (_section.Th2690.CorrectionMode == value) return;
+            _section.Th2690.CorrectionMode = value;
+            Raise();
+            Raise(nameof(CorrectionUsesK));
+            Raise(nameof(CorrectionUsesB));
+            NotifyChanged();
+        }
+    }
+    public double Th2690CorrectionK
+    {
+        get => _section.Th2690.CorrectionK;
+        set => SetTh2690(value, v => _section.Th2690.CorrectionK = v);
+    }
+    public double Th2690CorrectionB
+    {
+        get => _section.Th2690.CorrectionB;
+        set => SetTh2690(value, v => _section.Th2690.CorrectionB = v);
+    }
+    public bool CorrectionUsesK =>
+        _section.Th2690.CorrectionMode is InsulationCorrectionMode.Scale or InsulationCorrectionMode.Linear;
+    public bool CorrectionUsesB =>
+        _section.Th2690.CorrectionMode is InsulationCorrectionMode.Offset or InsulationCorrectionMode.Linear;
 
     public void Load(IModuleProfileSection? section, Action changed)
     {
@@ -239,9 +239,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(ChannelCount));
         Raise(nameof(TriggerTimeoutMs));
         Raise(nameof(Compensation));
-        Raise(nameof(SelectedEngineKind));
-        Raise(nameof(ShowKeithley));
-        Raise(nameof(ShowTh2690));
         Raise(nameof(Th2690SourceVoltageV));
         Raise(nameof(Th2690SourceRange));
         Raise(nameof(Th2690TestSpeed));
@@ -253,6 +250,16 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(Th2690TriggerDelaySeconds));
         Raise(nameof(Th2690SourceStartDelaySeconds));
         Raise(nameof(Th2690InterlockConfirmed));
+        Raise(nameof(Th2690SamplingMode));
+        Raise(nameof(Th2690SampleCount));
+        Raise(nameof(Th2690SamplingDurationSeconds));
+        Raise(nameof(Th2690SamplingIntervalSeconds));
+        Raise(nameof(Th2690Aggregation));
+        Raise(nameof(Th2690CorrectionMode));
+        Raise(nameof(Th2690CorrectionK));
+        Raise(nameof(Th2690CorrectionB));
+        Raise(nameof(CorrectionUsesK));
+        Raise(nameof(CorrectionUsesB));
     }
 
     private void ResizeChannels()
@@ -262,7 +269,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         {
             int id = Channels.Count == 0 ? 1 : Channels[^1].ChannelId + 1;
             InsulationResistanceChannelConfig channel = defaults.Channels.FirstOrDefault(c => c.ChannelId == id)
-                ?? InsulationResistanceDefinition.Channel(id, 0, 1, true);
+                ?? InsulationResistanceDefinition.Channel(id, 1e6, 1e12, true);
             _section.Channels.Add(channel);
             Channels.Add(new InsulationResistanceChannelRowViewModel(channel, NotifyChanged));
         }
@@ -278,15 +285,6 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return;
         field = value;
-        assign(value);
-        Raise(name);
-        NotifyChanged();
-    }
-    private void SetSection<T>(T value, Action<T> assign, [CallerMemberName] string? name = null)
-    {
-        T current = (T)typeof(InsulationResistanceProfileSection)
-            .GetProperty(name ?? string.Empty)!.GetValue(_section)!;
-        if (EqualityComparer<T>.Default.Equals(current, value)) return;
         assign(value);
         Raise(name);
         NotifyChanged();
@@ -324,15 +322,41 @@ public sealed record InsulationResistanceEditorOption<T>(T Value, string LabelKe
     public string Label => LanguageManager.Instance.TryGet(LabelKey) ?? LabelKey;
 }
 
-public sealed class InsulationResistanceChannelRowViewModel(
-    InsulationResistanceChannelConfig model, Action changed) : INotifyPropertyChanged
+public sealed class InsulationResistanceChannelRowViewModel : INotifyPropertyChanged
 {
+    private readonly InsulationResistanceChannelConfig model;
+    private readonly Action changed;
+
+    public InsulationResistanceChannelRowViewModel(InsulationResistanceChannelConfig model, Action changed)
+    {
+        this.model = model;
+        this.changed = changed;
+        EditRangeCommand = ReactiveCommand.Create(() =>
+        {
+            string? edited = RangeEditorBridge.Edit(RangeText);
+            if (edited is not null) RangeText = edited;
+        });
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
     public int ChannelId => model.ChannelId;
     public string Label
     {
         get => model.Label;
         set => Set(value ?? string.Empty, v => model.Label = v);
+    }
+    public string RangeText
+    {
+        get => model.RangeText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (string.Equals(model.RangeText, text, StringComparison.Ordinal)) return;
+            model.RangeText = text;
+            SyncLegacyLimits(text);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RangeText)));
+            changed();
+        }
     }
     public double? LowerLimit
     {
@@ -354,6 +378,20 @@ public sealed class InsulationResistanceChannelRowViewModel(
         get => model.Enabled;
         set => Set(value, v => model.Enabled = v);
     }
+    public ReactiveCommand<RxVoid, RxVoid> EditRangeCommand { get; }
+
+    private void SyncLegacyLimits(string text)
+    {
+        RangeCollection range = RangeCollection.Parse(text);
+        if (range.IsEmpty || range.Segments.Count != 1) return;
+        var segment = range.Segments[0];
+        if (!double.IsFinite(segment.Low) || !double.IsFinite(segment.High)) return;
+        model.LowerLimit = segment.Low;
+        model.UpperLimit = segment.High;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LowerLimit)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UpperLimit)));
+    }
+
     private void Set<T>(T value, Action<T> assign, [CallerMemberName] string? name = null)
     {
         T current = (T)typeof(InsulationResistanceChannelConfig).GetProperty(name!)!.GetValue(model)!;

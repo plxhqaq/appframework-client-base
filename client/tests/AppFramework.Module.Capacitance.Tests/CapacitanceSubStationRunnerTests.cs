@@ -58,10 +58,7 @@ public sealed class CapacitanceSubStationRunnerTests
 
     private static CapacitanceProfileSection ValidProfile()
     {
-        CapacitanceProfileSection profile = CapacitanceDefinition.Instance.CreateProfile();
-        profile.SetupCommands = ["FREQ 1000"];
-        profile.QueryCommand = "FETC?";
-        return profile;
+        return CapacitanceDefinition.Instance.CreateProfile();
     }
 
     private static CapacitanceSubStation Station() => new()

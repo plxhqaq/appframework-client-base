@@ -21,7 +21,6 @@ using AppFramework.Hardware.Instrument.TH9110.UI;
 #if BRANCH_FULL || BRANCH_RESISTANCE
 using AppFramework.Hardware.Instrument.TH2518A30.UI;
 using AppFramework.Hardware.Instrument.TH2690.UI;
-using AppFramework.Hardware.Instrument.Keithley2602.UI;
 using AppFramework.Hardware.Instrument.LcrSerial.UI;
 #endif
 #if BRANCH_FULL || BRANCH_SERVOPRESS
@@ -68,7 +67,6 @@ namespace AppFramework.Composition
 #if BRANCH_FULL || BRANCH_RESISTANCE
             // 按 (Category=Instrument, TypeId=TH2518A30) 精确页：自由命令控制台
             Th2518A30DeviceWindowDescriptor.Instance,
-            Keithley2602DeviceWindowDescriptor.Instance,
             Th2690DeviceWindowDescriptor.Instance,
             LcrSerialDeviceWindowDescriptor.Instance,
 #endif

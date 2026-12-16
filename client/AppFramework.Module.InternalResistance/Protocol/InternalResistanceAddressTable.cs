@@ -9,6 +9,7 @@ public static class InternalResistanceAddressTable
     public const int StartRequestWordOffset = 1;
     public const int AckWordOffset = 10;
     public const int ResultWordOffset = 13;
+    public const int ValidationFailWordOffset = 14;
     public const int BarcodeWordOffset = 20;
     public const int BarcodeCharCount = 24;
 
@@ -30,6 +31,7 @@ public static class InternalResistanceAddressTable
         new("ResetRequest", "IR_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, StartRequestWordOffset), "bit1"),
         new("AckWord", "IR_Addr_AckWord", Word(plcTypeId, sub.AddressStart, AckWordOffset), "ushort"),
         new("ResultWord", "IR_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, ResultWordOffset), "ushort"),
+        new("ValidationFail", "IR_Addr_ValidationFail", Word(plcTypeId, sub.AddressStart, ValidationFailWordOffset), "bit0"),
         new("Barcode", "IR_Addr_Barcode", Word(plcTypeId, sub.AddressStart, BarcodeWordOffset), "string24")
     ];
 }

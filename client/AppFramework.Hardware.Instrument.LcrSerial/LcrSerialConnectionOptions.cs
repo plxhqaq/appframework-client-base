@@ -1,4 +1,5 @@
 using System.IO.Ports;
+using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.LcrSerial;
 
@@ -14,6 +15,10 @@ public sealed class LcrSerialConnectionOptions
     public int CommandTimeoutMs { get; init; } = 2000;
     public int ResponseTimeoutMs { get; init; } = 3000;
     public int HandshakeTimeoutMs { get; init; } = 5000;
+    public InstrumentCommandFormatOptions CommandFormat { get; init; } = new()
+    {
+        Delimiter = InstrumentCommandDelimiter.CrLf
+    };
 
     public TimeSpan CommandTimeout => TimeSpan.FromMilliseconds(CommandTimeoutMs);
     public TimeSpan ResponseTimeout => TimeSpan.FromMilliseconds(ResponseTimeoutMs);
@@ -21,6 +26,7 @@ public sealed class LcrSerialConnectionOptions
 
     public void Validate()
     {
+        CommandFormat.EnsureSupported();
         ArgumentException.ThrowIfNullOrWhiteSpace(PortName);
         if (BaudRate <= 0) throw new ArgumentOutOfRangeException(nameof(BaudRate));
         if (DataBits is < 5 or > 8) throw new ArgumentOutOfRangeException(nameof(DataBits));

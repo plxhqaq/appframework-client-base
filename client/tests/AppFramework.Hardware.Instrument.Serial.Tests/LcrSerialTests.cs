@@ -90,7 +90,8 @@ public sealed class LcrSerialTests
         Assert.Equal("HSW_PluginLcrSerial", LcrSerialPlugin.Instance.DisplayNameKey);
         Assert.Equal(
             ["PortName", "BaudRate", "DataBits", "StopBits", "Parity", "FlowControl",
-                "CommandTimeoutMs", "ResponseTimeoutMs", "HandshakeTimeoutMs"],
+                "CommandTimeoutMs", "ResponseTimeoutMs", "HandshakeTimeoutMs",
+                "CommandSet", "CommandDelimiter", "CommandCase"],
             LcrSerialPlugin.Instance.ConnectionProperties.Select(static property => property.Key));
         Assert.DoesNotContain(LcrSerialPlugin.Instance.ConnectionProperties,
             static property => property.Key.Contains("Model", StringComparison.OrdinalIgnoreCase)

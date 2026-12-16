@@ -48,6 +48,9 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>宿主硬件绑定面（面板上半部复用共享模板渲染通用硬件行）</summary>
+    public IStationHardwareBinding Hardware { get; private set; } = null!;
+
     /// <summary>工位段（面板全部字段的读写落点）</summary>
     public InternalResistanceStationSection Section
     {
@@ -98,13 +101,81 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         }
     }
 
+    public string PlcHeartbeatReadAddress
+    {
+        get => Section.PlcHeartbeatReadAddress;
+        set
+        {
+            string address = value ?? string.Empty;
+            if (string.Equals(address, Section.PlcHeartbeatReadAddress, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Section.PlcHeartbeatReadAddress = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    public string PlcHeartbeatWriteAddress
+    {
+        get => Section.PlcHeartbeatWriteAddress;
+        set
+        {
+            string address = value ?? string.Empty;
+            if (string.Equals(address, Section.PlcHeartbeatWriteAddress, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Section.PlcHeartbeatWriteAddress = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    public int PlcHeartbeatPeriodMs
+    {
+        get => Section.PlcHeartbeatPeriodMs;
+        set
+        {
+            int period = Math.Clamp(value, 100, 60000);
+            if (period == Section.PlcHeartbeatPeriodMs)
+            {
+                return;
+            }
+
+            Section.PlcHeartbeatPeriodMs = period;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    public int PlcHeartbeatTimeoutMs
+    {
+        get => Section.PlcHeartbeatTimeoutMs;
+        set
+        {
+            int timeout = Math.Clamp(value, 100, 120000);
+            if (timeout == Section.PlcHeartbeatTimeoutMs)
+            {
+                return;
+            }
+
+            Section.PlcHeartbeatTimeoutMs = timeout;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
     /// <inheritdoc />
-    /// <remarks><paramref name="hardware"/> 为宿主硬件绑定面：本面板不渲染通用硬件行
-    /// （仪器/PLC 绑定仍由宿主硬件设置页负责），故不保存该参数。
+    /// <remarks><paramref name="hardware"/> 为宿主硬件绑定面，面板上半部复用宿主共享模板渲染通用硬件行。
     /// 载入期抑制 <c>changed</c> 回调：打开面板不算用户改动，不得让宿主立即呈「未保存」。</remarks>
     public void Load(StationHardwareConfig config, IStationHardwareBinding hardware, Action changed)
     {
         ArgumentNullException.ThrowIfNull(config);
+        Hardware = hardware ?? throw new ArgumentNullException(nameof(hardware));
         _changed = changed;
         _suppressChanged = true;
 
@@ -123,8 +194,13 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
             _suppressChanged = false;
         }
 
+        Raise(nameof(Hardware));
         Raise(nameof(BarcodeLength));
         Raise(nameof(NgRetryCount));
+        Raise(nameof(PlcHeartbeatReadAddress));
+        Raise(nameof(PlcHeartbeatWriteAddress));
+        Raise(nameof(PlcHeartbeatPeriodMs));
+        Raise(nameof(PlcHeartbeatTimeoutMs));
     }
 
     /// <inheritdoc />

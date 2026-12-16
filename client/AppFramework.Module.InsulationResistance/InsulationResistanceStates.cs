@@ -223,6 +223,10 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 await handshake.WriteResultAsync(result.IsOk ? InsulationResistanceAddressTable.ResultOk : InsulationResistanceAddressTable.ResultNg,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
+                if (rejectKind is not null)
+                {
+                    await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
+                }
                 if (plcResultAllowed)
                 {
                     await handshake.WriteAckAsync(InsulationResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);

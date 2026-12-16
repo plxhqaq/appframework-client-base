@@ -73,4 +73,28 @@ public sealed class Th2690MeasurementParserTests
         Assert.False(Th2690MeasurementParser.TryParse(response, out _, out string? error));
         Assert.Contains("电阻字段", error);
     }
+
+    [Fact]
+    public void AutoReturn_ParsesThirteenFieldFrame()
+    {
+        string frame = InsulationResistanceFakes.Frame(2.5e9);
+        Assert.True(Th2690AutoReturnParser.TryParse(frame, out Th2690MeasurementReading reading, out string? error));
+        Assert.Null(error);
+        Assert.True(reading.HasValue);
+        Assert.Equal(2.5e9, reading.ResistanceOhms);
+        Assert.Equal(0, reading.ErrorCode);
+    }
+
+    [Fact]
+    public void AutoReturn_RejectsWrongFieldCountAndReportsErrorCodeAndInvalidMarker()
+    {
+        Assert.False(Th2690AutoReturnParser.TryParse("1,2,3", out _, out string? error));
+        Assert.Contains("字段数", error);
+
+        Assert.True(Th2690AutoReturnParser.TryParse(InsulationResistanceFakes.Frame(1e9, 7), out Th2690MeasurementReading err, out _));
+        Assert.Equal(7, err.ErrorCode);
+
+        Assert.True(Th2690AutoReturnParser.TryParse(InsulationResistanceFakes.Frame(1e9, invalidMarker: "--.--"), out Th2690MeasurementReading invalid, out _));
+        Assert.False(invalid.HasValue);
+    }
 }

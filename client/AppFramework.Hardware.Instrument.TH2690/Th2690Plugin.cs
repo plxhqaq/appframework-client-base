@@ -10,9 +10,11 @@ public sealed class Th2690Plugin : IInstrumentPluginDescriptor
 {
     private static readonly ChoiceOption[] Modes =
     [
-        new("Com", "COM"),
-        new("Lan", "LAN")
+        new("Com", "COM") { DisplayKey = "HSW_Opt_ConnectionCom" },
+        new("Lan", "LAN") { DisplayKey = "HSW_Opt_ConnectionLan" }
     ];
+
+    private const InstrumentCommandDelimiter DefaultDelimiter = InstrumentCommandDelimiter.Lf;
 
     private static readonly ChoiceOption[] BaudRates =
     [
@@ -106,7 +108,8 @@ public sealed class Th2690Plugin : IInstrumentPluginDescriptor
             DefaultValue = "5000",
             Min = 100,
             Max = 120000
-        }
+        },
+        ..InstrumentCommandPropertyFactory.CreateProperties(DefaultDelimiter)
     ];
 
     public static Th2690Plugin Instance { get; } = new();
@@ -124,7 +127,8 @@ public sealed class Th2690Plugin : IInstrumentPluginDescriptor
             Port = InstrumentConfigReader.GetInt(ConnectionProperties, config, "Port"),
             CommandTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "CommandTimeoutMs"),
             ResponseTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "ResponseTimeoutMs"),
-            HandshakeTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "HandshakeTimeoutMs")
+            HandshakeTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "HandshakeTimeoutMs"),
+            CommandFormat = InstrumentCommandPropertyFactory.Read(ConnectionProperties, config, DefaultDelimiter)
         };
 
         Th2690Device device = new(config.Name, options)

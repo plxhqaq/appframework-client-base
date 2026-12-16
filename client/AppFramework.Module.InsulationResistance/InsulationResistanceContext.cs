@@ -22,6 +22,8 @@ public sealed class InsulationResistanceContext : IStationRuntime
 {
     private readonly IHardwareRegistry? _hardwareRegistry;
     private readonly object _pendingLock = new();
+    private PlcInternalHeartbeatChannel? _internalHeartbeat;
+    private string? _internalHeartbeatKey;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private readonly List<string> _pendingRuns = [];
     private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
@@ -35,7 +37,6 @@ public sealed class InsulationResistanceContext : IStationRuntime
     private IPlcWordAccess? _testWordAccess;
     private IInstrumentDevice? _instrument;
     private DateTime _lastResolveAttempt = DateTime.MinValue;
-    private InsulationResistanceEngineKind? _resolvedSafetyEngineKind;
     private string? _deviceResolutionError;
     private string? _safetyFault;
     private string? _lastPollError;
@@ -199,10 +200,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
             EnsureSafetyDevices(profile);
             return;
         }
-        string expectedTypeId = Definition.SupportedEngineKinds.Contains(InsulationResistanceEngineKind.Th2690)
-            && profile.EngineKind == InsulationResistanceEngineKind.Th2690
-            ? HardwareDeviceTypes.TH2690
-            : Definition.InstrumentTypeId;
+        string expectedTypeId = HardwareDeviceTypes.TH2690;
         bool instrumentNeedsResolve = _instrument is null
             || !Definition.SupportedInstrumentTypeIds.Contains(_instrument.TypeId, StringComparer.OrdinalIgnoreCase)
             || !string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
@@ -218,24 +216,21 @@ public sealed class InsulationResistanceContext : IStationRuntime
 
     private void EnsureSafetyDevices(InsulationResistanceProfileSection profile)
     {
-        string expectedTypeId = profile.EngineKind == InsulationResistanceEngineKind.Th2690
-            ? HardwareDeviceTypes.TH2690
-            : Definition.InstrumentTypeId;
-        bool engineChanged = _resolvedSafetyEngineKind != profile.EngineKind;
+        const string expectedTypeId = HardwareDeviceTypes.TH2690;
         bool bindingReplaced = InstrumentName.Length > 0
             && !ReferenceEquals(_hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName), _instrument);
         bool instrumentReady = _instrument is not null
             && string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
         bool plcReplaced = RefreshPlcBinding();
-        if (!engineChanged && !bindingReplaced && instrumentReady && !plcReplaced && _testWordAccess is not null)
+        if (!bindingReplaced && instrumentReady && !plcReplaced && _testWordAccess is not null)
         {
             _deviceResolutionError = null;
             return;
         }
         DateTime now = _clock().UtcDateTime;
-        if (!engineChanged && !bindingReplaced && (now - _lastResolveAttempt).TotalSeconds < 1) return;
+        if (!bindingReplaced && (now - _lastResolveAttempt).TotalSeconds < 1) return;
         _lastResolveAttempt = now;
-        ResolveSafetyInstrument(expectedTypeId, profile.EngineKind);
+        ResolveSafetyInstrument(expectedTypeId);
     }
 
     /// <summary>
@@ -256,7 +251,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         return true;
     }
 
-    private void ResolveSafetyInstrument(string expectedTypeId, InsulationResistanceEngineKind engineKind)
+    private void ResolveSafetyInstrument(string expectedTypeId)
     {
         IInstrumentDevice? resolved;
         if (InstrumentName.Length > 0)
@@ -283,7 +278,6 @@ public sealed class InsulationResistanceContext : IStationRuntime
             };
         }
         _instrument = resolved;
-        _resolvedSafetyEngineKind = resolved is null ? null : engineKind;
         if (resolved is not null) _deviceResolutionError = null;
     }
 
@@ -306,6 +300,10 @@ public sealed class InsulationResistanceContext : IStationRuntime
             if (addressErrors.Count > 0)
             {
                 ReportPollErrorOnce("PLC 地址/条码配置无效：" + string.Join(";", addressErrors.Select(e => e.Member)));
+                return;
+            }
+            if (!await PollInternalHeartbeatAsync(plc, cancellationToken).ConfigureAwait(false))
+            {
                 return;
             }
             await ReconcileAcknowledgementsAsync(plc, cancellationToken).ConfigureAwait(false);
@@ -334,6 +332,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
                     {
                         await BoundedAsync(() => handshake.WriteAckAsync(InsulationResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                         ForgetAcknowledgement(sub.Name);
                     }
                     else if (!snapshot.StartRequest)
@@ -342,6 +341,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
                         {
                             await BoundedAsync(() => handshake.WriteAckAsync(InsulationResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
                             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+                            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                             ForgetAcknowledgement(sub.Name);
                         }
                     }
@@ -352,6 +352,10 @@ public sealed class InsulationResistanceContext : IStationRuntime
                         if (barcode.Length == 0) barcode = TakePendingBarcode() ?? string.Empty;
                         if (barcode.Length == 0 && StationSettings.TimestampFallbackWhenBarcodeEmpty)
                             barcode = _clock().ToString("yyyyMMddHHmmssfff");
+                        if (barcode.Length == 0)
+                            await BoundedAsync(() => handshake.WriteValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+                        else
+                            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.WriteAckAsync(InsulationResistanceAddressTable.AckTesting, cancellationToken), cancellationToken).ConfigureAwait(false);
                         lock (_pendingLock)
                         {
@@ -421,6 +425,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         {
             await BoundedAsync(() => handshake.WriteAckAsync(InsulationResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             ForgetAcknowledgement(sub.Name);
             return;
         }
@@ -442,6 +447,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         {
             await BoundedAsync(() => handshake.WriteAckAsync(InsulationResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             ForgetAcknowledgement(sub.Name);
         }
     }
@@ -521,6 +527,48 @@ public sealed class InsulationResistanceContext : IStationRuntime
         if (_lastPollError == message) return;
         _lastPollError = message;
         AppLogger.Warn($"[{StationName}] {message}", Definition.ModuleId, category: LogCategory.Device);
+    }
+
+    private async Task<bool> PollInternalHeartbeatAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
+    {
+        string key = string.Join('|', StationSettings.PlcHeartbeatReadAddress, StationSettings.PlcHeartbeatWriteAddress,
+            StationSettings.PlcHeartbeatPeriodMs, StationSettings.PlcHeartbeatTimeoutMs);
+        if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
+        {
+            _internalHeartbeat = new PlcInternalHeartbeatChannel(
+                StationSettings.PlcHeartbeatReadAddress,
+                StationSettings.PlcHeartbeatWriteAddress,
+                StationSettings.PlcHeartbeatPeriodMs,
+                StationSettings.PlcHeartbeatTimeoutMs,
+                _clock);
+            _internalHeartbeatKey = key;
+        }
+        if (!_internalHeartbeat.IsEnabled)
+        {
+            return true;
+        }
+        try
+        {
+            await _internalHeartbeat.PollAsync(
+                (address, ct) => BoundedAsync(() => plc.ReadWordAsync(address, ct), ct),
+                (address, value, ct) => BoundedAsync(() => plc.WriteWordAsync(address, value, ct), ct),
+                _clock(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            ReportPollErrorOnce($"工站内部 PLC 心跳读写失败：{ex.Message}");
+            return false;
+        }
+        if (_internalHeartbeat.IsTimedOut)
+        {
+            ReportPollErrorOnce("工站内部 PLC 心跳超时，暂停接单（收到回显后自动恢复）");
+            return false;
+        }
+        return true;
     }
 
     public string ModuleId => Definition.ModuleId;

@@ -154,6 +154,7 @@ public sealed class InternalResistanceStateMachineTests
         Assert.Equal(0, instrument.TriggerCount);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
+        Assert.Equal((ushort)1, plc.Words["DM314"]);
         Assert.Contains("工装未就绪", context.ErrorMessage);
         Assert.Equal(InternalResistanceContext.ModuleIdValue, validator.Request?.ModuleId);
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);
@@ -349,6 +350,7 @@ public sealed class InternalResistanceStateMachineTests
         InternalResistanceStateMachineFactory factory = provider.GetRequiredService<InternalResistanceStateMachineFactory>();
         InternalResistanceContext context = factory.CreateStationContext(
             new StationRuntimeRequest("电阻工位", 1, "P1", null, "PLC1", string.Empty) { RootServices = provider });
+        AddSecondStation(context);
         context.Profile = Profile(EnabledProfile());
         await instrument.ConnectAsync();
         IStateMachine machine = factory.CreateMachine(context);
@@ -385,6 +387,7 @@ public sealed class InternalResistanceStateMachineTests
         InternalResistanceStateMachineFactory factory = provider.GetRequiredService<InternalResistanceStateMachineFactory>();
         InternalResistanceContext context = factory.CreateStationContext(
             new StationRuntimeRequest("电阻工位", 1, "P1", null, "PLC1", string.Empty) { RootServices = provider });
+        AddSecondStation(context);
         context.Profile = Profile(EnabledProfile());
         await instrument.ConnectAsync();
         IStateMachine machine = factory.CreateMachine(context);
@@ -420,6 +423,7 @@ public sealed class InternalResistanceStateMachineTests
         InternalResistanceStateMachineFactory factory = provider.GetRequiredService<InternalResistanceStateMachineFactory>();
         InternalResistanceContext context = factory.CreateStationContext(
             new StationRuntimeRequest("电阻工位", 1, "P1", null, "PLC1", string.Empty) { RootServices = provider });
+        AddSecondStation(context);
         context.Profile = Profile(EnabledProfile());
         await instrument.ConnectAsync();
         IStateMachine machine = factory.CreateMachine(context);
@@ -467,7 +471,7 @@ public sealed class InternalResistanceStateMachineTests
         plc.Words["DM301"] = 1;
         plc.Strings["DM320"] = "NEXT";
         await context.PollIdleAsync();
-        Assert.Equal(new[] { "左" }, context.TakePendingRuns());
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
         Assert.Equal((ushort)2, plc.Words["DM310"]);
     }
 
@@ -541,13 +545,46 @@ public sealed class InternalResistanceStateMachineTests
             profileName: "P1",
             instrumentName: string.Empty,
             plcName: "PLC1",
-            moduleSectionJson: string.Empty,
+            moduleSectionJson: LegacyTwoStationSectionJson(),
             hardwareRegistry: registry)
         {
             Profile = Profile(EnabledProfile()),
             Runner = new InternalResistanceSubStationRunner(new SemaphoreSlim(1, 1)),
             PreTestValidation = preTestValidation
         };
+
+    private static string LegacyTwoStationSectionJson()
+    {
+        InternalResistanceStationSection station = new();
+        station.SubStations.Clear();
+        station.SubStations.Add(new InternalResistanceSubStation
+        {
+            Name = "左",
+            AddressStart = 300,
+            FirstChannel = 1,
+            ChannelCount = 8,
+        });
+        station.SubStations.Add(new InternalResistanceSubStation
+        {
+            Name = "右",
+            AddressStart = 500,
+            FirstChannel = 9,
+            ChannelCount = 8,
+        });
+        return InternalResistanceStationSectionSerializer.Serialize(station);
+    }
+
+    private static void AddSecondStation(InternalResistanceContext context)
+    {
+        context.StationSettings.SubStations[0].Name = "左";
+        context.StationSettings.SubStations.Add(new InternalResistanceSubStation
+        {
+            Name = "右",
+            AddressStart = 500,
+            FirstChannel = 9,
+            ChannelCount = 8,
+        });
+    }
 
     private static TestProfile Profile(InternalResistanceProfileSection section)
         => new() { ProfileName = "P1", ModuleId = InternalResistanceContext.ModuleIdValue, ModuleSection = section };

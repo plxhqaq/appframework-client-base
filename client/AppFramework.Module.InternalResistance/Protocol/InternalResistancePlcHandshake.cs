@@ -1,4 +1,5 @@
 using System.Text;
+using AppFramework.Hardware.PLC.Abstractions;
 
 namespace AppFramework.Module.InternalResistance.Protocol;
 
@@ -30,6 +31,7 @@ public sealed class InternalResistancePlcHandshake
     public string StartRequestAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.StartRequestWordOffset);
     public string AckWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.AckWordOffset);
     public string ResultWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.ResultWordOffset);
+    public string ValidationFailWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.ValidationFailWordOffset);
     public string BarcodeAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.BarcodeWordOffset);
 
     public async Task<InternalResistancePlcSnapshot> ReadAsync(CancellationToken cancellationToken = default)
@@ -48,6 +50,22 @@ public sealed class InternalResistancePlcHandshake
 
     public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
         => _plc.WriteWordAsync(ResultWordAddress, value, cancellationToken);
+
+    public async Task WriteValidationFailAsync(CancellationToken cancellationToken = default)
+    {
+        ushort word = await _plc.ReadWordAsync(ValidationFailWordAddress, cancellationToken).ConfigureAwait(false);
+        await _plc.WriteWordAsync(ValidationFailWordAddress, PlcBitOperations.SetBit(word, 0), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ClearValidationFailAsync(CancellationToken cancellationToken = default)
+    {
+        ushort word = await _plc.ReadWordAsync(ValidationFailWordAddress, cancellationToken).ConfigureAwait(false);
+        if (!PlcBitOperations.GetBit(word, 0))
+        {
+            return;
+        }
+        await _plc.WriteWordAsync(ValidationFailWordAddress, PlcBitOperations.ClearBit(word, 0), cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<string> ReadBarcodeAsync(
         int length = InternalResistanceAddressTable.BarcodeCharCount,

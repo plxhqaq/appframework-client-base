@@ -48,8 +48,17 @@ internal static class CapacitanceFakes
 internal sealed class FakeInstrument(string payload, string typeId, string? name = null)
     : HardwareDeviceBase(name ?? $"仪表-{Guid.NewGuid():N}", typeId, "FakeInstrument", HardwareCategory.Instrument), IInstrumentDevice
 {
+    private string _frequency = "1.000000E+03";
+    private string _voltage = "1.000000E+00";
+    private string _function = "CPD";
+    private string _autoRange = "1";
+    private string _range = "1.000000E+03";
+    private string _aperture = "MED";
+    private string _triggerSource = "BUS";
+
     public List<string> SentCommands { get; } = [];
     public List<string> QueriedCommands { get; } = [];
+    public Dictionary<string, string> Responses { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int QueryCount { get; private set; }
     public int? FailCommandNumber { get; set; }
     public string Payload { get; set; } = payload;
@@ -61,13 +70,37 @@ internal sealed class FakeInstrument(string payload, string typeId, string? name
     {
         QueriedCommands.Add(command);
         QueryCount++;
-        return Task.FromResult(Payload);
+        if (Responses.TryGetValue(command, out string? response)) return Task.FromResult(response);
+        if (string.Equals(command, "FETC?", StringComparison.OrdinalIgnoreCase)) return Task.FromResult(Payload);
+        string state = command.ToUpperInvariant() switch
+        {
+            "FREQ?" => _frequency,
+            "VOLT?" => _voltage,
+            "FUNC:IMP?" => _function,
+            "FUNC:IMP:RANG:AUTO?" => _autoRange,
+            "FUNC:IMP:RANG?" => _range,
+            "APER?" => _aperture,
+            "TRIG:SOUR?" => _triggerSource,
+            "*IDN?" => "FAKE-LCR",
+            _ => Payload
+        };
+        return Task.FromResult(state);
     }
 
     public Task SendAsync(string command, CancellationToken cancellationToken = default)
     {
         SentCommands.Add(command);
         if (FailCommandNumber == SentCommands.Count) throw new InvalidOperationException($"模拟第 {SentCommands.Count} 条命令失败");
+        string text = command.Trim();
+        if (text.StartsWith("FREQ ", StringComparison.OrdinalIgnoreCase)) _frequency = text[5..].Trim();
+        else if (text.StartsWith("VOLT ", StringComparison.OrdinalIgnoreCase)) _voltage = text[5..].Trim();
+        else if (text.StartsWith("FUNC:IMP:RANG:AUTO ", StringComparison.OrdinalIgnoreCase))
+            _autoRange = text.EndsWith("ON", StringComparison.OrdinalIgnoreCase) ? "1" : "0";
+        else if (text.StartsWith("FUNC:IMP:RANG ", StringComparison.OrdinalIgnoreCase))
+            _range = text[14..].Trim().TrimEnd('O', 'H', 'M', 'o', 'h', 'm');
+        else if (text.StartsWith("FUNC:IMP ", StringComparison.OrdinalIgnoreCase)) _function = text[9..].Trim();
+        else if (text.StartsWith("APER ", StringComparison.OrdinalIgnoreCase)) _aperture = text[5..].Trim();
+        else if (text.StartsWith("TRIG:SOUR ", StringComparison.OrdinalIgnoreCase)) _triggerSource = text[10..].Trim();
         return Task.CompletedTask;
     }
 

@@ -375,10 +375,37 @@ namespace AppFramework.ViewModels.Setting
         #region 模块工位专属配置
 
         /// <summary>
-        /// 模块专属工位设置 JSON（模块自定义；宿主不解析、原样随工位配置保存）。
-        /// 模块参数的编辑统一在档案设置中完成，工位页不再提供编辑入口；此字段只为兼容既有配置而透传。
+        /// 模块专属工位设置 JSON（模块自定义；宿主不解析、随工位配置保存）。
+        /// 由模块工位设置面板经 <see cref="IStationSettingsPanel.WriteTo"/> 回写。
         /// </summary>
         public string? ModuleSectionJson { get; set; }
+
+        private object? _moduleSettingsPanel;
+
+        /// <summary>模块工位设置面板实例（隐式 DataTemplate 按运行时类型渲染）；null = 使用宿主默认硬件绑定面板</summary>
+        public object? ModuleSettingsPanel => _moduleSettingsPanel;
+
+        /// <summary>是否由模块面板渲染（面板自身负责硬件绑定行 + 模块专属参数）</summary>
+        public bool HasModuleSettingsPanel => _moduleSettingsPanel is not null;
+
+        /// <summary>是否回退宿主默认硬件绑定模板</summary>
+        public bool ShowsDefaultHardwarePanel => _moduleSettingsPanel is null;
+
+        /// <summary>当前模块面板契约（用于校验/写回）</summary>
+        internal IStationSettingsPanel? SettingsPanel => _moduleSettingsPanel as IStationSettingsPanel;
+
+        internal void SetModuleSettingsPanel(object? panel)
+        {
+            if (ReferenceEquals(_moduleSettingsPanel, panel))
+            {
+                return;
+            }
+
+            _moduleSettingsPanel = panel;
+            this.RaisePropertyChanged(nameof(ModuleSettingsPanel));
+            this.RaisePropertyChanged(nameof(HasModuleSettingsPanel));
+            this.RaisePropertyChanged(nameof(ShowsDefaultHardwarePanel));
+        }
 
         #endregion
 

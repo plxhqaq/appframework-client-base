@@ -54,7 +54,6 @@ namespace AppFramework.ViewModels.Setting
             {
                 MesRelayEndpointResolver.InsulationResistanceModuleId => LanguageManager.Instance["MESR_InsulationResistance"],
                 MesRelayEndpointResolver.CapacitanceModuleId => LanguageManager.Instance["MESR_Capacitance"],
-                MesRelayEndpointResolver.EcgResistanceModuleId => LanguageManager.Instance["MESR_EcgResistance"],
                 _ => ModuleId,
             };
 

@@ -1,3 +1,4 @@
+using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Module.Capacitance.Models;
 
@@ -60,14 +61,18 @@ public sealed class InstrumentCommandAdapter(IInstrumentDevice device)
 public static class CapacitanceEngineSupport
 {
     public static List<CapacitanceReading> FailureReadings(
-        CapacitanceProfileSection profile, CapacitanceSubStation sub, string? error = null) =>
-    [
-        .. profile.Channels.Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
-            .OrderBy(c => c.ChannelId)
-            .Select(c => new CapacitanceReading(c.ChannelId,
-                string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
-                null, null, c.LowerLimit, c.UpperLimit, false, Error: error))
-    ];
+        CapacitanceProfileSection profile, CapacitanceSubStation sub, string? error = null)
+    {
+        string unit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        return
+        [
+            .. profile.Channels.Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
+                .OrderBy(c => c.ChannelId)
+                .Select(c => new CapacitanceReading(c.ChannelId,
+                    string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
+                    null, null, c.LowerLimit, c.UpperLimit, false, Error: error, Unit: unit))
+        ];
+    }
 
     public static CapacitanceRunResult Failure(
         CapacitanceProfileSection profile, CapacitanceSubStation sub, string error,
@@ -77,6 +82,13 @@ public static class CapacitanceEngineSupport
     public static double Compensate(CapacitanceProfileSection profile, CapacitanceChannelConfig channel, double raw) =>
         raw + profile.Compensation + channel.Compensation;
 
-    public static bool InRange(CapacitanceChannelConfig channel, double value) =>
-        channel.LowerLimit is { } lower && channel.UpperLimit is { } upper && value >= lower && value <= upper;
+    public static bool InRange(CapacitanceChannelConfig channel, double value)
+    {
+        if (!string.IsNullOrWhiteSpace(channel.RangeText))
+        {
+            RangeCollection range = RangeCollection.Parse(channel.RangeText);
+            if (!range.IsEmpty) return range.IsInRange(value);
+        }
+        return channel.LowerLimit is { } lower && channel.UpperLimit is { } upper && value >= lower && value <= upper;
+    }
 }

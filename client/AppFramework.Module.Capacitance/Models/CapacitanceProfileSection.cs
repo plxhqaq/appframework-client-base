@@ -3,28 +3,56 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.Capacitance.Models;
 
-/// <summary>电容工位档案段：只包含通用串口 LCR 需要的参数。</summary>
+/// <summary>电容工位档案段：按 LCR SCPI 手册结构化全部测量参数，不再保存自由命令文本。</summary>
 public sealed class CapacitanceProfileSection : IModuleProfileSection
 {
-    public string ModuleId { get; set; } = string.Empty;
+    public string ModuleId { get; set; } = "Capacitance";
 
     [ConfigRange(1, 16, DecimalPlaces = 0, Increment = 1)]
     public int ChannelCount { get; set; } = 1;
 
-    public List<CapacitanceChannelConfig> Channels { get; set; } = [];
+    public List<CapacitanceChannelConfig> Channels { get; set; } = [CapacitanceDefinition.Channel(1, 1e-9, 1e-3, true)];
 
     [ConfigRange(1000, 120000, DecimalPlaces = 0, Increment = 1000)]
     public int TriggerTimeoutMs { get; set; } = 5000;
 
     public double Compensation { get; set; }
 
-    [ConfigRange(1, 1000000, DecimalPlaces = 0, Increment = 1)]
+    /// <summary>测试频率，手册范围 20Hz~200kHz。</summary>
+    [ConfigRange(20, 200000, DecimalPlaces = 3, Increment = 10)]
     public double FrequencyHz { get; set; } = 1000;
-    [ConfigRange(0.001, 10, DecimalPlaces = 3, Increment = 0.1)]
+
+    /// <summary>AC 测试电压有效值，手册范围 5mV~2V。</summary>
+    [ConfigRange(0.005, 2, DecimalPlaces = 3, Increment = 0.005)]
     public double AcVoltage { get; set; } = 1;
-    public string MeasurementFunction { get; set; } = "Cp";
-    public List<string> SetupCommands { get; set; } = [];
-    public string QueryCommand { get; set; } = string.Empty;
+
+    /// <summary>FUNC:IMP 功能码，见 LcrMeasurementFunctions。</summary>
+    public string MeasurementFunction { get; set; } = "CPD";
+
+    public bool AutoRange { get; set; } = true;
+
+    /// <summary>手动量程电阻值，必须取手册允许档位之一。</summary>
+    [ConfigRange(10, 100000, DecimalPlaces = 0, Increment = 10)]
+    public double ManualRangeOhm { get; set; } = 1000;
+
+    public LcrAperture Aperture { get; set; } = LcrAperture.Medium;
+
+    public LcrTriggerSource TriggerSource { get; set; } = LcrTriggerSource.Bus;
+}
+
+public enum LcrAperture
+{
+    Fast,
+    Medium,
+    Slow
+}
+
+public enum LcrTriggerSource
+{
+    Internal,
+    External,
+    Bus,
+    Hold
 }
 
 public sealed class CapacitanceChannelConfig
@@ -33,6 +61,7 @@ public sealed class CapacitanceChannelConfig
     public string Label { get; set; } = string.Empty;
     public double? LowerLimit { get; set; }
     public double? UpperLimit { get; set; }
+    public string RangeText { get; set; } = string.Empty;
     public double Compensation { get; set; }
     public bool Enabled { get; set; }
 }

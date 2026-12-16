@@ -30,8 +30,8 @@ public sealed class TestModuleDiscoveryTests
         IReadOnlyList<ITestModuleDescriptor> result = TestModules.All;
 
         Assert.Equal(
-            ["TorqueTest", "VirtualPosition", "HipotTest", "InternalResistance",
-             "InsulationResistance", "Capacitance", "EcgResistance", "RightWiperMotor", "RightWiperVision", "ServoPress"],
+            ["TorqueTest", "VirtualPosition", "HipotTest", "EcgInternalResistance",
+             "InsulationResistance", "Capacitance", "RightWiperMotor", "RightWiperVision", "ServoPress"],
             result.Select(d => d.ModuleId));
         Assert.All(result, descriptor => Assert.Equal(typeof(object), descriptor.GetType().BaseType));
     }

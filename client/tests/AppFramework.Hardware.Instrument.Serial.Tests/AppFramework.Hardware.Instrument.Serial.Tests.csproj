@@ -13,10 +13,10 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.Keithley2602\AppFramework.Hardware.Instrument.Keithley2602.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH2690\AppFramework.Hardware.Instrument.TH2690.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH2690.UI\AppFramework.Hardware.Instrument.TH2690.UI.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.UI\AppFramework.Hardware.Instrument.UI.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

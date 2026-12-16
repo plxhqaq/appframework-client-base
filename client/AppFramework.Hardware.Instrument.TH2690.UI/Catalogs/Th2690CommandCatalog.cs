@@ -1,0 +1,118 @@
+using AppFramework.UI.Controls;
+using static AppFramework.UI.Controls.InstrumentCatalog;
+
+namespace AppFramework.Hardware.Instrument.TH2690.UI.Catalogs;
+
+/// <summary>TH2690 高阻测试仪 SCPI 指令目录（与驱动白名单一致；完整手册表格后续补充）。</summary>
+public static class Th2690CommandCatalog
+{
+    public static IReadOnlyList<InstrumentCatalogNode> Build(bool english) => english
+        ? BuildEnglish()
+        : BuildChinese();
+
+    private static IReadOnlyList<InstrumentCatalogNode> BuildChinese() =>
+    [
+        Group("通用命令（Common）", "仪器身份识别",
+            Command("*IDN?", "查询仪器型号、序列号与版本信息")),
+        Group("测量功能（FUNC）", "功能、源与电流表开关及安全停止",
+            Command("FUNC:FUNC?", "查询当前测量功能"),
+            Command("FUNC:FUNC RES", "设置测量功能为电阻"),
+            Command("FUNC:SRC?", "查询电压源输出功能状态"),
+            Command("FUNC:AMMET?", "查询电流表功能状态"),
+            Command("FUNC:AUTORETURN?", "查询自动返回状态"),
+            Command("FUNC:AUTORETURN ON|OFF", "打开或关闭自动返回测量结果"),
+            Command("FUNC:ZERO OFF", "关闭调零"),
+            Command("FUNC:STOP", "停止当前测量（安全停止）"),
+            Command("FUNC:SRC OFF", "关闭电压源输出（安全命令）"),
+            Command("FUNC:AMMET OFF", "关闭电流表（安全命令）"),
+            Command("FUNC:SRC ON", "开启电压源输出（仅受控测量流程，自由控制台禁止）"),
+            Command("FUNC:AMMET ON", "开启电流表（仅受控测量流程，自由控制台禁止）"),
+            Command("FUNC:RUN", "启动测量（仅受控测量流程，自由控制台禁止）")),
+        Group("系统（SYS）", "测量模式、联锁与延时",
+            Command("SYS:MEAS:MODE?", "查询测量模式"),
+            Command("SYS:MEAS:MODE SING", "设置单次测量模式"),
+            Command("SYS:INTERLOCK?", "查询联锁状态"),
+            Command("SYS:INTERLOCK ON|OFF", "打开或关闭联锁"),
+            Command("SYS:TRIG:DELAY?", "查询触发延时"),
+            Command("SYS:TRIG:DELAY <s>", "设置触发延时（s，0~3600）"),
+            Command("SYS:SOUR:DELAY?", "查询源启动延时"),
+            Command("SYS:SOUR:DELAY <s>", "设置源启动延时（s，0~3600）")),
+        Group("电压源（SRC）", "源量程、输出值与输出关闭状态",
+            Command("SRC:RANGE?", "查询电压源量程"),
+            Command("SRC:RANGE <1|2|3>", "设置电压源量程：1=±20V，2=0~1000V，3=-1000~0V"),
+            Command("SRC:VALUE?", "查询电压源输出设定值"),
+            Command("SRC:VALUE <v>", "设置电压源输出值（V，-1000~1000）"),
+            Command("SRC:OFFS?", "查询源关闭状态"),
+            Command("SRC:OFFS HIGHZ|NORMAL|ZERO", "设置源关闭状态"),
+            Command("SRC:GND?", "查询接地模式"),
+            Command("SRC:GND CCOM|FLOAT", "设置接地模式为公共端或浮置"),
+            Command("SRC:RES?", "查询限流电阻"),
+            Command("SRC:RES HIGH|ZERO", "设置限流电阻（HIGH=20MΩ/ZERO）")),
+        Group("高阻测量（RES）", "电阻量程、速度与计算模式",
+            Command("RES:RANGE?", "查询高阻量程"),
+            Command("RES:RANGE <1-11>", "设置高阻量程：1=自动，2~10=固定档，11=手动"),
+            Command("RES:SPEED?", "查询高阻测试速度"),
+            Command("RES:SPEED FAST|MID|SLOW", "设置高阻测试速度"),
+            Command("RES:COMP?", "查询高阻计算模式"),
+            Command("RES:COMP VM|VS", "设置计算模式：VM=电压表实测，VS=源设定值")),
+        Group("数据读取（FETCH）", "测试时间与测量结果读取",
+            Command("FETCH:TIME?", "查询最近一次测量时间"),
+            Command("FETCH:RES?", "读取最近一次电阻测量结果"),
+            Command("FETCH:ALL_S?", "读取全部测量结果及状态")),
+        Group("接口通讯（HAND）", "错误清除",
+            Command("HAND:ERROR", "清除接口错误信息"))
+    ];
+
+    private static IReadOnlyList<InstrumentCatalogNode> BuildEnglish() =>
+    [
+        Group("Common", "Instrument identity",
+            Command("*IDN?", "Query instrument model, serial number and firmware version")),
+        Group("Function (FUNC)", "Function, source/ammeter switches and safety stop",
+            Command("FUNC:FUNC?", "Query the current measurement function"),
+            Command("FUNC:FUNC RES", "Set measurement function to resistance"),
+            Command("FUNC:SRC?", "Query voltage source output state"),
+            Command("FUNC:AMMET?", "Query ammeter function state"),
+            Command("FUNC:AUTORETURN?", "Query auto-return state"),
+            Command("FUNC:AUTORETURN ON|OFF", "Turn auto-return measurement on or off"),
+            Command("FUNC:ZERO OFF", "Turn zero measurement off"),
+            Command("FUNC:STOP", "Stop the current measurement (safety stop)"),
+            Command("FUNC:SRC OFF", "Turn voltage source output off (safety command)"),
+            Command("FUNC:AMMET OFF", "Turn ammeter off (safety command)"),
+            Command("FUNC:SRC ON", "Turn voltage source on (controlled measurement only; blocked in free console)"),
+            Command("FUNC:AMMET ON", "Turn ammeter on (controlled measurement only; blocked in free console)"),
+            Command("FUNC:RUN", "Start measurement (controlled measurement only; blocked in free console)")),
+        Group("System (SYS)", "Measurement mode, interlock and delays",
+            Command("SYS:MEAS:MODE?", "Query measurement mode"),
+            Command("SYS:MEAS:MODE SING", "Set single measurement mode"),
+            Command("SYS:INTERLOCK?", "Query interlock state"),
+            Command("SYS:INTERLOCK ON|OFF", "Turn interlock on or off"),
+            Command("SYS:TRIG:DELAY?", "Query trigger delay"),
+            Command("SYS:TRIG:DELAY <s>", "Set trigger delay (s, 0-3600)"),
+            Command("SYS:SOUR:DELAY?", "Query source start delay"),
+            Command("SYS:SOUR:DELAY <s>", "Set source start delay (s, 0-3600)")),
+        Group("Voltage source (SRC)", "Source range, value and off state",
+            Command("SRC:RANGE?", "Query source voltage range"),
+            Command("SRC:RANGE <1|2|3>", "Set source range: 1=±20V, 2=0-1000V, 3=-1000-0V"),
+            Command("SRC:VALUE?", "Query source output value"),
+            Command("SRC:VALUE <v>", "Set source output value (V, -1000-1000)"),
+            Command("SRC:OFFS?", "Query source off state"),
+            Command("SRC:OFFS HIGHZ|NORMAL|ZERO", "Set source off state"),
+            Command("SRC:GND?", "Query ground mode"),
+            Command("SRC:GND CCOM|FLOAT", "Set ground mode common or floating"),
+            Command("SRC:RES?", "Query current limit resistor"),
+            Command("SRC:RES HIGH|ZERO", "Set current limit resistor (HIGH=20MΩ/ZERO)")),
+        Group("Resistance measurement (RES)", "Range, speed and calculation mode",
+            Command("RES:RANGE?", "Query resistance range"),
+            Command("RES:RANGE <1-11>", "Set resistance range: 1=auto, 2-10=fixed, 11=manual"),
+            Command("RES:SPEED?", "Query resistance test speed"),
+            Command("RES:SPEED FAST|MID|SLOW", "Set resistance test speed"),
+            Command("RES:COMP?", "Query resistance calculation mode"),
+            Command("RES:COMP VM|VS", "Set calculation mode: VM=voltmeter measured, VS=source setting")),
+        Group("Fetch (FETCH)", "Measurement time and result readback",
+            Command("FETCH:TIME?", "Query last measurement time"),
+            Command("FETCH:RES?", "Read last resistance measurement result"),
+            Command("FETCH:ALL_S?", "Read all measurement results with status")),
+        Group("Interface (HAND)", "Error clearing",
+            Command("HAND:ERROR", "Clear interface error information"))
+    ];
+}

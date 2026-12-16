@@ -12,7 +12,7 @@ using AppFramework.Hardware.Instrument;
 namespace AppFramework.Hardware.Instrument.TH2518A30;
 
 /// <summary>TH2518A-30 TCP SCPI 仪器设备。</summary>
-public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl
+public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, IInstrumentCommandSetProvider
 {
     /// <summary>连接握手超时</summary>
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
@@ -32,13 +32,16 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
         : base(name, HardwareDeviceTypes.TH2518A30, "HSW_PluginTh2518A30", HardwareCategory.Instrument)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _transport = new Th2518A30Transport();
+        _transport = new Th2518A30Transport(options.CommandFormat);
         _transport.DataReceived += OnTransportDataReceived;
         _transport.Trace += OnTransportTrace;
     }
 
     /// <inheritdoc />
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
+
+    /// <inheritdoc />
+    public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     /// <inheritdoc />
     public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)

@@ -31,6 +31,7 @@ public sealed class Th9110Transport : IDisposable
 {
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly object _sync = new();
+    private readonly InstrumentCommandFormatOptions _format;
 
     private Stream? _stream;
     private SerialPort? _serial;
@@ -55,17 +56,22 @@ public sealed class Th9110Transport : IDisposable
     /// <summary>收到设备主动返回的数据帧（非查询响应）时触发；可能任意线程</summary>
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
 
+    /// <summary>原始收发字节事件（设备层转 [TX]/[RX] 日志）；可能任意线程</summary>
+    public event EventHandler<Th9110TraceEventArgs>? Trace;
+
     /// <summary>是否处于已打开状态</summary>
     public bool IsOpen => Volatile.Read(ref _readerFaulted) == false && _stream is not null;
 
-    public Th9110Transport()
+    public Th9110Transport(InstrumentCommandFormatOptions? format = null)
     {
+        _format = format ?? new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.Lf };
     }
 
     /// <summary>测试接缝：注入已连接的双工流（不建立物理连接）</summary>
-    internal Th9110Transport(Stream attachedStream)
+    internal Th9110Transport(Stream attachedStream, InstrumentCommandFormatOptions? format = null)
     {
         ArgumentNullException.ThrowIfNull(attachedStream);
+        _format = format ?? new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.Lf };
         Attach(attachedStream);
     }
 
@@ -283,10 +289,13 @@ public sealed class Th9110Transport : IDisposable
         }
 
         // 登记回显匹配命令（行前缀匹配）：必须先于写入，否则回显行可能先于登记到达
-        Volatile.Write(ref _lastCommand, command);
+        string commandLine = _format.FormatLine(command);
+        string wireCommand = _format.FormatCommand(command);
+        Volatile.Write(ref _lastCommand, commandLine);
         try
         {
-            byte[] payload = Encoding.ASCII.GetBytes(command + "\n");
+            byte[] payload = Encoding.ASCII.GetBytes(wireCommand);
+            Trace?.Invoke(this, new Th9110TraceEventArgs(Th9110TraceDirection.Transmit, payload, DateTimeOffset.Now));
             await stream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
             await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -349,15 +358,16 @@ public sealed class Th9110Transport : IDisposable
             }
         }
 
-        // 局部函数：单字符协议处理（CR 忽略 / NL 分帧 / 累积；回显在整行级剥离）
+        // 局部函数：单字符协议处理（CR/LF 均可分帧 / 累积；回显在整行级剥离）
         void process(byte b)
         {
             char c = (char)b;
-            if (c == '\r')
+            // 默认 LF 协议下响应夹带的 CR 是噪声（行仍以 LF 结束）
+            if (c == '\r' && _format.Delimiter == InstrumentCommandDelimiter.Lf)
             {
                 return;
             }
-            if (c == '\n')
+            if (c == '\r' || c == '\n')
             {
                 string line;
                 lock (_sync)
@@ -365,7 +375,10 @@ public sealed class Th9110Transport : IDisposable
                     line = _line.ToString();
                     _line.Clear();
                 }
-                DispatchLine(line);
+                if (line.Length > 0)
+                {
+                    DispatchLine(line);
+                }
                 return;
             }
             lock (_sync)
@@ -378,6 +391,9 @@ public sealed class Th9110Transport : IDisposable
     /// <summary>行分发：先做回显前缀过滤，查询等待者优先，否则以主动帧事件上报</summary>
     private void DispatchLine(string line)
     {
+        Trace?.Invoke(this, new Th9110TraceEventArgs(
+            Th9110TraceDirection.Receive, Encoding.ASCII.GetBytes(line), DateTimeOffset.Now));
+
         string? content = StripEchoPrefix(line);
         if (content is null)
         {

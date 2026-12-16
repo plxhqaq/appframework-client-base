@@ -24,12 +24,12 @@ public sealed class InstrumentDeviceResolverTests
     public void Resolve_AllowedTypes_PrefersBoundNameWithinAllowedSet()
     {
         FakeInstrument first = new("First", "TH2518A30");
-        FakeInstrument bound = new("Bound", "Keithley2602");
+        FakeInstrument bound = new("Bound", "TH2690");
         using HardwareRegistry registry = new();
         registry.Register(first);
         registry.Register(bound);
 
-        HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase) { "TH2518A30", "Keithley2602" };
+        HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase) { "TH2518A30", "TH2690" };
         IInstrumentDevice? resolved = InstrumentDeviceResolver.Resolve(registry, "bound", allowed);
 
         Assert.Same(bound, resolved);

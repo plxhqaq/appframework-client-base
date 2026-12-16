@@ -40,14 +40,11 @@ public sealed class TestModuleFullBranchWiringTests
     [InlineData("AppFramework.Hardware.Instrument.TH2518A30")]
     [InlineData("AppFramework.Hardware.Instrument.TH2518A30.UI")]
     [InlineData("AppFramework.Hardware.PLC.UI")]
-    [InlineData("AppFramework.Hardware.Instrument.Keithley2602")]
-    [InlineData("AppFramework.Hardware.Instrument.Keithley2602.UI")]
     [InlineData("AppFramework.Hardware.Instrument.LcrSerial")]
     [InlineData("AppFramework.Hardware.Instrument.LcrSerial.UI")]
     [InlineData("AppFramework.Module.InternalResistance.UI")]
     [InlineData("AppFramework.Module.InsulationResistance.UI")]
     [InlineData("AppFramework.Module.Capacitance.UI")]
-    [InlineData("AppFramework.Module.EcgResistance.UI")]
     public void ResistanceProjects_AreReferencedOnlyByFullCompatibleGroups(string projectName)
     {
         XDocument csproj = XDocument.Load(Path.Combine(RepoRoot(), CsprojRelativePath));

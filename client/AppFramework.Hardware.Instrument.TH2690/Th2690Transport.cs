@@ -35,6 +35,7 @@ public sealed class Th2690Transport : IDisposable
     private readonly SemaphoreSlim _ioGate = new(1, 1);
     private readonly object _sync = new();
     private readonly TimeSpan _commandTimeout;
+    private readonly InstrumentCommandFormatOptions _format;
 
     private Stream? _stream;
     private SerialPort? _serial;
@@ -76,11 +77,11 @@ public sealed class Th2690Transport : IDisposable
         }
     }
 
-    public Th2690Transport() : this(TimeSpan.FromSeconds(2))
+    public Th2690Transport() : this(TimeSpan.FromSeconds(2), null)
     {
     }
 
-    internal Th2690Transport(TimeSpan commandTimeout)
+    internal Th2690Transport(TimeSpan commandTimeout, InstrumentCommandFormatOptions? format = null)
     {
         if (commandTimeout <= TimeSpan.Zero)
         {
@@ -88,11 +89,12 @@ public sealed class Th2690Transport : IDisposable
         }
 
         _commandTimeout = commandTimeout;
+        _format = format ?? new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.Lf };
     }
 
     /// <summary>测试接缝：注入已连接的双工流，不打开物理串口或 LAN。</summary>
-    internal Th2690Transport(Stream attachedStream, TimeSpan? commandTimeout = null)
-        : this(commandTimeout ?? TimeSpan.FromSeconds(2))
+    internal Th2690Transport(Stream attachedStream, TimeSpan? commandTimeout = null, InstrumentCommandFormatOptions? format = null)
+        : this(commandTimeout ?? TimeSpan.FromSeconds(2), format)
     {
         ArgumentNullException.ThrowIfNull(attachedStream);
         lock (_sync)
@@ -376,7 +378,7 @@ public sealed class Th2690Transport : IDisposable
                 throw new InvalidOperationException("TH2690 connection is closed.");
             }
 
-            byte[] payload = Encoding.ASCII.GetBytes(command + "\n");
+            byte[] payload = Encoding.ASCII.GetBytes(_format.FormatCommand(command));
             Trace?.Invoke(this, new Th2690TraceEventArgs(Th2690TraceDirection.Transmit, payload, DateTimeOffset.Now));
             using CancellationTokenSource writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             writeCts.CancelAfter(_commandTimeout);
@@ -434,14 +436,15 @@ public sealed class Th2690Transport : IDisposable
     private async Task WriteCoreAsync(string command, int generation, CancellationToken cancellationToken)
     {
         Stream stream;
+        string commandLine = _format.FormatLine(command);
         lock (_sync)
         {
             EnsureCurrentConnection(generation);
             stream = _stream!;
-            _lastCommand = command.Trim();
+            _lastCommand = commandLine;
         }
 
-        byte[] payload = Encoding.ASCII.GetBytes(command.Trim() + "\n");
+        byte[] payload = Encoding.ASCII.GetBytes(_format.FormatCommand(command));
         Trace?.Invoke(this, new Th2690TraceEventArgs(Th2690TraceDirection.Transmit, payload, DateTimeOffset.Now));
         using CancellationTokenSource writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         writeCts.CancelAfter(_commandTimeout);
@@ -503,10 +506,13 @@ public sealed class Th2690Transport : IDisposable
                 for (int index = 0; index < read; index++)
                 {
                     char character = (char)buffer[index];
-                    if (character == '\n')
+                    if (character == '\r' || character == '\n')
                     {
-                        DispatchLine(NormalizeLine(line.ToString()), generation);
-                        line.Clear();
+                        if (line.Length > 0)
+                        {
+                            DispatchLine(NormalizeLine(line.ToString()), generation);
+                            line.Clear();
+                        }
                     }
                     else
                     {

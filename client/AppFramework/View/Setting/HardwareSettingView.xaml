@@ -278,11 +278,13 @@
                                                         <TextBox Text="{Binding StationName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                                     </customControls:LabeledField>
                                                 </Grid>
-                                                <!-- 硬件绑定行（采集器/通道/PLC/扫码枪/仪器/图表）由共享模板渲染。
-                                                     模块归属只决定能力过滤与工位运行模块；模块参数统一在档案设置中维护，
-                                                     工位页不再内嵌模块专属参数面板（避免与档案重复）。 -->
+                                                <!-- 模块贡献工位设置面板时由模块面板渲染（面板内复用共享模板渲染硬件行并追加专属参数）；
+                                                     未贡献面板的模块回退宿主默认硬件绑定模板。 -->
                                                 <ContentControl Content="{Binding}"
-                                                                ContentTemplate="{StaticResource StationHardwareBindingTemplate}"/>
+                                                                ContentTemplate="{StaticResource StationHardwareBindingTemplate}"
+                                                                Visibility="{Binding ShowsDefaultHardwarePanel, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+                                                <ContentControl Content="{Binding ModuleSettingsPanel}"
+                                                                Visibility="{Binding HasModuleSettingsPanel, Converter={StaticResource Boolean2VisibilityConverter}}"/>
                                             </StackPanel>
                                         </customControls:SettingsCard.Body>
                                     </customControls:SettingsCard>

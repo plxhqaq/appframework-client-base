@@ -41,7 +41,6 @@ namespace AppFramework.Extensions
             "AppFramework.Module.InternalResistance.UI",
             "AppFramework.Module.InsulationResistance.UI",
             "AppFramework.Module.Capacitance.UI",
-            "AppFramework.Module.EcgResistance.UI",
             "AppFramework.Module.RightWiperMotor.UI",
         ];
 

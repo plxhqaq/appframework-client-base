@@ -94,3 +94,63 @@ public static class Th2690MeasurementParser
             || text.Equals("NAN", StringComparison.OrdinalIgnoreCase);
     }
 }
+
+
+/// <summary>
+/// TH2690 自动返回（<c>FUNC:AUTORETURN ON</c>）13 字段帧解析器：
+/// data7（下标 6）为高阻测试值，data13（下标 12）为错误码。字段数必须恰好 13，失败即拒绝。
+/// </summary>
+public static class Th2690AutoReturnParser
+{
+    public const int ExpectedFieldCount = 13;
+    private const int ResistanceFieldIndex = 6;
+    private const int ErrorCodeFieldIndex = 12;
+
+    public static bool TryParse(string? frame, out Th2690MeasurementReading reading, out string? error)
+    {
+        reading = default;
+        error = null;
+        if (string.IsNullOrWhiteSpace(frame))
+        {
+            error = "TH2690 自动返回帧为空";
+            return false;
+        }
+        string raw = frame.Trim();
+        string[] fields = raw.Split(',', StringSplitOptions.TrimEntries);
+        if (fields.Length != ExpectedFieldCount)
+        {
+            error = $"TH2690 自动返回字段数非法（期望 {ExpectedFieldCount}，实际 {fields.Length}）：{raw}";
+            return false;
+        }
+        if (!int.TryParse(fields[ErrorCodeFieldIndex], NumberStyles.Integer, CultureInfo.InvariantCulture, out int errorCode))
+        {
+            error = $"TH2690 自动返回错误码字段非法（{fields[ErrorCodeFieldIndex]}）：{raw}";
+            return false;
+        }
+        string resistanceField = fields[ResistanceFieldIndex];
+        if (IsInvalidMarker(resistanceField))
+        {
+            reading = new Th2690MeasurementReading(false, 0, errorCode, raw);
+            return true;
+        }
+        if (!double.TryParse(resistanceField, NumberStyles.Float, CultureInfo.InvariantCulture, out double ohms)
+            || !double.IsFinite(ohms))
+        {
+            error = $"TH2690 自动返回电阻字段非法（{resistanceField}）：{raw}";
+            return false;
+        }
+        reading = new Th2690MeasurementReading(true, ohms, errorCode, raw);
+        return true;
+    }
+
+    private static bool IsInvalidMarker(string field)
+    {
+        string text = field.Trim();
+        return text.Length == 0
+            || text.Contains("--", StringComparison.Ordinal)
+            || text.Equals("OVERFLOW", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("OVER", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("INF", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("NAN", StringComparison.OrdinalIgnoreCase);
+    }
+}

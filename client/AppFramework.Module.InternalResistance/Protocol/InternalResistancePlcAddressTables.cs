@@ -45,6 +45,12 @@ public static class InternalResistancePlcAddressTables
                 AddressKind.UInt16,
                 "IR_Addr_ResultWord"));
             points.Add(new HardwareAddressPoint(
+                $"{prefix}.ValidationFailWord",
+                PlcAddressFormat.Word(plcTypeId, sub.AddressStart, InternalResistanceAddressTable.ValidationFailWordOffset),
+                AddressAccess.Write,
+                AddressKind.UInt16,
+                "IR_Addr_ValidationFail"));
+            points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
                 PlcAddressFormat.Word(plcTypeId, sub.AddressStart, InternalResistanceAddressTable.BarcodeWordOffset),
                 AddressAccess.Read,

@@ -59,16 +59,14 @@ public sealed class InternalResistanceSectionsTests
     }
 
     [Fact]
-    public void Station_Defaults_HaveLeftAndRight_AndValidateAgainstDefaultProfile()
+    public void Station_Defaults_HaveSingleStation_AndValidateAgainstDefaultProfile()
     {
         InternalResistanceStationSection station = new();
-        Assert.Equal(2, station.SubStations.Count);
-        Assert.Equal("左", station.SubStations[0].Name);
-        Assert.Equal(300, station.SubStations[0].AddressStart);
-        Assert.Equal(1, station.SubStations[0].FirstChannel);
-        Assert.Equal("右", station.SubStations[1].Name);
-        Assert.Equal(500, station.SubStations[1].AddressStart);
-        Assert.Equal(9, station.SubStations[1].FirstChannel);
+        InternalResistanceSubStation subStation = Assert.Single(station.SubStations);
+        Assert.Equal("工位1", subStation.Name);
+        Assert.Equal(300, subStation.AddressStart);
+        Assert.Equal(1, subStation.FirstChannel);
+        Assert.Equal(8, subStation.ChannelCount);
 
         Assert.Empty(InternalResistanceSectionValidator.ValidateStation(station, new InternalResistanceProfileSection()));
     }
@@ -76,7 +74,7 @@ public sealed class InternalResistanceSectionsTests
     [Fact]
     public void Station_OverlappingChannelWindows_AreRejected()
     {
-        InternalResistanceStationSection station = new();
+        InternalResistanceStationSection station = CreateTwoStationSection();
         station.SubStations[1].FirstChannel = 8;
 
         Assert.Contains(InternalResistanceSectionValidator.ValidateStation(station, new InternalResistanceProfileSection()),
@@ -86,7 +84,7 @@ public sealed class InternalResistanceSectionsTests
     [Fact]
     public void Station_OverlappingAddressBlocks_AreRejected()
     {
-        InternalResistanceStationSection station = new();
+        InternalResistanceStationSection station = CreateTwoStationSection();
         station.SubStations[1].AddressStart = 310;
 
         Assert.Contains(InternalResistanceSectionValidator.ValidateStation(station, new InternalResistanceProfileSection()),
@@ -106,7 +104,7 @@ public sealed class InternalResistanceSectionsTests
     [Fact]
     public void StationSection_JsonRoundTrip_KeepsSubStations()
     {
-        InternalResistanceStationSection station = new();
+        InternalResistanceStationSection station = CreateTwoStationSection();
         station.SubStations[0].Name = "左腔";
 
         InternalResistanceStationSection copy =
@@ -119,7 +117,7 @@ public sealed class InternalResistanceSectionsTests
     [Fact]
     public void StationSection_ParseInvalidJson_FallsBackToDefaults()
     {
-        Assert.Equal(2, InternalResistanceStationSectionSerializer.Parse("{not-json").SubStations.Count);
+        Assert.Single(InternalResistanceStationSectionSerializer.Parse("{not-json").SubStations);
     }
 
     [Fact]
@@ -185,5 +183,18 @@ public sealed class InternalResistanceSectionsTests
         station.SubStations[0].ChannelCount = 17;
         Assert.Contains(InternalResistanceSectionValidator.ValidateStation(station, new InternalResistanceProfileSection()),
             e => e.Key == "IR_Err_StationChannelRange");
+    }
+
+    private static InternalResistanceStationSection CreateTwoStationSection()
+    {
+        InternalResistanceStationSection station = new();
+        station.SubStations.Add(new InternalResistanceSubStation
+        {
+            Name = "工位2",
+            AddressStart = 500,
+            FirstChannel = 9,
+            ChannelCount = 8,
+        });
+        return station;
     }
 }

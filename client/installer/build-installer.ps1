@@ -443,7 +443,7 @@ if ((Test-Path $appGmm) -and (Test-Path $mediaGmm)) {
 $moduleTorque = @('AppFramework.Module.TorqueTest.UI.dll', 'AppFramework.Module.VirtualPosition.UI.dll')
 $moduleHipot  = @('AppFramework.Module.HipotTest.UI.dll')
 $moduleServoPress = @('AppFramework.Module.ServoPress.UI.dll')
-$moduleResistance = @('AppFramework.Module.Capacitance.dll', 'AppFramework.Module.Capacitance.UI.dll', 'AppFramework.Module.InsulationResistance.dll', 'AppFramework.Module.InsulationResistance.UI.dll', 'AppFramework.Module.EcgResistance.dll', 'AppFramework.Module.EcgResistance.UI.dll', 'AppFramework.Module.InternalResistance.UI.dll')
+$moduleResistance = @('AppFramework.Module.Capacitance.dll', 'AppFramework.Module.Capacitance.UI.dll', 'AppFramework.Module.InsulationResistance.dll', 'AppFramework.Module.InsulationResistance.UI.dll', 'AppFramework.Module.InternalResistance.UI.dll')
 $moduleMotor = @('AppFramework.Module.RightWiperMotor.dll', 'AppFramework.Module.RightWiperMotor.UI.dll')
 $hwTorque     = @('AppFramework.Hardware.DataAcquisition.C2A4.dll', 'AppFramework.Hardware.DataAcquisition.FY072.dll', 'AppFramework.Hardware.PLC.Modbus.dll')
 $hwHipot      = @('AppFramework.Hardware.Instrument.TH9110.dll')
@@ -452,8 +452,8 @@ $hwServoPress = @('AppFramework.Hardware.PLC.Modbus.dll')
 $hwMotor = @('AppFramework.Hardware.PLC.Modbus.dll', 'AppFramework.Hardware.PLC.UI.dll')
 # Android 硬件插件仅在 full/motor 编译（见 AppFramework.csproj 的 BranchFamily 条件引用）；其余家族必须缺席
 $hwAndroid = @('AppFramework.Hardware.Android.dll')
-$hwResistance = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.PLC.Modbus.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.PLC.UI.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.TH2690.dll', 'AppFramework.Hardware.Instrument.TH2690.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
-$hwResistanceExclusive = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.Keithley2602.dll', 'AppFramework.Hardware.Instrument.Keithley2602.UI.dll', 'AppFramework.Hardware.Instrument.TH2690.dll', 'AppFramework.Hardware.Instrument.TH2690.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
+$hwResistance = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.PLC.Modbus.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.PLC.UI.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.TH2690.dll', 'AppFramework.Hardware.Instrument.TH2690.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
+$hwResistanceExclusive = @('AppFramework.Hardware.PLC.Keyence.dll', 'AppFramework.Hardware.Instrument.TH2518A30.dll', 'AppFramework.Hardware.Instrument.TH2518A30.UI.dll', 'AppFramework.Hardware.Instrument.TH2690.dll', 'AppFramework.Hardware.Instrument.TH2690.UI.dll', 'AppFramework.Hardware.Instrument.LcrSerial.dll', 'AppFramework.Hardware.Instrument.LcrSerial.UI.dll')
 switch ($Branch) {
     'torque'     { $mustExist = $moduleTorque + $hwTorque; $mustNotExist = $moduleHipot + $hwHipot + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive + $hwAndroid }
     'hipot'      { $mustExist = $moduleHipot + $hwHipot;  $mustNotExist = $moduleTorque + $hwTorque + $moduleServoPress + $moduleResistance + $moduleMotor + $hwResistanceExclusive + $hwAndroid }

@@ -9,7 +9,8 @@ public sealed record CapacitanceReading(
     double? UpperLimit,
     bool IsOk,
     string? RawResponse = null,
-    string? Error = null);
+    string? Error = null,
+    string? Unit = null);
 
 public enum CapacitanceOutcome { Ok, Ng, Invalid }
 

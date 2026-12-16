@@ -25,22 +25,26 @@ public sealed class DeviceFunctionShellGuardrailTests
         @"client\AppFramework.Hardware.Instrument.TH9110.UI\Views\Th9110PanelView.xaml",
         @"client\AppFramework.Hardware.Instrument.TH2690.UI\Views\Th2690DiagnosticsView.xaml",
         @"client\AppFramework.Hardware.Instrument.TH2518A30.UI\Views\Th2518A30ConsoleView.xaml",
-        @"client\AppFramework.Hardware.Instrument.Keithley2602.UI\Keithley2602ConsoleView.xaml",
         @"client\AppFramework.Hardware.Instrument.LcrSerial.UI\LcrSerialConsoleView.xaml",
     ];
 
     [Fact]
     public void DeviceFunctionWindows_UseShellAsOuterFrame()
     {
+        string instrumentPageRelative = @"client\AppFramework.UI\Controls\InstrumentFunctionPage.xaml";
+        string instrumentPageXaml = File.ReadAllText(Path.Combine(RepoRoot(), instrumentPageRelative));
         foreach (string relative in ShellViews)
         {
             string xaml = File.ReadAllText(Path.Combine(RepoRoot(), relative));
+            bool usesInstrumentPage = xaml.Contains("<ui:InstrumentFunctionPage", StringComparison.Ordinal);
+            string shellXaml = usesInstrumentPage ? instrumentPageXaml : xaml;
 
             Assert.True(
-                xaml.Contains("<ui:DeviceFunctionShell", StringComparison.Ordinal)
+                usesInstrumentPage
+                    || xaml.Contains("<ui:DeviceFunctionShell", StringComparison.Ordinal)
                     || xaml.Contains("<controls:DeviceFunctionShell", StringComparison.Ordinal),
-                $"{relative} 未以 DeviceFunctionShell 作为设备窗外壳");
-            Assert.Contains("DeviceFunctionShell.Body", xaml, StringComparison.Ordinal);
+                $"{relative} 未以 DeviceFunctionShell 或统一仪表功能页作为设备窗外壳");
+            Assert.Contains("DeviceFunctionShell.Body", shellXaml, StringComparison.Ordinal);
 
             // 复制外壳不得回流：旧顶部状态条（满宽 SecondaryRegionBrush）与 Grid Margin=4 都已迁入外壳
             Assert.DoesNotContain(
@@ -55,10 +59,15 @@ public sealed class DeviceFunctionShellGuardrailTests
     public void DeviceFunctionWindows_LetBodyOwnScrolling()
     {
         // 正文均为填充布局或自带滚动/虚拟化的列表：外壳再套一层滚动会把高度测成无限，列表不再虚拟化
+        string instrumentPageXaml = File.ReadAllText(
+            Path.Combine(RepoRoot(), @"client\AppFramework.UI\Controls\InstrumentFunctionPage.xaml"));
         foreach (string relative in ShellViews)
         {
             string xaml = File.ReadAllText(Path.Combine(RepoRoot(), relative));
-            Assert.Contains(@"BodyScrollable=""False""", xaml, StringComparison.Ordinal);
+            string effective = xaml.Contains("<ui:InstrumentFunctionPage", StringComparison.Ordinal)
+                ? instrumentPageXaml
+                : xaml;
+            Assert.Contains(@"BodyScrollable=""False""", effective, StringComparison.Ordinal);
         }
     }
 

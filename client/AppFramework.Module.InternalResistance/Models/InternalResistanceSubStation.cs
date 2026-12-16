@@ -5,7 +5,7 @@ namespace AppFramework.Module.InternalResistance.Models;
 /// <summary>内腔电阻子站配置（地址块与通道窗口互不推导）。</summary>
 public sealed class InternalResistanceSubStation
 {
-    public string Name { get; set; } = "左";
+    public string Name { get; set; } = "工位1";
 
     /// <summary>PLC DM 起始地址（本子站握手块基址）</summary>
     [ConfigRange(0, 60000, DecimalPlaces = 0, Increment = 1)]
@@ -23,7 +23,6 @@ public sealed class InternalResistanceSubStation
 
     public static List<InternalResistanceSubStation> CreateDefaults() =>
     [
-        new() { Name = "左", AddressStart = 300, FirstChannel = 1, ChannelCount = 8 },
-        new() { Name = "右", AddressStart = 500, FirstChannel = 9, ChannelCount = 8 }
+        new() { Name = "工位1", AddressStart = 300, FirstChannel = 1, ChannelCount = 8 }
     ];
 }

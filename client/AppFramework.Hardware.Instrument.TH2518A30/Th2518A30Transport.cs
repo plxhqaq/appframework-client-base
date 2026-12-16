@@ -9,6 +9,7 @@
 //        internal 测试接缝：可注入已连接的 Stream 做协议级单元测试。
 // ============================================================================
 
+using System.IO.Ports;
 using System.Net.Sockets;
 using System.Text;
 using AppFramework.Hardware.Instrument;
@@ -25,6 +26,8 @@ public sealed class Th2518A30Transport : IDisposable
 
     private Stream? _stream;
     private TcpClient? _tcp;
+    private SerialPort? _serial;
+    private readonly InstrumentCommandFormatOptions _format;
     private CancellationTokenSource? _connectionCts;
     private CancellationTokenSource? _readerCts;
     private Task? _readerTask;
@@ -61,23 +64,31 @@ public sealed class Th2518A30Transport : IDisposable
     }
 
     public Th2518A30Transport()
+        : this(new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.Lf })
     {
+    }
+
+    public Th2518A30Transport(InstrumentCommandFormatOptions format)
+    {
+        _format = format ?? throw new ArgumentNullException(nameof(format));
     }
 
     /// <summary>测试接缝：注入已连接的双工流（不建立物理连接）</summary>
-    internal Th2518A30Transport(Stream attachedStream)
+    internal Th2518A30Transport(Stream attachedStream, InstrumentCommandFormatOptions? format = null)
     {
         ArgumentNullException.ThrowIfNull(attachedStream);
+        _format = format ?? new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.Lf };
         lock (_sync)
         {
-            AttachCore(attachedStream, null);
+            AttachCore(attachedStream, null, null);
         }
     }
 
-    /// <summary>按 TCP 参数打开通道（先关闭既有连接，支持重连复用）</summary>
+    /// <summary>按串口或 TCP 参数打开通道（先关闭既有连接，支持重连复用）</summary>
     public async Task OpenAsync(Th2518A30ConnectionOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
         await CloseAsync().ConfigureAwait(false);
@@ -87,6 +98,41 @@ public sealed class Th2518A30Transport : IDisposable
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             generation = _generation;
+        }
+
+        if (options.Mode == Th2518A30ConnectionMode.Com)
+        {
+            SerialPort serial = new(options.PortName.Trim(), options.BaudRate, options.Parity, options.DataBits, options.StopBits)
+            {
+                Handshake = Handshake.None,
+                ReadTimeout = SerialPort.InfiniteTimeout,
+                WriteTimeout = options.ResponseTimeoutMs,
+                DtrEnable = false,
+                RtsEnable = false
+            };
+            try
+            {
+                using CancellationTokenSource connectCts =
+                    CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                connectCts.CancelAfter(TimeSpan.FromMilliseconds(options.ConnectTimeoutMs));
+                await Task.Run(serial.Open, connectCts.Token).ConfigureAwait(false);
+                Stream serialStream = serial.BaseStream;
+                lock (_sync)
+                {
+                    ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                    if (_generation != generation)
+                    {
+                        throw new InvalidOperationException("仪器连接状态已变更，请重试打开");
+                    }
+                    AttachCore(serialStream, null, serial);
+                }
+            }
+            catch
+            {
+                serial.Dispose();
+                throw;
+            }
+            return;
         }
 
         TcpClient tcp = new();
@@ -107,7 +153,7 @@ public sealed class Th2518A30Transport : IDisposable
                 {
                     throw new InvalidOperationException("仪器连接状态已变更，请重试打开");
                 }
-                AttachCore(stream, tcp);
+                AttachCore(stream, tcp, null);
             }
         }
         catch
@@ -122,6 +168,7 @@ public sealed class Th2518A30Transport : IDisposable
     {
         Stream? stream;
         TcpClient? tcp;
+        SerialPort? serial;
         CancellationTokenSource? connectionCts;
         CancellationTokenSource? readerCts;
         Task? readerTask;
@@ -131,12 +178,14 @@ public sealed class Th2518A30Transport : IDisposable
             _generation++;
             stream = _stream;
             tcp = _tcp;
+            serial = _serial;
             connectionCts = _connectionCts;
             readerCts = _readerCts;
             readerTask = _readerTask;
             pending = _pending;
             _stream = null;
             _tcp = null;
+            _serial = null;
             _connectionCts = null;
             _readerCts = null;
             _readerTask = null;
@@ -157,6 +206,13 @@ public sealed class Th2518A30Transport : IDisposable
         try
         {
             tcp?.Dispose();
+        }
+        catch
+        {
+        }
+        try
+        {
+            serial?.Dispose();
         }
         catch
         {
@@ -303,16 +359,18 @@ public sealed class Th2518A30Transport : IDisposable
     private async Task WriteCoreAsync(string command, int generation, CancellationToken cancellationToken)
     {
         Stream stream;
+        string commandLine = _format.FormatLine(command);
+        string wireCommand = _format.FormatCommand(command);
         lock (_sync)
         {
             EnsureCurrentConnection(generation);
             stream = _stream!;
-            _lastCommand = command;
+            _lastCommand = commandLine;
         }
 
         try
         {
-            byte[] payload = Encoding.ASCII.GetBytes(command + "\n");
+            byte[] payload = Encoding.ASCII.GetBytes(wireCommand);
             Trace?.Invoke(this, new Th2518A30TraceEventArgs(Th2518A30TraceDirection.Transmit, payload, DateTimeOffset.Now));
             await stream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
             await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -331,7 +389,7 @@ public sealed class Th2518A30Transport : IDisposable
     }
 
     /// <summary>在 _sync 锁内附加已打开的流并启动读任务。</summary>
-    private void AttachCore(Stream stream, TcpClient? tcp)
+    private void AttachCore(Stream stream, TcpClient? tcp, SerialPort? serial)
     {
         CancellationTokenSource connectionCts = new();
         CancellationTokenSource readerCts = new();
@@ -339,6 +397,7 @@ public sealed class Th2518A30Transport : IDisposable
         int generation = _generation;
         _stream = stream;
         _tcp = tcp;
+        _serial = serial;
         _connectionCts = connectionCts;
         _readerCts = readerCts;
         _pending = null;
@@ -355,6 +414,7 @@ public sealed class Th2518A30Transport : IDisposable
         {
             _stream = null;
             _tcp = null;
+            _serial = null;
             _connectionCts = null;
             _readerCts = null;
             _readerTask = null;
@@ -385,14 +445,13 @@ public sealed class Th2518A30Transport : IDisposable
                 for (int i = 0; i < read; i++)
                 {
                     char c = (char)buffer[i];
-                    if (c == '\r')
+                    if (c == '\r' || c == '\n')
                     {
-                        continue;
-                    }
-                    if (c == '\n')
-                    {
-                        DispatchLine(line.ToString(), generation);
-                        line.Clear();
+                        if (line.Length > 0)
+                        {
+                            DispatchLine(line.ToString(), generation);
+                            line.Clear();
+                        }
                         continue;
                     }
                     line.Append(c);

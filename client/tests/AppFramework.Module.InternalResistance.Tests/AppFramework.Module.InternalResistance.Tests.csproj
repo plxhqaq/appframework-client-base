@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.UI\AppFramework.Hardware.Instrument.UI.csproj" />
     <ProjectReference Include="..\..\AppFramework.Module.InternalResistance\AppFramework.Module.InternalResistance.csproj" />
     <ProjectReference Include="..\..\AppFramework.Module.InternalResistance.UI\AppFramework.Module.InternalResistance.UI.csproj" />
     <ProjectReference Include="..\..\AppFramework.Communication.Upload\AppFramework.Communication.Upload.csproj" />

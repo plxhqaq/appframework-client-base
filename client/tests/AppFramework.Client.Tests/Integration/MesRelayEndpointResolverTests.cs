@@ -9,7 +9,7 @@ public sealed class MesRelayEndpointResolverTests
     {
         MesRelayApiSettings settings = new();
 
-        Assert.Equal("InternalResistance", settings.WorkStationCode);
+        Assert.Equal("EcgInternalResistance", settings.WorkStationCode);
         Assert.False(settings.StartworkCheckEnabled);
         Assert.True(settings.FinishworkEnabled);
         foreach (string moduleId in MesRelayEndpointResolver.AllModuleIds)
@@ -20,7 +20,7 @@ public sealed class MesRelayEndpointResolverTests
     }
 
     [Fact]
-    public void Resolve_FourModules_SelectOnlyTheirOwnBaseUrlAndSwitches()
+    public void Resolve_ThreeModules_SelectOnlyTheirOwnBaseUrlAndSwitches()
     {
         MesRelayApiSettings settings = new()
         {
@@ -35,11 +35,10 @@ public sealed class MesRelayEndpointResolverTests
             [
                 Endpoint("InsulationResistance", true, false),
                 Endpoint("Capacitance", false, true),
-                Endpoint("EcgResistance", true, true),
             ],
         };
 
-        MesRelayResolvedEndpointSettings internalResistance = MesRelayEndpointResolver.Resolve(settings, "InternalResistance");
+        MesRelayResolvedEndpointSettings internalResistance = MesRelayEndpointResolver.Resolve(settings, "EcgInternalResistance");
         Assert.False(internalResistance.IsTypeEndpoint);
         Assert.Equal("http://internal.example/api", internalResistance.UploadUrl);
         Assert.True(internalResistance.StartworkCheckEnabled);
@@ -62,7 +61,6 @@ public sealed class MesRelayEndpointResolverTests
     [Theory]
     [InlineData("InsulationResistance")]
     [InlineData("Capacitance")]
-    [InlineData("EcgResistance")]
     [InlineData("UnknownModule")]
     [InlineData(null)]
     public void Resolve_MissingOrUnknownModule_NeverFallsBackToAnotherEndpoint(string? moduleId)
@@ -119,7 +117,7 @@ public sealed class MesRelayEndpointResolverTests
         MesRelayResolvedEndpointSettings endpoint = MesRelayEndpointResolver.Resolve(settings, "Capacitance");
 
         Assert.Equal(string.Empty, endpoint.UploadUrl);
-        Assert.Equal(string.Empty, MesRelayEndpointResolver.Resolve(settings, "EcgResistance").UploadUrl);
+        Assert.Equal(string.Empty, MesRelayEndpointResolver.Resolve(settings, "InsulationResistance").UploadUrl);
     }
 
     [Fact]

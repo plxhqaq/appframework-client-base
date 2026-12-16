@@ -21,7 +21,6 @@ using AppFramework.Module.Capacitance.Extensions;
 using AppFramework.Module.Capacitance.Models;
 using AppFramework.Module.Capacitance.Protocol;
 using AppFramework.Module.Capacitance.Testing;
-using AppFramework.Module.Capacitance.UI;
 using AppFramework.Module.Capacitance.UI.ViewModels;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
@@ -41,15 +40,13 @@ public sealed class CapacitanceStateMachineTests
     {
         // 同步开工 NG 必须先阻断仪表并完成 PLC 回写，但不合成结果（不落库、不上传）。
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("1nF");
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+1.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         RecordingValidator validator = new(PreTestValidationResult.Reject("UploadData", "20", "工装未就绪"));
         CapacitanceContext context = CapacitanceFakes.CreateContext(
             CapacitanceDefinition.Instance, plc,
             CapacitanceFakes.CreateRegistry(plc, instrument), instrument,
             new PreTestValidationPipeline([validator]));
-        context.ResolveRunSettings().SetupCommands = ["FREQ?"];
-        context.ResolveRunSettings().QueryCommand = "FETC?";
         RecordingStateMachine machine = new();
         context.AttachMachine(machine);
         List<CapacitanceSubStationCompletedEventArgs> completed = [];
@@ -64,6 +61,7 @@ public sealed class CapacitanceStateMachineTests
         Assert.Equal(0, instrument.QueryCount);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM313"]);
+        Assert.Equal((ushort)1, plc.Words["DM314"]);
         Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM310"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);
@@ -75,7 +73,7 @@ public sealed class CapacitanceStateMachineTests
     public async Task ManualStart_QueuesEnabledSubStationsWithManualBarcode_AndFiresStart()
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("1nF");
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+1.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         CapacitanceContext context = CapacitanceFakes.CreateContext(
             CapacitanceDefinition.Instance, plc,
@@ -95,7 +93,7 @@ public sealed class CapacitanceStateMachineTests
     public async Task ManualStart_WithoutBarcode_IsRejected()
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("1nF");
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+1.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         CapacitanceContext context = CapacitanceFakes.CreateContext(
             CapacitanceDefinition.Instance, plc,
@@ -109,15 +107,13 @@ public sealed class CapacitanceStateMachineTests
     public async Task StartworkPermitted_RunsBoundLcrEngine()
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("C=+1.000000e-9F");
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+1.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         RecordingValidator validator = new(PreTestValidationResult.Permit("UploadData"));
         CapacitanceContext context = CapacitanceFakes.CreateContext(
             CapacitanceDefinition.Instance, plc,
             CapacitanceFakes.CreateRegistry(plc, instrument), instrument,
             new PreTestValidationPipeline([validator]));
-        context.ResolveRunSettings().SetupCommands = ["FREQ?"];
-        context.ResolveRunSettings().QueryCommand = "FETC?";
         context.AttachMachine(new RecordingStateMachine());
         List<CapacitanceSubStationCompletedEventArgs> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e);
@@ -128,23 +124,21 @@ public sealed class CapacitanceStateMachineTests
         await new CapacitanceTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         Assert.True(Assert.Single(completed).Result.IsOk);
-        Assert.Equal(1, instrument.QueryCount);
+        Assert.Equal(1, instrument.QueriedCommands.Count(command => command == "FETC?"));
         Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
-        Assert.Equal(["FREQ?", "CHAN1", "*TRG"], instrument.SentCommands);
+        Assert.Equal(["TRIG"], instrument.SentCommands);
     }
 
     [Fact]
     public async Task ThrowingResultSubscriber_StillWritesPlcAndReturnsToWait()
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("2nF");
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+2.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         CapacitanceContext context = CapacitanceFakes.CreateContext(
             CapacitanceDefinition.Instance, plc,
             CapacitanceFakes.CreateRegistry(plc, instrument), instrument);
-        context.ResolveRunSettings().SetupCommands = ["FREQ?"];
-        context.ResolveRunSettings().QueryCommand = "FETC?";
         RecordingStateMachine machine = new();
         context.AttachMachine(machine);
         bool threw = false;
@@ -168,15 +162,13 @@ public sealed class CapacitanceStateMachineTests
     public async Task EmptyBarcode_TimestampFallbackControlsWhetherRunStarts(bool fallbackEnabled)
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("C=+1.000000e-9F");
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+1.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         DateTimeOffset now = new(2026, 11, 25, 8, 9, 10, 123, TimeSpan.Zero);
         CapacitanceContext context = CapacitanceFakes.CreateContext(
             CapacitanceDefinition.Instance, plc,
             CapacitanceFakes.CreateRegistry(plc, instrument), instrument,
             clock: () => now);
-        context.ResolveRunSettings().SetupCommands = ["FREQ?"];
-        context.ResolveRunSettings().QueryCommand = "FETC?";
         context.StationSettings.TimestampFallbackWhenBarcodeEmpty = fallbackEnabled;
         RecordingStateMachine machine = new();
         context.AttachMachine(machine);

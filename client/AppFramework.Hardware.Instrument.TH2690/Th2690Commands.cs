@@ -34,6 +34,8 @@ public static class Th2690Commands
     public const string ResistanceRangeQuery = "RES:RANGE?";
     public const string ResistanceSpeedQuery = "RES:SPEED?";
     public const string CalculationModeQuery = "RES:COMP?";
+    public const string TriggerDelayQuery = "SYS:TRIG:DELAY?";
+    public const string SourceStartDelayQuery = "SYS:SOUR:DELAY?";
     public const string FetchTimeQuery = "FETCH:TIME?";
     public const string FetchResistanceQuery = "FETCH:RES?";
     public const string FetchAllWithStatusQuery = "FETCH:ALL_S?";
@@ -48,10 +50,15 @@ public static class Th2690Commands
     public static IReadOnlyList<string> SafetyStopSequence { get; } =
         [Stop, SourceOff, AmmeterOff];
 
+    /// <summary>自动返回测量收尾序列：停止、关源、关电流表，并关闭自动返回。</summary>
+    public static IReadOnlyList<string> AutoReturnCleanupSequence { get; } =
+        [Stop, SourceOff, AmmeterOff, AutoReturnOff];
+
     // ===== 配置命令（仅在源关闭状态下下发，不产生高压） =====
 
     public const string FunctionResistance = "FUNC:FUNC RES";
     public const string MeasureModeSingle = "SYS:MEAS:MODE SING";
+    public const string AutoReturnOn = "FUNC:AUTORETURN ON";
     public const string AutoReturnOff = "FUNC:AUTORETURN OFF";
     public const string ZeroOff = "FUNC:ZERO OFF";
     public const string InterlockOn = "SYS:INTERLOCK ON";
@@ -110,6 +117,8 @@ public static class Th2690Commands
         ResistanceRangeQuery,
         ResistanceSpeedQuery,
         CalculationModeQuery,
+        TriggerDelayQuery,
+        SourceStartDelayQuery,
         FetchTimeQuery,
         FetchResistanceQuery,
         FetchAllWithStatusQuery
@@ -123,6 +132,7 @@ public static class Th2690Commands
         ClearError,
         FunctionResistance,
         MeasureModeSingle,
+        AutoReturnOn,
         AutoReturnOff,
         ZeroOff,
         InterlockOn,

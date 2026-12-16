@@ -223,6 +223,10 @@ public sealed class CapacitanceTestingState(CapacitanceContext context) : Capaci
                 await handshake.WriteResultAsync(result.IsOk ? CapacitanceAddressTable.ResultOk : CapacitanceAddressTable.ResultNg,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
+                if (rejectKind is not null)
+                {
+                    await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
+                }
                 if (plcResultAllowed)
                 {
                     await handshake.WriteAckAsync(CapacitanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);

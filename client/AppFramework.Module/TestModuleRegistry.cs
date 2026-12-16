@@ -29,7 +29,7 @@ namespace AppFramework.Module
         {
             ArgumentNullException.ThrowIfNull(modules);
             _modules = modules.ToList();
-            _byId = new Dictionary<string, ITestModuleDescriptor>(StringComparer.Ordinal);
+            _byId = new Dictionary<string, ITestModuleDescriptor>(StringComparer.OrdinalIgnoreCase);
             foreach (ITestModuleDescriptor module in _modules)
             {
                 // 后注册覆盖同 Id（宿主清单应保证 ModuleId 唯一）

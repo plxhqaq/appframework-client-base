@@ -6462,10 +6462,6 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>Clear</value>
     <comment>Device function window - clear communication log button</comment>
   </data>
-  <data name="DWF_KeithleySafetyWarning" xml:space="preserve">
-    <value>Connecting the Keithley 2602 immediately turns off SMUA/SMUB outputs. Verify the fixture, interlocks, discharge, and emergency stop before sourcing voltage.</value>
-    <comment>Keithley function window - output safety warning</comment>
-  </data>
   <data name="DWF_LcrModelWarning" xml:space="preserve">
     <value>The generic LCR serial driver only passes commands through. Configure commands from the actual instrument manual and verify the response format on hardware.</value>
     <comment>LCR function window - model command warning</comment>
@@ -11576,7 +11572,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>20 points: the row number is the G1-region point order; set pressure must increase by row with low below high (checked on save). Tap a cell to select, tap again to edit.</value>
   </data>
   <data name="MOD_InternalResistance" xml:space="preserve">
-    <value>Internal Resistance Test</value>
+    <value>ECG Internal Resistance Test</value>
   </data>
   <data name="IR_StateWait" xml:space="preserve">
     <value>Idle</value>
@@ -11602,6 +11598,12 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="IR_CardLimits" xml:space="preserve">
     <value>Range</value>
   </data>
+  <data name="IR_CardDetectionPoint" xml:space="preserve">
+
+    <value>Detection Point</value>
+
+  </data>
+
   <data name="IR_CardLowerLimit" xml:space="preserve">
     <value>Lower limit (Ω)</value>
   </data>
@@ -11737,6 +11739,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="IR_Addr_ResultWord" xml:space="preserve">
     <value>Result word</value>
   </data>
+  <data name="IR_Addr_ValidationFail" xml:space="preserve">
+    <value>Validation fail bit (set on NG validation)</value>
+  </data>
   <data name="IR_Addr_Barcode" xml:space="preserve">
     <value>Barcode area</value>
   </data>
@@ -11758,9 +11763,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="MOD_Capacitance" xml:space="preserve">
     <value>Capacitance Test</value>
   </data>
-  <data name="MOD_EcgResistance" xml:space="preserve">
-    <value>ECG Resistance Test</value>
-  </data>
   <data name="RT_StateWait" xml:space="preserve">
     <value>Idle</value>
   </data>
@@ -11778,6 +11780,9 @@ License settings: System &amp; Help → About → License Information → Licens
   </data>
   <data name="RT_Addr_ResultWord" xml:space="preserve">
     <value>Result word</value>
+  </data>
+  <data name="RT_Addr_ValidationFail" xml:space="preserve">
+    <value>Validation fail bit (set on NG validation)</value>
   </data>
   <data name="RT_Addr_Barcode" xml:space="preserve">
     <value>Barcode area</value>
@@ -11840,13 +11845,13 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>TH2518A channel number must be between 1 and 64</value>
   </data>
   <data name="RT_Err_Frequency" xml:space="preserve">
-    <value>LCR frequency must be positive</value>
+    <value>LCR frequency must be between 20 and 200000 Hz</value>
   </data>
   <data name="RT_Err_AcVoltage" xml:space="preserve">
-    <value>LCR AC voltage must be positive</value>
+    <value>LCR AC excitation voltage must be between 0.005 and 2 V</value>
   </data>
   <data name="RT_Err_MeasureFunction" xml:space="preserve">
-    <value>Invalid LCR measurement function</value>
+    <value>Unsupported LCR measurement function</value>
   </data>
   <data name="RT_Err_SetupCommands" xml:space="preserve">
     <value>Enter at least one setup command confirmed for the actual LCR model</value>
@@ -11907,8 +11912,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_ProfileMeasureFunction" xml:space="preserve"><value>Measurement function</value></data>
   <data name="RT_ProfileSetupCommands" xml:space="preserve"><value>Setup commands (one per line; verify against the instrument manual)</value></data>
   <data name="RT_ProfileQueryCommand" xml:space="preserve"><value>Measurement query (verify against the instrument manual)</value></data>
-  <data name="RT_ProfileKeithley" xml:space="preserve"><value>Keithley 2602 measurement</value></data>
-  <data name="RT_ProfileEngine" xml:space="preserve"><value>Insulation instrument</value></data>
   <data name="RT_ProfileTh2690" xml:space="preserve"><value>TH Hui TH2690 measurement</value></data>
   <data name="RT_Th2690ProtocolLocked" xml:space="preserve"><value>The TH2690 automatic measurement protocol is not confirmed. Energizing is blocked; configuration and safe diagnostics only.</value></data>
   <data name="RT_Th2690ResponseUnconfirmed" xml:space="preserve"><value>The TH2690 measurement sequence follows the manual, but the manual gives no FETCH response sample: delimiter, invalid markers and fresh-sample criteria must be confirmed on the bench before production use.</value></data>
@@ -11935,24 +11938,41 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Th2690Limit20M" xml:space="preserve"><value>20 MΩ</value></data>
   <data name="RT_Th2690TriggerDelay" xml:space="preserve"><value>Trigger delay (s)</value></data>
   <data name="RT_Th2690SourceDelay" xml:space="preserve"><value>Source-start delay (s)</value></data>
-  <data name="RT_ProfileFixedVoltage" xml:space="preserve"><value>Fixed test voltage (V)</value></data>
-  <data name="RT_ProfileCurrentLimit" xml:space="preserve"><value>Current limit (A)</value></data>
-  <data name="RT_ProfileCurrentRange" xml:space="preserve"><value>Current range (A)</value></data>
-  <data name="RT_ProfileNplc" xml:space="preserve"><value>Integration period (NPLC)</value></data>
-  <data name="RT_ProfileSoak" xml:space="preserve"><value>Settling time (s)</value></data>
-  <data name="RT_ProfileSampleOffset" xml:space="preserve"><value>Per-channel sample interval (s)</value></data>
-  <data name="RT_ProfileVoltageTolerance" xml:space="preserve"><value>Measured voltage tolerance (%)</value></data>
-  <data name="RT_ProfileMinCurrent" xml:space="preserve"><value>Minimum reportable current (A)</value></data>
-  <data name="RT_ProfileSerialChannel" xml:space="preserve"><value>SourceMeter channel</value></data>
+  <data name="RT_Th2690SafetyStatus" xml:space="preserve"><value>TH2690 high-voltage testing allows only predefined safe query/stop commands; free-form commands are disabled, and software source-off does not replace hardware interlock or on-site discharge.</value></data>
+  <data name="RT_Th2690Sampling" xml:space="preserve"><value>Sampling and aggregation</value></data>
+  <data name="RT_Th2690SamplingMode" xml:space="preserve"><value>Sampling mode</value></data>
+  <data name="RT_Th2690SamplingByCount" xml:space="preserve"><value>By count</value></data>
+  <data name="RT_Th2690SamplingByDuration" xml:space="preserve"><value>By duration</value></data>
+  <data name="RT_Th2690SampleCount" xml:space="preserve"><value>Sample count</value></data>
+  <data name="RT_Th2690SamplingDuration" xml:space="preserve"><value>Sampling duration (s)</value></data>
+  <data name="RT_Th2690SamplingInterval" xml:space="preserve"><value>Sampling interval (s)</value></data>
+  <data name="RT_Th2690Aggregation" xml:space="preserve"><value>Aggregation</value></data>
+  <data name="RT_Th2690AggMax" xml:space="preserve"><value>Maximum</value></data>
+  <data name="RT_Th2690AggMin" xml:space="preserve"><value>Minimum</value></data>
+  <data name="RT_Th2690AggAverage" xml:space="preserve"><value>Average</value></data>
+  <data name="RT_Th2690AggMedian" xml:space="preserve"><value>Median</value></data>
+  <data name="RT_Th2690Correction" xml:space="preserve"><value>Result correction</value></data>
+  <data name="RT_Th2690CorrectionMode" xml:space="preserve"><value>Correction mode</value></data>
+  <data name="RT_Th2690CorrectionNone" xml:space="preserve"><value>None</value></data>
+  <data name="RT_Th2690CorrectionOffset" xml:space="preserve"><value>Offset (value + B)</value></data>
+  <data name="RT_Th2690CorrectionScale" xml:space="preserve"><value>Scale (value × K)</value></data>
+  <data name="RT_Th2690CorrectionLinear" xml:space="preserve"><value>Linear (value × K + B)</value></data>
+  <data name="RT_Th2690CorrectionK" xml:space="preserve"><value>Scale factor K</value></data>
+  <data name="RT_Th2690CorrectionB" xml:space="preserve"><value>Offset B</value></data>
+  <data name="RT_Th2690RangeText" xml:space="preserve"><value>Judgment range (range string)</value></data>
+  <data name="RT_Err_Th2690SamplingMode" xml:space="preserve"><value>TH2690 sampling mode must be by count or by duration</value></data>
+  <data name="RT_Err_Th2690SampleCount" xml:space="preserve"><value>TH2690 sample count must be between 1 and 10000</value></data>
+  <data name="RT_Err_Th2690SamplingDuration" xml:space="preserve"><value>TH2690 sampling duration must be between 1 and 86400 seconds</value></data>
+  <data name="RT_Err_Th2690SamplingInterval" xml:space="preserve"><value>TH2690 sampling interval must be between 1 and 86400 seconds</value></data>
+  <data name="RT_Err_Th2690Aggregation" xml:space="preserve"><value>TH2690 aggregation must be max, min, average, or median</value></data>
+  <data name="RT_Err_Th2690CorrectionMode" xml:space="preserve"><value>TH2690 correction mode is invalid</value></data>
+  <data name="RT_Err_Th2690Correction" xml:space="preserve"><value>TH2690 correction K and offset B must be finite numbers</value></data>
   <data name="RT_StationTimestampFallback" xml:space="preserve"><value>Use timestamp when barcode is empty</value></data>
   <data name="RT_StationAdd" xml:space="preserve"><value>Add substation</value></data>
   <data name="RT_StationRemove" xml:space="preserve"><value>Remove substation</value></data>
   <data name="RT_SafetyNotRequired" xml:space="preserve"><value>This test type does not require an insulation safety fixture</value></data>
   <data name="RT_SafetyFixtureMissing" xml:space="preserve"><value>No physical insulation safety fixture is configured; energizing is blocked</value></data>
   <data name="RT_SafetyFixtureConfigured" xml:space="preserve"><value>Safety fixture configured; a safety check is still required before testing</value></data>
-  <data name="HSW_PluginKeithley2602" xml:space="preserve">
-    <value>Keithley 2602 SourceMeter</value>
-  </data>
   <data name="HSW_PluginTH2690" xml:space="preserve"><value>TH Hui TH2690 insulation resistance tester</value></data>
   <data name="HSW_Th2690Mode" xml:space="preserve"><value>Connection mode</value></data>
   <data name="HSW_Th2690PortName" xml:space="preserve"><value>Serial port</value></data>
@@ -11981,33 +12001,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="HSW_Th2690QueryAllCompleted" xml:space="preserve"><value>All queries completed</value></data>
   <data name="HSW_Th2690SafetyStopCompleted" xml:space="preserve"><value>Safety-stop commands sent</value></data>
   <data name="HSW_Th2690SafetyStopFailed" xml:space="preserve"><value>Safety stop did not complete fully: </value></data>
-  <data name="HSW_KeithleyPortName" xml:space="preserve">
-    <value>Serial port</value>
-  </data>
-  <data name="HSW_KeithleyBaudRate" xml:space="preserve">
-    <value>Baud rate</value>
-  </data>
-  <data name="HSW_KeithleyDataBits" xml:space="preserve">
-    <value>Data bits</value>
-  </data>
-  <data name="HSW_KeithleyStopBits" xml:space="preserve">
-    <value>Stop bits</value>
-  </data>
-  <data name="HSW_KeithleyParity" xml:space="preserve">
-    <value>Parity</value>
-  </data>
-  <data name="HSW_KeithleyFlowControl" xml:space="preserve">
-    <value>Flow control</value>
-  </data>
-  <data name="HSW_KeithleyCommandTimeout" xml:space="preserve">
-    <value>Command timeout (ms)</value>
-  </data>
-  <data name="HSW_KeithleyResponseTimeout" xml:space="preserve">
-    <value>Response timeout (ms)</value>
-  </data>
-  <data name="HSW_KeithleyHandshakeTimeout" xml:space="preserve">
-    <value>Handshake timeout (ms)</value>
-  </data>
   <data name="HSW_PluginLcrSerial" xml:space="preserve">
     <value>Serial LCR meter</value>
   </data>
@@ -12039,16 +12032,13 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Handshake timeout (ms)</value>
   </data>
   <data name="MESR_InternalResistance" xml:space="preserve">
-    <value>Internal Resistance Test</value>
+    <value>ECG Internal Resistance Test</value>
   </data>
   <data name="MESR_InsulationResistance" xml:space="preserve">
     <value>Insulation Resistance Test</value>
   </data>
   <data name="MESR_Capacitance" xml:space="preserve">
     <value>Capacitance Test</value>
-  </data>
-  <data name="MESR_EcgResistance" xml:space="preserve">
-    <value>ECG Resistance Test</value>
   </data>
   <data name="MESR_SharedTitle" xml:space="preserve">
     <value>MES UploadData Reporting</value>
@@ -12288,4 +12278,195 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="INT_Endpoint_MesRelay" xml:space="preserve"><value>MES Relay (UploadData)</value></data>
   <data name="INT_Endpoint_IoT" xml:space="preserve"><value>IoT Platform (Monitor / Data Collect)</value></data>
   <data name="INT_Endpoint_DataSend" xml:space="preserve"><value>DataSend (direct)</value></data>
+  <data name="HSW_Th2518Mode" xml:space="preserve"><value>Connection mode</value></data>
+  <data name="HSW_Th2518PortName" xml:space="preserve"><value>COM port</value></data>
+  <data name="HSW_Th2518BaudRate" xml:space="preserve"><value>Baud rate</value></data>
+  <data name="HSW_Th2518DataBits" xml:space="preserve"><value>Data bits</value></data>
+  <data name="HSW_Th2518StopBits" xml:space="preserve"><value>Stop bits</value></data>
+  <data name="HSW_Th2518Parity" xml:space="preserve"><value>Parity</value></data>
+  <data name="HSW_Opt_ConnectionCom" xml:space="preserve"><value>COM</value></data>
+  <data name="HSW_Opt_ConnectionLan" xml:space="preserve"><value>LAN</value></data>
+  <data name="HSW_Opt_ParityNone" xml:space="preserve"><value>None</value></data>
+  <data name="HSW_Opt_ParityOdd" xml:space="preserve"><value>Odd</value></data>
+  <data name="HSW_Opt_ParityEven" xml:space="preserve"><value>Even</value></data>
+  <data name="HSW_Opt_ParityMark" xml:space="preserve"><value>Mark</value></data>
+  <data name="HSW_Opt_ParitySpace" xml:space="preserve"><value>Space</value></data>
+  <data name="HSW_Opt_FlowNone" xml:space="preserve"><value>None</value></data>
+  <data name="HSW_Opt_FlowXonXoff" xml:space="preserve"><value>Software XON/XOFF</value></data>
+  <data name="HSW_Opt_FlowRtsCts" xml:space="preserve"><value>Hardware RTS/CTS</value></data>
+  <data name="HSW_Opt_FlowRtsCtsXonXoff" xml:space="preserve"><value>Hardware RTS/CTS + software XON/XOFF</value></data>
+  <data name="HSW_CommandSet" xml:space="preserve"><value>Command set</value></data>
+  <data name="HSW_CommandDelimiter" xml:space="preserve"><value>Command delimiter</value></data>
+  <data name="HSW_CommandCase" xml:space="preserve"><value>Command case</value></data>
+  <data name="HSW_Opt_CommandSetScpi" xml:space="preserve"><value>SCPI</value></data>
+  <data name="HSW_Opt_CommandSetModbus" xml:space="preserve"><value>MODBUS (not implemented)</value></data>
+  <data name="HSW_Opt_CaseUpper" xml:space="preserve"><value>Uppercase</value></data>
+  <data name="HSW_Opt_CaseLower" xml:space="preserve"><value>Lowercase</value></data>
+  <data name="HSW_Opt_CaseMixed" xml:space="preserve"><value>Mixed</value></data>
+  <data name="HSW_Error_ModbusUnsupported" xml:space="preserve"><value>MODBUS command set is not implemented yet; only SCPI is supported.</value></data>
+  <data name="RT_Err_ManualRange" xml:space="preserve">
+    <value>LCR manual range must be 10, 30, 100, 300, 1000, 3000, 10000, 30000 or 100000 ohms</value>
+  </data>
+  <data name="RT_Err_Aperture" xml:space="preserve">
+    <value>LCR aperture must be FAST, MED or SLOW</value>
+  </data>
+  <data name="RT_Err_TriggerSource" xml:space="preserve">
+    <value>LCR trigger source must be INT, EXT, BUS or HOLD</value>
+  </data>
+  <data name="RT_Err_LcrDebugCommandNotAllowed" xml:space="preserve">
+    <value>LCR allows only predefined safe diagnostic commands; free-form commands are disabled</value>
+  </data>
+  <data name="RT_RangeText" xml:space="preserve">
+    <value>Judgment range (range string)</value>
+  </data>
+  <data name="RT_ProfileAutoRange" xml:space="preserve">
+    <value>Auto range</value>
+  </data>
+  <data name="RT_ProfileManualRange" xml:space="preserve">
+    <value>Manual range (ohm)</value>
+  </data>
+  <data name="RT_ProfileAperture" xml:space="preserve">
+    <value>Aperture speed (APER)</value>
+  </data>
+  <data name="RT_ProfileTriggerSource" xml:space="preserve">
+    <value>Trigger source (TRIG:SOUR)</value>
+  </data>
+  <data name="RT_LcrApertureFast" xml:space="preserve">
+    <value>Fast (FAST)</value>
+  </data>
+  <data name="RT_LcrApertureMedium" xml:space="preserve">
+    <value>Medium (MED)</value>
+  </data>
+  <data name="RT_LcrApertureSlow" xml:space="preserve">
+    <value>Slow (SLOW)</value>
+  </data>
+  <data name="RT_LcrTriggerInternal" xml:space="preserve">
+    <value>Internal (INT)</value>
+  </data>
+  <data name="RT_LcrTriggerExternal" xml:space="preserve">
+    <value>External (EXT)</value>
+  </data>
+  <data name="RT_LcrTriggerBus" xml:space="preserve">
+    <value>Bus (BUS)</value>
+  </data>
+  <data name="RT_LcrTriggerHold" xml:space="preserve">
+    <value>Hold (HOLD)</value>
+  </data>
+  <data name="RT_LcrFunc_CPD" xml:space="preserve">
+    <value>CPD (Cp-D parallel capacitance / dissipation)</value>
+  </data>
+  <data name="RT_LcrFunc_CPQ" xml:space="preserve">
+    <value>CPQ (Cp-Q parallel capacitance / quality factor)</value>
+  </data>
+  <data name="RT_LcrFunc_CPG" xml:space="preserve">
+    <value>CPG (Cp-G parallel capacitance / conductance)</value>
+  </data>
+  <data name="RT_LcrFunc_CPRP" xml:space="preserve">
+    <value>CPRP (Cp-Rp parallel capacitance / parallel resistance)</value>
+  </data>
+  <data name="RT_LcrFunc_CSD" xml:space="preserve">
+    <value>CSD (Cs-D series capacitance / dissipation)</value>
+  </data>
+  <data name="RT_LcrFunc_CSQ" xml:space="preserve">
+    <value>CSQ (Cs-Q series capacitance / quality factor)</value>
+  </data>
+  <data name="RT_LcrFunc_CSRS" xml:space="preserve">
+    <value>CSRS (Cs-Rs series capacitance / series resistance)</value>
+  </data>
+  <data name="RT_LcrFunc_LPQ" xml:space="preserve">
+    <value>LPQ (Lp-Q parallel inductance / quality factor)</value>
+  </data>
+  <data name="RT_LcrFunc_LPD" xml:space="preserve">
+    <value>LPD (Lp-D parallel inductance / dissipation)</value>
+  </data>
+  <data name="RT_LcrFunc_LPG" xml:space="preserve">
+    <value>LPG (Lp-G parallel inductance / conductance)</value>
+  </data>
+  <data name="RT_LcrFunc_LPRP" xml:space="preserve">
+    <value>LPRP (Lp-Rp parallel inductance / parallel resistance)</value>
+  </data>
+  <data name="RT_LcrFunc_LSD" xml:space="preserve">
+    <value>LSD (Ls-D series inductance / dissipation)</value>
+  </data>
+  <data name="RT_LcrFunc_LSQ" xml:space="preserve">
+    <value>LSQ (Ls-Q series inductance / quality factor)</value>
+  </data>
+  <data name="RT_LcrFunc_LSRS" xml:space="preserve">
+    <value>LSRS (Ls-Rs series inductance / series resistance)</value>
+  </data>
+  <data name="RT_LcrFunc_LSDCR" xml:space="preserve">
+    <value>LSDCR (Ls-DCR series inductance / DC resistance)</value>
+  </data>
+  <data name="RT_LcrFunc_RX" xml:space="preserve">
+    <value>RX (R-X resistance / reactance)</value>
+  </data>
+  <data name="RT_LcrFunc_ZTD" xml:space="preserve">
+    <value>ZTD (Z-theta impedance magnitude / phase angle)</value>
+  </data>
+  <data name="RT_LcrFunc_ZTR" xml:space="preserve">
+    <value>ZTR (Z-r impedance magnitude / phase)</value>
+  </data>
+  <data name="RT_LcrFunc_GB" xml:space="preserve">
+    <value>GB (G-B conductance / susceptance)</value>
+  </data>
+  <data name="RT_LcrFunc_YTD" xml:space="preserve">
+    <value>YTD (Y-theta admittance magnitude / phase angle)</value>
+  </data>
+  <data name="RT_LcrFunc_YTR" xml:space="preserve">
+    <value>YTR (Y-r admittance magnitude / phase)</value>
+  </data>
+  <data name="RT_LcrFunc_DCR" xml:space="preserve">
+    <value>DCR (DC resistance)</value>
+  </data>
+  <data name="PLC_HeartbeatReadAddress" xml:space="preserve">
+    <value>Station internal heartbeat echo address</value>
+  </data>
+  <data name="PLC_HeartbeatWriteAddress" xml:space="preserve">
+    <value>Station internal heartbeat write address</value>
+  </data>
+  <data name="PLC_HeartbeatPeriodMs" xml:space="preserve">
+    <value>Internal heartbeat period (ms)</value>
+  </data>
+  <data name="PLC_HeartbeatTimeoutMs" xml:space="preserve">
+    <value>Internal heartbeat timeout (ms)</value>
+  </data>
+  <data name="PLC_HeartbeatHint" xml:space="preserve">
+    <value>Leave empty to disable; independent of the PLC hardware connection heartbeat</value>
+  </data>
+  <data name="PLC_Err_HeartbeatPeriod" xml:space="preserve">
+    <value>Internal heartbeat period must be between 100 and 60000 ms</value>
+  </data>
+  <data name="PLC_Err_HeartbeatTimeout" xml:space="preserve">
+    <value>Internal heartbeat timeout must be between 100 and 120000 ms and not less than the period</value>
+  </data>
+  <data name="DWF_Instrument_ConsoleTitle" xml:space="preserve">
+    <value>Command Console</value>
+  </data>
+  <data name="DWF_Instrument_ConsoleHint" xml:space="preserve">
+    <value>Send commands and view response, history and raw traffic</value>
+  </data>
+  <data name="DWF_Instrument_CatalogTitle" xml:space="preserve">
+    <value>Command Reference</value>
+  </data>
+  <data name="DWF_Instrument_CatalogHint" xml:space="preserve">
+    <value>Click a command to copy; expand groups for details</value>
+  </data>
+  <data name="DWF_Instrument_CatalogSummary" xml:space="preserve">
+    <value>{0} commands · {1}</value>
+  </data>
+  <data name="DWF_Instrument_Copied" xml:space="preserve">
+    <value>Copied: {0}</value>
+  </data>
+  <data name="DWF_Instrument_CopyFailed" xml:space="preserve">
+    <value>Copy failed: {0}</value>
+  </data>
+  <data name="DWF_Instrument_ModbusUnsupported" xml:space="preserve">
+    <value>The configured command set is MODBUS, which is not implemented yet; the command console and command reference are unavailable. Please switch to SCPI in device settings.</value>
+  </data>
+  <data name="DWF_Instrument_ExpandAll" xml:space="preserve">
+    <value>Expand All</value>
+  </data>
+  <data name="DWF_Instrument_CollapseAll" xml:space="preserve">
+    <value>Collapse All</value>
+  </data>
 </root>

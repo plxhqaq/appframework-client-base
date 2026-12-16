@@ -28,7 +28,7 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
     private bool _isConnected;
     private string _commandText = string.Empty;
     private string _responseText = string.Empty;
-    private InsulationResistanceEngineKind? _preparedEngineKind;
+    private bool _preparedLoaded;
 
     public InsulationResistanceDebugPanelViewModel(InsulationResistanceContext context, InstrumentCommandCoordinator coordinator)
     {
@@ -47,16 +47,10 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
     public ReactiveCommand<InsulationResistanceDebugCommand, RxVoid> PreparedCommandInvoked { get; }
-    public bool IsTh2690 => _context.ResolveRunSettings().EngineKind == InsulationResistanceEngineKind.Th2690;
-    public string SafetyStatus => _context.Engine is not { } engine
+    public bool IsTh2690 => true;
+    public string SafetyStatus => _context.Engine is null
         ? LanguageManager.Instance["RT_SafetyNotRequired"]
-        : IsTh2690
-            ? LanguageManager.Instance["RT_Th2690ProtocolLocked"]
-            : !engine.RequiresSafetyFixtureFor(_context.ResolveRunSettings())
-                ? LanguageManager.Instance["RT_SafetyNotRequired"]
-                : engine.IsSafetyFixtureConfiguredFor(_context.ResolveRunSettings())
-                    ? LanguageManager.Instance["RT_SafetyFixtureConfigured"]
-                    : LanguageManager.Instance["RT_SafetyFixtureMissing"];
+        : LanguageManager.Instance["RT_Th2690SafetyStatus"];
 
     public void RefreshRealtime()
     {
@@ -103,7 +97,7 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
         private set => this.RaiseAndSetIfChanged(ref _isConnected, value);
     }
     public bool CanSendCommands => !_isStationTesting && !_isBusy;
-    public bool CanEditFreeCommand => CanSendCommands && !IsTh2690;
+    public bool CanEditFreeCommand => false;
     public bool IsBusy
     {
         get => _isBusy;
@@ -127,9 +121,9 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
 
     private void RefreshPreparedCommands()
     {
+        if (_preparedLoaded) return;
+        _preparedLoaded = true;
         InsulationResistanceProfileSection profile = _context.ResolveRunSettings();
-        if (_preparedEngineKind == profile.EngineKind) return;
-        _preparedEngineKind = profile.EngineKind;
         PreparedCommands.Clear();
         foreach (InsulationResistanceDebugCommand command in _context.Engine?.GetDebugCommandsFor(profile) ?? [])
             PreparedCommands.Add(command);
@@ -144,7 +138,7 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
         string text = command?.Trim() ?? string.Empty;
         if (text.Length == 0 || !CanSendCommands) return;
         InsulationResistanceProfileSection profile = _context.ResolveRunSettings();
-        if (IsTh2690 && _context.Engine?.GetDebugCommandsFor(profile).Any(candidate =>
+        if (_context.Engine?.GetDebugCommandsFor(profile).Any(candidate =>
                 string.Equals(candidate.Command, text, StringComparison.OrdinalIgnoreCase) && candidate.Query == query) != true)
         {
             AppendResponse(LanguageManager.Instance["RT_Err_Th2690DebugCommandNotAllowed"]);

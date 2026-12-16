@@ -365,8 +365,7 @@ Write-Host '--- 7. resistance module XAML resource keys ---'
 $resistanceModuleRoots = @(
     'client\AppFramework.Module.InternalResistance.UI',
     'client\AppFramework.Module.Capacitance.UI',
-    'client\AppFramework.Module.InsulationResistance.UI',
-    'client\AppFramework.Module.EcgResistance.UI'
+    'client\AppFramework.Module.InsulationResistance.UI'
 )
 $resourceRefPattern = '\[([A-Za-z0-9_]+)\]'
 $resourceRefs = 0

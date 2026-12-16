@@ -20,7 +20,7 @@
          full=全功能（TorqueTest+VirtualPosition+HipotTest+ServoPress+四种电阻/电容测试+RightWiperMotor）；
          torque=TorqueTest+VirtualPosition（+C2A4/FY072/Modbus）；hipot=HipotTest（+TH9110）；
          servopress=ServoPress（+Modbus，仅 RTU）；resistance=内阻/绝缘电阻/电容/ECG 电阻
-         （+Keyence MC/TH2518A-30/Keithley 2602/LCR 串口）；motor=RightWiperMotor（+Modbus TCP）。
+         （+Keyence MC/TH2518A-30/TH2690/LCR 串口）；motor=RightWiperMotor（+Modbus TCP）。
          不传参数即 full（本地/CI 默认行为与裁剪前一致）；构建脚本传 -p:BranchFamily=<family>。 -->
     <BranchFamily Condition="'$(BranchFamily)' == ''">full</BranchFamily>
     <DefineConstants Condition="'$(BranchFamily)' == 'full'">$(DefineConstants);BRANCH_FULL</DefineConstants>
@@ -196,14 +196,12 @@
     <ProjectReference Include="..\AppFramework.Module.HipotTest.UI\AppFramework.Module.HipotTest.UI.csproj" />
   </ItemGroup>
 
-  <!-- 电容电阻家族（full + resistance）：基恩士 MC PLC、三种仪器、四个独立测试模块 -->
+  <!-- 电容电阻家族（full + resistance）：基恩士 MC PLC、三种仪器、三个独立测试模块 -->
   <ItemGroup Condition="'$(BranchFamily)' == 'full' or '$(BranchFamily)' == 'resistance'">
     <ProjectReference Include="..\AppFramework.Hardware.PLC.Keyence\AppFramework.Hardware.PLC.Keyence.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2518A30\AppFramework.Hardware.Instrument.TH2518A30.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj" />
-    <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602\AppFramework.Hardware.Instrument.Keithley2602.csproj" />
-    <ProjectReference Include="..\AppFramework.Hardware.Instrument.Keithley2602.UI\AppFramework.Hardware.Instrument.Keithley2602.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2690\AppFramework.Hardware.Instrument.TH2690.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.TH2690.UI\AppFramework.Hardware.Instrument.TH2690.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
@@ -211,7 +209,6 @@
     <ProjectReference Include="..\AppFramework.Module.InternalResistance.UI\AppFramework.Module.InternalResistance.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Module.InsulationResistance.UI\AppFramework.Module.InsulationResistance.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Module.Capacitance.UI\AppFramework.Module.Capacitance.UI.csproj" />
-    <ProjectReference Include="..\AppFramework.Module.EcgResistance.UI\AppFramework.Module.EcgResistance.UI.csproj" />
   </ItemGroup>
 
 </Project>

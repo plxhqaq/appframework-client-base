@@ -402,6 +402,9 @@ namespace AppFramework.ViewModels.Archive
         /// <summary>ContentControl 数据源：模块段编辑器 ViewModel（隐式 DataTemplate 渲染对应 View）</summary>
         public object? SectionEditor => _sectionEditor;
 
+        /// <summary>模块声明或解析得到的档案段编辑 View 类型（宿主优先按显式类型创建视图，避免隐式模板查找失败）。</summary>
+        public Type? SectionEditorViewType { get; private set; }
+
         /// <summary>是否贡献了模块档案段编辑器（决定「测试参数」页是否可见）</summary>
         public bool HasModuleSectionEditor => _sectionEditor is not null;
 
@@ -438,25 +441,65 @@ namespace AppFramework.ViewModels.Archive
         /// </summary>
         private IProfileSectionEditor? CreateSectionEditor(TestProfile profile)
         {
+            SectionEditorViewType = null;
             ProfileSectionEditorDescriptor? descriptor = ResolveModule(profile)?.ProfileSectionEditor;
             if (descriptor is null)
             {
                 return null;
             }
 
-            if (Activator.CreateInstance(descriptor.ViewModelType) is not IProfileSectionEditor editor)
+            try
             {
+                if (Activator.CreateInstance(descriptor.ViewModelType) is not IProfileSectionEditor editor)
+                {
+                    AppLogger.Error(
+                        $"模块 {profile.ModuleId} 的档案段编辑器类型 {descriptor.ViewModelType.FullName} 未实现 IProfileSectionEditor",
+                        "Archive", category: LogCategory.Data);
+                    return null;
+                }
+
+                // 段缺失（遗留档案补段）时先以编辑器默认段承接，保证装载的即最终值
+                IModuleProfileSection? section = profile.ModuleSection ?? editor.Section;
+                editor.Load(section, MarkDirty);
+                editor.ApplyRuntimeContext(
+                    _sharedResources?.NowLoginUser?.UserName ?? string.Empty,
+                    AppInfoStore.Current.Version);
+                profile.ModuleSection = editor.Section;
+                SectionEditorViewType = descriptor.ViewType;
+                return editor;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error(
+                    $"创建模块 {profile.ModuleId} 的档案段编辑器失败：{ex.Message}", ex, "Archive", category: LogCategory.Data);
                 return null;
             }
+        }
 
-            // 段缺失（遗留档案补段）时先以编辑器默认段承接，保证装载的即最终值
-            IModuleProfileSection? section = profile.ModuleSection ?? editor.Section;
-            editor.Load(section, MarkDirty);
-            editor.ApplyRuntimeContext(
-                _sharedResources?.NowLoginUser?.UserName ?? string.Empty,
-                AppInfoStore.Current.Version);
-            profile.ModuleSection = editor.Section;
-            return editor;
+        /// <summary>外部保存/删除档案后刷新列表（不覆盖正在编辑的副本，也不重建编辑区）。</summary>
+        private void OnProfilesChanged(object? sender, EventArgs e)
+        {
+            void Reload()
+            {
+                try
+                {
+                    ReloadProfiles();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error($"刷新档案列表失败：{ex.Message}", ex, "Archive", category: LogCategory.Data);
+                }
+            }
+
+            System.Windows.Threading.Dispatcher? dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(Reload);
+            }
+            else
+            {
+                Reload();
+            }
         }
 
         /// <summary>
@@ -564,6 +607,7 @@ namespace AppFramework.ViewModels.Archive
             _moduleRegistry = moduleRegistry;
             _notification = notification;
             _sharedResources = sharedResources;
+            _profileManager.ProfilesChanged += OnProfilesChanged;
 
             RefreshCommand = ReactiveCommand.Create(ReloadProfiles);
             NewCommand = ReactiveCommand.Create(CreateNewProfile);
@@ -1066,24 +1110,32 @@ namespace AppFramework.ViewModels.Archive
                     _profileManager.DeleteProfile(previousName);
                 }
 
-                // 从缓存重载（获取自增后的版本号与时间戳），列表刷新并选中新名
-                TestProfile? saved = _profileManager.GetProfile(name);
-                if (saved is not null)
+                _loadedProfileName = name;
+                // 保存成功即无未保存修改：先清脏标记再刷新列表并选中新名；
+                // 不重建编辑区（否则页签复位、各页签 ScrollViewer 回到顶部）。
+                IsDirty = false;
+                ReloadProfiles();
+                bool suppressPrevious = _suppressSelectionConfirm;
+                _suppressSelectionConfirm = true;
+                try
                 {
-                    // 保存成功即无未保存修改：先清脏标记再重载列表，
-                    // 避免列表清空时控件回写 SelectedItem=null 误触"放弃修改"确认
-                    IsDirty = false;
-
-                    ReloadProfiles();
                     ArchiveListItemViewModel? item = Profiles.FirstOrDefault(p => p.Name == name);
                     if (item is not null)
                     {
                         _selectedItem = item;
                         this.RaisePropertyChanged(nameof(SelectedItem));
                     }
-
-                    LoadForEdit(DeepClone(saved), name);
                 }
+                finally
+                {
+                    _suppressSelectionConfirm = suppressPrevious;
+                }
+
+                // 版本号与时间戳由 SaveProfile 就地自增/刷新，编辑区顶部需同步通知
+                this.RaisePropertyChanged(nameof(Version));
+                this.RaisePropertyChanged(nameof(VersionText));
+                this.RaisePropertyChanged(nameof(ModifiedAt));
+                this.RaisePropertyChanged(nameof(ModifiedAtText));
 
                 _notification.Success(string.Format(LanguageManager.Instance["ARC_SaveSuccess"], name));
                 ButtonState = SaveButtonState.Success;
@@ -1301,6 +1353,7 @@ namespace AppFramework.ViewModels.Archive
             this.RaisePropertyChanged(nameof(VersionText));
             this.RaisePropertyChanged(nameof(ModuleDisplayName));
             this.RaisePropertyChanged(nameof(SectionEditor));
+            this.RaisePropertyChanged(nameof(SectionEditorViewType));
             this.RaisePropertyChanged(nameof(HasModuleSectionEditor));
             this.RaisePropertyChanged(nameof(HasDataGraph));
 

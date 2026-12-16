@@ -8,7 +8,7 @@ namespace AppFramework.Hardware.Instrument.LcrSerial;
 /// 通用串口 SCPI/命令式 LCR。驱动只负责 *IDN? 握手和原样命令收发；
 /// Setup/Query 命令必须来自测试档案，不包含任何未确认型号的私有指令。
 /// </summary>
-public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl
+public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, IInstrumentCommandSetProvider
 {
     private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3);
     private readonly LcrSerialTransport _transport;
@@ -20,7 +20,7 @@ public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IIn
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _options.Validate();
-        _transport = new LcrSerialTransport(_options.CommandTimeout);
+        _transport = new LcrSerialTransport(_options.CommandTimeout, _options.CommandFormat);
         SubscribeTransport();
     }
 
@@ -34,6 +34,8 @@ public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IIn
     }
 
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
+
+    public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
         => _transport.QueryAsync(command, _options.ResponseTimeout, cancellationToken);

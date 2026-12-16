@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.ViewModels.Archive;
 using ReactiveUI;
 using ReactiveUI.Primitives;
@@ -96,8 +98,8 @@ namespace AppFramework.View.Archive
                 // 复用后果：切档案后仍显示上一档案的参数，编辑也写回旧 VM 的段实例（保存到新档案的内容不含这些修改），
                 // 现场表现为「保存了但参数不生效」「打开档案2的内容和档案1一样」。
                 // 这里按隐式 DataTemplate 显式实例化视图再挂 Content：Content 每次都换新元素，不依赖模板复用行为。
-                this.WhenAnyValue(x => x.ViewModel!.SectionEditor)
-                    .Subscribe(editor => SectionEditorContent.Content = CreateSectionEditorView(editor))
+                this.WhenAnyValue(x => x.ViewModel!.SectionEditor, x => x.ViewModel!.SectionEditorViewType)
+                    .Subscribe(_ => SectionEditorContent.Content = CreateSectionEditorView(ViewModel))
                     .DisposeWith(disposables);
 
                 // Tab3 数据链（按需启用：模块声明数据源时可见；无图表检测需求模块隐藏）
@@ -127,21 +129,64 @@ namespace AppFramework.View.Archive
         }
 
         /// <summary>
-        /// 按隐式 DataTemplate 为编辑器 VM 新建视图实例（模板缺失时回退 VM 自身，交由默认模板）。
-        /// 每次装载档案都产生全新视图，从根上避免同类型内容切换时的模板根复用与陈旧绑定。
+        /// 为编辑器 VM 新建视图实例：优先按描述符声明的 ViewType 显式创建（不依赖资源字典模板查找），
+        /// 缺失或创建失败时回退隐式 DataTemplate；任何视图创建异常都在页内降级提示，不冒泡为全局崩溃。
+        /// 每次装载档案都产生全新视图，避免同类型内容切换时的模板根复用与陈旧绑定。
         /// </summary>
-        private object? CreateSectionEditorView(object? editor)
+        private object? CreateSectionEditorView(ArchiveSettingViewModel? vm)
         {
+            object? editor = vm?.SectionEditor;
             if (editor is null)
             {
                 return null;
             }
 
-            if (TryFindResource(new DataTemplateKey(editor.GetType())) is DataTemplate template
-                && template.LoadContent() is FrameworkElement view)
+            Exception? typedFailure = null;
+            Type? viewType = vm?.SectionEditorViewType;
+            if (viewType is not null)
             {
-                view.DataContext = editor;
-                return view;
+                try
+                {
+                    if (Activator.CreateInstance(viewType) is FrameworkElement typedView)
+                    {
+                        typedView.DataContext = editor;
+                        return typedView;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    typedFailure = ex;
+                    AppLogger.Error(
+                        $"创建档案段编辑视图 {viewType.FullName} 失败，回退模板：{ex.Message}",
+                        ex, "Archive", category: LogCategory.Data);
+                }
+            }
+
+            try
+            {
+                if (TryFindResource(new DataTemplateKey(editor.GetType())) is DataTemplate template
+                    && template.LoadContent() is FrameworkElement view)
+                {
+                    view.DataContext = editor;
+                    return view;
+                }
+            }
+            catch (Exception ex)
+            {
+                typedFailure ??= ex;
+                AppLogger.Error(
+                    $"按模板创建档案段编辑视图 {editor.GetType().FullName} 失败：{ex.Message}",
+                    ex, "Archive", category: LogCategory.Data);
+            }
+
+            if (typedFailure is not null)
+            {
+                return new TextBlock
+                {
+                    Text = typedFailure.Message,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(12)
+                };
             }
 
             return editor;

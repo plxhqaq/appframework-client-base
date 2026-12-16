@@ -13,7 +13,6 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.TH9110;
-
 /// <summary>
 /// TH9110 仪器插件描述符（静态单例，App 层插件清单挂接用）。
 /// 静态初始化顺序约束：ConnectionProperties 以「值拷贝」捕获 ComOnlyModes/TcpOnlyModes，
@@ -23,6 +22,9 @@ namespace AppFramework.Hardware.Instrument.TH9110;
 /// </summary>
 public sealed class Th9110Plugin : IInstrumentPluginDescriptor
 {
+    /// <summary>TH9110 默认结束符 LF（指令集默认 SCPI）</summary>
+    private static readonly InstrumentCommandDelimiter DefaultDelimiter = InstrumentCommandDelimiter.Lf;
+
     private Th9110Plugin()
     {
     }
@@ -130,7 +132,8 @@ public sealed class Th9110Plugin : IInstrumentPluginDescriptor
             Kind = PropertyEditorKind.Choice,
             DefaultValue = "true",
             ChoicesProvider = static () => BoolChoices
-        }
+        },
+        ..InstrumentCommandPropertyFactory.CreateProperties(DefaultDelimiter)
     ];
 
     /// <summary>传输模式选项（值=落库文本；展示经资源键本地化，缺键回退裸值。Com=本机串口，Tcp=串口转网口）</summary>
@@ -236,9 +239,11 @@ public sealed class Th9110Plugin : IInstrumentPluginDescriptor
                 InstrumentConfigReader.GetString(ConnectionProperties, config, "FlowControl")),
             IpAddress = InstrumentConfigReader.GetString(ConnectionProperties, config, "IpAddress"),
             TcpPort = InstrumentConfigReader.GetInt(ConnectionProperties, config, "TcpPort"),
-            AutoSetBusTrigger = InstrumentConfigReader.GetBool(ConnectionProperties, config, "AutoSetBusTrigger")
+            AutoSetBusTrigger = InstrumentConfigReader.GetBool(ConnectionProperties, config, "AutoSetBusTrigger"),
+            CommandFormat = InstrumentCommandPropertyFactory.Read(ConnectionProperties, config, DefaultDelimiter)
         };
 
+        options.Validate();
         Th9110Device device = new(config.Name, options);
 
         // 只读配置快照（设备主页配置参数区展示）

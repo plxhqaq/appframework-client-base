@@ -177,6 +177,13 @@ public sealed class InternalResistanceChannelRowViewModel(
         set => SetModelValue(value ?? string.Empty, v => model.Label = v, model.Label);
     }
 
+    /// <summary>检测点（非空时显示标签为 通道号(检测点)）</summary>
+    public string DetectionPoint
+    {
+        get => model.DetectionPoint;
+        set => SetModelValue(value ?? string.Empty, v => model.DetectionPoint = v, model.DetectionPoint);
+    }
+
     /// <summary>判定下限（Ω；null = 未配置）</summary>
     public double? LowerLimit
     {

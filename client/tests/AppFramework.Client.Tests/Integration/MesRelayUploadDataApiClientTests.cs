@@ -8,10 +8,9 @@ namespace AppFramework.Client.Tests.Integration;
 public sealed class MesRelayUploadDataApiClientTests
 {
     [Theory]
-    [InlineData("InternalResistance")]
+    [InlineData("EcgInternalResistance")]
     [InlineData("InsulationResistance")]
     [InlineData("Capacitance")]
-    [InlineData("EcgResistance")]
     public async Task StartworkCheck_RoutesExactlyAndSendsPlainLowercaseJson(string moduleId)
     {
         using MesRelayTestConfig config = new();
@@ -84,7 +83,7 @@ public sealed class MesRelayUploadDataApiClientTests
         using HttpClient http = new(handler);
         MesRelayApiClient client = new(http, config.Manager, new MesRelayTestLogger());
 
-        var result = await client.StartworkCheckAsync(new(), "InternalResistance");
+        var result = await client.StartworkCheckAsync(new(), "EcgInternalResistance");
 
         Assert.False(result.IsSuccess);
         Assert.Empty(handler.Requests);
@@ -128,7 +127,7 @@ public sealed class MesRelayUploadDataApiClientTests
         using HttpClient http = new(handler);
         MesRelayApiClient client = new(http, config.Manager, new MesRelayTestLogger());
 
-        var result = await client.FinishworkAsync(new(), "InternalResistance");
+        var result = await client.FinishworkAsync(new(), "EcgInternalResistance");
 
         Assert.False(result.IsSuccess);
         Assert.Empty(handler.Requests);
@@ -150,7 +149,7 @@ public sealed class MesRelayUploadDataApiClientTests
         using HttpClient http = new(handler);
         MesRelayApiClient client = new(http, config.Manager, new MesRelayTestLogger());
 
-        var result = await client.StartworkCheckAsync(new(), "InternalResistance");
+        var result = await client.StartworkCheckAsync(new(), "EcgInternalResistance");
 
         Assert.False(result.IsSuccess);
         Assert.Contains("服务异常", result.Message);
@@ -173,7 +172,7 @@ public sealed class MesRelayUploadDataApiClientTests
         using HttpClient http = new(handler);
         MesRelayApiClient client = new(http, config.Manager, new MesRelayTestLogger());
 
-        var result = await client.StartworkCheckAsync(new(), "InternalResistance");
+        var result = await client.StartworkCheckAsync(new(), "EcgInternalResistance");
 
         Assert.False(result.IsSuccess);
         Assert.Null(result.Data);

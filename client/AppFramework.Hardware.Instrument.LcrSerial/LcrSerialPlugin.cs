@@ -23,16 +23,22 @@ public sealed class LcrSerialPlugin : IInstrumentPluginDescriptor
 
     private static readonly ChoiceOption[] ParityChoices =
     [
-        new(nameof(Parity.None), "None"), new(nameof(Parity.Odd), "Odd"), new(nameof(Parity.Even), "Even"),
-        new(nameof(Parity.Mark), "Mark"), new(nameof(Parity.Space), "Space")
+        new(nameof(Parity.None), "None") { DisplayKey = "HSW_Opt_ParityNone" },
+        new(nameof(Parity.Odd), "Odd") { DisplayKey = "HSW_Opt_ParityOdd" },
+        new(nameof(Parity.Even), "Even") { DisplayKey = "HSW_Opt_ParityEven" },
+        new(nameof(Parity.Mark), "Mark") { DisplayKey = "HSW_Opt_ParityMark" },
+        new(nameof(Parity.Space), "Space") { DisplayKey = "HSW_Opt_ParitySpace" }
     ];
 
     private static readonly ChoiceOption[] HandshakeChoices =
     [
-        new(nameof(Handshake.None), "None"), new(nameof(Handshake.XOnXOff), "XON/XOFF"),
-        new(nameof(Handshake.RequestToSend), "RTS/CTS"),
-        new(nameof(Handshake.RequestToSendXOnXOff), "RTS/CTS + XON/XOFF")
+        new(nameof(Handshake.None), "None") { DisplayKey = "HSW_Opt_FlowNone" },
+        new(nameof(Handshake.XOnXOff), "XON/XOFF") { DisplayKey = "HSW_Opt_FlowXonXoff" },
+        new(nameof(Handshake.RequestToSend), "RTS/CTS") { DisplayKey = "HSW_Opt_FlowRtsCts" },
+        new(nameof(Handshake.RequestToSendXOnXOff), "RTS/CTS + XON/XOFF") { DisplayKey = "HSW_Opt_FlowRtsCtsXonXoff" }
     ];
+
+    private const InstrumentCommandDelimiter DefaultDelimiter = InstrumentCommandDelimiter.CrLf;
 
     private LcrSerialPlugin() { }
 
@@ -49,7 +55,8 @@ public sealed class LcrSerialPlugin : IInstrumentPluginDescriptor
         new() { Key = "FlowControl", DisplayNameKey = "HSW_LcrFlowControl", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(Handshake.None), ChoicesProvider = static () => HandshakeChoices },
         new() { Key = "CommandTimeoutMs", DisplayNameKey = "HSW_LcrCommandTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "2000", Min = 100, Max = 120000 },
         new() { Key = "ResponseTimeoutMs", DisplayNameKey = "HSW_LcrResponseTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "3000", Min = 100, Max = 120000 },
-        new() { Key = "HandshakeTimeoutMs", DisplayNameKey = "HSW_LcrHandshakeTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "5000", Min = 100, Max = 120000 }
+        new() { Key = "HandshakeTimeoutMs", DisplayNameKey = "HSW_LcrHandshakeTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "5000", Min = 100, Max = 120000 },
+        ..InstrumentCommandPropertyFactory.CreateProperties(DefaultDelimiter)
     ];
 
     public static LcrSerialPlugin Instance { get; } = new();
@@ -67,7 +74,8 @@ public sealed class LcrSerialPlugin : IInstrumentPluginDescriptor
             Handshake = LcrSerialConnectionOptions.ParseHandshake(InstrumentConfigReader.GetString(ConnectionProperties, config, "FlowControl")),
             CommandTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "CommandTimeoutMs"),
             ResponseTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "ResponseTimeoutMs"),
-            HandshakeTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "HandshakeTimeoutMs")
+            HandshakeTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "HandshakeTimeoutMs"),
+            CommandFormat = InstrumentCommandPropertyFactory.Read(ConnectionProperties, config, DefaultDelimiter)
         };
         LcrSerialDevice device = new(config.Name, options)
         {

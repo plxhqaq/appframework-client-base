@@ -9,7 +9,7 @@ namespace AppFramework.Hardware.Instrument.TH2690;
 /// TH2690 硬件设备。连接仅执行 *IDN? 身份识别和受控安全停止/关源；
 /// 不设置源电压、量程或启动测试，不解析测量结果，不执行 *RST/*FACT。
 /// </summary>
-public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl
+public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, ITh2690AutoReturnDevice, IInstrumentCommandSetProvider
 {
     private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SafetyShutdownTimeout = TimeSpan.FromSeconds(2);
@@ -24,7 +24,7 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _options.Validate();
-        _transport = new Th2690Transport(_options.CommandTimeout);
+        _transport = new Th2690Transport(_options.CommandTimeout, _options.CommandFormat);
         SubscribeTransport();
     }
 
@@ -38,6 +38,8 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     }
 
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
+
+    public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     public Th2690ConnectionMode Mode => _options.Mode;
 
@@ -176,6 +178,159 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         }
 
         return outcome!;
+    }
+
+    /// <summary>
+    /// 自动返回模式测量：确认源关闭、自动返回开启与联锁后，按固定顺序加压触发并接收主动返回帧；
+    /// 无论成功、失败或取消，收尾都执行停止、关源、关电流表并关闭自动返回。
+    /// </summary>
+    public async Task<Th2690AutoReturnOutcome> ExecuteAutoReturnMeasurementAsync(
+        Th2690AutoReturnRequest request,
+        Func<string, bool>? onFrame = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.MaxAcquisitionDuration <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(request));
+
+        await _safetyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Th2690AutoReturnOutcome? outcome = null;
+        Exception? failure = null;
+        Exception? safetyFailure = null;
+        try
+        {
+            try
+            {
+                outcome = await RunAutoReturnCoreAsync(request, onFrame, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+
+            try
+            {
+                using CancellationTokenSource safetyCts = new(SafetyShutdownTimeout);
+                await AutoReturnCleanupCoreAsync(safetyCts.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                safetyFailure = ex;
+                SetState(HardwareConnectionState.Error);
+                AppendLog(HardwareLogLevel.Error,
+                    $"TH2690 post-measurement cleanup failed: {ex.Message}; verify hardware interlock and discharge manually.");
+            }
+        }
+        finally
+        {
+            _safetyGate.Release();
+        }
+
+        if (safetyFailure is not null)
+        {
+            throw new InvalidOperationException(
+                "TH2690 测量后安全收尾未全部生效，禁止继续下一轮；请人工确认源已关闭并完成放电。",
+                safetyFailure);
+        }
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        return outcome!;
+    }
+
+    private async Task AutoReturnCleanupCoreAsync(CancellationToken cancellationToken)
+    {
+        List<Exception> failures = [];
+        foreach (string command in Th2690Commands.AutoReturnCleanupSequence)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await _transport.SendAsync(command, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failures.Add(ex);
+            }
+        }
+        if (failures.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"TH2690 controlled cleanup was only partially accepted ({failures.Count} command(s) failed).",
+                failures[0]);
+        }
+    }
+
+    private async Task<Th2690AutoReturnOutcome> RunAutoReturnCoreAsync(
+        Th2690AutoReturnRequest request, Func<string, bool>? onFrame, CancellationToken cancellationToken)
+    {
+        string sourceState = await QueryAsync(Th2690Commands.SourceFunctionQuery, cancellationToken).ConfigureAwait(false);
+        if (!IsOffState(sourceState))
+            throw new InvalidOperationException($"TH2690 源在测量前未处于关闭态（{sourceState}），拒绝加压。");
+
+        string autoReturn = await QueryAsync(Th2690Commands.AutoReturnQuery, cancellationToken).ConfigureAwait(false);
+        if (!IsOnState(autoReturn))
+            throw new InvalidOperationException($"TH2690 自动返回未开启（{autoReturn}），拒绝启动自动返回测量。");
+
+        string interlock = await QueryAsync(Th2690Commands.InterlockQuery, cancellationToken).ConfigureAwait(false);
+        if (request.InterlockRequired && !IsOnState(interlock))
+            throw new InvalidOperationException($"TH2690 联锁未打开（{interlock}），禁止施加超过 20V 的电压。");
+
+        List<string> frames = [];
+        TaskCompletionSource<bool> stopRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<Exception> callbackFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        object frameSync = new();
+        void Handler(object? sender, InstrumentDataReceivedEventArgs e)
+        {
+            lock (frameSync) frames.Add(e.Data);
+            try
+            {
+                if (onFrame?.Invoke(e.Data) == true) stopRequested.TrySetResult(true);
+            }
+            catch (Exception ex)
+            {
+                callbackFailure.TrySetResult(ex);
+                stopRequested.TrySetResult(true);
+            }
+        }
+
+        _transport.DataReceived += Handler;
+        try
+        {
+            await _transport.SendAsync(Th2690Commands.AmmeterOn, cancellationToken).ConfigureAwait(false);
+            await _transport.SendAsync(Th2690Commands.SourceOn, cancellationToken).ConfigureAwait(false);
+            await _transport.SendAsync(Th2690Commands.Run, cancellationToken).ConfigureAwait(false);
+
+            TimeSpan settle = TimeSpan.FromSeconds(request.TriggerDelaySeconds + request.SourceStartDelaySeconds);
+            if (settle > TimeSpan.Zero)
+                await Task.Delay(settle, cancellationToken).ConfigureAwait(false);
+            TimeSpan remaining = request.MaxAcquisitionDuration - settle;
+            if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+
+            using CancellationTokenSource waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task delay = Task.Delay(remaining, waitCts.Token);
+            Task completed = await Task.WhenAny(stopRequested.Task, callbackFailure.Task, delay).ConfigureAwait(false);
+            if (callbackFailure.Task.IsCompleted)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(await callbackFailure.Task.ConfigureAwait(false)).Throw();
+            if (completed == delay)
+                await delay.ConfigureAwait(false);
+            else
+                waitCts.Cancel();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            _transport.DataReceived -= Handler;
+        }
+
+        lock (frameSync)
+        {
+            AppendLog(HardwareLogLevel.Info, $"TH2690 auto-return captured {frames.Count} frame(s).");
+            return new Th2690AutoReturnOutcome([.. frames]);
+        }
     }
 
     private async Task<Th2690MeasurementOutcome> RunMeasurementCoreAsync(

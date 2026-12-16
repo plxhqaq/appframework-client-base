@@ -50,6 +50,12 @@ public static class InsulationResistancePlcAddressTables
                 AddressKind.UInt16,
                 "RT_Addr_ResultWord"));
             points.Add(new HardwareAddressPoint(
+                $"{prefix}.ValidationFailWord",
+                PlcAddressFormat.Word(plcTypeId, sub.AddressStart, InsulationResistanceAddressTable.ValidationFailWordOffset),
+                AddressAccess.Write,
+                AddressKind.UInt16,
+                "RT_Addr_ValidationFail"));
+            points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
                 PlcAddressFormat.Word(plcTypeId, sub.AddressStart, InsulationResistanceAddressTable.BarcodeWordOffset),
                 AddressAccess.Read,

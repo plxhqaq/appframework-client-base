@@ -1,3 +1,4 @@
+using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Module.InsulationResistance.Models;
 
@@ -77,6 +78,13 @@ public static class InsulationResistanceEngineSupport
     public static double Compensate(InsulationResistanceProfileSection profile, InsulationResistanceChannelConfig channel, double raw) =>
         raw + profile.Compensation + channel.Compensation;
 
-    public static bool InRange(InsulationResistanceChannelConfig channel, double value) =>
-        channel.LowerLimit is { } lower && channel.UpperLimit is { } upper && value >= lower && value <= upper;
+    public static bool InRange(InsulationResistanceChannelConfig channel, double value)
+    {
+        if (!string.IsNullOrWhiteSpace(channel.RangeText))
+        {
+            RangeCollection range = RangeCollection.Parse(channel.RangeText);
+            if (!range.IsEmpty) return range.IsInRange(value);
+        }
+        return channel.LowerLimit is { } lower && channel.UpperLimit is { } upper && value >= lower && value <= upper;
+    }
 }

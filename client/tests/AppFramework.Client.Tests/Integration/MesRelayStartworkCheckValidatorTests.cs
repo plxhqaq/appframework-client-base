@@ -41,13 +41,13 @@ public sealed class MesRelayStartworkCheckValidatorTests
     public async Task EnabledWithMissingOrInvalidUrl_RejectsWithoutCallingClient(string? uploadUrl)
     {
         using MesRelayTestConfig config = new();
-        MesRelayApiSettings settings = EnabledSettings("InternalResistance");
+        MesRelayApiSettings settings = EnabledSettings("EcgInternalResistance");
         settings.UploadUrl = uploadUrl!;
         config.Set(settings);
         StubClient client = new();
         MesRelayStartworkCheckValidator validator = new(client, config.Manager);
 
-        PreTestValidationResult result = await validator.ValidateAsync(Request("InternalResistance"));
+        PreTestValidationResult result = await validator.ValidateAsync(Request("EcgInternalResistance"));
 
         Assert.False(result.IsPermitted);
         Assert.Contains("MES_STARTWORK_CONFIG_ERROR", result.Code);
@@ -58,21 +58,21 @@ public sealed class MesRelayStartworkCheckValidatorTests
     public async Task StartCodeTen_PermitsAndSendsConfiguredRequest()
     {
         using MesRelayTestConfig config = new();
-        MesRelayApiSettings settings = EnabledSettings("EcgResistance");
-        MesRelayTypeEndpointSettings endpoint = GetEndpoint(settings, "EcgResistance");
-        endpoint.LineCode = "LINE-ECG";
-        endpoint.WorkStationCode = "ECG-STATION";
+        MesRelayApiSettings settings = EnabledSettings("InsulationResistance");
+        MesRelayTypeEndpointSettings endpoint = GetEndpoint(settings, "InsulationResistance");
+        endpoint.LineCode = "LINE-INS";
+        endpoint.WorkStationCode = "INS-STATION";
         config.Set(settings);
         StubClient client = new();
         MesRelayStartworkCheckValidator validator = new(client, config.Manager);
 
-        PreTestValidationResult result = await validator.ValidateAsync(Request("EcgResistance"));
+        PreTestValidationResult result = await validator.ValidateAsync(Request("InsulationResistance"));
 
         Assert.True(result.IsPermitted);
         Assert.NotNull(client.Request);
-        Assert.Equal("EcgResistance", client.ModuleId);
-        Assert.Equal("LINE-ECG", client.Request.LineCode);
-        Assert.Equal("ECG-STATION", client.Request.WorkStationCode);
+        Assert.Equal("InsulationResistance", client.ModuleId);
+        Assert.Equal("LINE-INS", client.Request.LineCode);
+        Assert.Equal("INS-STATION", client.Request.WorkStationCode);
         Assert.Equal("SN-ECG", client.Request.Sn);
     }
 
@@ -130,12 +130,12 @@ public sealed class MesRelayStartworkCheckValidatorTests
     public async Task MissingOrFalseSuccessFields_RejectFailClosed(string responseJson)
     {
         using MesRelayTestConfig config = new();
-        config.Set(EnabledSettings("InternalResistance"));
+        config.Set(EnabledSettings("EcgInternalResistance"));
         MesRelayUploadDataResponse response = JsonSerializer.Deserialize<MesRelayUploadDataResponse>(responseJson)!;
         StubClient client = new() { Result = ApiResult<MesRelayUploadDataResponse>.Ok(response, 200) };
         MesRelayStartworkCheckValidator validator = new(client, config.Manager);
 
-        PreTestValidationResult result = await validator.ValidateAsync(Request("InternalResistance"));
+        PreTestValidationResult result = await validator.ValidateAsync(Request("EcgInternalResistance"));
 
         Assert.False(result.IsPermitted);
         Assert.Contains("MES_STARTWORK_INVALID_RESPONSE", result.Code);
@@ -145,11 +145,11 @@ public sealed class MesRelayStartworkCheckValidatorTests
     public async Task ClientException_RejectsAndCallerCancellation_Propagates()
     {
         using MesRelayTestConfig config = new();
-        config.Set(EnabledSettings("InternalResistance"));
+        config.Set(EnabledSettings("EcgInternalResistance"));
         StubClient failed = new() { Exception = new HttpRequestException("network down") };
         MesRelayStartworkCheckValidator validator = new(failed, config.Manager);
 
-        PreTestValidationResult result = await validator.ValidateAsync(Request("InternalResistance"));
+        PreTestValidationResult result = await validator.ValidateAsync(Request("EcgInternalResistance"));
 
         Assert.False(result.IsPermitted);
         Assert.Contains("network down", result.Message);
@@ -159,7 +159,7 @@ public sealed class MesRelayStartworkCheckValidatorTests
         StubClient canceled = new() { Exception = new OperationCanceledException(cancellation.Token) };
         MesRelayStartworkCheckValidator canceledValidator = new(canceled, config.Manager);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => canceledValidator.ValidateAsync(Request("InternalResistance"), cancellation.Token));
+            () => canceledValidator.ValidateAsync(Request("EcgInternalResistance"), cancellation.Token));
     }
 
     [Fact]

@@ -67,6 +67,12 @@ namespace AppFramework.ViewModels.Setting
         /// <summary>通道勾选重建期间抑制选择联动（防重建回调环）</summary>
         private bool _suppressChannelLinkage;
 
+        private sealed class EmptyServiceProvider : IServiceProvider
+        {
+            public static readonly EmptyServiceProvider Instance = new();
+            public object? GetService(Type serviceType) => null;
+        }
+
         #region 工位设置
 
         private int _stationCount = 1;
@@ -677,8 +683,20 @@ namespace AppFramework.ViewModels.Setting
                 }
             }
 
-            // 需求4：模块工位设置面板已移除——模块参数统一由档案设置维护，
-            // 工位页只保留硬件绑定；不再校验不可见的模块面板（避免隐藏面板阻断保存）。
+            // 需求4：模块工位设置面板校验（面板返回本地化错误，聚合后阻断保存）
+            foreach (StationSettingItemViewModel station in Stations)
+            {
+                if (station.SettingsPanel is IStationSettingsPanel panel)
+                {
+                    IReadOnlyList<string> errors = panel.Validate();
+                    if (errors.Count > 0)
+                    {
+                        message = string.Join("；", errors);
+                        return false;
+                    }
+                }
+            }
+
             message = string.Empty;
             return true;
         }
@@ -1606,12 +1624,46 @@ namespace AppFramework.ViewModels.Setting
 
             RefreshStationChannels(station);
             RefreshStationDeviceOptions(station);
+            InitializeStationModulePanel(station);
 
             if (clearedLabels.Count > 0)
             {
                 _notification.Warning(string.Format(
                     LanguageManager.Instance["HSW_ModuleBindingCleared"], string.Join("、", clearedLabels)));
             }
+        }
+
+        /// <summary>
+        /// 按工位当前模块创建/重建工位设置面板并载入现有模块段（无面板的模块回退默认硬件模板）。
+        /// </summary>
+        internal void InitializeStationModulePanel(StationSettingItemViewModel station)
+        {
+            ITestModuleDescriptor? module = ResolveStationModule(station.ModuleId);
+            object? panelObject = module?.CreateStationSettingsPanel(station, _services ?? EmptyServiceProvider.Instance);
+            if (panelObject is not IStationSettingsPanel panel)
+            {
+                station.SetModuleSettingsPanel(null);
+                return;
+            }
+
+            panel.Load(
+                new StationHardwareConfig { ModuleSectionJson = station.ModuleSectionJson },
+                station,
+                () => OnStationModulePanelChanged(station));
+            station.SetModuleSettingsPanel(panelObject);
+        }
+
+        /// <summary>模块面板编辑回调：将当前面板值序列化回工位段，保证校验/保存读取到最新值。</summary>
+        internal void OnStationModulePanelChanged(StationSettingItemViewModel station)
+        {
+            if (station.SettingsPanel is not IStationSettingsPanel panel)
+            {
+                return;
+            }
+
+            station.ModuleSectionJson = panel
+                .WriteTo(new StationHardwareConfig { ModuleSectionJson = station.ModuleSectionJson })
+                .ModuleSectionJson;
         }
 
         /// <summary>

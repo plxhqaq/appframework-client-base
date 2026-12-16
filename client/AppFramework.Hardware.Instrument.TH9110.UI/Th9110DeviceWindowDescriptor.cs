@@ -10,6 +10,7 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DeviceUi;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH9110.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AppFramework.Hardware.Instrument.TH9110.UI;
 
@@ -34,7 +35,12 @@ public sealed class Th9110DeviceWindowDescriptor : IDeviceFunctionWindowDescript
 
     /// <inheritdoc />
     public object? CreateViewModel(IHardwareDevice device, IServiceProvider services)
-        => device is IInstrumentDevice instrument ? new Th9110PanelViewModel(device, instrument) : null;
+        => device is IInstrumentDevice instrument
+            ? new Th9110PanelViewModel(
+                device,
+                instrument,
+                services.GetService<InstrumentCommandCoordinator>() ?? InstrumentCommandCoordinator.Shared)
+            : null;
 
     /// <inheritdoc />
     public Uri? ResourceDictionaryUri => new Uri(

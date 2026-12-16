@@ -13,10 +13,13 @@
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
              d:DesignHeight="400" d:DesignWidth="900"
              d:DataContext="{d:DesignInstance set:CapacitanceStationSettingsPanelViewModel}">
-    <!-- 内腔电阻工位设置面板（宿主硬件设置页按本工位模块创建，DataContext 即
-         CapacitanceStationSettingsPanelViewModel）。仪器/PLC 绑定行仍由宿主硬件设置页
-         渲染，本面板只负责模块专属参数，序列化进工位配置的 ModuleSectionJson。 -->
+    <!-- 电容工位设置面板（宿主硬件设置页按本工位模块创建，DataContext 即
+         CapacitanceStationSettingsPanelViewModel）。上半部复用宿主共享模板渲染通用硬件行；
+         下半部为本模块专属参数，序列化进工位配置的 ModuleSectionJson。 -->
     <StackPanel>
+        <ContentControl Content="{Binding Hardware}"
+                        ContentTemplate="{DynamicResource StationHardwareBindingTemplate}"/>
+
         <hc:Divider Style="{StaticResource SettingDividingStyle}"
                     Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
 
@@ -59,6 +62,45 @@
                    Content="{Binding [RT_StationTimestampFallback], Source={x:Static lang:LanguageManager.Instance}}"/>
             <ToggleButton Grid.Column="1" Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                           IsChecked="{Binding TimestampFallbackWhenBarcodeEmpty, Mode=TwoWay}"/>
+        </Grid>
+
+        <TextBlock Margin="0,10,0,4" Style="{StaticResource SettingCardTitleStyle}"
+                   Text="{Binding [PLC_HeartbeatHint], Source={x:Static lang:LanguageManager.Instance}}" TextWrapping="Wrap"/>
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [PLC_HeartbeatReadAddress], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <TextBox x:Name="PlcHeartbeatReadAddressTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                     Text="{Binding PlcHeartbeatReadAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [PLC_HeartbeatWriteAddress], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <TextBox x:Name="PlcHeartbeatWriteAddressTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                     Text="{Binding PlcHeartbeatWriteAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [PLC_HeartbeatPeriodMs], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatPeriodMs, Field=Increment}"
+                              Value="{Binding PlcHeartbeatPeriodMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+        </Grid>
+        <Grid Margin="0,5">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
+                   Content="{Binding [PLC_HeartbeatTimeoutMs], Source={x:Static lang:LanguageManager.Instance}}"/>
+            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:CapacitanceStationSection}, Property=PlcHeartbeatTimeoutMs, Field=Increment}"
+                              Value="{Binding PlcHeartbeatTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         </Grid>
 
         <!-- 子站列表：名称/PLC 地址块/通道窗口/启用。 -->

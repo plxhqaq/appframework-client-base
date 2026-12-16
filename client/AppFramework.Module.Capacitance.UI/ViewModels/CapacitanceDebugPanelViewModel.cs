@@ -100,7 +100,7 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
         private set => this.RaiseAndSetIfChanged(ref _isConnected, value);
     }
     public bool CanSendCommands => !_isStationTesting && !_isBusy;
-    public bool CanEditFreeCommand => CanSendCommands;
+    public bool CanEditFreeCommand => false;
     public bool IsBusy
     {
         get => _isBusy;
@@ -139,6 +139,13 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
     {
         string text = command?.Trim() ?? string.Empty;
         if (text.Length == 0 || !CanSendCommands) return;
+        CapacitanceProfileSection profile = _context.ResolveRunSettings();
+        if (_context.Engine?.GetDebugCommandsFor(profile).Any(candidate =>
+                string.Equals(candidate.Command, text, StringComparison.OrdinalIgnoreCase) && candidate.Query == query) != true)
+        {
+            AppendResponse(LanguageManager.Instance["RT_Err_LcrDebugCommandNotAllowed"]);
+            return;
+        }
         IsBusy = true;
         try
         {

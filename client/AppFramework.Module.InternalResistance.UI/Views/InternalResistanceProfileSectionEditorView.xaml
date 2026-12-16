@@ -107,6 +107,9 @@
                             <DataGridTextColumn Width="2*" MinWidth="100"
                                                 Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Width="*" MinWidth="78"
+                                                Header="{Binding [IR_CardDetectionPoint], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Binding="{Binding DetectionPoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                             <DataGridTextColumn Width="*" MinWidth="72"
                                                 Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding LowerLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>

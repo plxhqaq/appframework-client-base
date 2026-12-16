@@ -13,7 +13,7 @@ public sealed class MesRelayApiSettings : IConfigItem
     /// <summary>内阻模块 UploadData 接口总开关。</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>四个测试类型共用的 UploadData 服务 Base URL；客户端追加 /UploadData/StartworkCheck 或 /UploadData/Finishwork。</summary>
+    /// <summary>三个测试类型共用的 UploadData 服务 Base URL；客户端追加 /UploadData/StartworkCheck 或 /UploadData/Finishwork。</summary>
     public string UploadUrl { get; set; } = string.Empty;
 
     /// <summary>内阻模块是否启用开工检查。</summary>
@@ -46,12 +46,12 @@ public sealed class MesRelayApiSettings : IConfigItem
     public string PnCode { get; set; } = string.Empty;
 
     /// <summary>
-    /// 绝缘电阻、电容、ECG 电阻的独立开关与产线/工位配置，共用顶层 UploadUrl。
-    /// ModuleId 精确匹配；内阻继续使用本类顶层字段，未知或缺失配置绝不回退到其它模块。
+    /// 绝缘电阻、电容的独立开关与产线/工位配置，共用顶层 UploadUrl。
+    /// ModuleId 精确匹配；ECG内阻继续使用本类顶层字段，未知或缺失配置绝不回退到其它模块。
     /// </summary>
     public List<MesRelayTypeEndpointSettings> TypeEndpoints { get; set; } = [];
 
-    public const string InternalResistanceModuleId = "InternalResistance";
+    public const string InternalResistanceModuleId = "EcgInternalResistance";
 
     public void ResetToDefault() => ConfigDefaults.CopyFromFresh(this);
 }
@@ -101,19 +101,17 @@ public sealed record MesRelayResolvedEndpointSettings
     public required bool IsTypeEndpoint { get; init; }
 }
 
-/// <summary>MES UploadData 端点纯解析器。四个电阻家族模块各自路由，缺失/禁用均不跨模块回退。</summary>
+/// <summary>MES UploadData 端点纯解析器。三个电阻家族模块各自路由，缺失/禁用均不跨模块回退。</summary>
 public static class MesRelayEndpointResolver
 {
     public const string InternalResistanceModuleId = MesRelayApiSettings.InternalResistanceModuleId;
     public const string InsulationResistanceModuleId = "InsulationResistance";
     public const string CapacitanceModuleId = "Capacitance";
-    public const string EcgResistanceModuleId = "EcgResistance";
 
     public static IReadOnlyList<string> TypeModuleIds { get; } =
     [
         InsulationResistanceModuleId,
         CapacitanceModuleId,
-        EcgResistanceModuleId,
     ];
 
     public static IReadOnlyList<string> AllModuleIds { get; } =
@@ -123,10 +121,10 @@ public static class MesRelayEndpointResolver
     ];
 
     public static bool IsTypeModule(string? moduleId) =>
-        moduleId is InsulationResistanceModuleId or CapacitanceModuleId or EcgResistanceModuleId;
+        moduleId is InsulationResistanceModuleId or CapacitanceModuleId;
 
     public static bool IsKnownModule(string? moduleId) =>
-        moduleId is InternalResistanceModuleId or InsulationResistanceModuleId or CapacitanceModuleId or EcgResistanceModuleId;
+        moduleId is InternalResistanceModuleId or InsulationResistanceModuleId or CapacitanceModuleId;
 
     public static MesRelayResolvedEndpointSettings Resolve(MesRelayApiSettings? settings, string? moduleId)
     {
@@ -148,7 +146,7 @@ public static class MesRelayEndpointResolver
             };
         }
 
-        if (moduleId is InsulationResistanceModuleId or CapacitanceModuleId or EcgResistanceModuleId)
+        if (moduleId is InsulationResistanceModuleId or CapacitanceModuleId)
         {
             MesRelayTypeEndpointSettings? endpoint = settings.TypeEndpoints?.FirstOrDefault(
                 candidate => candidate is not null

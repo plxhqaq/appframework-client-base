@@ -63,8 +63,14 @@ public sealed class InternalResistanceDebugPanelViewModel : ViewModelBase, IDevi
         IdentityCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.Identity, query: true));
         TriggerCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.Trigger, query: false));
         DisplayPageCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.DisplayPageQuery, query: true));
+        DisplayPageMeasureCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.DisplayPageMeasure, query: false));
+        FetchCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.Fetch, query: true));
         ComparatorStateCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.ComparatorStateQuery, query: true));
+        ComparatorOnCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.ComparatorOn, query: false));
+        ComparatorOffCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.ComparatorOff, query: false));
         MeasureModeCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.MeasureModeQuery, query: true));
+        ExecuteAdjustmentCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.ExecuteAdjustment, query: false));
+        ClearAdjustmentCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.ClearAdjustment, query: false));
         SendCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, query: false));
         QueryCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, query: true));
 
@@ -189,11 +195,29 @@ public sealed class InternalResistanceDebugPanelViewModel : ViewModelBase, IDevi
     /// <summary>查询当前显示页（DISP:PAGE?）</summary>
     public ReactiveCommand<RxVoid, RxVoid> DisplayPageCommand { get; }
 
+    /// <summary>切换显示页到测量页（DISP:PAGE MEAS）</summary>
+    public ReactiveCommand<RxVoid, RxVoid> DisplayPageMeasureCommand { get; }
+
+    /// <summary>读取最近一次测量结果（FETC?）</summary>
+    public ReactiveCommand<RxVoid, RxVoid> FetchCommand { get; }
+
     /// <summary>查询比较器开关状态（COMP:STAT?）</summary>
     public ReactiveCommand<RxVoid, RxVoid> ComparatorStateCommand { get; }
 
+    /// <summary>打开比较器（COMP:STAT ON）</summary>
+    public ReactiveCommand<RxVoid, RxVoid> ComparatorOnCommand { get; }
+
+    /// <summary>关闭比较器（COMP:STAT OFF）</summary>
+    public ReactiveCommand<RxVoid, RxVoid> ComparatorOffCommand { get; }
+
     /// <summary>查询测量模式（SYST:MEASMODE?）</summary>
     public ReactiveCommand<RxVoid, RxVoid> MeasureModeCommand { get; }
+
+    /// <summary>执行调零校正（FUNC:ADJ:EXE）</summary>
+    public ReactiveCommand<RxVoid, RxVoid> ExecuteAdjustmentCommand { get; }
+
+    /// <summary>清除调零校正数据（FUNC:ADJ:CLEAR）</summary>
+    public ReactiveCommand<RxVoid, RxVoid> ClearAdjustmentCommand { get; }
 
     /// <summary>发送自由命令（不等待响应）</summary>
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }

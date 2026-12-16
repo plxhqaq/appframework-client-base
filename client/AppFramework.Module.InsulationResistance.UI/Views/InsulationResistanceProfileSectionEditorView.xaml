@@ -12,14 +12,10 @@
              xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-             d:DesignHeight="560" d:DesignWidth="900"
+             d:DesignHeight="760" d:DesignWidth="960"
              d:DataContext="{d:DesignInstance Type=vm:InsulationResistanceProfileSectionEditorViewModel, IsDesignTimeCreatable=False}">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
-    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="10,12,10,0">
-            <!-- 公共参数：通道数、触发超时与判定补偿。 -->
             <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
@@ -28,15 +24,8 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Label Content="{Binding [IR_ProfileTriggerTimeout], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
                         <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Minimum="1000" Maximum="120000" Increment="1000"
+                                          Minimum="1000" Maximum="3600000" Increment="1000"
                                           Value="{Binding TriggerTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Minimum="1" Maximum="16" Increment="1"
-                                          Value="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -48,22 +37,9 @@
                 </StackPanel>
             </ui:CollapsibleSettingCard>
 
-            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Header="{Binding [RT_ProfileEngine], Source={x:Static lang:LanguageManager.Instance}}" Visibility="{Binding ShowEngineSelector, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Label Content="{Binding [RT_ProfileEngine], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                    <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding EngineOptions}"
-                              DisplayMemberPath="Label" SelectedValuePath="Value"
-                              SelectedValue="{Binding SelectedEngineKind, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
-                </Grid>
-            </ui:CollapsibleSettingCard>
-
-            <!-- TH2690 参数：测量序列已按手册实现，回包格式仍需实机确认。 -->
-            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowTh2690, Converter={StaticResource BoolToVisibility}}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Text="{Binding [RT_ProfileTh2690], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
-                    <TextBlock Text="{Binding [RT_Th2690ResponseUnconfirmed], Source={x:Static lang:LanguageManager.Instance}}"
-                               Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Label Content="{Binding [RT_Th2690Voltage], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
@@ -133,68 +109,68 @@
                 </StackPanel>
             </ui:CollapsibleSettingCard>
 
-            <!-- 2602 参数：电压固定 5V；采样与限流参数用于现场安全核验。 -->
-            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}" Visibility="{Binding ShowKeithley, Converter={StaticResource BoolToVisibility}}">
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
-                    <TextBlock Text="{Binding [RT_ProfileKeithley], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
+                    <TextBlock Text="{Binding [RT_Th2690Sampling], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileFixedVoltage], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="5" Maximum="5" IsEnabled="False" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding TestVoltage, Mode=TwoWay}"/>
+                        <Label Content="{Binding [RT_Th2690SamplingMode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding SamplingModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690SamplingMode, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileCurrentLimit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.000000001" Maximum="1" DecimalPlaces="9" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding CurrentLimitA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RT_Th2690SampleCount], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="10000" Increment="1" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690SampleCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileCurrentRange], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.000000001" Maximum="1" DecimalPlaces="9" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding CurrentRangeA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RT_Th2690SamplingDuration], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="86400" DecimalPlaces="1" Increment="0.5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690SamplingDurationSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileNplc], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.001" Maximum="10" DecimalPlaces="3" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding Nplc, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RT_Th2690SamplingInterval], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="86400" DecimalPlaces="1" Increment="0.5" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690SamplingIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileSoak], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0" Maximum="3600" DecimalPlaces="1" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding SoakSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileSampleOffset], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0" Maximum="3600" DecimalPlaces="3" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding SampleOffsetSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileVoltageTolerance], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.001" Maximum="100" DecimalPlaces="2" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding VoltageTolerancePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileMinCurrent], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="0.000000001" Maximum="1" DecimalPlaces="9" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding MinReportableCurrentA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Label Content="{Binding [RT_ProfileSerialChannel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="1" Maximum="2" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding SerialChannel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="{Binding [RT_Th2690Aggregation], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding AggregationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690Aggregation, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
                     </Grid>
                 </StackPanel>
             </ui:CollapsibleSettingCard>
 
-            <!-- 通道表：上下限为空或下限不小于上限时，由保存校验阻止测试。 -->
+            <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{Binding [RT_Th2690Correction], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690CorrectionMode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <ComboBox Grid.Column="1" Margin="0,5" ItemsSource="{Binding CorrectionModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690CorrectionMode, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690CorrectionK], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="-1000000" Maximum="1000000" DecimalPlaces="6" Increment="0.1"
+                                          IsEnabled="{Binding CorrectionUsesK}" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690CorrectionK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Label Content="{Binding [RT_Th2690CorrectionB], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
+                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Minimum="-1000000000000" Maximum="1000000000000" DecimalPlaces="6" Increment="0.1"
+                                          IsEnabled="{Binding CorrectionUsesB}" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          Value="{Binding Th2690CorrectionB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </ui:CollapsibleSettingCard>
+
             <ui:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                 <StackPanel>
                     <TextBlock Text="{Binding [IR_ProfileChannels], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
@@ -204,18 +180,30 @@
                               HorizontalScrollBarVisibility="Auto" hc:DataGridAttach.ShowRowNumber="True"
                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource SplitBrush}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Width="Auto" MinWidth="52"
+                            <DataGridTextColumn Width="Auto" MinWidth="52" IsReadOnly="True"
                                                 Header="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding ChannelId}"/>
                             <DataGridTextColumn Width="2*" MinWidth="110"
                                                 Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding LowerLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding UpperLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTemplateColumn Width="2*" MinWidth="220"
+                                                    Header="{Binding [RT_Th2690RangeText], Source={x:Static lang:LanguageManager.Instance}}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Style="{StaticResource SettingTextBoxStyle}" Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                            <ui:IconButtonControl Grid.Column="1" IconGlyph="&#xe7e5;" VerticalAlignment="Center"
+                                                                  Command="{Binding EditRangeCommand}" MinWidth="0" Height="32" FontSize="14" Padding="6,0" Margin="6,0,0,0"
+                                                                  ToolTip="{Binding [RW_EditRange], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                  Style="{StaticResource SettingButtonStyle}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Width="*" MinWidth="72"
                                                 Header="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>

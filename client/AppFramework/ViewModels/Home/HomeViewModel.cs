@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Module;
 using AppFramework.Orchestration.Stations;
@@ -19,6 +20,7 @@ namespace AppFramework.ViewModels.Home
         private readonly IStationViewModelFactory _viewModelFactory;
 
         private bool _isStationCountMismatch;
+        private bool _isGrouped;
         private bool _hasNoStation = true;
         private int _stationColumns = 1;
 
@@ -40,6 +42,16 @@ namespace AppFramework.ViewModels.Home
 
         /// <summary>工位页面集合（编排服务装配完成后填充；元素为共享默认页或模块自定义主页 VM）</summary>
         public ObservableCollection<object> Stations { get; } = [];
+
+        /// <summary>按测试类型分组的工位区块（仅在识别到多个测试类型时启用，区块内仍是独立工位页）</summary>
+        public ObservableCollection<HomeStationGroupViewModel> StationGroups { get; } = [];
+
+        /// <summary>是否使用按测试类型分组的首页布局（多测试类型共存时为 true）</summary>
+        public bool IsGrouped
+        {
+            get => _isGrouped;
+            private set => this.RaiseAndSetIfChanged(ref _isGrouped, value);
+        }
 
         /// <summary>工位配置数量与已装配数量失配（提示重启生效）</summary>
         public bool IsStationCountMismatch
@@ -76,6 +88,11 @@ namespace AppFramework.ViewModels.Home
             }
 
             Stations.Clear();
+            foreach (HomeStationGroupViewModel oldGroup in StationGroups)
+            {
+                oldGroup.Dispose();
+            }
+            StationGroups.Clear();
             // 按站号升序排布（1# 工位始终在左上角）；运行时列表已由编排服务装配时固定
             var stationModules = new List<ITestModuleDescriptor?>(_orchestrator.StationRuntimes.Count);
             foreach (IStationRuntime runtime in _orchestrator.StationRuntimes
@@ -87,10 +104,42 @@ namespace AppFramework.ViewModels.Home
                 Stations.Add(_viewModelFactory.Create(runtime, module));
             }
 
+            BuildStationGroups(stationModules);
             HasNoStation = Stations.Count == 0;
             IsStationCountMismatch = _orchestrator.ConfiguredStationCount > 0
                 && _orchestrator.ConfiguredStationCount != Stations.Count;
             StationColumns = ComputeStationColumns(Stations.Count, stationModules);
+        }
+
+        /// <summary>
+        /// 按测试类型把工位页聚合为分组区块：仅在全部工位都能识别模块且存在多个不同类型时启用；
+        /// 单类型/旧测试桩保持原扁平网格布局。组内仍直接引用独立工位页 VM，不做任何数据共享。
+        /// </summary>
+        private void BuildStationGroups(IReadOnlyList<ITestModuleDescriptor?> modules)
+        {
+            if (modules.Count >= 2 && modules.All(m => m is not null))
+            {
+                Dictionary<string, HomeStationGroupViewModel> byModule = new(StringComparer.OrdinalIgnoreCase);
+                ILanguageProvider language = LanguageManager.Instance;
+                for (int i = 0; i < modules.Count; i++)
+                {
+                    ITestModuleDescriptor module = modules[i]!;
+                    if (!byModule.TryGetValue(module.ModuleId, out HomeStationGroupViewModel? group))
+                    {
+                        group = new HomeStationGroupViewModel(module.ModuleId, module.DisplayNameKey, language);
+                        byModule[module.ModuleId] = group;
+                        StationGroups.Add(group);
+                    }
+                    group.Items.Add(Stations[i]);
+                }
+
+                foreach (HomeStationGroupViewModel group in StationGroups)
+                {
+                    group.NotifyItemsChanged();
+                }
+            }
+
+            IsGrouped = StationGroups.Count > 1;
         }
 
         /// <summary>
@@ -103,7 +152,9 @@ namespace AppFramework.ViewModels.Home
             if (modules.Count > 0 && modules[0] is { } first
                 && modules.All(m => m is not null && m.ModuleId == first.ModuleId))
             {
-                columnsLimit = Math.Max(1, first.HomeStationColumns);
+                columnsLimit = first.HomeStationColumns is > 0 and <= 4
+                    ? first.HomeStationColumns
+                    : 4;
             }
 
             return Math.Clamp(count, 1, columnsLimit);

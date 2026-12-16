@@ -22,7 +22,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AppFramework.Module.InsulationResistance.UI;
 
-/// <summary>绝缘电阻模块入口；固定 5V，未确认真实安全夹具时禁止测试。</summary>
+/// <summary>绝缘电阻模块入口；TH2690 高阻表自动返回测量与安全诊断。</summary>
 [TestModule("InsulationResistance", Order = 4)]
 public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
 {
@@ -72,9 +72,7 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
     {
         ServiceCollection services = new();
         services.AddInsulationResistanceSystem(TestDefinition, provider =>
-            new InsulationResistanceEngineDispatcher(
-                new Keithley2602InsulationEngine(provider.GetService<IInsulationSafetyFixture>()),
-                new Th2690InsulationEngine()));
+            new Th2690InsulationEngine());
         return services;
     }
 

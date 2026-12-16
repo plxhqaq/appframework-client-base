@@ -1,41 +1,30 @@
 using System.Collections.ObjectModel;
 using AppFramework.Core.Internationalization;
-using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH2690;
+using AppFramework.Hardware.Instrument.TH2690.UI.Catalogs;
+using AppFramework.Hardware.Instrument.UI;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 
 namespace AppFramework.Hardware.Instrument.TH2690.UI.ViewModels;
 
-/// <summary>TH2690 只读诊断页。仅提供白名单查询和受控安全停止，不提供自由命令输入。</summary>
-public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
+/// <summary>TH2690 诊断页（统一仪表模板 + 白名单查询卡片与受控安全停止）。</summary>
+public sealed class Th2690DiagnosticsViewModel : InstrumentFunctionViewModel
 {
-    private readonly IHardwareDevice _device;
-    private readonly IInstrumentDevice _instrument;
-    private readonly InstrumentCommandCoordinator _coordinator;
-    private readonly CancellationTokenSource _disposeCts = new();
-    private readonly CancellationToken _disposeToken;
-    private readonly object _disposeLock = new();
     private string _identityText = string.Empty;
     private string _sourceFunctionText = string.Empty;
     private string _ammeterFunctionText = string.Empty;
     private string _autoReturnText = string.Empty;
     private string _operationMessage = string.Empty;
-    private bool _busy;
-    private bool _disposed;
 
     public Th2690DiagnosticsViewModel(
         IHardwareDevice device,
         IInstrumentDevice instrument,
         InstrumentCommandCoordinator coordinator)
+        : base(device, instrument, coordinator, Th2690CommandCatalog.Build, "HSW_Th2690SafetyWarning")
     {
-        _device = device ?? throw new ArgumentNullException(nameof(device));
-        _instrument = instrument ?? throw new ArgumentNullException(nameof(instrument));
-        _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
-        _disposeToken = _disposeCts.Token;
-
         IObservable<bool> canExecute = this.WhenAnyValue(x => x.CanOperate);
         QueryIdentityCommand = ReactiveCommand.CreateFromTask(QueryIdentityAsync, canExecute);
         QuerySourceFunctionCommand = ReactiveCommand.CreateFromTask(QuerySourceFunctionAsync, canExecute);
@@ -43,18 +32,13 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
         QueryAutoReturnCommand = ReactiveCommand.CreateFromTask(QueryAutoReturnAsync, canExecute);
         QueryAllCommand = ReactiveCommand.CreateFromTask(QueryAllAsync, canExecute);
         SafetyStopCommand = ReactiveCommand.CreateFromTask(SafetyStopAsync, canExecute);
-        ClearTrafficCommand = ReactiveCommand.Create(ClearTraffic);
-
-        _device.StateChanged += OnStateChanged;
-        _device.LogAppended += OnLogAppended;
-        LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
     }
 
-    public string DeviceName => _device.Name;
+    public override string StatusText => Device.State == HardwareConnectionState.Connected
+        ? LanguageManager.Instance["HSW_Th2690Connected"]
+        : LanguageManager.Instance["HSW_Th2690Disconnected"];
 
     public string DiagnosticsTitle => LanguageManager.Instance["HSW_Th2690DiagnosticsTitle"];
-
-    public string WarningText => LanguageManager.Instance["HSW_Th2690SafetyWarning"];
 
     public string ProtocolWarningText => LanguageManager.Instance["HSW_Th2690ProtocolUnconfirmed"];
 
@@ -77,29 +61,6 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
     public string ClearTrafficButtonText => LanguageManager.Instance["HSW_Th2690ClearTraffic"];
 
     public string RawTrafficTitle => LanguageManager.Instance["HSW_Th2690RawTraffic"];
-
-    public string StatusText => _device.State == HardwareConnectionState.Connected
-        ? LanguageManager.Instance["HSW_Th2690Connected"]
-        : LanguageManager.Instance["HSW_Th2690Disconnected"];
-
-    public bool IsConnected => _device.State == HardwareConnectionState.Connected;
-
-    public bool CanOperate => !_disposed && IsConnected && !IsBusy;
-
-    public bool IsBusy
-    {
-        get => _busy;
-        private set
-        {
-            if (_busy == value)
-            {
-                return;
-            }
-
-            this.RaiseAndSetIfChanged(ref _busy, value);
-            this.RaisePropertyChanged(nameof(CanOperate));
-        }
-    }
 
     public string IdentityText
     {
@@ -131,8 +92,6 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
         private set => this.RaiseAndSetIfChanged(ref _operationMessage, value);
     }
 
-    public ObservableCollection<string> RawTraffic { get; } = [];
-
     public ReactiveCommand<RxVoid, RxVoid> QueryIdentityCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> QuerySourceFunctionCommand { get; }
@@ -144,8 +103,6 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
     public ReactiveCommand<RxVoid, RxVoid> QueryAllCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> SafetyStopCommand { get; }
-
-    public ReactiveCommand<RxVoid, RxVoid> ClearTrafficCommand { get; }
 
     private Task QueryIdentityAsync(CancellationToken cancellationToken)
         => ExecuteQueryAsync(Th2690Commands.IdentityQuery, value => IdentityText = value, cancellationToken);
@@ -172,23 +129,34 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
 
         try
         {
-            string response = await _coordinator.ExecuteAsync(
-                    _instrument,
-                    token => _instrument.QueryAsync(command, token),
+            string response = await Coordinator.ExecuteAsync(
+                    Instrument,
+                    token => Instrument.QueryAsync(command, token),
                     operationCts.Token)
                 .ConfigureAwait(true);
-            ExecuteOnUiThread(() =>
+            RunOnUiThread(() =>
             {
+                if (IsDisposed)
+                {
+                    return;
+                }
+
                 update(response.Trim());
                 OperationMessage = $"{command}: {LanguageManager.Instance["HSW_Th2690QueryOk"]}";
             });
         }
-        catch (OperationCanceledException) when (_disposeToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (DisposeToken.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
-            ExecuteOnUiThread(() => OperationMessage = $"{command}: {ex.Message}");
+            RunOnUiThread(() =>
+            {
+                if (!IsDisposed)
+                {
+                    OperationMessage = $"{command}: {ex.Message}";
+                }
+            });
         }
         finally
         {
@@ -218,24 +186,42 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
             {
                 try
                 {
-                    string response = await _coordinator.ExecuteAsync(
-                            _instrument,
-                            token => _instrument.QueryAsync(command, token),
+                    string response = await Coordinator.ExecuteAsync(
+                            Instrument,
+                            token => Instrument.QueryAsync(command, token),
                             operationCts.Token)
                         .ConfigureAwait(true);
-                    ExecuteOnUiThread(() => update(response.Trim()));
+                    RunOnUiThread(() =>
+                    {
+                        if (!IsDisposed)
+                        {
+                            update(response.Trim());
+                        }
+                    });
                 }
-                catch (OperationCanceledException) when (_disposeToken.IsCancellationRequested)
+                catch (OperationCanceledException) when (DisposeToken.IsCancellationRequested)
                 {
                     return;
                 }
                 catch (Exception ex)
                 {
-                    ExecuteOnUiThread(() => OperationMessage = $"{command}: {ex.Message}");
+                    RunOnUiThread(() =>
+                    {
+                        if (!IsDisposed)
+                        {
+                            OperationMessage = $"{command}: {ex.Message}";
+                        }
+                    });
                 }
             }
 
-            ExecuteOnUiThread(() => OperationMessage = LanguageManager.Instance["HSW_Th2690QueryAllCompleted"]);
+            RunOnUiThread(() =>
+            {
+                if (!IsDisposed)
+                {
+                    OperationMessage = LanguageManager.Instance["HSW_Th2690QueryAllCompleted"];
+                }
+            });
         }
         finally
         {
@@ -255,17 +241,17 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
         bool cancelled = false;
         try
         {
-            await _coordinator.ExecuteAsync(
-                    _instrument,
+            await Coordinator.ExecuteAsync(
+                    Instrument,
                     async token =>
                     {
                         foreach (string command in Th2690Commands.SafetyStopSequence)
                         {
                             try
                             {
-                                await _instrument.SendAsync(command, token).ConfigureAwait(true);
+                                await Instrument.SendAsync(command, token).ConfigureAwait(true);
                             }
-                            catch (OperationCanceledException) when (_disposeToken.IsCancellationRequested)
+                            catch (OperationCanceledException) when (DisposeToken.IsCancellationRequested)
                             {
                                 cancelled = true;
                                 return;
@@ -284,9 +270,15 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            ExecuteOnUiThread(() => OperationMessage = failures.Count == 0
-                ? LanguageManager.Instance["HSW_Th2690SafetyStopCompleted"]
-                : $"{LanguageManager.Instance["HSW_Th2690SafetyStopFailed"]} {string.Join(" | ", failures)}");
+            RunOnUiThread(() =>
+            {
+                if (!IsDisposed)
+                {
+                    OperationMessage = failures.Count == 0
+                        ? LanguageManager.Instance["HSW_Th2690SafetyStopCompleted"]
+                        : $"{LanguageManager.Instance["HSW_Th2690SafetyStopFailed"]} {string.Join(" | ", failures)}";
+                }
+            });
         }
         finally
         {
@@ -294,145 +286,19 @@ public sealed class Th2690DiagnosticsViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private CancellationTokenSource? BeginOperation(CancellationToken cancellationToken)
+    protected override void OnLanguageChanged()
     {
-        lock (_disposeLock)
-        {
-            if (_disposed || _busy || _device.State != HardwareConnectionState.Connected)
-            {
-                return null;
-            }
-
-            CancellationTokenSource operationCts = CancellationTokenSource.CreateLinkedTokenSource(
-                _disposeToken,
-                cancellationToken);
-            IsBusy = true;
-            return operationCts;
-        }
-    }
-
-    private void EndOperation()
-    {
-        lock (_disposeLock)
-        {
-            IsBusy = false;
-        }
-    }
-
-    private void ClearTraffic()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        ExecuteOnUiThread(RawTraffic.Clear);
-    }
-
-    private void OnLogAppended(object? sender, HardwareLogEntry entry)
-    {
-        if (_disposed
-            || (!entry.Message.StartsWith("[TX]", StringComparison.Ordinal)
-                && !entry.Message.StartsWith("[RX]", StringComparison.Ordinal)))
-        {
-            return;
-        }
-
-        ExecuteOnUiThread(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            RawTraffic.Add($"{entry.Timestamp:HH:mm:ss.fff} {entry.Message}");
-            while (RawTraffic.Count > 500)
-            {
-                RawTraffic.RemoveAt(0);
-            }
-        });
-    }
-
-    private void OnStateChanged(object? sender, HardwareStateChangedEventArgs e)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        ExecuteOnUiThread(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            this.RaisePropertyChanged(nameof(StatusText));
-            this.RaisePropertyChanged(nameof(IsConnected));
-            this.RaisePropertyChanged(nameof(CanOperate));
-        });
-    }
-
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        ExecuteOnUiThread(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            this.RaisePropertyChanged(nameof(DiagnosticsTitle));
-            this.RaisePropertyChanged(nameof(WarningText));
-            this.RaisePropertyChanged(nameof(ProtocolWarningText));
-            this.RaisePropertyChanged(nameof(ConnectionStateLabel));
-            this.RaisePropertyChanged(nameof(IdentityLabel));
-            this.RaisePropertyChanged(nameof(SourceFunctionLabel));
-            this.RaisePropertyChanged(nameof(AmmeterFunctionLabel));
-            this.RaisePropertyChanged(nameof(AutoReturnLabel));
-            this.RaisePropertyChanged(nameof(QueryButtonText));
-            this.RaisePropertyChanged(nameof(QueryAllButtonText));
-            this.RaisePropertyChanged(nameof(SafetyStopButtonText));
-            this.RaisePropertyChanged(nameof(ClearTrafficButtonText));
-            this.RaisePropertyChanged(nameof(RawTrafficTitle));
-            this.RaisePropertyChanged(nameof(StatusText));
-        });
-    }
-
-    private static void ExecuteOnUiThread(Action action)
-    {
-        System.Windows.Application? application = System.Windows.Application.Current;
-        if (application is null || application.Dispatcher.CheckAccess())
-        {
-            action();
-            return;
-        }
-
-        _ = application.Dispatcher.BeginInvoke(action);
-    }
-
-    public void Dispose()
-    {
-        lock (_disposeLock)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            _disposeCts.Cancel();
-            _disposeCts.Dispose();
-        }
-
-        _device.StateChanged -= OnStateChanged;
-        _device.LogAppended -= OnLogAppended;
-        LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
-        ExecuteOnUiThread(() => this.RaisePropertyChanged(nameof(CanOperate)));
+        this.RaisePropertyChanged(nameof(DiagnosticsTitle));
+        this.RaisePropertyChanged(nameof(ProtocolWarningText));
+        this.RaisePropertyChanged(nameof(ConnectionStateLabel));
+        this.RaisePropertyChanged(nameof(IdentityLabel));
+        this.RaisePropertyChanged(nameof(SourceFunctionLabel));
+        this.RaisePropertyChanged(nameof(AmmeterFunctionLabel));
+        this.RaisePropertyChanged(nameof(AutoReturnLabel));
+        this.RaisePropertyChanged(nameof(QueryButtonText));
+        this.RaisePropertyChanged(nameof(QueryAllButtonText));
+        this.RaisePropertyChanged(nameof(SafetyStopButtonText));
+        this.RaisePropertyChanged(nameof(ClearTrafficButtonText));
+        this.RaisePropertyChanged(nameof(RawTrafficTitle));
     }
 }

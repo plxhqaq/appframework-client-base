@@ -9,6 +9,7 @@
 // ============================================================================
 
 using System.IO.Ports;
+using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.TH9110;
 
@@ -54,6 +55,15 @@ public sealed class Th9110ConnectionOptions
 
     /// <summary>连接握手时非总线触发模式是否自动下发切换为总线（BUS）</summary>
     public bool AutoSetBusTrigger { get; init; } = true;
+
+    /// <summary>指令集/结束符/大小写配置（默认 SCPI + LF + 混合大小写）</summary>
+    public InstrumentCommandFormatOptions CommandFormat { get; init; } = new()
+    {
+        Delimiter = InstrumentCommandDelimiter.Lf
+    };
+
+    /// <summary>校验当前配置（MODBUS 指令集未实现时拒绝）</summary>
+    public void Validate() => CommandFormat.EnsureSupported();
 
     /// <summary>单条命令响应超时（默认 5s；握手/心跳引用各自的更短超时）</summary>
     public TimeSpan ResponseTimeout { get; init; } = TimeSpan.FromSeconds(5);

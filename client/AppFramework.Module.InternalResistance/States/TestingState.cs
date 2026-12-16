@@ -198,7 +198,9 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                 .Where(c => c.Enabled && c.ChannelId >= sub.FirstChannel && c.ChannelId <= sub.LastChannel)
                 .OrderBy(c => c.ChannelId)
                 .Select(c => new InternalResistanceChannelReading(c.ChannelId,
-                    string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
+                    !string.IsNullOrWhiteSpace(c.DetectionPoint)
+                        ? $"{c.ChannelId}({c.DetectionPoint.Trim()})"
+                        : string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
                     0, c.LowerLimit, c.UpperLimit, false))
         ];
         InternalResistanceSubStationResult result = new(
@@ -234,6 +236,10 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                     result.IsOk ? InternalResistanceAddressTable.ResultOk : InternalResistanceAddressTable.ResultNg,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
+                if (rejectKind is not null)
+                {
+                    await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
+                }
                 await handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }

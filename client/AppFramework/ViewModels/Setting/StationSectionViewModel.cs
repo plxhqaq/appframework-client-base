@@ -155,8 +155,9 @@ namespace AppFramework.ViewModels.Setting
             // 按模块能力填充本工位可选设备实例清单
             _p.RefreshStationDeviceOptions(item);
 
-            // 模块专属参数统一由档案设置维护；工位页只保留硬件绑定，模块段原样透传。
+            // 模块专属参数段由模块工位设置面板接管编辑与序列化。
             item.ModuleSectionJson = config?.ModuleSectionJson;
+            _p.InitializeStationModulePanel(item);
 
             return item;
         }
@@ -204,9 +205,14 @@ namespace AppFramework.ViewModels.Setting
                     DefaultYMin = station.DefaultYMin,
                     DefaultYMax = station.DefaultYMax,
                     ChartFontSize = station.ChartFontSize,
-                    // 模块专属段原样带出（参数编辑已统一到档案设置，本页不修改该段）
+                    // 模块专属段：有面板时由面板序列化当前编辑值，否则原样带出
                     ModuleSectionJson = station.ModuleSectionJson,
                 };
+
+                if (station.SettingsPanel is IStationSettingsPanel panel)
+                {
+                    config = panel.WriteTo(config);
+                }
 
                 return config;
             }).ToList();

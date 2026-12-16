@@ -13,6 +13,7 @@ public sealed class LcrSerialTransport : IDisposable
     private readonly SemaphoreSlim _ioGate = new(1, 1);
     private readonly object _sync = new();
     private readonly TimeSpan _commandTimeout;
+    private readonly InstrumentCommandFormatOptions _format;
 
     private Stream? _stream;
     private SerialPort? _serial;
@@ -42,17 +43,18 @@ public sealed class LcrSerialTransport : IDisposable
         }
     }
 
-    public LcrSerialTransport() : this(TimeSpan.FromSeconds(2)) { }
+    public LcrSerialTransport() : this(TimeSpan.FromSeconds(2), null) { }
 
-    internal LcrSerialTransport(TimeSpan commandTimeout)
+    internal LcrSerialTransport(TimeSpan commandTimeout, InstrumentCommandFormatOptions? format = null)
     {
         if (commandTimeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(commandTimeout));
         _commandTimeout = commandTimeout;
+        _format = format ?? new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.CrLf };
     }
 
     /// <summary>测试接缝：注入已连接的双工流，不打开物理串口。</summary>
-    internal LcrSerialTransport(Stream attachedStream, TimeSpan? commandTimeout = null)
-        : this(commandTimeout ?? TimeSpan.FromSeconds(2))
+    internal LcrSerialTransport(Stream attachedStream, TimeSpan? commandTimeout = null, InstrumentCommandFormatOptions? format = null)
+        : this(commandTimeout ?? TimeSpan.FromSeconds(2), format)
     {
         ArgumentNullException.ThrowIfNull(attachedStream);
         lock (_sync)
@@ -252,14 +254,15 @@ public sealed class LcrSerialTransport : IDisposable
     private async Task WriteCoreAsync(string command, int generation, CancellationToken cancellationToken)
     {
         Stream stream;
+        string commandLine = _format.FormatLine(command);
         lock (_sync)
         {
             EnsureCurrentConnection(generation);
             stream = _stream!;
-            _lastCommand = command;
+            _lastCommand = commandLine;
         }
 
-        byte[] payload = Encoding.ASCII.GetBytes(command + "\r\n");
+        byte[] payload = Encoding.ASCII.GetBytes(_format.FormatCommand(command));
         Trace?.Invoke(this, new SerialTraceEventArgs(SerialTraceDirection.Transmit, payload, DateTimeOffset.Now));
         using CancellationTokenSource writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         writeCts.CancelAfter(_commandTimeout);

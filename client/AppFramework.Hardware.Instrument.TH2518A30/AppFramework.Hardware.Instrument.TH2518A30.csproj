@@ -3,6 +3,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.IO.Ports" />
     <ProjectReference Include="..\AppFramework.Hardware\AppFramework.Hardware.csproj" />
   </ItemGroup>
   <ItemGroup>

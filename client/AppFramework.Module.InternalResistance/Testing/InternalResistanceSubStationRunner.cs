@@ -118,22 +118,37 @@ public sealed class InternalResistanceSubStationRunner
             cancellationToken).ConfigureAwait(false);
 
         Dictionary<int, InternalResistanceChannelConfig> byId = enabled.ToDictionary(c => c.ChannelId);
+        if (profile.ForceScanMode)
+        {
+            for (int channelId = subStation.FirstChannel; channelId <= subStation.LastChannel; channelId++)
+            {
+                if (byId.TryGetValue(channelId, out InternalResistanceChannelConfig? channel))
+                {
+                    await instrument.SendAsync(
+                        Th2518A30Commands.ChannelLimit(channelId, mode, true, channel.UpperLimit ?? 0),
+                        cancellationToken).ConfigureAwait(false);
+                    await instrument.SendAsync(
+                        Th2518A30Commands.ChannelLimit(channelId, mode, false, channel.LowerLimit ?? 0),
+                        cancellationToken).ConfigureAwait(false);
+                    await instrument.SendAsync(Th2518A30Commands.ChannelState(channelId, true), cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await instrument.SendAsync(Th2518A30Commands.ChannelState(channelId, false), cancellationToken).ConfigureAwait(false);
+                }
+            }
+            return;
+        }
+
+        // 非扫描模式：旧程序设置页走全局 COMP:RES:{mode}:UPP/Low，范围取本侧启用通道的并集。
+        double upperLimit = enabled.Where(c => c.UpperLimit is not null).Select(c => c.UpperLimit!.Value).DefaultIfEmpty(0).Max();
+        double lowerLimit = enabled.Where(c => c.LowerLimit is not null).Select(c => c.LowerLimit!.Value).DefaultIfEmpty(0).Min();
+        await instrument.SendAsync(Th2518A30Commands.GlobalLimit(mode, true, upperLimit), cancellationToken).ConfigureAwait(false);
+        await instrument.SendAsync(Th2518A30Commands.GlobalLimit(mode, false, lowerLimit), cancellationToken).ConfigureAwait(false);
         for (int channelId = subStation.FirstChannel; channelId <= subStation.LastChannel; channelId++)
         {
-            if (byId.TryGetValue(channelId, out InternalResistanceChannelConfig? channel))
-            {
-                await instrument.SendAsync(
-                    Th2518A30Commands.ChannelLimit(channelId, mode, true, channel.UpperLimit ?? 0),
-                    cancellationToken).ConfigureAwait(false);
-                await instrument.SendAsync(
-                    Th2518A30Commands.ChannelLimit(channelId, mode, false, channel.LowerLimit ?? 0),
-                    cancellationToken).ConfigureAwait(false);
-                await instrument.SendAsync(Th2518A30Commands.ChannelState(channelId, true), cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await instrument.SendAsync(Th2518A30Commands.ChannelState(channelId, false), cancellationToken).ConfigureAwait(false);
-            }
+            await instrument.SendAsync(
+                Th2518A30Commands.ChannelState(channelId, byId.ContainsKey(channelId)), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -190,5 +205,7 @@ public sealed class InternalResistanceSubStationRunner
     }
 
     private static string Label(InternalResistanceChannelConfig channel)
-        => string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();
+        => !string.IsNullOrWhiteSpace(channel.DetectionPoint)
+            ? $"{channel.ChannelId}({channel.DetectionPoint.Trim()})"
+            : string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();
 }

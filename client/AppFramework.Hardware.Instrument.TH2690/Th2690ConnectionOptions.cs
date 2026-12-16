@@ -1,3 +1,5 @@
+using AppFramework.Hardware.Instrument;
+
 namespace AppFramework.Hardware.Instrument.TH2690;
 
 /// <summary>TH2690 物理连接模式。LAN 当前仅按 Raw TCP + LF 候选实现接入。</summary>
@@ -31,6 +33,11 @@ public sealed class Th2690ConnectionOptions
 
     public int HandshakeTimeoutMs { get; init; } = 5000;
 
+    public InstrumentCommandFormatOptions CommandFormat { get; init; } = new()
+    {
+        Delimiter = InstrumentCommandDelimiter.Lf
+    };
+
     public TimeSpan CommandTimeout => TimeSpan.FromMilliseconds(CommandTimeoutMs);
 
     public TimeSpan ResponseTimeout => TimeSpan.FromMilliseconds(ResponseTimeoutMs);
@@ -39,6 +46,7 @@ public sealed class Th2690ConnectionOptions
 
     public void Validate()
     {
+        CommandFormat.EnsureSupported();
         ValidateTimeout(CommandTimeoutMs, nameof(CommandTimeoutMs));
         ValidateTimeout(ResponseTimeoutMs, nameof(ResponseTimeoutMs));
         ValidateTimeout(HandshakeTimeoutMs, nameof(HandshakeTimeoutMs));

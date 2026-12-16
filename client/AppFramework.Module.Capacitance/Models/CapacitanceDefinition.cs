@@ -11,15 +11,7 @@ public sealed record CapacitanceDefinition(
     public IReadOnlyList<string> SupportedInstrumentTypeIds { get; init; } = [InstrumentTypeId];
 
     public static CapacitanceDefinition Instance { get; } = new(
-        "Capacitance", "MOD_Capacitance", "LcrSerial", "F", static () => new CapacitanceProfileSection
-        {
-            ModuleId = "Capacitance",
-            ChannelCount = 1,
-            Channels = [Channel(1, 1e-9, 1e-3, true)],
-            FrequencyHz = 1000,
-            AcVoltage = 1,
-            MeasurementFunction = "Cp",
-        });
+        "Capacitance", "MOD_Capacitance", "LcrSerial", "F", static () => new CapacitanceProfileSection());
 
     public static CapacitanceChannelConfig Channel(int id, double lower, double upper, bool enabled) => new()
     {
@@ -27,6 +19,7 @@ public sealed record CapacitanceDefinition(
         Label = $"CH{id}",
         LowerLimit = lower,
         UpperLimit = upper,
+        RangeText = $"[{lower.ToString("G9", System.Globalization.CultureInfo.InvariantCulture)},{upper.ToString("G9", System.Globalization.CultureInfo.InvariantCulture)}]",
         Enabled = enabled
     };
 }

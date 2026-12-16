@@ -154,10 +154,9 @@ public sealed class MesRelayFinishworkMapperTests
     }
 
     [Theory]
-    [InlineData("InternalResistance")]
+    [InlineData("EcgInternalResistance")]
     [InlineData("InsulationResistance")]
     [InlineData("Capacitance")]
-    [InlineData("EcgResistance")]
     public async Task Channel_FinishEnabled_RoutesToExactModule(string moduleId)
     {
         using MesRelayTestConfig config = new();
@@ -173,10 +172,9 @@ public sealed class MesRelayFinishworkMapperTests
     }
 
     [Theory]
-    [InlineData("InternalResistance")]
+    [InlineData("EcgInternalResistance")]
     [InlineData("InsulationResistance")]
     [InlineData("Capacitance")]
-    [InlineData("EcgResistance")]
     public async Task Channel_FinishDisabled_DoesNotUploadEvenWhenStartEnabled(string moduleId)
     {
         using MesRelayTestConfig config = new();
@@ -194,7 +192,6 @@ public sealed class MesRelayFinishworkMapperTests
     [Theory]
     [InlineData("InsulationResistance")]
     [InlineData("Capacitance")]
-    [InlineData("EcgResistance")]
     [InlineData("UnknownModule")]
     [InlineData(null)]
     public async Task Channel_MissingOrUnknownModule_NeverFallsBackToInternalEndpoint(string? moduleId)
@@ -214,7 +211,7 @@ public sealed class MesRelayFinishworkMapperTests
         Assert.Null(client.Request);
     }
 
-    private static TestResultUploadPayload CreatePayload(string? moduleId = "InternalResistance") => new()
+    private static TestResultUploadPayload CreatePayload(string? moduleId = "EcgInternalResistance") => new()
     {
         OverallOk = true,
         SerialNumber = "SN-1",
@@ -246,7 +243,7 @@ public sealed class MesRelayFinishworkMapperTests
             Enabled = true,
             UploadUrl = "http://internal.example/api",
             LineCode = "LINE-INTERNAL",
-            WorkStationCode = "STATION-InternalResistance",
+            WorkStationCode = $"STATION-{MesRelayApiSettings.InternalResistanceModuleId}",
             FinishworkEnabled = true,
         };
         settings.TypeEndpoints = MesRelayEndpointResolver.TypeModuleIds.Select(moduleId => new MesRelayTypeEndpointSettings
@@ -261,7 +258,7 @@ public sealed class MesRelayFinishworkMapperTests
 
     private static void SetSwitches(MesRelayApiSettings settings, string moduleId, bool start, bool finish)
     {
-        if (moduleId == "InternalResistance")
+        if (moduleId == "EcgInternalResistance")
         {
             settings.StartworkCheckEnabled = start;
             settings.FinishworkEnabled = finish;

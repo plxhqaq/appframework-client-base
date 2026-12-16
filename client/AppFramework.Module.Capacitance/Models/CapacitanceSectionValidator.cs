@@ -1,3 +1,4 @@
+using AppFramework.Data.Processing.Models;
 using AppFramework.Module.Capacitance.Protocol;
 using AppFramework.Module.Capacitance.Testing;
 
@@ -39,7 +40,13 @@ public static class CapacitanceSectionValidator
         {
             string member = $"CH{channel.ChannelId}";
             if (!double.IsFinite(channel.Compensation)) errors.Add(new("RT_Err_Compensation", member));
-            if (channel.LowerLimit is null || channel.UpperLimit is null)
+            if (!string.IsNullOrWhiteSpace(channel.RangeText))
+            {
+                RangeCollection range = RangeCollection.Parse(channel.RangeText);
+                if (range.IsEmpty || range.Segments.Any(s => !double.IsFinite(s.Low) || !double.IsFinite(s.High) || s.High <= s.Low))
+                    errors.Add(new("RT_Err_Limits", member));
+            }
+            else if (channel.LowerLimit is null || channel.UpperLimit is null)
                 errors.Add(new("RT_Err_Limits", member));
             else if (!double.IsFinite(channel.LowerLimit.Value) || !double.IsFinite(channel.UpperLimit.Value)
                      || channel.LowerLimit >= channel.UpperLimit)
@@ -56,6 +63,9 @@ public static class CapacitanceSectionValidator
         if (station.BarcodeLength is < 1 or > CapacitanceAddressTable.BarcodeCharCount)
             errors.Add(new("RT_Err_BarcodeLength", nameof(station.BarcodeLength)));
         if (station.NgRetryCount is < 0 or > 10) errors.Add(new("RT_Err_RetryCount", nameof(station.NgRetryCount)));
+        if (station.PlcHeartbeatPeriodMs is < 100 or > 60000) errors.Add(new("PLC_Err_HeartbeatPeriod", nameof(station.PlcHeartbeatPeriodMs)));
+        if (station.PlcHeartbeatTimeoutMs is < 100 or > 120000 || station.PlcHeartbeatTimeoutMs < station.PlcHeartbeatPeriodMs)
+            errors.Add(new("PLC_Err_HeartbeatTimeout", nameof(station.PlcHeartbeatTimeoutMs)));
         List<CapacitanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0) errors.Add(new("RT_Err_NoEnabledSubStation", nameof(station.SubStations)));
         foreach (CapacitanceSubStation sub in enabled)

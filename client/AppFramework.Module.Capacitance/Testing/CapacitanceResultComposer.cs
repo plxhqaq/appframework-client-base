@@ -13,7 +13,7 @@ public static class CapacitanceResultComposer
         {
             ItemName = $"{result.SubStationName}-{reading.Label}",
             Value = reading.Value,
-            Unit = definition.Unit,
+            Unit = reading.Unit ?? definition.Unit,
             MinValue = reading.LowerLimit,
             MaxValue = reading.UpperLimit,
             IsOk = reading.IsOk,

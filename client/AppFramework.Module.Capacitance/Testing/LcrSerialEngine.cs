@@ -1,38 +1,55 @@
 using System.Collections.Concurrent;
+using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Core.LogHelper;
+using AppFramework.Core.LogHelper.Model;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Module.Capacitance.Models;
 
 namespace AppFramework.Module.Capacitance.Testing;
 
-/// <summary>通用串口 LCR；逐路 *TRG，严格按测试项补偿/限值判定。</summary>
+/// <summary>
+/// LCR 串口引擎：按手册结构化参数走查询/跳过/下发/三次确认，再逐通道 TRIG + FETC?，
+/// 解析「DATA A,DATA B,状态」、补偿后按框架范围串判定，不依赖仪表比较器结果。
+/// </summary>
 public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status = null) : ICapacitanceEngine
 {
     public IReadOnlyList<SectionValidationError> ValidateProfile(CapacitanceProfileSection profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         List<SectionValidationError> errors = [];
-        if (profile.FrequencyHz is <= 0 or > 1_000_000) errors.Add(new("RT_Err_Frequency", nameof(profile.FrequencyHz)));
-        if (!FinitePositive(profile.AcVoltage)) errors.Add(new("RT_Err_AcVoltage", nameof(profile.AcVoltage)));
-        if (profile.MeasurementFunction is not ("Cp" or "Cs" or "Lp" or "Ls" or "Z" or "D" or "Q"))
-            errors.Add(new("RT_Err_MeasurementFunction", nameof(profile.MeasurementFunction)));
-        if (string.IsNullOrWhiteSpace(profile.QueryCommand)) errors.Add(new("RT_Err_QueryCommand", nameof(profile.QueryCommand)));
-        if (profile.QueryCommand.Contains('\r') || profile.QueryCommand.Contains('\n') || profile.QueryCommand.Contains(';'))
-            errors.Add(new("RT_Err_QueryCommand", nameof(profile.QueryCommand)));
-        if (profile.SetupCommands.Any(c => string.IsNullOrWhiteSpace(c) || c.Contains('\r') || c.Contains('\n') || c.Contains(';')))
-            errors.Add(new("RT_Err_SetupCommands", nameof(profile.SetupCommands)));
-        foreach (CapacitanceChannelConfig channel in profile.Channels.Where(c => c.Enabled))
-        {
-            if (channel.LowerLimit is < 0 || channel.UpperLimit is < 0)
-                errors.Add(new("RT_Err_Limits", $"CH{channel.ChannelId}"));
-        }
+        if (!double.IsFinite(profile.FrequencyHz) || profile.FrequencyHz < 20 || profile.FrequencyHz > 200000)
+            errors.Add(new("RT_Err_Frequency", nameof(profile.FrequencyHz)));
+        if (!double.IsFinite(profile.AcVoltage) || profile.AcVoltage < 0.005 || profile.AcVoltage > 2)
+            errors.Add(new("RT_Err_AcVoltage", nameof(profile.AcVoltage)));
+        if (!LcrMeasurementFunctions.IsSupported(profile.MeasurementFunction))
+            errors.Add(new("RT_Err_MeasureFunction", nameof(profile.MeasurementFunction)));
+        if (!Enum.IsDefined(profile.Aperture))
+            errors.Add(new("RT_Err_Aperture", nameof(profile.Aperture)));
+        if (!Enum.IsDefined(profile.TriggerSource))
+            errors.Add(new("RT_Err_TriggerSource", nameof(profile.TriggerSource)));
+        if (!profile.AutoRange && !LcrCommands.IsValidManualRange(profile.ManualRangeOhm))
+            errors.Add(new("RT_Err_ManualRange", nameof(profile.ManualRangeOhm)));
         return errors;
     }
 
     public IReadOnlyList<CapacitanceDebugCommand> GetDebugCommands() =>
     [
-        new(identityCommand(), true),
-        new("*TRG; *OPC?", true),
-        new(offCommand(), false),
+        new(LcrCommands.IdentityQuery, true),
+        new(LcrCommands.FrequencyQuery, true),
+        new(LcrCommands.AcVoltageQuery, true),
+        new(LcrCommands.FunctionQuery, true),
+        new(LcrCommands.RangeAutoQuery, true),
+        new(LcrCommands.RangeQuery, true),
+        new(LcrCommands.ApertureQuery, true),
+        new(LcrCommands.TriggerSourceQuery, true),
+        new(LcrCommands.CorrectionOpenQuery, true),
+        new(LcrCommands.CorrectionShortQuery, true),
+        new(LcrCommands.FetchQuery, true),
+        new(LcrCommands.Trigger, false),
+        new("DISP:PAGE MEAS", false),
+        new(LcrCommands.CorrectionOpen, false),
+        new(LcrCommands.CorrectionShort, false),
+        new(LcrCommands.Abort, false)
     ];
 
     public async Task<CapacitanceRunResult> RunAsync(IInstrumentDevice instrument,
@@ -43,41 +60,43 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(subStation);
         DateTimeOffset startedAt = DateTimeOffset.Now;
-        IReadOnlyList<SectionValidationError> errors =
-        [
-            .. CapacitanceSectionValidator.ValidateProfile(profile),
-            .. ValidateProfile(profile),
-        ];
+        if (!string.Equals(instrument.TypeId, HardwareDeviceTypes.LcrSerial, StringComparison.OrdinalIgnoreCase))
+            return CapacitanceEngineSupport.Failure(profile, subStation,
+                $"绑定仪表不是 LCR 串口仪表（{HardwareDeviceTypes.LcrSerial}），禁止触发仪器", startedAt);
+
+        IReadOnlyList<SectionValidationError> errors = CapacitanceSectionValidator.ValidateProfile(profile, null, this);
         List<CapacitanceChannelConfig> channels = [.. profile.Channels
             .Where(c => c.Enabled && c.ChannelId >= subStation.FirstChannel && c.ChannelId <= subStation.LastChannel)
             .OrderBy(c => c.ChannelId)];
         if (errors.Count > 0 || channels.Count == 0)
             return CapacitanceEngineSupport.Failure(profile, subStation,
-                "LCR 配置无效或本子站无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
+                "LCR 配置无效或本发站无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
 
         InstrumentCommandAdapter adapter = new(instrument);
+        LcrSettingWriter writer = new(adapter, TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000)));
+        string unit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
         try
         {
-            foreach (string command in profile.SetupCommands)
-                await adapter.SendAsync(command.Trim(), cancellationToken).ConfigureAwait(false);
+            await writer.ApplyProfileAsync(profile, cancellationToken).ConfigureAwait(false);
             List<CapacitanceReading> readings = [];
             foreach (CapacitanceChannelConfig channel in channels)
             {
-                await adapter.SendAsync($"CHAN{channel.ChannelId}", cancellationToken).ConfigureAwait(false);
-                await adapter.SendAsync("*TRG", cancellationToken).ConfigureAwait(false);
-                string raw = await adapter.QueryAsync(profile.QueryCommand.Trim(),
+                await adapter.SendAsync(LcrCommands.Trigger, cancellationToken).ConfigureAwait(false);
+                string raw = await adapter.QueryAsync(LcrCommands.FetchQuery,
                     TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
-                AppFramework.Core.LogHelper.AppLogger.Info(
-                    $"[Capacitance] CH{channel.ChannelId} 查询「{profile.QueryCommand.Trim()}」原始响应：{raw}",
+                AppLogger.Info(
+                    $"[Capacitance] CH{channel.ChannelId} 查询「{LcrCommands.FetchQuery}」原始响应：{raw}",
                     "Capacitance",
-                    category: AppFramework.Core.LogHelper.Model.LogCategory.Device);
-                if (!LcrResponseParser.TryParseFarads(raw, out double value, out string? parseError))
-                    throw new InvalidOperationException(parseError);
+                    category: LogCategory.Device);
+                if (!LcrResponseParser.TryParseFetch(raw, profile.MeasurementFunction, out LcrFetchResult? parsed, out string? parseError)
+                    || parsed is null)
+                    throw new InvalidOperationException($"CH{channel.ChannelId}: {parseError}");
+                double value = parsed.PrimaryValue;
                 double compensated = CapacitanceEngineSupport.Compensate(profile, channel, value);
                 bool isOk = CapacitanceEngineSupport.InRange(channel, compensated);
                 CheckNg(compensated, channel, status, $"{subStation.Name}/CH{channel.ChannelId}");
                 readings.Add(new(channel.ChannelId, Label(channel), compensated, value,
-                    channel.LowerLimit, channel.UpperLimit, isOk, raw));
+                    channel.LowerLimit, channel.UpperLimit, isOk, raw, Unit: unit));
             }
             return new(subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings,
                 readings.All(r => r.IsOk) ? CapacitanceOutcome.Ok : CapacitanceOutcome.Ng, readings.Count);
@@ -99,11 +118,6 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
             status[key] = false;
     }
 
-    private static string identityCommand() => "*IDN?";
-    private static string offCommand() => string.Join(Environment.NewLine,
-        "VOLTage:AC:LEVel 0",
-        "FUNCtion:IMPEDANCE CP");
     private static string Label(CapacitanceChannelConfig channel) =>
         string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();
-    private static bool FinitePositive(double value) => double.IsFinite(value) && value > 0;
 }

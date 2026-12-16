@@ -76,6 +76,20 @@ public sealed class InternalResistancePlcHandshakeTests
     }
 
     [Fact]
+    public async Task ValidationFailBit_SetsBit0AndClearPreservesOtherBits()
+    {
+        FakeWordAccess plc = new();
+        plc.Words["DM314"] = 0b0100;
+        InternalResistancePlcHandshake handshake = new(plc, 300);
+
+        await handshake.WriteValidationFailAsync(CancellationToken.None);
+        Assert.Equal((ushort)0b0101, plc.Words["DM314"]);
+
+        await handshake.ClearValidationFailAsync(CancellationToken.None);
+        Assert.Equal((ushort)0b0100, plc.Words["DM314"]);
+    }
+
+    [Fact]
     public async Task ReadBarcode_TrimsTerminators_AndReturnsEmptyWhenUnset()
     {
         FakeWordAccess plc = new();

@@ -381,7 +381,7 @@ PLC 启动请求（DM+1 bit0）
 | 复位 | 写 `DM+10=0`；复位完成清 `DM+10=0`、`DM+13=0` | 同（`ReconcileSideAsync` 对账） |
 | 扫描周期 | `appsettings` 的 `ScanInterval=400ms`，一轮里先执行命令再 `ReadPLCData()` | `StandbyPollMonitor` 默认 100ms（`StandbyPollIntervalMs`，建议 200–300）；读请求/取条码/写应答在 `PollIdleAsync`，结果回写在 `TestingState.CompleteAsync` |
 
-> 老程序还有一层通用回显握手（`PLCHeadTask`：`DM{AddressStart}` ↔ `DM{AddressStart+2}`），现模块没有单独实现；如现场 PLC 程序依赖这层回显，需要在模块里补读写（见下表「握手语义」行）。
+> 老程序还有一层通用回显握手（`PLCHeadTask`：`DM{AddressStart}` ↔ `DM{AddressStart+2}`），现模块提供独立的**工站内部 PLC 心跳**（每工位在工位设置面板配置读回显地址/写心跳地址/周期 1000ms/超时 3000ms，两者留空即关闭；写入递增序号并读非零回显，超时暂停接单、收到回显自动恢复），与硬件链路心跳互不干扰。校验失败路径还会在 `+14` 字 bit0 置 1（读改写保留其他位；不落库不上传），复位/正常启动时清除。
 
 **怎么改**
 
@@ -389,7 +389,8 @@ PLC 启动请求（DM+1 bit0）
 | --- | --- |
 | 链路心跳地址 | 硬件设置 → PLC → 心跳地址（基恩士 `DM0` / Modbus 数字地址）；保存即热重载 |
 | 心跳节奏 / 失联阈值 / 重连退避 | `HardwareWatchdog.json`；改后重启 |
-| 握手偏移（+1/+10/+13/+20） | 各模块 `Protocol/{M}PlcHandshake.cs` 的 `{M}AddressTable` 常量（四个模块**各自独立**，要逐个确认） |
+| 握手偏移（+1/+10/+13/+14/+20） | 各模块 `Protocol/{M}PlcHandshake.cs` 的 `{M}AddressTable` 常量（三个模块**各自独立**，要逐个确认） |
+| 工站内部心跳（读回显/写心跳地址、周期、超时） | 工位设置 → 模块参数面板（`PlcHeartbeatReadAddress` / `PlcHeartbeatWriteAddress` / `PlcHeartbeatPeriodMs` / `PlcHeartbeatTimeoutMs`），每工位独立配置；留空即关闭 |
 | 握手位 / 取值语义（启动/复位同字位掩码、Ack 0/1/2、结果 1/2） | `{M}PlcHandshake.cs` + `{M}Context.PollIdleAsync` / `ReconcileSideAsync`；保持「先回写结果再发布」硬约束 |
 | 待机轮询频率 | `SoftwareSettings.StandbyPollIntervalMs`（现场 200–300 推荐） |
 

@@ -51,11 +51,11 @@ public class InstallFamiliesTests
         Assert.Equal("电容电阻测试", resistance.ProductName);
         Assert.Equal(new[]
         {
-            "InternalResistance", "InsulationResistance", "Capacitance", "EcgResistance"
+            "EcgInternalResistance", "InsulationResistance", "Capacitance"
         }, resistance.ModuleIds);
         Assert.Equal(new[]
         {
-            "KeyenceMc", "TH2518A30", "Keithley2602", "TH2690", "LcrSerial", "ModbusTcp", "ModbusRtu",
+            "KeyenceMc", "TH2518A30", "TH2690", "LcrSerial", "ModbusTcp", "ModbusRtu",
             "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"
         }, resistance.HardwareIds);
         Assert.DoesNotContain(resistance.RecommendedComponents,

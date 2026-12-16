@@ -6981,10 +6981,6 @@
     <value>清空</value>
     <comment>Device function window - clear communication log button</comment>
   </data>
-  <data name="DWF_KeithleySafetyWarning" xml:space="preserve">
-    <value>Keithley 2602 连接后会立即关闭 SMUA/SMUB 输出。调试加压前必须确认夹具、联锁、放电和急停有效。</value>
-    <comment>Keithley function window - output safety warning</comment>
-  </data>
   <data name="DWF_LcrModelWarning" xml:space="preserve">
     <value>通用 LCR 串口仅提供命令透传；请按实际仪表手册配置测试指令，并在实机验证响应格式。</value>
     <comment>LCR function window - model command warning</comment>
@@ -12097,7 +12093,7 @@
     <value>共 20 点：行号即 G1 区点序；设定压力需随点序递增且低端小于高端（保存时校验）。单击选中单元格，再次单击即编辑。</value>
   </data>
   <data name="MOD_InternalResistance" xml:space="preserve">
-    <value>内腔电阻测试</value>
+    <value>ECG内阻测试</value>
   </data>
   <data name="IR_StateWait" xml:space="preserve">
     <value>待机</value>
@@ -12123,6 +12119,12 @@
   <data name="IR_CardLimits" xml:space="preserve">
     <value>判定范围</value>
   </data>
+  <data name="IR_CardDetectionPoint" xml:space="preserve">
+
+    <value>检测点</value>
+
+  </data>
+
   <data name="IR_CardLowerLimit" xml:space="preserve">
     <value>下限(Ω)</value>
   </data>
@@ -12258,6 +12260,9 @@
   <data name="IR_Addr_ResultWord" xml:space="preserve">
     <value>结果字</value>
   </data>
+  <data name="IR_Addr_ValidationFail" xml:space="preserve">
+    <value>校验失败位（结果 NG 时置 1）</value>
+  </data>
   <data name="IR_Addr_Barcode" xml:space="preserve">
     <value>条码区</value>
   </data>
@@ -12279,9 +12284,6 @@
   <data name="MOD_Capacitance" xml:space="preserve">
     <value>电容测试</value>
   </data>
-  <data name="MOD_EcgResistance" xml:space="preserve">
-    <value>ECG 电阻测试</value>
-  </data>
   <data name="RT_StateWait" xml:space="preserve">
     <value>待机</value>
   </data>
@@ -12299,6 +12301,9 @@
   </data>
   <data name="RT_Addr_ResultWord" xml:space="preserve">
     <value>结果字</value>
+  </data>
+  <data name="RT_Addr_ValidationFail" xml:space="preserve">
+    <value>校验失败位（结果 NG 时置 1）</value>
   </data>
   <data name="RT_Addr_Barcode" xml:space="preserve">
     <value>条码区</value>
@@ -12361,13 +12366,13 @@
     <value>TH2518A 通道号必须在 1 到 64 之间</value>
   </data>
   <data name="RT_Err_Frequency" xml:space="preserve">
-    <value>LCR 频率必须是正数</value>
+    <value>LCR 频率必须在 20 到 200000 Hz 之间</value>
   </data>
   <data name="RT_Err_AcVoltage" xml:space="preserve">
-    <value>LCR 交流电压必须是正数</value>
+    <value>LCR 交流激励电压必须在 0.005 到 2 V 之间</value>
   </data>
   <data name="RT_Err_MeasureFunction" xml:space="preserve">
-    <value>LCR 测量函数无效</value>
+    <value>LCR 测量功能不受支持</value>
   </data>
   <data name="RT_Err_SetupCommands" xml:space="preserve">
     <value>请按实际 LCR 型号填写至少一条设置命令</value>
@@ -12428,8 +12433,6 @@
   <data name="RT_ProfileMeasureFunction" xml:space="preserve"><value>测量功能</value></data>
   <data name="RT_ProfileSetupCommands" xml:space="preserve"><value>setup 命令（每行一条，须按实际仪表手册核对）</value></data>
   <data name="RT_ProfileQueryCommand" xml:space="preserve"><value>测量查询命令（须按实际仪表手册核对）</value></data>
-  <data name="RT_ProfileKeithley" xml:space="preserve"><value>Keithley 2602 测量参数</value></data>
-  <data name="RT_ProfileEngine" xml:space="preserve"><value>绝缘测试仪表</value></data>
   <data name="RT_ProfileTh2690" xml:space="preserve"><value>同惠 TH2690 测量参数</value></data>
   <data name="RT_Th2690ProtocolLocked" xml:space="preserve"><value>TH2690 自动测量协议尚未确认，当前禁止加压；仅可用于档案配置与安全诊断。</value></data>
   <data name="RT_Th2690ResponseUnconfirmed" xml:space="preserve"><value>TH2690 测量序列已按手册实现，但手册未给出 FETCH 回包样例：分隔符、无效值与新样本判据必须在实机确认后再投产。</value></data>
@@ -12456,24 +12459,41 @@
   <data name="RT_Th2690Limit20M" xml:space="preserve"><value>20MΩ</value></data>
   <data name="RT_Th2690TriggerDelay" xml:space="preserve"><value>触发延时 (s)</value></data>
   <data name="RT_Th2690SourceDelay" xml:space="preserve"><value>源启动延时 (s)</value></data>
-  <data name="RT_ProfileFixedVoltage" xml:space="preserve"><value>固定测试电压 (V)</value></data>
-  <data name="RT_ProfileCurrentLimit" xml:space="preserve"><value>电流限值 (A)</value></data>
-  <data name="RT_ProfileCurrentRange" xml:space="preserve"><value>电流量程 (A)</value></data>
-  <data name="RT_ProfileNplc" xml:space="preserve"><value>积分周期 NPLC</value></data>
-  <data name="RT_ProfileSoak" xml:space="preserve"><value>加压等待时间 (s)</value></data>
-  <data name="RT_ProfileSampleOffset" xml:space="preserve"><value>逐通道采样间隔 (s)</value></data>
-  <data name="RT_ProfileVoltageTolerance" xml:space="preserve"><value>实测电压容差 (%)</value></data>
-  <data name="RT_ProfileMinCurrent" xml:space="preserve"><value>最小可报告电流 (A)</value></data>
-  <data name="RT_ProfileSerialChannel" xml:space="preserve"><value>源表通道号</value></data>
+  <data name="RT_Th2690SafetyStatus" xml:space="preserve"><value>TH2690 高压测量仅允许预置安全查询/停止命令；自由命令已禁用，软件关源不能替代硬件联锁与现场放电。</value></data>
+  <data name="RT_Th2690Sampling" xml:space="preserve"><value>采样与聚合</value></data>
+  <data name="RT_Th2690SamplingMode" xml:space="preserve"><value>采样方式</value></data>
+  <data name="RT_Th2690SamplingByCount" xml:space="preserve"><value>按次数</value></data>
+  <data name="RT_Th2690SamplingByDuration" xml:space="preserve"><value>按时长</value></data>
+  <data name="RT_Th2690SampleCount" xml:space="preserve"><value>采样次数</value></data>
+  <data name="RT_Th2690SamplingDuration" xml:space="preserve"><value>采样时长 (s)</value></data>
+  <data name="RT_Th2690SamplingInterval" xml:space="preserve"><value>采样间隔 (s)</value></data>
+  <data name="RT_Th2690Aggregation" xml:space="preserve"><value>聚合方式</value></data>
+  <data name="RT_Th2690AggMax" xml:space="preserve"><value>最大值</value></data>
+  <data name="RT_Th2690AggMin" xml:space="preserve"><value>最小值</value></data>
+  <data name="RT_Th2690AggAverage" xml:space="preserve"><value>平均值</value></data>
+  <data name="RT_Th2690AggMedian" xml:space="preserve"><value>中位数</value></data>
+  <data name="RT_Th2690Correction" xml:space="preserve"><value>结果校正</value></data>
+  <data name="RT_Th2690CorrectionMode" xml:space="preserve"><value>校正模式</value></data>
+  <data name="RT_Th2690CorrectionNone" xml:space="preserve"><value>不校正</value></data>
+  <data name="RT_Th2690CorrectionOffset" xml:space="preserve"><value>偏移 (值 + B)</value></data>
+  <data name="RT_Th2690CorrectionScale" xml:space="preserve"><value>比例 (值 × K)</value></data>
+  <data name="RT_Th2690CorrectionLinear" xml:space="preserve"><value>线性 (值 × K + B)</value></data>
+  <data name="RT_Th2690CorrectionK" xml:space="preserve"><value>比例系数 K</value></data>
+  <data name="RT_Th2690CorrectionB" xml:space="preserve"><value>偏移量 B</value></data>
+  <data name="RT_Th2690RangeText" xml:space="preserve"><value>判定范围（范围串）</value></data>
+  <data name="RT_Err_Th2690SamplingMode" xml:space="preserve"><value>TH2690 采样方式必须为按次数或按时长</value></data>
+  <data name="RT_Err_Th2690SampleCount" xml:space="preserve"><value>TH2690 采样次数必须在 1 到 10000 之间</value></data>
+  <data name="RT_Err_Th2690SamplingDuration" xml:space="preserve"><value>TH2690 采样时长必须在 1 到 86400 秒之间</value></data>
+  <data name="RT_Err_Th2690SamplingInterval" xml:space="preserve"><value>TH2690 采样间隔必须在 1 到 86400 秒之间</value></data>
+  <data name="RT_Err_Th2690Aggregation" xml:space="preserve"><value>TH2690 聚合方式必须为最大、最小、平均或中位数</value></data>
+  <data name="RT_Err_Th2690CorrectionMode" xml:space="preserve"><value>TH2690 校正模式无效</value></data>
+  <data name="RT_Err_Th2690Correction" xml:space="preserve"><value>TH2690 校正系数 K 与偏移 B 必须为有限数值</value></data>
   <data name="RT_StationTimestampFallback" xml:space="preserve"><value>条码为空时使用时间戳兜底</value></data>
   <data name="RT_StationAdd" xml:space="preserve"><value>添加子站</value></data>
   <data name="RT_StationRemove" xml:space="preserve"><value>移除子站</value></data>
   <data name="RT_SafetyNotRequired" xml:space="preserve"><value>本测试类型不需要绝缘加压安全夹具</value></data>
   <data name="RT_SafetyFixtureMissing" xml:space="preserve"><value>未配置真实绝缘安全夹具，禁止加压测试</value></data>
   <data name="RT_SafetyFixtureConfigured" xml:space="preserve"><value>绝缘安全夹具已配置，测试前仍执行安全确认</value></data>
-  <data name="HSW_PluginKeithley2602" xml:space="preserve">
-    <value>Keithley 2602 源表</value>
-  </data>
   <data name="HSW_PluginTH2690" xml:space="preserve"><value>同惠 TH2690 高阻绝缘电阻测试仪</value></data>
   <data name="HSW_Th2690Mode" xml:space="preserve"><value>连接方式</value></data>
   <data name="HSW_Th2690PortName" xml:space="preserve"><value>串口</value></data>
@@ -12502,33 +12522,6 @@
   <data name="HSW_Th2690QueryAllCompleted" xml:space="preserve"><value>全部查询完成</value></data>
   <data name="HSW_Th2690SafetyStopCompleted" xml:space="preserve"><value>安全停止命令已发送</value></data>
   <data name="HSW_Th2690SafetyStopFailed" xml:space="preserve"><value>安全停止未完整执行：</value></data>
-  <data name="HSW_KeithleyPortName" xml:space="preserve">
-    <value>串口</value>
-  </data>
-  <data name="HSW_KeithleyBaudRate" xml:space="preserve">
-    <value>波特率</value>
-  </data>
-  <data name="HSW_KeithleyDataBits" xml:space="preserve">
-    <value>数据位</value>
-  </data>
-  <data name="HSW_KeithleyStopBits" xml:space="preserve">
-    <value>停止位</value>
-  </data>
-  <data name="HSW_KeithleyParity" xml:space="preserve">
-    <value>校验位</value>
-  </data>
-  <data name="HSW_KeithleyFlowControl" xml:space="preserve">
-    <value>流控</value>
-  </data>
-  <data name="HSW_KeithleyCommandTimeout" xml:space="preserve">
-    <value>命令超时(ms)</value>
-  </data>
-  <data name="HSW_KeithleyResponseTimeout" xml:space="preserve">
-    <value>响应超时(ms)</value>
-  </data>
-  <data name="HSW_KeithleyHandshakeTimeout" xml:space="preserve">
-    <value>握手超时(ms)</value>
-  </data>
   <data name="HSW_PluginLcrSerial" xml:space="preserve">
     <value>LCR 串口测试仪</value>
   </data>
@@ -12560,16 +12553,13 @@
     <value>握手超时(ms)</value>
   </data>
   <data name="MESR_InternalResistance" xml:space="preserve">
-    <value>内阻电阻测试</value>
+    <value>ECG内阻测试</value>
   </data>
   <data name="MESR_InsulationResistance" xml:space="preserve">
     <value>绝缘电阻测试</value>
   </data>
   <data name="MESR_Capacitance" xml:space="preserve">
     <value>电容测试</value>
-  </data>
-  <data name="MESR_EcgResistance" xml:space="preserve">
-    <value>ECG 电阻测试</value>
   </data>
   <data name="MESR_SharedTitle" xml:space="preserve">
     <value>MES UploadData 数据上报</value>
@@ -12809,4 +12799,195 @@
   <data name="INT_Endpoint_MesRelay" xml:space="preserve"><value>MES 中转站（UploadData）</value></data>
   <data name="INT_Endpoint_IoT" xml:space="preserve"><value>IoT 平台（监控/数采上报）</value></data>
   <data name="INT_Endpoint_DataSend" xml:space="preserve"><value>数采直传（DataSend）</value></data>
+  <data name="HSW_Th2518Mode" xml:space="preserve"><value>连接方式</value></data>
+  <data name="HSW_Th2518PortName" xml:space="preserve"><value>串口</value></data>
+  <data name="HSW_Th2518BaudRate" xml:space="preserve"><value>波特率</value></data>
+  <data name="HSW_Th2518DataBits" xml:space="preserve"><value>数据位</value></data>
+  <data name="HSW_Th2518StopBits" xml:space="preserve"><value>停止位</value></data>
+  <data name="HSW_Th2518Parity" xml:space="preserve"><value>校验位</value></data>
+  <data name="HSW_Opt_ConnectionCom" xml:space="preserve"><value>串口</value></data>
+  <data name="HSW_Opt_ConnectionLan" xml:space="preserve"><value>网口</value></data>
+  <data name="HSW_Opt_ParityNone" xml:space="preserve"><value>无校验</value></data>
+  <data name="HSW_Opt_ParityOdd" xml:space="preserve"><value>奇校验</value></data>
+  <data name="HSW_Opt_ParityEven" xml:space="preserve"><value>偶校验</value></data>
+  <data name="HSW_Opt_ParityMark" xml:space="preserve"><value>标记校验</value></data>
+  <data name="HSW_Opt_ParitySpace" xml:space="preserve"><value>空格校验</value></data>
+  <data name="HSW_Opt_FlowNone" xml:space="preserve"><value>无</value></data>
+  <data name="HSW_Opt_FlowXonXoff" xml:space="preserve"><value>软件 XON/XOFF</value></data>
+  <data name="HSW_Opt_FlowRtsCts" xml:space="preserve"><value>硬件 RTS/CTS</value></data>
+  <data name="HSW_Opt_FlowRtsCtsXonXoff" xml:space="preserve"><value>硬件 RTS/CTS + 软件 XON/XOFF</value></data>
+  <data name="HSW_CommandSet" xml:space="preserve"><value>指令集</value></data>
+  <data name="HSW_CommandDelimiter" xml:space="preserve"><value>指令结束符</value></data>
+  <data name="HSW_CommandCase" xml:space="preserve"><value>指令大小写</value></data>
+  <data name="HSW_Opt_CommandSetScpi" xml:space="preserve"><value>SCPI</value></data>
+  <data name="HSW_Opt_CommandSetModbus" xml:space="preserve"><value>MODBUS（暂未实现）</value></data>
+  <data name="HSW_Opt_CaseUpper" xml:space="preserve"><value>大写</value></data>
+  <data name="HSW_Opt_CaseLower" xml:space="preserve"><value>小写</value></data>
+  <data name="HSW_Opt_CaseMixed" xml:space="preserve"><value>保持原样</value></data>
+  <data name="HSW_Error_ModbusUnsupported" xml:space="preserve"><value>MODBUS 指令集暂未实现，当前仅支持 SCPI</value></data>
+  <data name="RT_Err_ManualRange" xml:space="preserve">
+    <value>LCR 手动量程必须是 10、30、100、300、1000、3000、10000、30000 或 100000 Ω</value>
+  </data>
+  <data name="RT_Err_Aperture" xml:space="preserve">
+    <value>LCR 测量速度必须是 FAST、MED 或 SLOW</value>
+  </data>
+  <data name="RT_Err_TriggerSource" xml:space="preserve">
+    <value>LCR 触发源必须是 INT、EXT、BUS 或 HOLD</value>
+  </data>
+  <data name="RT_Err_LcrDebugCommandNotAllowed" xml:space="preserve">
+    <value>LCR 仅允许执行预置的安全诊断命令，自由命令已禁用</value>
+  </data>
+  <data name="RT_RangeText" xml:space="preserve">
+    <value>判定范围（范围串）</value>
+  </data>
+  <data name="RT_ProfileAutoRange" xml:space="preserve">
+    <value>自动量程</value>
+  </data>
+  <data name="RT_ProfileManualRange" xml:space="preserve">
+    <value>手动量程（Ω）</value>
+  </data>
+  <data name="RT_ProfileAperture" xml:space="preserve">
+    <value>测量速度（APER）</value>
+  </data>
+  <data name="RT_ProfileTriggerSource" xml:space="preserve">
+    <value>触发源（TRIG:SOUR）</value>
+  </data>
+  <data name="RT_LcrApertureFast" xml:space="preserve">
+    <value>快速（FAST）</value>
+  </data>
+  <data name="RT_LcrApertureMedium" xml:space="preserve">
+    <value>中速（MED）</value>
+  </data>
+  <data name="RT_LcrApertureSlow" xml:space="preserve">
+    <value>慢速（SLOW）</value>
+  </data>
+  <data name="RT_LcrTriggerInternal" xml:space="preserve">
+    <value>内部（INT）</value>
+  </data>
+  <data name="RT_LcrTriggerExternal" xml:space="preserve">
+    <value>外部（EXT）</value>
+  </data>
+  <data name="RT_LcrTriggerBus" xml:space="preserve">
+    <value>总线（BUS）</value>
+  </data>
+  <data name="RT_LcrTriggerHold" xml:space="preserve">
+    <value>保持（HOLD）</value>
+  </data>
+  <data name="RT_LcrFunc_CPD" xml:space="preserve">
+    <value>CPD（Cp-D 并联电容/损耗）</value>
+  </data>
+  <data name="RT_LcrFunc_CPQ" xml:space="preserve">
+    <value>CPQ（Cp-Q 并联电容/品质因数）</value>
+  </data>
+  <data name="RT_LcrFunc_CPG" xml:space="preserve">
+    <value>CPG（Cp-G 并联电容/电导）</value>
+  </data>
+  <data name="RT_LcrFunc_CPRP" xml:space="preserve">
+    <value>CPRP（Cp-Rp 并联电容/并联电阻）</value>
+  </data>
+  <data name="RT_LcrFunc_CSD" xml:space="preserve">
+    <value>CSD（Cs-D 串联电容/损耗）</value>
+  </data>
+  <data name="RT_LcrFunc_CSQ" xml:space="preserve">
+    <value>CSQ（Cs-Q 串联电容/品质因数）</value>
+  </data>
+  <data name="RT_LcrFunc_CSRS" xml:space="preserve">
+    <value>CSRS（Cs-Rs 串联电容/串联电阻）</value>
+  </data>
+  <data name="RT_LcrFunc_LPQ" xml:space="preserve">
+    <value>LPQ（Lp-Q 并联电感/品质因数）</value>
+  </data>
+  <data name="RT_LcrFunc_LPD" xml:space="preserve">
+    <value>LPD（Lp-D 并联电感/损耗）</value>
+  </data>
+  <data name="RT_LcrFunc_LPG" xml:space="preserve">
+    <value>LPG（Lp-G 并联电感/电导）</value>
+  </data>
+  <data name="RT_LcrFunc_LPRP" xml:space="preserve">
+    <value>LPRP（Lp-Rp 并联电感/并联电阻）</value>
+  </data>
+  <data name="RT_LcrFunc_LSD" xml:space="preserve">
+    <value>LSD（Ls-D 串联电感/损耗）</value>
+  </data>
+  <data name="RT_LcrFunc_LSQ" xml:space="preserve">
+    <value>LSQ（Ls-Q 串联电感/品质因数）</value>
+  </data>
+  <data name="RT_LcrFunc_LSRS" xml:space="preserve">
+    <value>LSRS（Ls-Rs 串联电感/串联电阻）</value>
+  </data>
+  <data name="RT_LcrFunc_LSDCR" xml:space="preserve">
+    <value>LSDCR（Ls-DCR 串联电感/直流电阻）</value>
+  </data>
+  <data name="RT_LcrFunc_RX" xml:space="preserve">
+    <value>RX（R-X 电阻/电抗）</value>
+  </data>
+  <data name="RT_LcrFunc_ZTD" xml:space="preserve">
+    <value>ZTD（Z-θ 阻抗幅值/相位角）</value>
+  </data>
+  <data name="RT_LcrFunc_ZTR" xml:space="preserve">
+    <value>ZTR（Z-r 阻抗幅值/相位）</value>
+  </data>
+  <data name="RT_LcrFunc_GB" xml:space="preserve">
+    <value>GB（G-B 电导/电纳）</value>
+  </data>
+  <data name="RT_LcrFunc_YTD" xml:space="preserve">
+    <value>YTD（Y-θ 导纳幅值/相位角）</value>
+  </data>
+  <data name="RT_LcrFunc_YTR" xml:space="preserve">
+    <value>YTR（Y-r 导纳幅值/相位）</value>
+  </data>
+  <data name="RT_LcrFunc_DCR" xml:space="preserve">
+    <value>DCR（直流电阻）</value>
+  </data>
+  <data name="PLC_HeartbeatReadAddress" xml:space="preserve">
+    <value>工站内部心跳回显地址</value>
+  </data>
+  <data name="PLC_HeartbeatWriteAddress" xml:space="preserve">
+    <value>工站内部心跳写入地址</value>
+  </data>
+  <data name="PLC_HeartbeatPeriodMs" xml:space="preserve">
+    <value>内部心跳周期(ms)</value>
+  </data>
+  <data name="PLC_HeartbeatTimeoutMs" xml:space="preserve">
+    <value>内部心跳超时(ms)</value>
+  </data>
+  <data name="PLC_HeartbeatHint" xml:space="preserve">
+    <value>留空关闭工站内部心跳；独立于 PLC 硬件连接心跳</value>
+  </data>
+  <data name="PLC_Err_HeartbeatPeriod" xml:space="preserve">
+    <value>工站内部心跳周期须在 100–60000ms 之间</value>
+  </data>
+  <data name="PLC_Err_HeartbeatTimeout" xml:space="preserve">
+    <value>工站内部心跳超时须在 100–120000ms 之间且不小于周期</value>
+  </data>
+  <data name="DWF_Instrument_ConsoleTitle" xml:space="preserve">
+    <value>自由命令控制台</value>
+  </data>
+  <data name="DWF_Instrument_ConsoleHint" xml:space="preserve">
+    <value>发送指令并查看响应、历史与原始收发报文</value>
+  </data>
+  <data name="DWF_Instrument_CatalogTitle" xml:space="preserve">
+    <value>指令集参考</value>
+  </data>
+  <data name="DWF_Instrument_CatalogHint" xml:space="preserve">
+    <value>点击指令即可复制，展开分组查看说明</value>
+  </data>
+  <data name="DWF_Instrument_CatalogSummary" xml:space="preserve">
+    <value>共 {0} 条指令 · {1}</value>
+  </data>
+  <data name="DWF_Instrument_Copied" xml:space="preserve">
+    <value>已复制：{0}</value>
+  </data>
+  <data name="DWF_Instrument_CopyFailed" xml:space="preserve">
+    <value>复制失败：{0}</value>
+  </data>
+  <data name="DWF_Instrument_ModbusUnsupported" xml:space="preserve">
+    <value>当前配置的指令集为 MODBUS，暂未实现；自由命令控制台与指令集参考不可用，请在设备设置中切换为 SCPI</value>
+  </data>
+  <data name="DWF_Instrument_ExpandAll" xml:space="preserve">
+    <value>全部展开</value>
+  </data>
+  <data name="DWF_Instrument_CollapseAll" xml:space="preserve">
+    <value>全部折叠</value>
+  </data>
 </root>

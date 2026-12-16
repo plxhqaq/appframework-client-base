@@ -8,10 +8,16 @@ public static class Th2518A30Commands
 {
     public const string Identity = "*IDN?";
     public const string Trigger = "TRIG";
+    public const string TriggerStar = "*TRG";
+    public const string Fetch = "FETC?";
+    public const string ClearAdjustment = "FUNC:ADJ:CLEAR";
+    public const string ExecuteAdjustment = "FUNC:ADJ:EXE";
     public const string DisplayPageMeasure = "DISP:PAGE MEAS";
     public const string DisplayPageQuery = "DISP:PAGE?";
     public const string ComparatorOn = "COMP:STAT ON";
     public const string ComparatorStateQuery = "COMP:STAT?";
+    public const string ComparatorOff = "COMP:STAT OFF";
+    public const string ComparatorModeQuery = "COMP:MODE?";
     public const string ScanMode = "SYST:MEASMODE SCAN";
     public const string SequentialMode = "SYST:MEASMODE SEQ";
     public const string MeasureModeQuery = "SYST:MEASMODE?";
@@ -28,7 +34,15 @@ public static class Th2518A30Commands
     /// <exception cref="ArgumentException"><paramref name="mode"/> 为 null、空白或非 ATOL/PTOL/ABS。</exception>
     public static string ChannelLimit(int channelId, string? mode, bool upper, double value)
         => $"CHAN{channelId}:RES:{NormalizeMode(mode)}:{(upper ? "UPP" : "LOW")} "
-           + value.ToString("0.###", CultureInfo.InvariantCulture);
+           + FormatLimit(value);
+
+    /// <summary>非扫描模式全局比较器限值命令（旧程序 COMP:RES:{mode}:UPP/Low）。</summary>
+    /// <exception cref="ArgumentException"><paramref name="mode"/> 为 null、空白或非 ATOL/PTOL/ABS。</exception>
+    public static string GlobalLimit(string? mode, bool upper, double value)
+        => $"COMP:RES:{NormalizeMode(mode)}:{(upper ? "UPP" : "LOW")} "
+           + FormatLimit(value);
+
+    private static string FormatLimit(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
     /// <summary>模式名归一化：只认 ATOL/PTOL/ABS（忽略大小写与首尾空白），其余显式报错。</summary>
     private static string NormalizeMode(string? mode)

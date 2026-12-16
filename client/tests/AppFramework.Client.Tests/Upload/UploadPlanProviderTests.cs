@@ -70,7 +70,7 @@ public sealed class UploadPlanProviderTests
     {
         string[] moduleIds =
         [
-            "InternalResistance", "InsulationResistance", "Capacitance", "EcgResistance",
+            "EcgInternalResistance", "InsulationResistance", "Capacitance",
         ];
         UploadPlanProvider provider = CreateProvider(TestModules.All.ToArray());
 

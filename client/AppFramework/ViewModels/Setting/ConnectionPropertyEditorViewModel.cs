@@ -15,9 +15,12 @@ namespace AppFramework.ViewModels.Setting
     /// </summary>
     public class ConnectionPropertyEditorViewModel : ViewModelBase
     {
+        private readonly string _displayNameKey;
         private readonly string? _visibleWhenKey;
         private readonly IReadOnlySet<string>? _visibleWhenValues;
+        private readonly Func<IReadOnlyList<ChoiceOption>>? _choicesProvider;
         private string _value;
+        private IReadOnlyList<ChoiceOption> _options = Array.Empty<ChoiceOption>();
         private bool _isVisible = true;
         private bool _isDetectingAdb;
         private string? _adbDetectStatus;
@@ -25,27 +28,19 @@ namespace AppFramework.ViewModels.Setting
         public ConnectionPropertyEditorViewModel(ConnectionPropertyDescriptor descriptor)
         {
             Key = descriptor.Key;
-            DisplayName = LanguageManager.Instance[descriptor.DisplayNameKey];
+            _displayNameKey = descriptor.DisplayNameKey;
             Kind = descriptor.Kind;
             Min = descriptor.Min;
             Max = descriptor.Max;
             DefaultValue = descriptor.DefaultValue;
             _visibleWhenKey = descriptor.VisibleWhenKey;
             _visibleWhenValues = descriptor.VisibleWhenValues;
+            _choicesProvider = Kind == PropertyEditorKind.Choice ? descriptor.ChoicesProvider : null;
             _value = descriptor.DefaultValue;
 
             // Choice：惰性求值一次选项快照（反映运行时网卡枚举；编辑器重建时刷新）
-            if (Kind == PropertyEditorKind.Choice && descriptor.ChoicesProvider is not null)
-            {
-                try
-                {
-                    Options = descriptor.ChoicesProvider.Invoke() ?? Array.Empty<ChoiceOption>();
-                }
-                catch
-                {
-                    Options = Array.Empty<ChoiceOption>();
-                }
-            }
+            RefreshOptions();
+            LanguageChanged.Subscribe(_ => OnLanguageChanged());
 
             BrowseAdbPathCommand = ReactiveCommand.Create(
                 BrowseAdbPath,
@@ -59,7 +54,7 @@ namespace AppFramework.ViewModels.Setting
         public string Key { get; }
 
         /// <summary>本地化显示名</summary>
-        public string DisplayName { get; }
+        public string DisplayName => LanguageManager.Instance[_displayNameKey];
 
         /// <summary>编辑器类型</summary>
         public PropertyEditorKind Kind { get; }
@@ -74,7 +69,39 @@ namespace AppFramework.ViewModels.Setting
         public string DefaultValue { get; }
 
         /// <summary>Choice 候选项快照（非 Choice 时为空列表；下拉展示经每项 LocalizedDisplay 本地化）</summary>
-        public IReadOnlyList<ChoiceOption> Options { get; } = Array.Empty<ChoiceOption>();
+        public IReadOnlyList<ChoiceOption> Options => _options;
+
+        private void RefreshOptions()
+        {
+            if (_choicesProvider is null)
+            {
+                _options = Array.Empty<ChoiceOption>();
+                return;
+            }
+
+            try
+            {
+                _options = _choicesProvider.Invoke() ?? Array.Empty<ChoiceOption>();
+            }
+            catch
+            {
+                _options = Array.Empty<ChoiceOption>();
+            }
+        }
+
+        private void OnLanguageChanged()
+        {
+            this.RaisePropertyChanged(nameof(DisplayName));
+            if (_choicesProvider is null)
+            {
+                return;
+            }
+
+            // 下拉项展示名在读取 LocalizedDisplay 时取词：重建选项快照并抬属性，让控件按新语言重新取值
+            RefreshOptions();
+            this.RaisePropertyChanged(nameof(Options));
+            this.RaisePropertyChanged(nameof(SelectedOption));
+        }
 
         public bool IsAdbPath => string.Equals(Key, "AdbPath", StringComparison.OrdinalIgnoreCase);
         public ReactiveCommand<RxVoid, RxVoid> BrowseAdbPathCommand { get; }

@@ -17,14 +17,16 @@ using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.InternalResistance;
 
-/// <summary>内腔电阻工位上下文（每工位一份；双子站共享一台仪器）。</summary>
+/// <summary>ECG内阻测试工位上下文（每个平台工位独立一份，配置单个通道窗口/PLC 地址块）。</summary>
 public sealed partial class InternalResistanceContext : IStationRuntime
 {
     /// <summary>本上下文所属测试模块 ID（运行时抽象与档案分区的归属键）</summary>
-    public const string ModuleIdValue = "InternalResistance";
+    public const string ModuleIdValue = "EcgInternalResistance";
 
     private readonly IHardwareRegistry? _hardwareRegistry;
     private readonly object _pendingLock = new();
+    private PlcInternalHeartbeatChannel? _internalHeartbeat;
+    private string? _internalHeartbeatKey;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private readonly List<string> _pendingRuns = [];
     private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
@@ -302,6 +304,10 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                 return;
             }
 
+            if (!await PollInternalHeartbeatAsync(plc, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
             await ReconcileAcknowledgementsAsync(plc, cancellationToken).ConfigureAwait(false);
             bool anyQueued = false;
             bool recovered = false;
@@ -333,6 +339,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                     {
                         await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                         ForgetAcknowledgement(sub.Name);
                         completed = true;
                     }
@@ -342,6 +349,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                         {
                             await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
                             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+                            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                             ForgetAcknowledgement(sub.Name);
                         }
                         completed = true;
@@ -373,6 +381,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                         }
                         else if (barcode.Length == 0)
                         {
+                            await BoundedAsync(() => handshake.WriteValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                             await handshake.WriteAckAsync(InternalResistanceAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
                             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.ResultOwed);
                             await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false);
@@ -382,6 +391,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                         }
                         else
                         {
+                            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                             await handshake.WriteAckAsync(InternalResistanceAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
                             lock (_pendingLock)
                             {
@@ -483,6 +493,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         {
             await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             ForgetAcknowledgement(sub.Name);
             return;
         }
@@ -503,6 +514,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         {
             await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             ForgetAcknowledgement(sub.Name);
         }
     }
@@ -653,6 +665,48 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         }
         _lastPollError = message;
         AppLogger.Warn($"[{StationName}] {message}", "InternalResistance", category: LogCategory.Device);
+    }
+
+    private async Task<bool> PollInternalHeartbeatAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
+    {
+        string key = string.Join('|', StationSettings.PlcHeartbeatReadAddress, StationSettings.PlcHeartbeatWriteAddress,
+            StationSettings.PlcHeartbeatPeriodMs, StationSettings.PlcHeartbeatTimeoutMs);
+        if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
+        {
+            _internalHeartbeat = new PlcInternalHeartbeatChannel(
+                StationSettings.PlcHeartbeatReadAddress,
+                StationSettings.PlcHeartbeatWriteAddress,
+                StationSettings.PlcHeartbeatPeriodMs,
+                StationSettings.PlcHeartbeatTimeoutMs,
+                _clock);
+            _internalHeartbeatKey = key;
+        }
+        if (!_internalHeartbeat.IsEnabled)
+        {
+            return true;
+        }
+        try
+        {
+            await _internalHeartbeat.PollAsync(
+                (address, ct) => BoundedAsync(() => plc.ReadWordAsync(address, ct), ct),
+                (address, value, ct) => BoundedAsync(() => plc.WriteWordAsync(address, value, ct), ct),
+                _clock(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            ReportPollErrorOnce($"工站内部 PLC 心跳读写失败：{ex.Message}");
+            return false;
+        }
+        if (_internalHeartbeat.IsTimedOut)
+        {
+            ReportPollErrorOnce("工站内部 PLC 心跳超时，暂停接单（收到回显后自动恢复）");
+            return false;
+        }
+        return true;
     }
 
     #region 序列号处理（手动输入/扫码路由投递）

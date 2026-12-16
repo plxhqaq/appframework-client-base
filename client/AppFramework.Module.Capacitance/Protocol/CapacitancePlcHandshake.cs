@@ -13,6 +13,7 @@ public static class CapacitanceAddressTable
     public const int StartRequestWordOffset = 1;
     public const int AckWordOffset = 10;
     public const int ResultWordOffset = 13;
+    public const int ValidationFailWordOffset = 14;
     public const int BarcodeWordOffset = 20;
     public const int BarcodeCharCount = 24;
     public const ushort AckIdle = 0;
@@ -32,6 +33,7 @@ public static class CapacitanceAddressTable
         new("ResetRequest", "RT_Addr_ResetRequest", Word(plcTypeId, sub.AddressStart, 1), "bit1"),
         new("AckWord", "RT_Addr_AckWord", Word(plcTypeId, sub.AddressStart, 10), "ushort"),
         new("ResultWord", "RT_Addr_ResultWord", Word(plcTypeId, sub.AddressStart, 13), "ushort"),
+        new("ValidationFail", "RT_Addr_ValidationFail", Word(plcTypeId, sub.AddressStart, 14), "bit0"),
         new("Barcode", "RT_Addr_Barcode", Word(plcTypeId, sub.AddressStart, 20), "string24")
     ];
 }
@@ -61,6 +63,7 @@ public sealed class CapacitancePlcHandshake
     public string RequestAddress => _plc.Word(_addressStart, 1);
     public string AckWordAddress => _plc.Word(_addressStart, 10);
     public string ResultWordAddress => _plc.Word(_addressStart, 13);
+    public string ValidationFailWordAddress => _plc.Word(_addressStart, 14);
     public string BarcodeAddress => _plc.Word(_addressStart, 20);
 
     public async Task<CapacitancePlcSnapshot> ReadAsync(CancellationToken cancellationToken = default)
@@ -74,6 +77,22 @@ public sealed class CapacitancePlcHandshake
         => _plc.WriteWordAsync(AckWordAddress, value, cancellationToken);
     public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
         => _plc.WriteWordAsync(ResultWordAddress, value, cancellationToken);
+
+    public async Task WriteValidationFailAsync(CancellationToken cancellationToken = default)
+    {
+        ushort word = await _plc.ReadWordAsync(ValidationFailWordAddress, cancellationToken).ConfigureAwait(false);
+        await _plc.WriteWordAsync(ValidationFailWordAddress, PlcBitOperations.SetBit(word, 0), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ClearValidationFailAsync(CancellationToken cancellationToken = default)
+    {
+        ushort word = await _plc.ReadWordAsync(ValidationFailWordAddress, cancellationToken).ConfigureAwait(false);
+        if (!PlcBitOperations.GetBit(word, 0))
+        {
+            return;
+        }
+        await _plc.WriteWordAsync(ValidationFailWordAddress, PlcBitOperations.ClearBit(word, 0), cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<string> ReadBarcodeAsync(int length = CapacitanceAddressTable.BarcodeCharCount,
         CancellationToken cancellationToken = default)

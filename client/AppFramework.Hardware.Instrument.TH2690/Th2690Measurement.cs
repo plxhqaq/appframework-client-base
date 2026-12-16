@@ -39,3 +39,24 @@ public sealed record Th2690MeasurementOutcome(
     string RawResponse,
     string TimeBefore,
     string TimeAfter);
+
+/// <summary>自动返回测量请求：设置由调用方先经设置写入器确认，驱动只负责受控加压与收尾。</summary>
+public sealed record Th2690AutoReturnRequest(
+    double TriggerDelaySeconds,
+    double SourceStartDelaySeconds,
+    bool InterlockRequired,
+    TimeSpan MaxAcquisitionDuration);
+
+/// <summary>自动返回测量原始帧集合；解析与采样策略由模块引擎处理。</summary>
+public sealed record Th2690AutoReturnOutcome(IReadOnlyList<string> RawFrames);
+
+/// <summary>TH2690 自动返回测量能力（供模块引擎与测试替身实现）。</summary>
+public interface ITh2690AutoReturnDevice : IInstrumentDevice
+{
+    Task<Th2690AutoReturnOutcome> ExecuteAutoReturnMeasurementAsync(
+        Th2690AutoReturnRequest request,
+        Func<string, bool>? onFrame = null,
+        CancellationToken cancellationToken = default);
+
+    Task ExecuteControlledSafetyStopAsync(CancellationToken cancellationToken = default);
+}
