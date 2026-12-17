@@ -41,7 +41,6 @@ public static class CapacitanceSectionValidator
         foreach (CapacitanceChannelConfig channel in profile.Channels.Where(c => c.Enabled))
         {
             string member = $"CH{channel.ChannelId}";
-            if (!double.IsFinite(channel.Compensation)) errors.Add(new("RT_Err_Compensation", member));
             if (!double.IsFinite(channel.CorrectionK) || !double.IsFinite(channel.CorrectionB))
                 errors.Add(new("RT_Err_Correction", member));
             if (!string.IsNullOrWhiteSpace(channel.RangeText))

@@ -1,3 +1,4 @@
+using AppFramework.Data.Processing.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 
 namespace AppFramework.Module.InternalResistance.Models;
@@ -58,15 +59,19 @@ public static class InternalResistanceSectionValidator
 
         foreach (InternalResistanceChannelConfig channel in profile.Channels.Where(c => c.Enabled))
         {
-            if (!double.IsFinite(channel.Compensation))
-            {
-                errors.Add(new("IR_Err_ChannelCompensation", $"CH{channel.ChannelId}"));
-            }
             if (!double.IsFinite(channel.CorrectionK) || !double.IsFinite(channel.CorrectionB))
             {
                 errors.Add(new("IR_Err_ChannelCorrection", $"CH{channel.ChannelId}"));
             }
-            if (channel.LowerLimit is null || channel.UpperLimit is null)
+            if (!string.IsNullOrWhiteSpace(channel.RangeText))
+            {
+                RangeCollection range = RangeCollection.Parse(channel.RangeText);
+                if (range.IsEmpty || range.Segments.Any(s => !double.IsFinite(s.Low) || !double.IsFinite(s.High) || s.High <= s.Low))
+                {
+                    errors.Add(new("IR_Err_ChannelLimits", $"CH{channel.ChannelId}"));
+                }
+            }
+            else if (channel.LowerLimit is null || channel.UpperLimit is null)
             {
                 errors.Add(new("IR_Err_ChannelLimits", $"CH{channel.ChannelId}"));
             }

@@ -9,7 +9,7 @@ using AppFramework.Module.Capacitance.Models;
 namespace AppFramework.Module.Capacitance.Testing;
 
 /// <summary>
-/// LCR 串口引擎：按手册结构化参数走查询/跳过/下发/三次确认，再逐通道 TRIG + FETC?，
+/// LCR 串口引擎：按档案直接下发结构化设置，再逐通道 TRIG + FETC?，
 /// 解析「DATA A,DATA B,状态」、补偿后按框架范围串判定，不依赖仪表比较器结果。
 /// </summary>
 public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status = null) : ICapacitanceEngine

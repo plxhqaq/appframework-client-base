@@ -3,12 +3,10 @@ using System.Globalization;
 namespace AppFramework.Hardware.Instrument.TH2690;
 
 /// <summary>
-/// TH2690 白名单命令（手册 V1.8@2026.09 核对）。
+/// TH2690 命令定义（手册 V1.8@2026.09 核对）。
 /// <para>
-/// 通用 <c>SendAsync</c> 只放行「不会加压」的配置命令与受控安全命令；
-/// <c>FUNC:SRC ON</c> / <c>FUNC:AMMET ON</c> / <c>FUNC:RUN</c> 属于加压动作，
-/// <b>一律不在通用白名单内</b>——调试页与自由命令无法加压，只能经
-/// <see cref="Th2690Device.ExecuteMeasurementAsync"/> 的受控序列下发。
+/// 通用 <c>SendAsync</c>/<c>QueryAsync</c> 仅校验命令非空，不限制指令种类，
+/// 调试页与模块均可直接下发配置、加压与查询命令。
 /// </para>
 /// <para>
 /// 驱动不解析测量结果：<c>FETCH:*?</c> 的回包格式手册未给出样例，
@@ -94,148 +92,28 @@ public static class Th2690Commands
     /// <summary>源启动延时（秒）。</summary>
     public static string SourceStartDelay(double seconds) => $"SYS:SOUR:DELAY {Format(seconds)}";
 
-    // ===== 加压动作：仅受控测量序列内部使用，通用白名单一律拒绝 =====
+    // ===== 加压动作命令：调试页与受控测量序列均可直接下发 =====
 
-    internal const string AmmeterOn = "FUNC:AMMET ON";
-    internal const string SourceOn = "FUNC:SRC ON";
-    internal const string Run = "FUNC:RUN";
+    public const string AmmeterOn = "FUNC:AMMET ON";
+    public const string SourceOn = "FUNC:SRC ON";
+    public const string Run = "FUNC:RUN";
 
-    private static readonly HashSet<string> AllowedQueries = new(StringComparer.OrdinalIgnoreCase)
-    {
-        IdentityQuery,
-        FunctionQuery,
-        SourceFunctionQuery,
-        AmmeterFunctionQuery,
-        AutoReturnQuery,
-        MeasureModeQuery,
-        InterlockQuery,
-        SourceRangeQuery,
-        SourceValueQuery,
-        SourceOffStateQuery,
-        GroundModeQuery,
-        CurrentLimitResistorQuery,
-        ResistanceRangeQuery,
-        ResistanceSpeedQuery,
-        CalculationModeQuery,
-        TriggerDelayQuery,
-        SourceStartDelayQuery,
-        FetchTimeQuery,
-        FetchResistanceQuery,
-        FetchAllWithStatusQuery
-    };
+    public static bool IsAllowedQuery(string? command) => !string.IsNullOrWhiteSpace(command);
 
-    private static readonly HashSet<string> AllowedSends = new(StringComparer.OrdinalIgnoreCase)
-    {
-        Stop,
-        SourceOff,
-        AmmeterOff,
-        ClearError,
-        FunctionResistance,
-        MeasureModeSingle,
-        AutoReturnOn,
-        AutoReturnOff,
-        ZeroOff,
-        InterlockOn,
-        InterlockOff
-    };
-
-    private static readonly (string Prefix, string[] Values)[] AllowedTokenSends =
-    [
-        ("SRC:OFFS ", ["HIGHZ", "NORMAL", "ZERO"]),
-        ("SRC:GND ", ["CCOM", "FLOAT"]),
-        ("SRC:RES ", ["HIGH", "ZERO"]),
-        ("RES:SPEED ", ["FAST", "MID", "SLOW"]),
-        ("RES:COMP ", ["VM", "VS"])
-    ];
-
-    private static readonly (string Prefix, int Min, int Max)[] AllowedIntegerSends =
-    [
-        ("SRC:RANGE ", 1, 3),
-        ("RES:RANGE ", 1, 11)
-    ];
-
-    private static readonly (string Prefix, double Min, double Max)[] AllowedNumericSends =
-    [
-        ("SRC:VALUE ", -1000, 1000),
-        ("SYS:TRIG:DELAY ", 0, 3600),
-        ("SYS:SOUR:DELAY ", 0, 3600)
-    ];
-
-    public static bool IsAllowedQuery(string? command)
-        => TryNormalize(command, out string normalized) && AllowedQueries.Contains(normalized);
-
-    public static bool IsAllowedSend(string? command)
-        => TryNormalize(command, out string normalized) && IsAllowedSendCore(normalized);
+    public static bool IsAllowedSend(string? command) => !string.IsNullOrWhiteSpace(command);
 
     public static string ValidateQuery(string? command)
     {
-        if (!TryNormalize(command, out string normalized) || !AllowedQueries.Contains(normalized))
-        {
-            throw new ArgumentException(
-                "TH2690 permits only identity, state, configuration-readback and FETCH queries.",
-                nameof(command));
-        }
-
-        return normalized;
+        if (string.IsNullOrWhiteSpace(command))
+            throw new ArgumentException("TH2690 command cannot be empty.", nameof(command));
+        return command.Trim();
     }
 
     public static string ValidateSend(string? command)
     {
-        if (!TryNormalize(command, out string normalized) || !IsAllowedSendCore(normalized))
-        {
-            throw new ArgumentException(
-                "TH2690 permits only controlled safety commands and source-off configuration; "
-                + "energizing commands (FUNC:SRC ON / FUNC:AMMET ON / FUNC:RUN) are reserved for the controlled measurement sequence.",
-                nameof(command));
-        }
-
-        return normalized;
-    }
-
-    private static bool IsAllowedSendCore(string normalized)
-    {
-        if (AllowedSends.Contains(normalized))
-        {
-            return true;
-        }
-
-        foreach ((string prefix, string[] values) in AllowedTokenSends)
-        {
-            if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                string argument = normalized[prefix.Length..].Trim();
-                return values.Contains(argument, StringComparer.OrdinalIgnoreCase);
-            }
-        }
-
-        foreach ((string prefix, int min, int max) in AllowedIntegerSends)
-        {
-            if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                && int.TryParse(normalized[prefix.Length..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
-            {
-                return value >= min && value <= max;
-            }
-        }
-
-        foreach ((string prefix, double min, double max) in AllowedNumericSends)
-        {
-            if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                && double.TryParse(normalized[prefix.Length..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-                && double.IsFinite(value))
-            {
-                return value >= min && value <= max;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool TryNormalize(string? command, out string normalized)
-    {
-        normalized = command?.Trim() ?? string.Empty;
-        return normalized.Length > 0
-            && !normalized.Contains('\r', StringComparison.Ordinal)
-            && !normalized.Contains('\n', StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(command))
+            throw new ArgumentException("TH2690 command cannot be empty.", nameof(command));
+        return command.Trim();
     }
 
     private static string Format(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);

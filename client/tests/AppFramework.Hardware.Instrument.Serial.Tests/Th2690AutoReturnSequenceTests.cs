@@ -3,7 +3,7 @@ using AppFramework.Hardware.Instrument.TH2690;
 
 namespace AppFramework.Hardware.Instrument.Serial.Tests;
 
-/// <summary>TH2690 自动返回测量：先查询后加压、异步收帧、收尾固定关源并关闭自动返回。</summary>
+/// <summary>TH2690 自动返回测量：直接加压、异步收帧、收尾固定关源并关闭自动返回。</summary>
 public sealed class Th2690AutoReturnSequenceTests
 {
     private static Th2690AutoReturnRequest Request(bool interlock = false, int maxMs = 2000) =>
@@ -73,31 +73,37 @@ public sealed class Th2690AutoReturnSequenceTests
     }
 
     [Fact]
-    public async Task AutoReturn_RefusesToEnergize_WhenAutoReturnIsOff()
+    public async Task AutoReturn_EnergizesEvenWhenAutoReturnQueryReportsOff()
     {
         FakeDuplexStream stream = CreateResponder(autoReturnOn: false);
         using Th2690Transport transport = new(stream);
         using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.ExecuteAutoReturnMeasurementAsync(Request()));
+        Th2690AutoReturnOutcome outcome = await device.ExecuteAutoReturnMeasurementAsync(Request(maxMs: 120));
 
-        Assert.DoesNotContain("FUNC:SRC ON", stream.Commands);
+        Assert.Empty(outcome.RawFrames);
+        Assert.Contains("FUNC:SRC ON", stream.Commands);
+        Assert.Contains("FUNC:RUN", stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.AutoReturnQuery, stream.Commands);
         Assert.Equal(Th2690Commands.AutoReturnCleanupSequence, stream.Commands.TakeLast(4));
     }
 
     [Fact]
-    public async Task AutoReturn_RefusesHighVoltageWithoutInterlock()
+    public async Task AutoReturn_EnergizesHighVoltageWithoutInterlockPrecheck()
     {
         FakeDuplexStream stream = CreateResponder(interlockOn: false);
         using Th2690Transport transport = new(stream);
         using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            device.ExecuteAutoReturnMeasurementAsync(Request(interlock: true)));
+        Th2690AutoReturnOutcome outcome = await device.ExecuteAutoReturnMeasurementAsync(
+            Request(interlock: true, maxMs: 120));
 
-        Assert.DoesNotContain("FUNC:SRC ON", stream.Commands);
+        Assert.Empty(outcome.RawFrames);
+        Assert.Contains("FUNC:SRC ON", stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.InterlockQuery, stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.InterlockOn, stream.Commands);
         Assert.Equal(Th2690Commands.AutoReturnCleanupSequence, stream.Commands.TakeLast(4));
     }
 

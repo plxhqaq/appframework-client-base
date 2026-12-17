@@ -18,8 +18,7 @@ public static class InsulationResistanceResultComposer
             MaxValue = reading.UpperLimit,
             IsOk = reading.IsOk,
             IsJudged = true,
-            IsSuccess = result.SafetyConfirmed
-                && result.Outcome != InsulationResistanceOutcome.Invalid
+            IsSuccess = result.Outcome != InsulationResistanceOutcome.Invalid
                 && reading.Value is double value && double.IsFinite(value)
                 && string.IsNullOrWhiteSpace(reading.Error),
             Error = reading.Error,

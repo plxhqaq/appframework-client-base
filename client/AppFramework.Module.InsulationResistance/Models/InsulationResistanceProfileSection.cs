@@ -34,9 +34,8 @@ public sealed class InsulationResistanceChannelConfig
     // 兼容旧档案与结果展示：RangeText 为空时回退到上下限。
     public double? LowerLimit { get; set; }
     public double? UpperLimit { get; set; }
-    public double Compensation { get; set; }
 
-    /// <summary>线性校正比例系数 K：最终值 =（原始值 + 公共补偿 + 通道补偿）× K + B。</summary>
+    /// <summary>线性校正比例系数 K：最终值 =（原始值 + 公共补偿）× K + B。</summary>
     public double CorrectionK { get; set; } = 1;
 
     /// <summary>线性校正偏移量 B。</summary>

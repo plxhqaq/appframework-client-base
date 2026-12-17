@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Data.Processing.Models;
@@ -9,17 +8,11 @@ using AppFramework.Module.InsulationResistance.Models;
 namespace AppFramework.Module.InsulationResistance.Testing;
 
 /// <summary>
-/// TH2690 绝缘电阻自动测量引擎：设置经查询/跳过/下发/三次确认写入器落盘，
-/// 开启自动返回后受控加压并采集 13 字段帧，按档案聚合、补偿、修正与范围串判定；
-/// 收尾始终关闭源、电流表与自动返回，安全失败由执行器锁存并阻断结果就绪。
+/// TH2690 绝缘电阻手动测量引擎：直接下发档案设置，开启电流表/电压源并启动连续测量，
+/// 通过 FETCH:ALL_S? 采样并按档案聚合、补偿、修正与范围串判定，最后关闭源和电流表。
 /// </summary>
 public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
 {
-    private readonly ConcurrentDictionary<string, IInstrumentDevice> _drivenDevices = new(StringComparer.OrdinalIgnoreCase);
-
-    public bool RequiresSafetyConfirmation => true;
-    public bool LatchesSafetyFault => true;
-
     public IReadOnlyList<SectionValidationError> ValidateProfile(InsulationResistanceProfileSection profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -38,8 +31,7 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         double voltage = settings.SourceVoltageV;
         if (!PositiveFinite(voltage) || voltage > 1000)
             errors.Add(new("RT_Err_Th2690Voltage", nameof(settings.SourceVoltageV)));
-        int expectedSourceRange = voltage <= 20 ? 1 : 2;
-        if (settings.SourceRange != expectedSourceRange || settings.SourceRange is < 1 or > 2)
+        if (settings.SourceRange is < 1 or > 2)
             errors.Add(new("RT_Err_Th2690SourceRange", nameof(settings.SourceRange)));
         if (!Enum.IsDefined(settings.TestSpeed))
             errors.Add(new("RT_Err_Th2690Speed", nameof(settings.TestSpeed)));
@@ -51,16 +43,12 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
             errors.Add(new("RT_Err_Th2690Ground", nameof(settings.GroundMode)));
         if (!Enum.IsDefined(settings.SourceOffState))
             errors.Add(new("RT_Err_Th2690OffState", nameof(settings.SourceOffState)));
-        if (settings.SourceRange == 2 && settings.SourceOffState == Th2690SourceOffState.HighImpedance)
-            errors.Add(new("RT_Err_Th2690HighImpedanceRange", nameof(settings.SourceOffState)));
         if (!Enum.IsDefined(settings.CurrentLimitResistor))
             errors.Add(new("RT_Err_Th2690CurrentLimit", nameof(settings.CurrentLimitResistor)));
         if (!NonNegativeFinite(settings.TriggerDelaySeconds) || settings.TriggerDelaySeconds > 3600)
             errors.Add(new("RT_Err_Th2690TriggerDelay", nameof(settings.TriggerDelaySeconds)));
         if (!NonNegativeFinite(settings.SourceStartDelaySeconds) || settings.SourceStartDelaySeconds > 3600)
             errors.Add(new("RT_Err_Th2690SourceDelay", nameof(settings.SourceStartDelaySeconds)));
-        if (settings.SourceRange == 2 && !settings.InterlockConfirmed)
-            errors.Add(new("RT_Err_Th2690Interlock", nameof(settings.InterlockConfirmed)));
         if (!Enum.IsDefined(settings.SamplingMode))
             errors.Add(new("RT_Err_Th2690SamplingMode", nameof(settings.SamplingMode)));
         if (settings.SampleCount is < 1 or > 10000)
@@ -73,13 +61,6 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
             errors.Add(new("RT_Err_Th2690SamplingInterval", nameof(settings.SamplingIntervalSeconds)));
         if (!Enum.IsDefined(settings.Aggregation))
             errors.Add(new("RT_Err_Th2690Aggregation", nameof(settings.Aggregation)));
-
-        double requiredMs = Math.Ceiling((settings.TriggerDelaySeconds + settings.SourceStartDelaySeconds) * 1000)
-            + (settings.SamplingMode == Th2690SamplingMode.ByDuration
-                ? Math.Ceiling(settings.SamplingDurationSeconds * 1000)
-                : 0) + 1000;
-        if (profile.TriggerTimeoutMs < requiredMs)
-            errors.Add(new("RT_Err_Th2690Timeout", nameof(profile.TriggerTimeoutMs)));
         return errors;
     }
 
@@ -104,6 +85,7 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         new(Th2690Commands.SourceStartDelayQuery, true),
         new(Th2690Commands.FetchTimeQuery, true),
         new(Th2690Commands.FetchResistanceQuery, true),
+        new(Th2690Commands.FetchAllWithStatusQuery, true),
         new(Th2690Commands.Stop, false),
         new(Th2690Commands.SourceOff, false),
         new(Th2690Commands.AmmeterOff, false),
@@ -121,9 +103,7 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
 
         DateTimeOffset startedAt = DateTimeOffset.Now;
         if (!string.Equals(instrument.TypeId, HardwareDeviceTypes.TH2690, StringComparison.OrdinalIgnoreCase))
-            return Unavailable(profile, subStation, "绑定仪表不是 TH2690，禁止触发仪器", startedAt);
-        if (instrument is not ITh2690AutoReturnDevice device)
-            return Unavailable(profile, subStation, "绑定仪表不是 TH2690 驱动实例，禁止触发仪器", startedAt);
+            return Failure(profile, subStation, "绑定仪表不是 TH2690，禁止触发仪器", startedAt);
 
         IReadOnlyList<SectionValidationError> errors =
         [
@@ -131,19 +111,85 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
             .. ValidateProfile(profile)
         ];
         if (errors.Count > 0)
-            return Unavailable(profile, subStation,
-                "TH2690 配置无效，禁止加压：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
+            return Failure(profile, subStation,
+                "TH2690 配置无效：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
 
         Th2690ProfileSettings settings = profile.Th2690!;
         InsulationResistanceChannelConfig channel = profile.Channels[0];
-        _drivenDevices[instrument.Name] = instrument;
 
         InstrumentCommandAdapter adapter = new(instrument);
         Th2690SettingWriter writer = new(adapter, TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000)));
+        List<double> samples = [];
+        string? lastRaw = null;
+        string? parseError = null;
+        string? instrumentError = null;
+        string? invalidReason = null;
+        string? failureMessage = null;
+        TimeSpan queryTimeout = TimeSpan.FromMilliseconds(Math.Max(1000, profile.TriggerTimeoutMs));
+
         try
         {
             await writer.ApplyProfileAsync(settings, cancellationToken).ConfigureAwait(false);
-            await writer.EnsureAutoReturnAsync(true, cancellationToken).ConfigureAwait(false);
+            await writer.EnsureAutoReturnAsync(false, cancellationToken).ConfigureAwait(false);
+            await adapter.SendAsync(Th2690Commands.AmmeterOn, cancellationToken).ConfigureAwait(false);
+            await adapter.SendAsync(Th2690Commands.SourceOn, cancellationToken).ConfigureAwait(false);
+            await adapter.SendAsync(Th2690Commands.Run, cancellationToken).ConfigureAwait(false);
+
+            double settleSeconds = Math.Max(0, settings.TriggerDelaySeconds) + Math.Max(0, settings.SourceStartDelaySeconds);
+            if (settleSeconds > 0)
+                await Task.Delay(TimeSpan.FromSeconds(settleSeconds), cancellationToken).ConfigureAwait(false);
+
+            TimeSpan interval = TimeSpan.FromSeconds(settings.SamplingIntervalSeconds);
+            TimeSpan duration = TimeSpan.FromSeconds(settings.SamplingDurationSeconds);
+            Stopwatch clock = Stopwatch.StartNew();
+            TimeSpan? lastAccepted = null;
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string raw = await adapter.QueryAsync(Th2690Commands.FetchAllWithStatusQuery, queryTimeout, cancellationToken)
+                    .ConfigureAwait(false);
+                lastRaw = raw;
+                if (!TryParseReading(raw, out Th2690MeasurementReading reading, out string? parse))
+                {
+                    parseError = parse ?? "TH2690 测量响应解析失败";
+                    break;
+                }
+                if (reading.ErrorCode != 0)
+                {
+                    instrumentError = $"TH2690 仪器错误码 {reading.ErrorCode}：{raw}";
+                    break;
+                }
+                if (!reading.HasValue)
+                {
+                    invalidReason = $"TH2690 无有效电阻读数（超量程或无效标记）：{raw}";
+                    break;
+                }
+                else
+                {
+                    TimeSpan now = clock.Elapsed;
+                    if (lastAccepted is null || now - lastAccepted.Value >= interval)
+                    {
+                        samples.Add(reading.ResistanceOhms);
+                        lastAccepted = now;
+                    }
+                }
+
+                if (settings.SamplingMode == Th2690SamplingMode.ByCount && samples.Count >= settings.SampleCount)
+                    break;
+                if (settings.SamplingMode == Th2690SamplingMode.ByDuration && clock.Elapsed >= duration)
+                    break;
+
+                TimeSpan delay = interval;
+                if (settings.SamplingMode == Th2690SamplingMode.ByDuration)
+                {
+                    TimeSpan remaining = duration - clock.Elapsed;
+                    if (remaining <= TimeSpan.Zero) break;
+                    if (delay > remaining) delay = remaining;
+                }
+                if (delay > TimeSpan.Zero)
+                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -151,91 +197,26 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         }
         catch (Exception ex)
         {
-            string message = $"TH2690 设置写入/确认失败：{ex.Message}";
-            try
-            {
-                using CancellationTokenSource stopCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                stopCts.CancelAfter(TimeSpan.FromSeconds(2));
-                await device.ExecuteControlledSafetyStopAsync(stopCts.Token).ConfigureAwait(false);
-            }
-            catch (Exception stopEx)
-            {
-                return Unavailable(profile, subStation, $"{message}；安全停止失败：{stopEx.Message}", startedAt);
-            }
-            return InsulationResistanceEngineSupport.Failure(profile, subStation, message, startedAt, outcome: InsulationResistanceOutcome.Ng);
+            failureMessage = $"TH2690 测量失败：{ex.Message}";
         }
-
-        List<double> samples = [];
-        TimeSpan interval = TimeSpan.FromSeconds(settings.SamplingIntervalSeconds);
-        Stopwatch sampleClock = Stopwatch.StartNew();
-        TimeSpan? lastAccepted = null;
-        string? instrumentError = null;
-        string? parseError = null;
-        string? invalidReason = null;
-
-        bool OnFrame(string raw)
+        finally
         {
-            if (!Th2690AutoReturnParser.TryParse(raw, out Th2690MeasurementReading reading, out string? parse))
-            {
-                parseError = parse ?? "TH2690 自动返回帧解析失败";
-                return true;
-            }
-            if (reading.ErrorCode != 0)
-            {
-                instrumentError = $"TH2690 仪器错误码 {reading.ErrorCode}：{raw}";
-                return true;
-            }
-            if (!reading.HasValue)
-            {
-                invalidReason = $"TH2690 无有效电阻读数（超量程或无效标记）：{raw}";
-                return false;
-            }
-            TimeSpan now = sampleClock.Elapsed;
-            if (lastAccepted is null || now - lastAccepted.Value >= interval)
-            {
-                samples.Add(reading.ResistanceOhms);
-                lastAccepted = now;
-            }
-            if (settings.SamplingMode == Th2690SamplingMode.ByCount && samples.Count >= settings.SampleCount)
-                return true;
-            return false;
+            await SafeSendAsync(adapter, Th2690Commands.Stop).ConfigureAwait(false);
+            await SafeSendAsync(adapter, Th2690Commands.SourceOff).ConfigureAwait(false);
+            await SafeSendAsync(adapter, Th2690Commands.AmmeterOff).ConfigureAwait(false);
         }
 
-        double settleSeconds = settings.TriggerDelaySeconds + settings.SourceStartDelaySeconds;
-        TimeSpan maxDuration = settings.SamplingMode == Th2690SamplingMode.ByDuration
-            ? TimeSpan.FromSeconds(settleSeconds + settings.SamplingDurationSeconds)
-            : TimeSpan.FromMilliseconds(Math.Max(1, profile.TriggerTimeoutMs));
-        if (settings.SamplingMode == Th2690SamplingMode.ByCount
-            && maxDuration < TimeSpan.FromSeconds(settleSeconds))
-            maxDuration = TimeSpan.FromSeconds(settleSeconds);
-
-        Th2690AutoReturnOutcome outcome;
-        try
-        {
-            outcome = await device.ExecuteAutoReturnMeasurementAsync(new Th2690AutoReturnRequest(
-                settings.TriggerDelaySeconds,
-                settings.SourceStartDelaySeconds,
-                InterlockRequired: settings.SourceRange == 2,
-                maxDuration), OnFrame, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            return Unavailable(profile, subStation, $"TH2690 测量失败：{ex.Message}", startedAt);
-        }
-
+        if (failureMessage is not null)
+            return Failure(profile, subStation, failureMessage, startedAt);
         if (parseError is not null)
-            return Invalid(profile, subStation, channel, outcome.RawFrames.FirstOrDefault(), parseError, startedAt);
+            return Invalid(profile, subStation, channel, lastRaw, parseError, startedAt);
         if (instrumentError is not null)
-            return Invalid(profile, subStation, channel, outcome.RawFrames.FirstOrDefault(), instrumentError, startedAt);
+            return Invalid(profile, subStation, channel, lastRaw, instrumentError, startedAt);
         if (samples.Count == 0)
-            return Invalid(profile, subStation, channel, outcome.RawFrames.FirstOrDefault(),
-                invalidReason ?? "TH2690 未采集到有效样本（超时或窗口内无有效读数）", startedAt);
+            return Invalid(profile, subStation, channel, lastRaw,
+                invalidReason ?? "TH2690 未采集到有效样本", startedAt);
         if (settings.SamplingMode == Th2690SamplingMode.ByCount && samples.Count < settings.SampleCount)
-            return Invalid(profile, subStation, channel, outcome.RawFrames.LastOrDefault(),
+            return Invalid(profile, subStation, channel, lastRaw,
                 $"TH2690 采样次数不足（期望 {settings.SampleCount}，实际 {samples.Count}）", startedAt);
 
         double aggregated = Aggregate(samples, settings.Aggregation);
@@ -249,48 +230,46 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
             channel.LowerLimit,
             channel.UpperLimit,
             isOk,
-            outcome.RawFrames.LastOrDefault());
+            lastRaw);
         return new(subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, [result],
             isOk ? InsulationResistanceOutcome.Ok : InsulationResistanceOutcome.Ng, 1);
     }
 
-    public Task ReleaseAsync(IInstrumentDevice instrument, InsulationResistanceProfileSection profile,
+    public async Task ReleaseAsync(IInstrumentDevice instrument, InsulationResistanceProfileSection profile,
         InsulationResistanceSubStation subStation, CancellationToken cancellationToken = default)
     {
-        if (instrument is not ITh2690AutoReturnDevice device) return Task.CompletedTask;
-        return ReleaseCoreAsync(device, cancellationToken);
+        InstrumentCommandAdapter adapter = new(instrument);
+        await SafeSendAsync(adapter, Th2690Commands.Stop, cancellationToken).ConfigureAwait(false);
+        await SafeSendAsync(adapter, Th2690Commands.SourceOff, cancellationToken).ConfigureAwait(false);
+        await SafeSendAsync(adapter, Th2690Commands.AmmeterOff, cancellationToken).ConfigureAwait(false);
+    }
 
-        static async Task ReleaseCoreAsync(ITh2690AutoReturnDevice device, CancellationToken ct)
+    private static async Task SafeSendAsync(InstrumentCommandAdapter adapter, string command,
+        CancellationToken cancellationToken = default)
+    {
+        try
         {
-            await device.ExecuteControlledSafetyStopAsync(ct).ConfigureAwait(false);
-            try
-            {
-                await device.SendAsync(Th2690Commands.AutoReturnOff, ct).ConfigureAwait(false);
-            }
-            catch (ArgumentException)
-            {
-                // 测试替身未暴露配置命令时忽略；真实驱动已加入白名单。
-            }
+            await adapter.SendAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
         }
     }
 
-    public async Task<bool> IsSafetyRecoveredAsync(InsulationResistanceProfileSection profile, CancellationToken cancellationToken = default)
+    private static bool TryParseReading(string? raw, out Th2690MeasurementReading reading, out string? error)
     {
-        foreach (IInstrumentDevice device in _drivenDevices.Values)
+        if (Th2690MeasurementParser.TryParse(raw, out reading, out error))
+            return true;
+        if (Th2690AutoReturnParser.TryParse(raw, out reading, out _))
         {
-            try
-            {
-                string state = await device.QueryAsync(Th2690Commands.SourceFunctionQuery, cancellationToken).ConfigureAwait(false);
-                if (!state.Trim().Equals("OFF", StringComparison.OrdinalIgnoreCase)
-                    && !state.Trim().Equals("0", StringComparison.Ordinal))
-                    return false;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            error = null;
+            return true;
         }
-        return true;
+        return false;
     }
 
     private static double Aggregate(IReadOnlyList<double> samples, Th2690AggregationMode mode)
@@ -312,9 +291,9 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         return sorted.Length % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2d;
     }
 
-    private static InsulationResistanceRunResult Unavailable(
+    private static InsulationResistanceRunResult Failure(
         InsulationResistanceProfileSection profile, InsulationResistanceSubStation subStation, string error, DateTimeOffset startedAt) =>
-        InsulationResistanceEngineSupport.Failure(profile, subStation, error, startedAt) with { SafetyConfirmed = false };
+        InsulationResistanceEngineSupport.Failure(profile, subStation, error, startedAt);
 
     private static InsulationResistanceRunResult Invalid(
         InsulationResistanceProfileSection profile, InsulationResistanceSubStation subStation,

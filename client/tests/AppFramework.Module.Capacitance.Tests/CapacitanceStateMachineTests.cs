@@ -127,7 +127,16 @@ public sealed class CapacitanceStateMachineTests
         Assert.Equal(1, instrument.QueriedCommands.Count(command => command == "FETC?"));
         Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
-        Assert.Equal(["TRIG"], instrument.SentCommands);
+        Assert.Equal(
+        [
+            "FREQ 1000",
+            "VOLT 1",
+            "FUNC:IMP CPD",
+            "FUNC:IMP:RANG:AUTO ON",
+            "APER MED",
+            "TRIG:SOUR BUS",
+            "TRIG"
+        ], instrument.SentCommands);
     }
 
     [Fact]

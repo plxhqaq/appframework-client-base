@@ -61,7 +61,7 @@ public sealed class InternalResistanceDebugPanelViewModel : ViewModelBase, IDevi
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
 
         IdentityCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.Identity, query: true));
-        TriggerCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.Trigger, query: false));
+        TriggerCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.TriggerStar, query: true));
         DisplayPageCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.DisplayPageQuery, query: true));
         DisplayPageMeasureCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.DisplayPageMeasure, query: false));
         FetchCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.Fetch, query: true));

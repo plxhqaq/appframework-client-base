@@ -18,17 +18,6 @@ public interface ICapacitanceEngine
         CapacitanceProfileSection profile, CapacitanceSubStation subStation,
         CancellationToken cancellationToken = default);
 
-    bool RequiresSafetyFixture => false;
-    bool RequiresSafetyFixtureFor(CapacitanceProfileSection profile) => RequiresSafetyFixture;
-    bool IsSafetyFixtureConfigured => true;
-    bool IsSafetyFixtureConfiguredFor(CapacitanceProfileSection profile) => IsSafetyFixtureConfigured;
-    bool RequiresSafetyConfirmation => false;
-    bool RequiresSafetyConfirmationFor(CapacitanceProfileSection profile) => RequiresSafetyConfirmation;
-    bool LatchesSafetyFault => false;
-    bool LatchesSafetyFaultFor(CapacitanceProfileSection profile) => LatchesSafetyFault;
-    Task<bool> IsSafetyRecoveredAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
-    Task<bool> IsSafetyRecoveredAsync(CapacitanceProfileSection profile, CancellationToken cancellationToken = default) =>
-        IsSafetyRecoveredAsync(cancellationToken);
     IReadOnlyList<CapacitanceDebugCommand> GetDebugCommands() => [];
     IReadOnlyList<CapacitanceDebugCommand> GetDebugCommandsFor(CapacitanceProfileSection profile) => GetDebugCommands();
 }
@@ -80,7 +69,7 @@ public static class CapacitanceEngineSupport
         new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
 
     public static double Compensate(CapacitanceProfileSection profile, CapacitanceChannelConfig channel, double raw) =>
-        (raw + profile.Compensation + channel.Compensation) * channel.CorrectionK + channel.CorrectionB;
+        (raw + profile.Compensation) * channel.CorrectionK + channel.CorrectionB;
 
     public static bool InRange(CapacitanceChannelConfig channel, double value)
     {

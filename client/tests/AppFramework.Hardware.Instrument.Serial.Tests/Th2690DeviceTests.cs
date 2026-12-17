@@ -132,7 +132,7 @@ public sealed class Th2690DeviceTests
     }
 
     [Fact]
-    public async Task Disconnect_SafetyCommandFailure_PreservesFaultStateAndClosesTransport()
+    public async Task Disconnect_SafetyCommandFailure_LogsWarningAndClosesTransport()
     {
         int sourceOffWrites = 0;
         FakeDuplexStream stream = null!;
@@ -155,13 +155,13 @@ public sealed class Th2690DeviceTests
 
         await device.DisconnectAsync();
 
-        Assert.Equal(HardwareConnectionState.Error, device.State);
+        Assert.Equal(HardwareConnectionState.Disconnected, device.State);
         Assert.False(transport.IsOpen);
-        Assert.Contains(device.LogEntries, static entry => entry.Level == HardwareLogLevel.Error);
+        Assert.Contains(device.LogEntries, static entry => entry.Level == HardwareLogLevel.Warn);
     }
 
     [Fact]
-    public async Task Device_RejectsFreeOrUnsafeCommands_BeforeWriting()
+    public async Task Device_AllowsFreeAndEnergizingCommands()
     {
         FakeDuplexStream stream = CreateIdentityResponder();
         using Th2690Transport transport = new(stream);
@@ -169,12 +169,14 @@ public sealed class Th2690DeviceTests
         Assert.True(await device.ConnectAsync());
         int count = stream.Writes.Count;
 
-        await Assert.ThrowsAsync<ArgumentException>(() => device.QueryAsync("*RST"));
-        await Assert.ThrowsAsync<ArgumentException>(() => device.QueryAsync("MEAS:RES?"));
-        await Assert.ThrowsAsync<ArgumentException>(() => device.SendAsync("VOLT 100"));
-        await Assert.ThrowsAsync<ArgumentException>(() => device.SendAsync("FUNC:SRC ON"));
+        await device.SendAsync("VOLT 100");
+        await device.SendAsync("FUNC:SRC ON");
+        await device.SendAsync("SRC:VALUE 1000;FUNC:SRC ON");
 
-        Assert.Equal(count, stream.Writes.Count);
+        Assert.Equal(count + 3, stream.Writes.Count);
+        Assert.Equal(
+            ["VOLT 100", "FUNC:SRC ON", "SRC:VALUE 1000;FUNC:SRC ON"],
+            stream.Commands.Skip(4));
     }
 
     [Fact]

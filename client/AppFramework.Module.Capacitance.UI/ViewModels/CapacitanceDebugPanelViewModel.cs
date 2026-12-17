@@ -47,13 +47,7 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
     public ReactiveCommand<CapacitanceDebugCommand, RxVoid> PreparedCommandInvoked { get; }
-    public string SafetyStatus => _context.Engine is not { } engine
-        ? LanguageManager.Instance["RT_SafetyNotRequired"]
-        : !engine.RequiresSafetyFixtureFor(_context.ResolveRunSettings())
-            ? LanguageManager.Instance["RT_SafetyNotRequired"]
-            : engine.IsSafetyFixtureConfiguredFor(_context.ResolveRunSettings())
-                ? LanguageManager.Instance["RT_SafetyFixtureConfigured"]
-                : LanguageManager.Instance["RT_SafetyFixtureMissing"];
+    public string SafetyStatus => LanguageManager.Instance["RT_SafetyNotRequired"];
 
     public void RefreshRealtime()
     {
@@ -100,7 +94,7 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
         private set => this.RaiseAndSetIfChanged(ref _isConnected, value);
     }
     public bool CanSendCommands => !_isStationTesting && !_isBusy;
-    public bool CanEditFreeCommand => false;
+    public bool CanEditFreeCommand => CanSendCommands;
     public bool IsBusy
     {
         get => _isBusy;
@@ -140,12 +134,6 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
         string text = command?.Trim() ?? string.Empty;
         if (text.Length == 0 || !CanSendCommands) return;
         CapacitanceProfileSection profile = _context.ResolveRunSettings();
-        if (_context.Engine?.GetDebugCommandsFor(profile).Any(candidate =>
-                string.Equals(candidate.Command, text, StringComparison.OrdinalIgnoreCase) && candidate.Query == query) != true)
-        {
-            AppendResponse(LanguageManager.Instance["RT_Err_LcrDebugCommandNotAllowed"]);
-            return;
-        }
         IsBusy = true;
         try
         {

@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AppFramework.Module\AppFramework.Module.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj" />
+    <ProjectReference Include="..\AppFramework.Data.Processing\AppFramework.Data.Processing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

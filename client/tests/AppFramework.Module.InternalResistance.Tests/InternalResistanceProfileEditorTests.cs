@@ -23,10 +23,24 @@ public sealed class InternalResistanceProfileEditorTests
         int changed = 0;
         vm.Load(new InternalResistanceProfileSection(), () => changed++);
 
-        vm.Channels[0].UpperLimit = 42;
+        vm.Channels[0].RangeText = "[10,42]";
 
+        Assert.Equal("[10,42]", ((InternalResistanceProfileSection)vm.Section!).Channels[0].RangeText);
         Assert.Equal(42, ((InternalResistanceProfileSection)vm.Section!).Channels[0].UpperLimit);
         Assert.True(changed > 0);
+    }
+
+    [Fact]
+    public void EditingChannelCorrection_RaisesChanged_AndWritesBack()
+    {
+        InternalResistanceProfileSectionEditorViewModel vm = new();
+        int changed = 0;
+        vm.Load(new InternalResistanceProfileSection(), () => changed++);
+
+        vm.Channels[0].CorrectionB = -1.25;
+
+        Assert.Equal(-1.25, ((InternalResistanceProfileSection)vm.Section!).Channels[0].CorrectionB);
+        Assert.Equal(1, changed);
     }
 
     [Fact]
@@ -41,19 +55,6 @@ public sealed class InternalResistanceProfileEditorTests
         Assert.Equal(16, vm.Channels.Count);
         Assert.Equal(16, ((InternalResistanceProfileSection)vm.Section!).Channels.Count);
         Assert.All(vm.Channels, row => Assert.True(row.Enabled));
-    }
-
-    [Fact]
-    public void EditingCompensation_RaisesChanged_AndWritesBack()
-    {
-        InternalResistanceProfileSectionEditorViewModel vm = new();
-        int changed = 0;
-        vm.Load(new InternalResistanceProfileSection(), () => changed++);
-
-        vm.Channels[0].Compensation = -1.25;
-
-        Assert.Equal(-1.25, ((InternalResistanceProfileSection)vm.Section!).Channels[0].Compensation);
-        Assert.Equal(1, changed);
     }
 
     [Fact]

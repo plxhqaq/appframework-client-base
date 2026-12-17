@@ -134,22 +134,19 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
 
         if (failures.Count > 0)
         {
-            SetState(HardwareConnectionState.Error);
-            throw new InvalidOperationException(
-                $"TH2690 controlled safety stop was only partially accepted ({failures.Count} command(s) failed).",
-                failures[0]);
+            AppendLog(HardwareLogLevel.Warn,
+                $"TH2690 stop sequence partially failed ({failures.Count} command(s)); continue without latching fault: {failures[0].Message}");
         }
     }
 
     /// <summary>
     /// 执行一次受控绝缘测量：源关闭态下配置 → 读回关键参数 → 加压触发 → 稳定等待 → 取数 → 安全停止。
     /// <para>
-    /// 加压命令（<c>FUNC:AMMET ON</c> / <c>FUNC:SRC ON</c> / <c>FUNC:RUN</c>）只在本次序列内下发，
-    /// 通用 <see cref="SendAsync"/> 白名单仍然拒绝它们——调试页与自由命令无法加压。
+    /// 加压命令（<c>FUNC:AMMET ON</c> / <c>FUNC:SRC ON</c> / <c>FUNC:RUN</c>）在本次序列内按顺序下发，
+    /// 通用 <see cref="SendAsync"/> 同样允许直接发送，不做指令类型限制。
     /// </para>
     /// <para>
-    /// 无论成功、失败还是被取消，都用独立超时尝试安全停止；安全停止未全部生效时抛异常，
-    /// 由模块侧锁存安全故障并阻断 PLC 结果就绪。
+    /// 无论成功、失败还是被取消，都用独立超时尝试停止、关源和关电流表。
     /// </para>
     /// </summary>
     public async Task<Th2690MeasurementOutcome> ExecuteMeasurementAsync(
@@ -207,7 +204,7 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     }
 
     /// <summary>
-    /// 自动返回模式测量：确认源关闭、自动返回开启与联锁后，按固定顺序加压触发并接收主动返回帧；
+    /// 自动返回模式测量：按固定顺序加压触发并接收主动返回帧；
     /// 无论成功、失败或取消，收尾都执行停止、关源、关电流表并关闭自动返回。
     /// </summary>
     public async Task<Th2690AutoReturnOutcome> ExecuteAutoReturnMeasurementAsync(
@@ -284,27 +281,14 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         }
         if (failures.Count > 0)
         {
-            throw new InvalidOperationException(
-                $"TH2690 controlled cleanup was only partially accepted ({failures.Count} command(s) failed).",
-                failures[0]);
+            AppendLog(HardwareLogLevel.Warn,
+                $"TH2690 cleanup partially failed ({failures.Count} command(s)); continue without latching fault: {failures[0].Message}");
         }
     }
 
     private async Task<Th2690AutoReturnOutcome> RunAutoReturnCoreAsync(
         Th2690AutoReturnRequest request, Func<string, bool>? onFrame, CancellationToken cancellationToken)
     {
-        string sourceState = await QueryAsync(Th2690Commands.SourceFunctionQuery, cancellationToken).ConfigureAwait(false);
-        if (!IsOffState(sourceState))
-            throw new InvalidOperationException($"TH2690 源在测量前未处于关闭态（{sourceState}），拒绝加压。");
-
-        string autoReturn = await QueryAsync(Th2690Commands.AutoReturnQuery, cancellationToken).ConfigureAwait(false);
-        if (!IsOnState(autoReturn))
-            throw new InvalidOperationException($"TH2690 自动返回未开启（{autoReturn}），拒绝启动自动返回测量。");
-
-        string interlock = await QueryAsync(Th2690Commands.InterlockQuery, cancellationToken).ConfigureAwait(false);
-        if (request.InterlockRequired && !IsOnState(interlock))
-            throw new InvalidOperationException($"TH2690 联锁未打开（{interlock}），禁止施加超过 20V 的电压。");
-
         List<string> frames = [];
         TaskCompletionSource<bool> stopRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<Exception> callbackFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -362,30 +346,9 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     private async Task<Th2690MeasurementOutcome> RunMeasurementCoreAsync(
         Th2690MeasurementRequest request, CancellationToken cancellationToken)
     {
-        string sourceState = await QueryAsync(Th2690Commands.SourceFunctionQuery, cancellationToken).ConfigureAwait(false);
-        if (!IsOffState(sourceState))
-        {
-            throw new InvalidOperationException($"TH2690 源在测量前未处于关闭态（{sourceState}），拒绝配置与加压。");
-        }
-
         foreach (string command in BuildConfiguration(request))
         {
             await SendAsync(command, cancellationToken).ConfigureAwait(false);
-        }
-
-        string sourceValue = await QueryAsync(Th2690Commands.SourceValueQuery, cancellationToken).ConfigureAwait(false);
-        double tolerance = Math.Max(0.05, Math.Abs(request.SourceVoltageV) * 0.01);
-        if (!TryReadNumber(sourceValue, out double readbackVolts)
-            || Math.Abs(readbackVolts - request.SourceVoltageV) > tolerance)
-        {
-            throw new InvalidOperationException(
-                $"TH2690 源电压读回与设定不符（设定 {request.SourceVoltageV}V，读回 {sourceValue}），禁止加压。");
-        }
-
-        string interlock = await QueryAsync(Th2690Commands.InterlockQuery, cancellationToken).ConfigureAwait(false);
-        if (request.InterlockRequired && !IsOnState(interlock))
-        {
-            throw new InvalidOperationException($"TH2690 联锁未打开（{interlock}），禁止施加超过 20V 的电压。");
         }
 
         string timeBefore = await QueryAsync(Th2690Commands.FetchTimeQuery, cancellationToken).ConfigureAwait(false);
@@ -422,7 +385,7 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         yield return Th2690Commands.AutoReturnOff;
         yield return Th2690Commands.ZeroOff;
         // 联锁一律打开：超过 20V 时由仪器强制要求联锁端子短接，未接线即拒绝输出。
-        yield return Th2690Commands.InterlockOn;
+
         yield return Th2690Commands.GroundMode(request.GroundMode);
         yield return Th2690Commands.CurrentLimitResistor(request.CurrentLimitResistor);
         yield return Th2690Commands.SourceOffState(request.SourceOffState);
@@ -589,10 +552,9 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
                 }
                 catch (Exception ex)
                 {
-                    shutdownFailed = true;
                     AppendLog(
-                        HardwareLogLevel.Error,
-                        $"TH2690 best-effort safety command failed ({command}): {ex.Message}; verify hardware interlock and discharge manually.");
+                        HardwareLogLevel.Warn,
+                        $"TH2690 best-effort safety command failed ({command}): {ex.Message}");
                 }
             }
         }

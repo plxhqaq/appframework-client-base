@@ -99,12 +99,19 @@ public sealed class ResultUploadPayloadAssembler
     }
 
     /// <summary>
-    /// 按小数位收敛载荷内测试项数值（含各通道视图；字符串型项无值不动）。
+    /// 按小数位收敛载荷内测试项数值（值/上下限/标准值/耗时及全部通道视图；字符串型项无值不动）。
     /// 视图自身的 ChannelViews 恒为 null（防递归），因此一次映射即可覆盖全部通道。
     /// </summary>
     private static TestResultUploadPayload RoundItemValues(TestResultUploadPayload payload, int decimalPlaces) => payload with
     {
-        Items = [.. payload.Items.Select(item => item with { Value = SavedValueRounding.RoundNullable(item.Value, decimalPlaces) })],
+        Items = [.. payload.Items.Select(item => item with
+        {
+            Value = SavedValueRounding.RoundNullable(item.Value, decimalPlaces),
+            MinValue = SavedValueRounding.RoundNullable(item.MinValue, decimalPlaces),
+            MaxValue = SavedValueRounding.RoundNullable(item.MaxValue, decimalPlaces),
+            StandardValue = SavedValueRounding.RoundNullable(item.StandardValue, decimalPlaces),
+            ElapsedMs = SavedValueRounding.RoundNullable(item.ElapsedMs, decimalPlaces)
+        })],
         ChannelViews = payload.ChannelViews?.ToDictionary(
             pair => pair.Key,
             pair => RoundItemValues(pair.Value, decimalPlaces),

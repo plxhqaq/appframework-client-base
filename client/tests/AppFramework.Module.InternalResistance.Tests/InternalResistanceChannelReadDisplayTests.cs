@@ -176,6 +176,9 @@ public sealed class InternalResistanceChannelReadDisplayTests
         DetectionPoint = detectionPoint,
         LowerLimit = lower,
         UpperLimit = upper,
+        RangeText = lower is not null && upper is not null
+            ? $"[{lower.Value.ToString("R", CultureInfo.InvariantCulture)},{upper.Value.ToString("R", CultureInfo.InvariantCulture)}]"
+            : string.Empty,
         Enabled = enabled
     };
 }

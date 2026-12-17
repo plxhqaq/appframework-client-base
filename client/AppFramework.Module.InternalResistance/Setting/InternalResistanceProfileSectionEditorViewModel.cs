@@ -14,6 +14,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using AppFramework.Data.Processing.Models;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Service.Profile.Models;
 
@@ -194,28 +195,44 @@ public sealed class InternalResistanceChannelRowViewModel(
         set => SetModelValue(value ?? string.Empty, v => model.DetectionPoint = v, model.DetectionPoint);
     }
 
-    /// <summary>判定下限（Ω；null = 未配置）</summary>
-    public double? LowerLimit
+    /// <summary>OK 判定范围串（格式同框架 RangeCollection，如 [0,1000] 或 [0,100];[200,300]）</summary>
+    public string RangeText
     {
-        get => model.LowerLimit;
-        set => SetModelValue(value, v => model.LowerLimit = v, model.LowerLimit);
+        get => model.RangeText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (string.Equals(model.RangeText, text, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            model.RangeText = text;
+            SyncLegacyLimits(text);
+            Raise(nameof(RangeText));
+            changed();
+        }
     }
 
-    /// <summary>判定上限（Ω；null = 未配置）</summary>
-    public double? UpperLimit
+    private void SyncLegacyLimits(string text)
     {
-        get => model.UpperLimit;
-        set => SetModelValue(value, v => model.UpperLimit = v, model.UpperLimit);
+        RangeCollection range = RangeCollection.Parse(text);
+        if (range.IsEmpty || range.Segments.Count != 1)
+        {
+            return;
+        }
+
+        var segment = range.Segments[0];
+        if (!double.IsFinite(segment.Low) || !double.IsFinite(segment.High))
+        {
+            return;
+        }
+
+        model.LowerLimit = segment.Low;
+        model.UpperLimit = segment.High;
     }
 
-    /// <summary>补偿值：Math.Abs(原始值) + Compensation</summary>
-    public double Compensation
-    {
-        get => model.Compensation;
-        set => SetModelValue(value, v => model.Compensation = v, model.Compensation);
-    }
-
-    /// <summary>线性校正比例系数 K：最终值 =（|读数| + 通道补偿）× K + B</summary>
+    /// <summary>线性校正比例系数 K：最终值 = |读数| × K + B</summary>
     public double CorrectionK
     {
         get => model.CorrectionK;

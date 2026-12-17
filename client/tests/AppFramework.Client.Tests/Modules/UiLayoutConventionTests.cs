@@ -79,18 +79,6 @@ public sealed class UiLayoutConventionTests
         Assert.False(bareForeground.IsMatch(xaml), $"{path} 结果文本仍用裸 Success/Danger 前景，应换 Dark 变体");
     }
 
-    [Fact]
-    public void TemplateDeviceDebugPanel_IsCardizedWithStationCard()
-    {
-        string xaml = ReadRepoFile(@"client\AppFramework.Module.Template.UI\Views\TemplateDeviceDebugPanelView.xaml");
-
-        Assert.Contains("<controls:StationCard", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("StationCard.Body", xaml, StringComparison.Ordinal);
-        Assert.False(
-            Regex.IsMatch(xaml, @"^    <Border", RegexOptions.Multiline),
-            "模板调试面板根节点不得手写 Border 卡片");
-    }
-
     [Theory]
     [MemberData(nameof(SettingsViewCases))]
     public void SettingsViews_HaveNoTitleHeader_AndUseSharedSkeleton(string path)
@@ -111,36 +99,6 @@ public sealed class UiLayoutConventionTests
             || xaml.Contains("SettingsPageShell", StringComparison.Ordinal),
             $"{path} 未使用设置页共享骨架");
         Assert.DoesNotContain("TabItem Height=\"50\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("Margin=\"0 15 0 0\"", xaml, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void TemplatePageSkeleton_ComposesSharedComponentsOnly()
-    {
-        string xaml = ReadRepoFile(@"client\AppFramework.Module.Template.UI\Views\TemplatePageSkeletonView.xaml");
-
-        // 顶部操作区 / 内容卡 / 底栏全部来自共享组件，模板只负责组合；不再有标题页头
-        Assert.Contains("<ui:SettingsPageShell", xaml, StringComparison.Ordinal);
-        Assert.Contains("SettingsPageShell.Top", xaml, StringComparison.Ordinal);
-        Assert.Contains("<ui:SettingsCard", xaml, StringComparison.Ordinal);
-        Assert.Contains("<ui:SettingsActionBar", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
-        // 手写卡片描边与自定义底栏按钮都是旧写法，复制模板即扩散
-        Assert.DoesNotContain("CornerRadius=", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("SaveButtonControl", xaml, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void TemplateTabbedPageSkeleton_UsesSharedTabStyles()
-    {
-        string xaml = ReadRepoFile(@"client\AppFramework.Module.Template.UI\Views\TemplateTabbedPageSkeletonView.xaml");
-
-        Assert.Contains("SettingsTabControlStyle", xaml, StringComparison.Ordinal);
-        Assert.Contains("SettingsTabItemStyle", xaml, StringComparison.Ordinal);
-        Assert.Contains("SettingsPageContentStyle", xaml, StringComparison.Ordinal);
-        Assert.Contains("<ui:SettingsCard", xaml, StringComparison.Ordinal);
-        Assert.Contains("<ui:SettingsActionBar", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("PageHeaderBorderStyle", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Margin=\"0 15 0 0\"", xaml, StringComparison.Ordinal);
     }
 

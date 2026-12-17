@@ -148,8 +148,10 @@ namespace AppFramework.UI.Controls
             TitleText.Visibility = hasTitle ? Visibility.Visible : Visibility.Collapsed;
             HeaderExtraPresenter.Visibility = hasHeaderExtra ? Visibility.Visible : Visibility.Collapsed;
             HeaderRow.Visibility = hasTitle || hasHeaderExtra || collapsible ? Visibility.Visible : Visibility.Collapsed;
-            BodyPresenter.Visibility = contentVisible ? Visibility.Visible : Visibility.Collapsed;
+            BodyPresenter.Visibility = contentVisible && Body is not null ? Visibility.Visible : Visibility.Collapsed;
             FooterRow.Visibility = contentVisible && Footer is not null ? Visibility.Visible : Visibility.Collapsed;
+            bool hasVisibleContent = contentVisible && (Body is not null || Footer is not null);
+            HeaderRow.Margin = new Thickness(0, 0, 0, hasVisibleContent ? 10 : 0);
         }
 
         private void UpdateCollapseArrow(bool expanded)

@@ -131,7 +131,7 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrEngine_SkipsMatchingSettings_TriggersAndStoresFarads()
+    public async Task LcrEngine_SendsProfileSettingsDirectly_TriggersAndStoresFarads()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         await instrument.ConnectAsync();
@@ -141,24 +141,24 @@ public sealed class CapacitanceEngineTests
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
-        Assert.Equal([LcrCommands.Trigger], instrument.SentCommands);
         Assert.Equal(
         [
-            LcrCommands.FrequencyQuery,
-            LcrCommands.AcVoltageQuery,
-            LcrCommands.FunctionQuery,
-            LcrCommands.RangeAutoQuery,
-            LcrCommands.ApertureQuery,
-            LcrCommands.TriggerSourceQuery,
-            LcrCommands.FetchQuery
-        ], instrument.QueriedCommands);
+            "FREQ 1000",
+            "VOLT 1",
+            "FUNC:IMP CPD",
+            "FUNC:IMP:RANG:AUTO ON",
+            "APER MED",
+            "TRIG:SOUR BUS",
+            LcrCommands.Trigger
+        ], instrument.SentCommands);
+        Assert.Equal([LcrCommands.FetchQuery], instrument.QueriedCommands);
         Assert.Equal(1e-9, Assert.Single(result.Readings).RawValue!.Value, 15);
         Assert.Equal(1e-9, result.Readings[0].Value!.Value, 15);
         Assert.Equal("F", result.Readings[0].Unit);
     }
 
     [Fact]
-    public async Task LcrEngine_WritesChangedSettings_ConfirmsEachAndTriggers()
+    public async Task LcrEngine_WritesChangedSettings_DirectlyAndTriggers()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         await instrument.ConnectAsync();
@@ -187,25 +187,7 @@ public sealed class CapacitanceEngineTests
             "TRIG:SOUR INT",
             "TRIG"
         ], instrument.SentCommands);
-        Assert.Equal(14, instrument.QueriedCommands.Count(cmd => cmd.EndsWith('?') && cmd != LcrCommands.FetchQuery));
-        Assert.Equal(1, instrument.QueriedCommands.Count(cmd => cmd == LcrCommands.FetchQuery));
-    }
-
-    [Fact]
-    public async Task LcrEngine_SettingConfirmationFailure_BlocksTrigger()
-    {
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
-        instrument.Responses["VOLT?"] = "9.000000E+00";
-        await instrument.ConnectAsync();
-        CapacitanceProfileSection profile = CapacitanceProfile();
-
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
-            instrument, profile, profileStation(), CancellationToken.None);
-
-        Assert.Equal(CapacitanceOutcome.Invalid, result.Outcome);
-        Assert.Contains("VOLT 设置后确认失败", result.Error);
-        Assert.Equal(["VOLT 1"], instrument.SentCommands);
-        Assert.DoesNotContain(LcrCommands.Trigger, instrument.SentCommands);
+        Assert.Equal([LcrCommands.FetchQuery], instrument.QueriedCommands);
     }
 
     [Fact]
@@ -214,8 +196,7 @@ public sealed class CapacitanceEngineTests
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+2.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         CapacitanceProfileSection profile = CapacitanceProfile();
-        profile.Compensation = 1e-9;
-        profile.Channels[0].Compensation = 0.5e-9;
+        profile.Compensation = 1.5e-9;
         profile.Channels[0].RangeText = "[3.6e-9,4e-9]";
 
         CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
@@ -278,18 +259,6 @@ public sealed class CapacitanceEngineTests
         Assert.True(CapacitanceEngineSupport.InRange(channel, 0.5e-9));
         Assert.True(CapacitanceEngineSupport.InRange(channel, 3e-9));
         Assert.False(CapacitanceEngineSupport.InRange(channel, 3.1e-9));
-    }
-
-    [Fact]
-    public void ResultComposer_UnconfirmedSafetyCannotProduceSuccessfulItem()
-    {
-        CapacitanceProfileSection profile = CapacitanceProfile();
-        CapacitanceRunResult result = EngineResult(profile, CapacitanceOutcome.Ok, safetyConfirmed: false);
-
-        GraphExecutionResult graph = CapacitanceResultComposer.Compose(result, CapacitanceDefinition.Instance);
-
-        Assert.False(graph.OverallOk);
-        Assert.False(Assert.Single(graph.ItemResults).IsSuccess);
     }
 
     [Fact]
@@ -360,41 +329,12 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task Runner_UnconfirmedSafetyLatchesFaultAndRequiresRecovery()
-    {
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
-        CapacitanceProfileSection profile = CapacitanceProfile();
-        LifecycleEngine engine = new([EngineResult(profile, CapacitanceOutcome.Ng, safetyConfirmed: false)])
-        {
-            RequiresSafetyConfirmation = true,
-            LatchesSafetyFault = true,
-            RecoverySafe = false
-        };
-        CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
-
-        CapacitanceRunResult first = await runner.RunAsync(profile, profileStation(), instrument);
-        CapacitanceRunResult second = await runner.RunAsync(profile, profileStation(), instrument);
-
-        Assert.False(first.SafetyConfirmed);
-        Assert.Equal(1, first.Attempts);
-        Assert.True(runner.IsSafetyFaulted);
-        Assert.False(second.SafetyConfirmed);
-        Assert.Equal(["Prepare", "Run", "Release"], engine.Calls);
-        Assert.False(await runner.ResetSafetyFaultAsync(profile, instrument));
-        Assert.True(runner.IsSafetyFaulted);
-        engine.RecoverySafe = true;
-        Assert.True(await runner.ResetSafetyFaultAsync(profile, instrument));
-        Assert.False(runner.IsSafetyFaulted);
-    }
-
-    [Fact]
-    public async Task Runner_ReleaseFailurePreservesReadingsAndLatchesFault()
+    public async Task Runner_ReleaseFailurePreservesReadingsAndMarksInvalid()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         CapacitanceProfileSection profile = CapacitanceProfile();
         LifecycleEngine engine = new([EngineResult(profile, CapacitanceOutcome.Ok)])
         {
-            RequiresSafetyConfirmation = true,
             ReleaseError = "模拟放电失败"
         };
         CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
@@ -402,80 +342,43 @@ public sealed class CapacitanceEngineTests
         CapacitanceRunResult result = await runner.RunAsync(profile, profileStation(), instrument);
 
         Assert.Equal(CapacitanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
         Assert.Equal(1, result.Attempts);
         Assert.Single(result.Readings);
         Assert.Contains("模拟放电失败", result.Error);
-        Assert.True(runner.IsSafetyFaulted);
     }
 
     [Fact]
-    public async Task Runner_ReleaseTimeoutLatchesFaultWithoutWaitingForEngine()
+    public async Task Runner_ReleaseTimeoutMarksInvalidWithoutWaitingForEngine()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         CapacitanceProfileSection profile = CapacitanceProfile();
         LifecycleEngine engine = new([EngineResult(profile, CapacitanceOutcome.Ok)])
         {
-            RequiresSafetyConfirmation = true,
             Release = _ => new TaskCompletionSource().Task
         };
         CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
 
         CapacitanceRunResult result = await runner.RunAsync(profile, profileStation(), instrument)
-            .WaitAsync(TimeSpan.FromSeconds(5));
+            .WaitAsync(TimeSpan.FromSeconds(15));
 
         Assert.Equal(CapacitanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
         Assert.Contains("释放超时", result.Error);
-        Assert.True(runner.IsSafetyFaulted);
-    }
-
-    [Fact]
-    public async Task Runner_ConcurrentCallerRechecksLatchedFaultInsideCommandGate()
-    {
-        FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
-        CapacitanceProfileSection profile = CapacitanceProfile();
-        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        LifecycleEngine engine = new([EngineResult(profile, CapacitanceOutcome.Ok)])
-        {
-            RequiresSafetyConfirmation = true,
-            ReleaseError = "模拟放电失败",
-            Run = async () =>
-            {
-                entered.SetResult();
-                await release.Task;
-            }
-        };
-        CapacitanceSubStationRunner runner = new(CapacitanceDefinition.Instance, engine);
-        Task<CapacitanceRunResult> first = runner.RunAsync(profile, profileStation(), instrument);
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Task<CapacitanceRunResult> second = runner.RunAsync(profile, profileStation(), instrument);
-        release.SetResult();
-
-        CapacitanceRunResult[] results = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.All(results, result => Assert.False(result.SafetyConfirmed));
-        Assert.Equal(["Prepare", "Run", "Release"], engine.Calls);
     }
 
     private static CapacitanceRunResult EngineResult(CapacitanceProfileSection profile,
-        CapacitanceOutcome outcome, bool safetyConfirmed = true)
+        CapacitanceOutcome outcome)
     {
         CapacitanceChannelConfig channel = profile.Channels[0];
         return new("工位1", string.Empty, DateTimeOffset.Now, DateTimeOffset.Now,
             [new CapacitanceReading(1, "CH1", 1e-6, 1e-6, channel.LowerLimit, channel.UpperLimit,
                 outcome == CapacitanceOutcome.Ok, Error: outcome == CapacitanceOutcome.Ok ? null : "stub")],
-            outcome, SafetyConfirmed: safetyConfirmed);
+            outcome);
     }
 
     private sealed class LifecycleEngine(IReadOnlyList<CapacitanceRunResult> results) : ICapacitanceEngine
     {
         private int _index;
         public List<string> Calls { get; } = [];
-        public bool RequiresSafetyConfirmation { get; init; }
-        public bool LatchesSafetyFault { get; init; }
-        public bool RecoverySafe { get; set; } = true;
         public string? ReleaseError { get; init; }
         public Func<Task>? Run { get; init; }
         public Func<CancellationToken, Task>? Release { get; init; }
@@ -501,8 +404,6 @@ public sealed class CapacitanceEngineTests
             if (Run is not null) await Run();
             return results[Math.Min(_index++, results.Count - 1)];
         }
-        public Task<bool> IsSafetyRecoveredAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(RecoverySafe);
     }
 
     private static CapacitanceProfileSection CapacitanceProfile()

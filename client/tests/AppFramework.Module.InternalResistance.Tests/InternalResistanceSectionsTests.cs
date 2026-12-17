@@ -41,6 +41,7 @@ public sealed class InternalResistanceSectionsTests
     {
         InternalResistanceProfileSection profile = new();
         profile.Channels[0].Enabled = true;
+        profile.Channels[0].RangeText = string.Empty;
         profile.Channels[0].LowerLimit = null;
         profile.Channels[0].UpperLimit = null;
 

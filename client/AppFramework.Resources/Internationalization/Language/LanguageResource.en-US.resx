@@ -11593,7 +11593,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Name</value>
   </data>
   <data name="IR_CardValue" xml:space="preserve">
-    <value>Measured (Ω)</value>
+    <value>Measured</value>
   </data>
   <data name="IR_CardLimits" xml:space="preserve">
     <value>Range</value>
@@ -11605,10 +11605,10 @@ License settings: System &amp; Help → About → License Information → Licens
   </data>
 
   <data name="IR_CardLowerLimit" xml:space="preserve">
-    <value>Lower limit (Ω)</value>
+    <value>Lower limit</value>
   </data>
   <data name="IR_CardUpperLimit" xml:space="preserve">
-    <value>Upper limit (Ω)</value>
+    <value>Upper limit</value>
   </data>
   <data name="IR_CardCompensation" xml:space="preserve">
     <value>Compensation</value>

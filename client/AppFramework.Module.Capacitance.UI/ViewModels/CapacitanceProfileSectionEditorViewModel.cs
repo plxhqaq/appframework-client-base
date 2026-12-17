@@ -336,11 +336,6 @@ public sealed class CapacitanceChannelRowViewModel : INotifyPropertyChanged
         get => model.UpperLimit;
         set => Set(value, v => model.UpperLimit = v);
     }
-    public double Compensation
-    {
-        get => model.Compensation;
-        set => Set(value, v => model.Compensation = v);
-    }
     public double CorrectionK
     {
         get => model.CorrectionK;

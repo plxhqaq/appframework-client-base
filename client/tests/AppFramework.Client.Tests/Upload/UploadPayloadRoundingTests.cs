@@ -30,7 +30,8 @@ public sealed class UploadPayloadRoundingTests
             new UploadChannelPlan(
                 UploadChannelIds.Mes,
                 Items: [new UploadItemProjection("Item1", Value: 3.14159265, StringValue: null, IsOk: true, IsJudged: true, Level: null)],
-                ExtraItems: [new UploadItemProjection("Extra", Value: 2.718281828, StringValue: null, IsOk: true, IsJudged: false, Level: null)]),
+                ExtraItems: [new UploadItemProjection("Extra", Value: 2.718281828, StringValue: null, IsOk: true, IsJudged: false, Level: null,
+                    MinValue: 0.111114, MaxValue: 9.876549, StandardValue: 5.555554, ElapsedMs: 77.777774)]),
         ]);
 
         TestResultUploadPayload payload = Assemble(5, plan);
@@ -41,11 +42,19 @@ public sealed class UploadPayloadRoundingTests
         Assert.Null(payload.Items[1].Value);
         // 未判定项本就无判定值，取整不凭空造值
         Assert.Null(payload.Items[2].Value);
+        // 上下限/耗时同样按档案精度收敛
+        Assert.Equal(0.12346, payload.Items[0].MinValue!.Value, 10);
+        Assert.Equal(2.34568, payload.Items[0].MaxValue!.Value, 10);
+        Assert.Equal(123.45679, payload.Items[0].ElapsedMs!.Value, 10);
 
         // 通道视图里的筛选项与补充项同样收敛
         TestResultUploadPayload view = payload.ForChannel(UploadChannelIds.Mes);
         Assert.Equal(3.14159, view.Items[0].Value!.Value, 10);
         Assert.Equal(2.71828, view.Items[1].Value!.Value, 10);
+        Assert.Equal(0.11111, view.Items[1].MinValue!.Value, 10);
+        Assert.Equal(9.87655, view.Items[1].MaxValue!.Value, 10);
+        Assert.Equal(5.55555, view.Items[1].StandardValue!.Value, 10);
+        Assert.Equal(77.77777, view.Items[1].ElapsedMs!.Value, 10);
         // 未编排通道回退全量，仍是收敛后的值
         Assert.Equal(1.23457, payload.ForChannel(UploadChannelIds.IoT).Items[0].Value!.Value, 10);
     }
@@ -85,7 +94,7 @@ public sealed class UploadPayloadRoundingTests
             OverallOk = true,
             ItemResults =
             [
-                new TestItemResult { ItemName = "Item1", SortNumber = 1, Value = 1.23456789, IsOk = true, IsJudged = true, IsSuccess = true },
+                new TestItemResult { ItemName = "Item1", SortNumber = 1, Value = 1.23456789, MinValue = 0.123456789, MaxValue = 2.3456789, ElapsedMs = 123.456789, IsOk = true, IsJudged = true, IsSuccess = true },
                 new TestItemResult { ItemName = "Item2", SortNumber = 2, StringValue = "Torque", IsOk = true, IsJudged = true, IsSuccess = true },
                 new TestItemResult { ItemName = "Item3", SortNumber = 3, IsOk = true, IsJudged = false, IsSuccess = true },
             ],

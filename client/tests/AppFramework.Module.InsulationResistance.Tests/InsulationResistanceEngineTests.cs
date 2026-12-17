@@ -8,7 +8,7 @@ namespace AppFramework.Module.InsulationResistance.Tests;
 public sealed class InsulationResistanceEngineTests
 {
     [Fact]
-    public async Task Run_SkipsMatchingSettings_EnablesAutoReturn_AndJudgesRange()
+    public async Task Run_WritesProfile_RunsContinuousMeasurement_AndJudgesRange()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
@@ -24,12 +24,34 @@ public sealed class InsulationResistanceEngineTests
         Assert.Equal(5e9, reading.Value);
         Assert.Equal(5e9, reading.RawValue);
         Assert.True(reading.IsOk);
-        Assert.Equal(Th2690Commands.AutoReturnOn, Assert.Single(instrument.SentCommands));
+        Assert.Equal(
+        [
+            Th2690Commands.FunctionResistance,
+            Th2690Commands.CalculationMode("VM"),
+            Th2690Commands.GroundMode("CCOM"),
+            Th2690Commands.CurrentLimitResistor("HIGH"),
+            Th2690Commands.SourceOffState("HIGHZ"),
+            Th2690Commands.SourceRange(1),
+            Th2690Commands.SourceValue(5),
+            Th2690Commands.ResistanceRange(1),
+            Th2690Commands.ResistanceSpeed("SLOW"),
+            Th2690Commands.TriggerDelay(0),
+            Th2690Commands.SourceStartDelay(0),
+            Th2690Commands.AutoReturnOff,
+            Th2690Commands.AmmeterOn,
+            Th2690Commands.SourceOn,
+            Th2690Commands.Run,
+            Th2690Commands.Stop,
+            Th2690Commands.SourceOff,
+            Th2690Commands.AmmeterOff
+        ], instrument.SentCommands);
+        Assert.Equal([Th2690Commands.FetchAllWithStatusQuery], instrument.QueriedCommands);
         Assert.Equal(1, instrument.AutoReturnCalls);
 
         await engine.ReleaseAsync(instrument, profile, Station());
-        Assert.Equal(1, instrument.SafetyStopCalls);
-        Assert.Equal(Th2690Commands.AutoReturnOff, instrument.SentCommands[^1]);
+        Assert.Equal(
+            [Th2690Commands.Stop, Th2690Commands.SourceOff, Th2690Commands.AmmeterOff],
+            instrument.SentCommands[^3..]);
     }
 
     [Fact]
@@ -59,8 +81,7 @@ public sealed class InsulationResistanceEngineTests
     public async Task Run_AppliesCompensationThenChannelLinearCorrection()
     {
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
-        profile.Compensation = 10;
-        profile.Channels[0].Compensation = 5;
+        profile.Compensation = 15;
         profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
         profile.Th2690.SampleCount = 1;
 
@@ -114,7 +135,7 @@ public sealed class InsulationResistanceEngineTests
     {
         (Action<FakeInstrument> Arrange, string Expected)[] cases =
         [
-            (i => i.AutoReturnFrames.Clear(), "未采集到有效样本"),
+            (i => i.AutoReturnFrames.Clear(), "响应为空"),
             (i => i.AutoReturnFrames[0] = InsulationResistanceFakes.Frame(0, 6), "错误码 6"),
             (i => i.AutoReturnFrames[0] = InsulationResistanceFakes.Frame(0, invalidMarker: "--.--"), "无有效电阻读数")
         ];
@@ -138,22 +159,24 @@ public sealed class InsulationResistanceEngineTests
     }
 
     [Fact]
-    public async Task Run_AutoReturnException_ReturnsSafetyUnconfirmedFailure()
+    public async Task Run_QueryFailure_ReturnsFailureAfterCleanup()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
-        instrument.AutoReturnException = new InvalidOperationException("模拟自动返回失败");
+        instrument.AutoReturnException = new InvalidOperationException("模拟查询失败");
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
 
         InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
-        Assert.Contains("模拟自动返回失败", result.Error);
+        Assert.Contains("模拟查询失败", result.Error);
+        Assert.Equal(
+            [Th2690Commands.Stop, Th2690Commands.SourceOff, Th2690Commands.AmmeterOff],
+            instrument.SentCommands[^3..]);
     }
 
     [Fact]
-    public async Task Run_SettingsConfirmationFailure_StopsBeforeEnergizing()
+    public async Task Run_DoesNotQueryOrConfirmSettings_BeforeEnergizing()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
@@ -162,42 +185,27 @@ public sealed class InsulationResistanceEngineTests
 
         InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
-        Assert.Equal(InsulationResistanceOutcome.Ng, result.Outcome);
-        Assert.True(result.SafetyConfirmed);
-        Assert.Contains("RES:SPEED", result.Error);
-        Assert.Equal(0, instrument.AutoReturnCalls);
-        Assert.Equal(1, instrument.SafetyStopCalls);
-        Assert.DoesNotContain(instrument.SentCommands, command => command.Contains("SRC ON"));
+        Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
+        Assert.Equal([Th2690Commands.FetchAllWithStatusQuery], instrument.QueriedCommands);
+        int ammeterIndex = instrument.SentCommands.IndexOf(Th2690Commands.AmmeterOn);
+        int sourceIndex = instrument.SentCommands.IndexOf(Th2690Commands.SourceOn);
+        int runIndex = instrument.SentCommands.IndexOf(Th2690Commands.Run);
+        Assert.True(ammeterIndex >= 0 && sourceIndex > ammeterIndex && runIndex > sourceIndex);
     }
 
     [Fact]
-    public async Task SettingWriter_RetriesConfirmQueriesAndSucceedsOnThirdAttempt()
+    public async Task SettingWriter_SendsProfileCommandsDirectly()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
-        instrument.QueryFailuresRemaining[Th2690Commands.ResistanceSpeedQuery] = 3;
         Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
 
         await writer.ApplyProfileAsync(InsulationResistanceFakesProfiles.ValidProfile().Th2690);
 
-        Assert.Contains(Th2690Commands.ResistanceSpeed("SLOW"), instrument.SentCommands);
-        Assert.Equal(4, instrument.QueriedCommands.Count(c => c == Th2690Commands.ResistanceSpeedQuery));
-    }
-
-    [Fact]
-    public async Task SettingWriter_ThrowsAfterThreeFailedConfirmQueries()
-    {
-        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
-        await instrument.ConnectAsync();
-        instrument.QueryResponses[Th2690Commands.ResistanceSpeedQuery] = "FAST";
-        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
-
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            writer.ApplyProfileAsync(InsulationResistanceFakesProfiles.ValidProfile().Th2690));
-
-        Assert.Contains("RES:SPEED", error.Message);
-        Assert.Contains("已查询 3 次", error.Message);
-        Assert.Equal(4, instrument.QueriedCommands.Count(c => c == Th2690Commands.ResistanceSpeedQuery));
+        Assert.Equal(11, writer.WriteCount);
+        Assert.Equal(0, writer.SkippedCount);
+        Assert.Equal(11, instrument.SentCommands.Count);
+        Assert.Empty(instrument.QueriedCommands);
         Assert.Contains(Th2690Commands.ResistanceSpeed("SLOW"), instrument.SentCommands);
     }
 

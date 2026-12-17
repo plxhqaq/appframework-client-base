@@ -28,7 +28,6 @@ public sealed class CapacitanceContext : IStationRuntime
     private readonly List<string> _pendingRuns = [];
     private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlcAcknowledgement> _acknowledged = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _resultReadyBlocked = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _pollBackoff = new(StringComparer.Ordinal);
     private readonly Func<DateTimeOffset> _clock;
     private static readonly TimeSpan PollBackoff = TimeSpan.FromSeconds(1);
@@ -39,7 +38,6 @@ public sealed class CapacitanceContext : IStationRuntime
     private IInstrumentDevice? _instrument;
     private DateTime _lastResolveAttempt = DateTime.MinValue;
     private string? _deviceResolutionError;
-    private string? _safetyFault;
     private string? _lastPollError;
     private string? _pendingBarcode;
     private string? _serialNumber;
@@ -102,59 +100,6 @@ public sealed class CapacitanceContext : IStationRuntime
     public CapacitanceProfileSection? RunSettings => Profile?.ModuleSection as CapacitanceProfileSection;
     public CapacitanceProfileSection ResolveRunSettings() => RunSettings ?? Definition.CreateProfile();
     public string? DeviceResolutionError => _deviceResolutionError;
-    public bool IsSafetyFaulted { get { lock (_pendingLock) return _safetyFault is not null; } }
-    public string? SafetyFault { get { lock (_pendingLock) return _safetyFault; } }
-
-    internal bool RequiresSafetyConfirmation(CapacitanceProfileSection profile)
-    {
-        if (Engine is null) return false;
-        try { return Engine.RequiresSafetyConfirmationFor(profile); }
-        catch (InvalidOperationException) { return Engine.RequiresSafetyConfirmation; }
-    }
-
-    internal bool LatchesSafetyFault(CapacitanceProfileSection profile)
-    {
-        if (Engine is null) return false;
-        try { return Engine.LatchesSafetyFaultFor(profile); }
-        catch (InvalidOperationException) { return Engine.LatchesSafetyFault; }
-    }
-
-    public void LatchSafetyFault(string message)
-    {
-        string fault;
-        lock (_pendingLock)
-        {
-            fault = string.IsNullOrWhiteSpace(message) ? "未知安全故障" : message;
-            _safetyFault = fault;
-        }
-        ReportError(fault);
-    }
-
-    public void BlockResultReady(string subStationName)
-    {
-        if (string.IsNullOrWhiteSpace(subStationName)) return;
-        lock (_pendingLock) _resultReadyBlocked.Add(subStationName);
-    }
-
-    internal bool IsResultReadyBlocked(string subStationName)
-    {
-        lock (_pendingLock) return _safetyFault is not null || _resultReadyBlocked.Contains(subStationName);
-    }
-
-    public async Task<bool> ConfirmSafetyRecoveredAsync(CancellationToken cancellationToken = default)
-    {
-        if (!IsSafetyFaulted || Runner is null) return false;
-        CapacitanceProfileSection profile = ResolveRunSettings();
-        IInstrumentDevice? instrument = ResolveInstrument();
-        if (instrument is null || instrument.State != HardwareConnectionState.Connected) return false;
-        if (!await Runner.ResetSafetyFaultAsync(profile, instrument, cancellationToken).ConfigureAwait(false)) return false;
-        lock (_pendingLock)
-        {
-            _safetyFault = null;
-            _resultReadyBlocked.Clear();
-        }
-        return true;
-    }
 
     public string? SerialNumber
     {
@@ -278,11 +223,6 @@ public sealed class CapacitanceContext : IStationRuntime
                 return;
             }
             await ReconcileAcknowledgementsAsync(plc, cancellationToken).ConfigureAwait(false);
-            if (IsSafetyFaulted)
-            {
-                ReportPollErrorOnce("安全故障已锁存，禁止启动新测试：" + SafetyFault);
-                return;
-            }
             if (_deviceResolutionError is not null)
             {
                 ReportPollErrorOnce(_deviceResolutionError);
@@ -337,11 +277,8 @@ public sealed class CapacitanceContext : IStationRuntime
                         anyQueued |= barcode.Length > 0;
                         if (barcode.Length == 0)
                         {
-                            if (RequiresSafetyConfirmation(ResolveRunSettings())) BlockResultReady(sub.Name);
                             await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false);
-                            ReportError(RequiresSafetyConfirmation(ResolveRunSettings())
-                                ? "PLC 条码为空且无手动兜底，已阻断 PLC 结果就绪"
-                                : "PLC 条码为空且无手动兜底，已回写 NG");
+                            ReportError("PLC 条码为空且无手动兜底，已回写 NG");
                         }
                     }
                     lock (_pendingLock) _pollBackoff.Remove(sub.Name);
@@ -400,7 +337,6 @@ public sealed class CapacitanceContext : IStationRuntime
             ForgetAcknowledgement(sub.Name);
             return;
         }
-        if (IsResultReadyBlocked(sub.Name)) return;
         if ((stage is PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing)) && snapshot.StartRequest)
         {
             await BoundedAsync(() => handshake.WriteResultAsync(CapacitanceAddressTable.ResultNg, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -472,7 +408,6 @@ public sealed class CapacitanceContext : IStationRuntime
         lock (_pendingLock)
         {
             _acknowledged.Remove(name); _barcodes.Remove(name); _pendingRuns.Remove(name); _pollBackoff.Remove(name);
-            _resultReadyBlocked.Remove(name);
         }
     }
     internal bool HasPlcAcknowledgement(string name) { lock (_pendingLock) return _acknowledged.ContainsKey(name); }

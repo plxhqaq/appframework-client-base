@@ -17,7 +17,7 @@ namespace AppFramework.Module.InsulationResistance.Tests;
 public sealed class Th2690InsulationEngineTests
 {
     [Fact]
-    public async Task Run_FailsClosedWhenInstrumentIsNotTh2690DriverInstance()
+    public async Task Run_RejectsInstrumentThatIsNotTh2690()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument("*IDN?", "UNKNOWN", "FAKE");
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
@@ -26,26 +26,22 @@ public sealed class Th2690InsulationEngineTests
             instrument, profile, Station(), CancellationToken.None);
 
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
         Assert.Contains("不是 TH2690", result.Error);
         Assert.Empty(instrument.SentCommands);
         Assert.Empty(instrument.QueriedCommands);
     }
 
     [Fact]
-    public void Validate_AcceptsConfirmedRangesAndRejectsUnsafeCombinations()
+    public void Validate_AcceptsRangesAndSettingsWithoutPrecheckRestrictions()
     {
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
         Assert.Empty(Validate(profile));
 
         profile.Th2690.SourceVoltageV = 100;
-        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690SourceRange");
         profile.Th2690.SourceRange = 2;
-        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690HighImpedanceRange");
-        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690Interlock");
         profile.Th2690.SourceOffState = Th2690SourceOffState.Normal;
-        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690Interlock");
-        profile.Th2690.InterlockConfirmed = true;
+        profile.Th2690.InterlockConfirmed = false;
+        profile.TriggerTimeoutMs = 1000;
         Assert.Empty(Validate(profile));
 
         profile.Th2690.SourceVoltageV = 1001;
@@ -53,23 +49,13 @@ public sealed class Th2690InsulationEngineTests
     }
 
     [Fact]
-    public void Validate_RejectsUnsupportedEnumsAndInsufficientTimeout()
+    public void Validate_RejectsUnsupportedEnums()
     {
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
         profile.Th2690.TestSpeed = (Th2690TestSpeed)99;
         profile.Th2690.CurrentLimitResistor = (Th2690CurrentLimitResistor)99;
         Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690Speed");
         Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690CurrentLimit");
-
-        profile = InsulationResistanceFakesProfiles.ValidProfile();
-        profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
-        profile.Th2690.SampleCount = 1;
-        profile.Th2690.TriggerDelaySeconds = 1;
-        profile.Th2690.SourceStartDelaySeconds = 2;
-        profile.TriggerTimeoutMs = 3999;
-        Assert.Contains(Validate(profile), error => error.Key == "RT_Err_Th2690Timeout");
-        profile.TriggerTimeoutMs = 4000;
-        Assert.Empty(Validate(profile));
     }
 
     [Fact]
@@ -121,7 +107,7 @@ public sealed class Th2690InsulationEngineTests
     }
 
     [Fact]
-    public async Task DebugPanel_UsesPreparedSafeCommandsAndRejectsFreeFormBeforeSending()
+    public async Task DebugPanel_AllowsFreeFormCommandsAndQueries()
     {
         FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
         FakeInstrument th2690 = InsulationResistanceFakes.CreateInstrument("", HardwareDeviceTypes.TH2690);
@@ -132,15 +118,15 @@ public sealed class Th2690InsulationEngineTests
         InsulationResistanceDebugPanelViewModel panel = new(context, new InstrumentCommandCoordinator());
         panel.RefreshRealtime();
 
-        Assert.False(panel.CanEditFreeCommand);
+        Assert.True(panel.CanEditFreeCommand);
         Assert.Contains(panel.PreparedCommands, command => command.Command == Th2690Commands.SourceOff);
         panel.CommandText = "VOLT 100";
         MethodInfo run = typeof(InsulationResistanceDebugPanelViewModel).GetMethod("RunAsync",
             BindingFlags.Instance | BindingFlags.NonPublic)!;
         await (Task)run.Invoke(panel, [panel.CommandText, false])!;
 
-        Assert.Empty(th2690.SentCommands);
-        Assert.Contains("TH2690", panel.ResponseText);
+        Assert.Equal(["VOLT 100"], th2690.SentCommands);
+        Assert.Contains("OK", panel.ResponseText);
 
         panel.CommandText = Th2690Commands.SourceFunctionQuery;
         await (Task)run.Invoke(panel, [Th2690Commands.SourceFunctionQuery, true])!;
@@ -182,13 +168,12 @@ public sealed class Th2690InsulationEngineTests
 
         InsulationResistanceRunResult result = Assert.Single(completed);
         Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-        Assert.True(result.SafetyConfirmed);
         Assert.Equal(InsulationResistanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
     }
 
     [Fact]
-    public async Task Context_MeasurementFailure_LatchesSafetyFaultAndSuppressesResultReadyUntilRecovered()
+    public async Task Context_MeasurementFailure_ReportsResultReady()
     {
         FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
@@ -209,19 +194,12 @@ public sealed class Th2690InsulationEngineTests
 
         InsulationResistanceRunResult result = Assert.Single(completed);
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.False(result.SafetyConfirmed);
-        Assert.True(context.IsSafetyFaulted);
-        Assert.Equal(InsulationResistanceAddressTable.AckTesting, plc.Words["DM310"]);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-
-        Assert.True(await context.ConfirmSafetyRecoveredAsync());
-        Assert.False(context.IsSafetyFaulted);
-        await context.ReconcilePlcAcknowledgementsAsync();
         Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
     }
 
     [Fact]
-    public async Task Context_PreTestReject_BlocksResultReadyWithoutInstrumentCommands()
+    public async Task Context_PreTestReject_WritesNgAndResultReadyWithoutInstrumentCommands()
     {
         FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
@@ -246,13 +224,11 @@ public sealed class Th2690InsulationEngineTests
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.Equal((ushort)1, plc.Words["DM314"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckTesting, plc.Words["DM310"]);
-        Assert.False(context.IsSafetyFaulted);
-        Assert.True(context.IsResultReadyBlocked("工位1"));
+        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
     }
 
     [Fact]
-    public async Task Context_EmptyBarcodeRemainsBlocked()
+    public async Task Context_EmptyBarcodeWritesNgAndResultReady()
     {
         FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
@@ -269,8 +245,8 @@ public sealed class Th2690InsulationEngineTests
 
         Assert.Empty(instrument.SentCommands);
         Assert.Empty(instrument.QueriedCommands);
-        Assert.Equal(InsulationResistanceAddressTable.AckTesting, plc.Words["DM310"]);
-        Assert.True(context.IsResultReadyBlocked("工位1"));
+        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
+        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
     }
 
     [Fact]

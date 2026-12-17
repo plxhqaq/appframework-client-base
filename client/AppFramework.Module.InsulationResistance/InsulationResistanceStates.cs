@@ -59,7 +59,6 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
             if (names.Count == 0) { Context.ReportError("PLC 待测队列为空"); return; }
             Context.TestStartedAt = DateTime.Now;
             InsulationResistanceProfileSection profile = Context.ResolveRunSettings();
-            bool requiresSafetyConfirmation = Context.RequiresSafetyConfirmation(profile);
             IReadOnlyList<SectionValidationError> errors =
             [
                 .. InsulationResistanceSectionValidator.ValidateProfile(profile, Context.Definition, Context.Engine),
@@ -72,8 +71,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 {
                     InsulationResistanceSubStation? sub = Context.StationSettings.SubStations.FirstOrDefault(s => s.Name == name);
                     if (sub is not null) await CompleteAsync(sub, profile,
-                        InsulationResistanceEngineSupport.Failure(profile, sub, message, DateTimeOffset.Now)
-                            with { SafetyConfirmed = !requiresSafetyConfirmation }, message, cancellationToken).ConfigureAwait(false);
+                        InsulationResistanceEngineSupport.Failure(profile, sub, message, DateTimeOffset.Now), message, cancellationToken).ConfigureAwait(false);
                 }
                 return;
             }
@@ -85,19 +83,11 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 if (sub is null) continue;
                 string barcode = Context.GetBarcode(name);
                 Context.SerialNumber = barcode;
-                if (Context.IsSafetyFaulted)
-                {
-                    string message = "安全故障已锁存，禁止后续测试：" + Context.SafetyFault;
-                    await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                        message, DateTimeOffset.Now) with { SerialNumber = barcode, SafetyConfirmed = false },
-                        message, cancellationToken).ConfigureAwait(false);
-                    continue;
-                }
                 if (Context.DeviceResolutionError is not null)
                 {
                     string message = Context.DeviceResolutionError;
                     await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                        message, DateTimeOffset.Now) with { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation },
+                        message, DateTimeOffset.Now) with { SerialNumber = barcode },
                         message, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -110,8 +100,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                     {
                         string message = limit.Message ?? "已达重测限制";
                         await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                            message, DateTimeOffset.Now) with
-                            { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation }, message,
+                            message, DateTimeOffset.Now) with { SerialNumber = barcode }, message,
                             cancellationToken, rejectKind: ScanRejectKind.RetestLimit).ConfigureAwait(false);
                         continue;
                     }
@@ -133,8 +122,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                             ? decision.Message ?? "开工检查未通过"
                             : $"{decision.ValidatorId}: {decision.Message}";
                         await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                            message, DateTimeOffset.Now) with
-                            { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation }, message,
+                            message, DateTimeOffset.Now) with { SerialNumber = barcode }, message,
                             cancellationToken, rejectKind: ScanRejectKind.OnlineValidation).ConfigureAwait(false);
                         continue;
                     }
@@ -144,8 +132,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 if (instrument is null || instrument.State != HardwareConnectionState.Connected)
                 {
                     await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                        $"仪器 {instrument?.Name ?? "-"} 未连接", DateTimeOffset.Now) with
-                        { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation },
+                        $"仪器 {instrument?.Name ?? "-"} 未连接", DateTimeOffset.Now) with { SerialNumber = barcode },
                         "仪器未连接", cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -155,8 +142,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                     InsulationResistanceSubStationRunner runner = Context.Runner ?? throw new InvalidOperationException("测试执行器未注入");
                     InsulationResistanceRunResult result = await runner.RunAsync(profile, sub, instrument,
                         cancellationToken).ConfigureAwait(false);
-                    await CompleteAsync(sub, profile, result with { SerialNumber = barcode }, result.Error, cancellationToken,
-                        latchSafetyFault: true).ConfigureAwait(false);
+                    await CompleteAsync(sub, profile, result with { SerialNumber = barcode }, result.Error, cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -165,24 +152,18 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 catch (Exception ex)
                 {
                     await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub, ex.Message, DateTimeOffset.Now,
-                        outcome: InsulationResistanceOutcome.Invalid) with
-                        { SerialNumber = barcode, SafetyConfirmed = !requiresSafetyConfirmation }, ex.Message,
-                        cancellationToken, latchSafetyFault: true).ConfigureAwait(false);
+                        outcome: InsulationResistanceOutcome.Invalid) with { SerialNumber = barcode }, ex.Message,
+                        cancellationToken).ConfigureAwait(false);
                 }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (Context.RequiresSafetyConfirmation(Context.ResolveRunSettings()))
-                foreach (string name in names) Context.BlockResultReady(name);
             throw;
         }
         finally
         {
             Context.TestFinishedAt = DateTime.Now;
-            if (!Context.IsSafetyFaulted && Context.Runner?.IsSafetyFaulted == true
-                && Context.RequiresSafetyConfirmation(Context.ResolveRunSettings()))
-                Context.LatchSafetyFault("安全故障已锁存：" + Context.Runner.SafetyFault);
             await Context.ReconcilePlcAcknowledgementsAsync().ConfigureAwait(false);
             if (Context.Machine is not { Status: MachineStatus.Stopping })
                 await Context.FireEventAsync(InsulationResistanceEvents.Reset, CancellationToken.None).ConfigureAwait(false);
@@ -190,7 +171,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
     }
 
     private async Task CompleteAsync(InsulationResistanceSubStation sub, InsulationResistanceProfileSection profile,
-        InsulationResistanceRunResult result, string? error, CancellationToken cancellationToken, bool latchSafetyFault = false,
+        InsulationResistanceRunResult result, string? error, CancellationToken cancellationToken,
         ScanRejectKind? rejectKind = null)
     {
         if (rejectKind is { } kind)
@@ -201,19 +182,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 category: LogCategory.Test);
         }
 
-        bool requiresSafetyConfirmation = Context.RequiresSafetyConfirmation(profile);
-        if (requiresSafetyConfirmation && !result.SafetyConfirmed)
-        {
-            if (Context.Runner?.IsSafetyFaulted == true
-                || (latchSafetyFault && Context.LatchesSafetyFault(profile)))
-                Context.LatchSafetyFault("安全确认失败：" + (result.Error ?? "未知原因"));
-            else
-                Context.BlockResultReady(sub.Name);
-        }
         if (!string.IsNullOrWhiteSpace(error)) Context.ReportError(error);
         var graph = InsulationResistanceResultComposer.Compose(result, Context.Definition);
-        bool plcResultAllowed = !requiresSafetyConfirmation
-            || (result.SafetyConfirmed && !Context.IsSafetyFaulted && !Context.IsResultReadyBlocked(sub.Name));
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
@@ -227,11 +197,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 {
                     await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
                 }
-                if (plcResultAllowed)
-                {
-                    await handshake.WriteAckAsync(InsulationResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
-                    Context.MarkResultWritten(sub.Name);
-                }
+                await handshake.WriteAckAsync(InsulationResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
+                Context.MarkResultWritten(sub.Name);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { Context.ReportError($"子站 {sub.Name} 结果回写失败：{ex.Message}"); }

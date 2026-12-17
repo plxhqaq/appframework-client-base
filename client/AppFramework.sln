@@ -5,197 +5,197 @@ VisualStudioVersion = 18.9.12120.119
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework", "AppFramework\AppFramework.csproj", "{76849589-6163-4D5D-97E3-92DA7959E17C}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Resources", "AppFramework.Resources\AppFramework.Resources.csproj", "{9B65C1C0-6F6A-4B90-B1C2-3462BC9DD764}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Core.Share", "AppFramework.Core.Share\AppFramework.Core.Share.csproj", "{7DDA1364-F986-4BA3-93DD-A430770487CC}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Core", "AppFramework.Core\AppFramework.Core.csproj", "{CBA1EB79-305C-4C86-AC80-831ED5A1D434}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Entity", "AppFramework.Entity\AppFramework.Entity.csproj", "{AB0D1489-D1B4-44AD-94BE-C469D4CC9BE8}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.UI", "AppFramework.UI\AppFramework.UI.csproj", "{5C5823B3-EBD4-40A4-8366-9C13A8BA2BFE}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.WebApi", "AppFramework.Communication.WebApi\AppFramework.Communication.WebApi.csproj", "{BAB16B85-7353-418D-BE87-90E05242EC05}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.Mqtt", "AppFramework.Communication.Mqtt\AppFramework.Communication.Mqtt.csproj", "{85494983-2D40-477A-9099-68290617C196}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.ControlCard", "AppFramework.Hardware.ControlCard\AppFramework.Hardware.ControlCard.csproj", "{3E8A2B1C-5D4F-4A6B-9C8D-7E2F1A0B3C4D}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC", "AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj", "{6F1D2E3B-4C5A-4B7C-8D9E-0A1B2C3D4E5F}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.FiniteStateMachine", "AppFramework.FiniteStateMachine\AppFramework.FiniteStateMachine.csproj", "{9A4B5C6D-7E8F-4A9B-0C1D-2E3F4A5B6C7D}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC.Modbus", "AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj", "{A7D4F5E6-6B8C-4D0E-8F3A-4B5C6D7E8F04}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.TorqueTest", "AppFramework.Module.TorqueTest\AppFramework.Module.TorqueTest.csproj", "{B8E5A6F7-7C9D-4E1F-9A4B-5C6D7E8F9A05}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.HipotTest", "AppFramework.Module.HipotTest\AppFramework.Module.HipotTest.csproj", "{D4F6A8B2-3C5E-4A7B-9D1F-6E8C0A2B4D93}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Database", "Database", "{26BB3CFD-6610-4537-B0D9-17E0E607E6BC}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Hardware", "Hardware", "{82AEC199-9822-49B0-9801-24C8B9D371E5}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Communication", "Communication", "{DC6497F3-518A-432D-9B8C-6C32A2470C2A}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Core", "Core", "{95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Communication", "Communication", "{DC6497F3-518A-432D-9B8C-6C32A2470C2A}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Hardware", "Hardware", "{82AEC199-9822-49B0-9801-24C8B9D371E5}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Data", "Data", "{C2BA40CD-3425-4A7E-945A-41D71F32D614}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "DataAcquisition", "DataAcquisition", "{FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Resources", "Resources", "{2752586A-01CC-4C08-B70A-8F75D41682CD}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Instrument", "Instrument", "{2207301E-D1BA-5158-9875-FB9B2F7A324E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition", "AppFramework.Hardware.DataAcquisition\AppFramework.Hardware.DataAcquisition.csproj", "{705B7946-7480-475C-ACEE-C766B762E86A}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PLC", "PLC", "{6613F5F7-8D3C-50B5-A197-C50DD6BBF936}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Data.Processing", "AppFramework.Data.Processing\AppFramework.Data.Processing.csproj", "{9CCF9D46-3D07-4300-A14C-B10865FFA0DC}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Service", "AppFramework.Service\AppFramework.Service.csproj", "{F4D365B6-B715-9003-4A07-D6F563744FED}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Service", "Service", "{8B65FD3B-970B-4A96-B701-0C2F4FAB7C07}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.FY072", "AppFramework.Hardware.DataAcquisition.FY072\AppFramework.Hardware.DataAcquisition.FY072.csproj", "{C5B66346-4DD7-4EA1-BD60-8A25297EB9D8}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware", "AppFramework.Hardware\AppFramework.Hardware.csproj", "{CCFF59DF-79C1-425E-80FF-55EC764323C9}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan", "AppFramework.Hardware.Scan\AppFramework.Hardware.Scan.csproj", "{6C5FD608-F6A1-478C-9094-CD7FD0A04275}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.Ethernet", "AppFramework.Hardware.Scan.Ethernet\AppFramework.Hardware.Scan.Ethernet.csproj", "{3A88BFD9-BF68-44C7-94B9-6B8203FB454D}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.Usb", "AppFramework.Hardware.Scan.Usb\AppFramework.Hardware.Scan.Usb.csproj", "{1A68083D-C99E-42E1-A1E0-7E0C7C011A29}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.Serial", "AppFramework.Hardware.Scan.Serial\AppFramework.Hardware.Scan.Serial.csproj", "{D5A1C7F3-9E42-4B8C-A6D5-3F1E2B9C8A47}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH9110", "AppFramework.Hardware.Instrument.TH9110\AppFramework.Hardware.Instrument.TH9110.csproj", "{9D2E5B71-4A3C-4F8E-B6D5-7C1A0E9F2B83}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH9110.UI", "AppFramework.Hardware.Instrument.TH9110.UI\AppFramework.Hardware.Instrument.TH9110.UI.csproj", "{C7A5E4D2-9B1F-4C6E-8A3D-5F2B7E0C4D91}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Orchestration", "AppFramework.Orchestration\AppFramework.Orchestration.csproj", "{E0138FD2-7E0A-4D3C-980F-02998B766957}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.TorqueTest.UI", "AppFramework.Module.TorqueTest.UI\AppFramework.Module.TorqueTest.UI.csproj", "{CF751704-00D8-45C4-9F78-36AF0C42C8F6}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.HipotTest.UI", "AppFramework.Module.HipotTest.UI\AppFramework.Module.HipotTest.UI.csproj", "{E8C4D2F6-6A1B-4C3D-9E5F-7A2B8C0D4E96}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module", "AppFramework.Module\AppFramework.Module.csproj", "{70DDD25B-5416-4834-9226-E023CC05E1A8}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Template", "AppFramework.Module.Template\AppFramework.Module.Template.csproj", "{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Template.UI", "AppFramework.Module.Template.UI\AppFramework.Module.Template.UI.csproj", "{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module", "Module", "{F50C7AAD-114F-40B3-B867-0619BD4C9204}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Template", "Template", "{0E9CC38E-D230-44BD-9107-828F3704D583}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "TorqueTest", "TorqueTest", "{E950D309-12D4-4A19-882B-34254CC643F4}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "HipotTest", "HipotTest", "{E7B3C9D1-5F2A-4B8E-A6C4-8D0F1E3A5B72}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.UI", "AppFramework.Hardware.Scan.UI\AppFramework.Hardware.Scan.UI.csproj", "{FE24672A-0B1D-440A-B02F-BF32C6A325A2}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.UI", "AppFramework.Hardware.DataAcquisition.UI\AppFramework.Hardware.DataAcquisition.UI.csproj", "{B88D7D0D-5564-4562-89DC-36241C87202A}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC.UI", "AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj", "{825AA824-2F4D-4CE6-860A-AAE4CE233AA5}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.FY072.UI", "AppFramework.Hardware.DataAcquisition.FY072.UI\AppFramework.Hardware.DataAcquisition.FY072.UI.csproj", "{ED21A1CB-5A80-4D2D-9D23-E3ED3CF41C2B}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.Server", "AppFramework.Communication.Server\AppFramework.Communication.Server.csproj", "{FFFF8C92-E371-4F64-A561-AAC1BFE97CCA}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Service.Login", "AppFramework.Service.Login\AppFramework.Service.Login.csproj", "{A6DE75DC-C4A3-4BE3-B022-E161D9C6CEF1}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.C2A4", "AppFramework.Hardware.DataAcquisition.C2A4\AppFramework.Hardware.DataAcquisition.C2A4.csproj", "{6C370571-4D17-4190-92A2-C0BA26F222FD}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.VirtualPosition", "AppFramework.Module.VirtualPosition\AppFramework.Module.VirtualPosition.csproj", "{B09643DD-B03C-4C00-9DB2-DBC28E52DDCD}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.VirtualPosition.UI", "AppFramework.Module.VirtualPosition.UI\AppFramework.Module.VirtualPosition.UI.csproj", "{48B7B40E-02EF-4030-8F6E-B211F254A62D}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Scan", "Scan", "{F02AFAD5-B669-5262-B87E-1B7218944D51}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Installer", "Installer", "{1860D2E4-5C43-71D5-59A5-599A4DE1DF67}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Installer", "installer\bootstrapper\AppFramework.Installer.csproj", "{CCB9EE5C-428D-4C83-9D1B-E8FF534BA98E}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Modules", "Modules", "{CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Capacitance", "Capacitance", "{E3129092-11C9-5195-9497-C4C2FC13508A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "HipotTest", "HipotTest", "{97E2FE57-7F4B-5B97-B7FE-4BF28FE08AE6}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "InsulationResistance", "InsulationResistance", "{D1F1FE3D-713C-5D20-83F9-5283B3B184C3}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "InternalResistance", "InternalResistance", "{D8729F99-0F60-57DA-A123-5EAF49E3E839}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "RightWiperMotor", "RightWiperMotor", "{BEBF589A-777E-599B-A861-FA2D77C4CC84}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ServoPress", "ServoPress", "{B7671570-5712-5B34-8E7D-625B44551D4F}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "TorqueTest", "TorqueTest", "{060E99E2-6FE7-5A60-84D7-EF6750F513CA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "VirtualPosition", "VirtualPosition", "{59567608-969E-579E-B980-A5BE7EE57CB5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Service", "Service", "{8B65FD3B-970B-4A96-B701-0C2F4FAB7C07}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{AA01B280-6A21-5735-A6BA-6686B6FC9A81}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.Mqtt", "AppFramework.Communication.Mqtt\AppFramework.Communication.Mqtt.csproj", "{85494983-2D40-477A-9099-68290617C196}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.Server", "AppFramework.Communication.Server\AppFramework.Communication.Server.csproj", "{FFFF8C92-E371-4F64-A561-AAC1BFE97CCA}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.Upload", "AppFramework.Communication.Upload\AppFramework.Communication.Upload.csproj", "{D04D3356-52EF-4651-BECC-B52160A7D53D}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Communication.WebApi", "AppFramework.Communication.WebApi\AppFramework.Communication.WebApi.csproj", "{BAB16B85-7353-418D-BE87-90E05242EC05}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Client.Tests", "tests\AppFramework.Client.Tests\AppFramework.Client.Tests.csproj", "{CA386E9B-EA7A-4A2F-9755-B70A21202D98}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Core", "AppFramework.Core\AppFramework.Core.csproj", "{CBA1EB79-305C-4C86-AC80-831ED5A1D434}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.TorqueTest.Tests", "tests\AppFramework.Module.TorqueTest.Tests\AppFramework.Module.TorqueTest.Tests.csproj", "{B3AA6D9B-273D-4BFC-ABB7-2B289678BB65}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.VirtualPosition.Tests", "tests\AppFramework.Module.VirtualPosition.Tests\AppFramework.Module.VirtualPosition.Tests.csproj", "{EC4DDD2B-BCC7-4A4C-BFA7-61F94BCDC2D5}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Installer.Tests", "tests\AppFramework.Installer.Tests\AppFramework.Installer.Tests.csproj", "{B4A97A95-0784-4DFA-A145-5827A5AD6717}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.HipotTest.Tests", "tests\AppFramework.Module.HipotTest.Tests\AppFramework.Module.HipotTest.Tests.csproj", "{F2B8D4A6-7C3E-4A9B-8D1F-5E6C0A2B4D35}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Core.Share", "AppFramework.Core.Share\AppFramework.Core.Share.csproj", "{7DDA1364-F986-4BA3-93DD-A430770487CC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Data", "AppFramework.Data\AppFramework.Data.csproj", "{5500C512-6264-4C9D-97C7-E529638B3D2B}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "VirtualPosition", "VirtualPosition", "{564A3C5D-1FD8-47F4-971D-321FC598A52C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Data.Processing", "AppFramework.Data.Processing\AppFramework.Data.Processing.csproj", "{9CCF9D46-3D07-4300-A14C-B10865FFA0DC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Entity", "AppFramework.Entity\AppFramework.Entity.csproj", "{AB0D1489-D1B4-44AD-94BE-C469D4CC9BE8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.FiniteStateMachine", "AppFramework.FiniteStateMachine\AppFramework.FiniteStateMachine.csproj", "{9A4B5C6D-7E8F-4A9B-0C1D-2E3F4A5B6C7D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Resources", "AppFramework.Resources\AppFramework.Resources.csproj", "{9B65C1C0-6F6A-4B90-B1C2-3462BC9DD764}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.UI", "AppFramework.UI\AppFramework.UI.csproj", "{5C5823B3-EBD4-40A4-8366-9C13A8BA2BFE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware", "AppFramework.Hardware\AppFramework.Hardware.csproj", "{CCFF59DF-79C1-425E-80FF-55EC764323C9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Android", "AppFramework.Hardware.Android\AppFramework.Hardware.Android.csproj", "{F2041E26-4FA0-4019-905A-86EDC8578074}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.ControlCard", "AppFramework.Hardware.ControlCard\AppFramework.Hardware.ControlCard.csproj", "{3E8A2B1C-5D4F-4A6B-9C8D-7E2F1A0B3C4D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition", "AppFramework.Hardware.DataAcquisition\AppFramework.Hardware.DataAcquisition.csproj", "{705B7946-7480-475C-ACEE-C766B762E86A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.C2A4", "AppFramework.Hardware.DataAcquisition.C2A4\AppFramework.Hardware.DataAcquisition.C2A4.csproj", "{6C370571-4D17-4190-92A2-C0BA26F222FD}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.C2A4.UI", "AppFramework.Hardware.DataAcquisition.C2A4.UI\AppFramework.Hardware.DataAcquisition.C2A4.UI.csproj", "{70569942-FD57-4EEF-B711-A83B5242D0F5}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Updater", "AppFramework.Updater\AppFramework.Updater.csproj", "{5A19C3C6-B10B-4885-A3E4-1F9A3F2A7FAE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.FY072", "AppFramework.Hardware.DataAcquisition.FY072\AppFramework.Hardware.DataAcquisition.FY072.csproj", "{C5B66346-4DD7-4EA1-BD60-8A25297EB9D8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Updater.Tests", "tests\AppFramework.Updater.Tests\AppFramework.Updater.Tests.csproj", "{A440E1C3-78EC-4DDE-AC89-DDA323462FF8}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.FY072.UI", "AppFramework.Hardware.DataAcquisition.FY072.UI\AppFramework.Hardware.DataAcquisition.FY072.UI.csproj", "{ED21A1CB-5A80-4D2D-9D23-E3ED3CF41C2B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.ServoPress", "AppFramework.Module.ServoPress\AppFramework.Module.ServoPress.csproj", "{E53C5CAC-F154-461C-AA54-FE0EA2E854CA}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.ServoPress.UI", "AppFramework.Module.ServoPress.UI\AppFramework.Module.ServoPress.UI.csproj", "{D385B811-CB4B-458D-9492-C4EC32F67E9B}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.ServoPress.Tests", "tests\AppFramework.Module.ServoPress.Tests\AppFramework.Module.ServoPress.Tests.csproj", "{95839D8E-7663-4677-8F04-5F75715DE400}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ServoPress", "ServoPress", "{F0BD694A-C097-42D2-8527-1CB4BA25AD72}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Rendering", "AppFramework.Rendering\AppFramework.Rendering.csproj", "{728E2D8D-0B79-4D92-A082-7F6CA5D536F2}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Rendering.Tests", "tests\AppFramework.Rendering.Tests\AppFramework.Rendering.Tests.csproj", "{451D7CD4-C592-4751-9D1E-90C3CBEE291A}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InternalResistance", "AppFramework.Module.InternalResistance\AppFramework.Module.InternalResistance.csproj", "{8BBDBF64-3AAE-42A5-95C6-B3AA020055AA}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InternalResistance.UI", "AppFramework.Module.InternalResistance.UI\AppFramework.Module.InternalResistance.UI.csproj", "{E5169E1C-040A-4B0B-B1D6-3D6A25228DF4}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC.Keyence", "AppFramework.Hardware.PLC.Keyence\AppFramework.Hardware.PLC.Keyence.csproj", "{4EC89867-D314-4067-99F1-DA8519774B37}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30", "AppFramework.Hardware.Instrument.TH2518A30\AppFramework.Hardware.Instrument.TH2518A30.csproj", "{441919EE-5AA6-4493-B0A3-DB3ECF6B5322}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30.UI", "AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj", "{3B70D90C-2A9F-46A1-85C8-071E40209AF8}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InternalResistance.Tests", "tests\AppFramework.Module.InternalResistance.Tests\AppFramework.Module.InternalResistance.Tests.csproj", "{A1D4CD06-1273-49B8-B737-116C0CC44A41}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30.Tests", "tests\AppFramework.Hardware.Instrument.TH2518A30.Tests\AppFramework.Hardware.Instrument.TH2518A30.Tests.csproj", "{E199B428-1421-4C9C-8D9D-929C9B286C67}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "InternalResistance", "InternalResistance", "{FEA30D1E-A5D9-4543-B800-0B6E462CA4AC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.UI", "AppFramework.Hardware.DataAcquisition.UI\AppFramework.Hardware.DataAcquisition.UI.csproj", "{B88D7D0D-5564-4562-89DC-36241C87202A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.LcrSerial", "AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj", "{6BEE11AF-B611-4BF0-A06E-7487A4417715}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.LcrSerial.UI", "AppFramework.Hardware.Instrument.LcrSerial.UI\AppFramework.Hardware.Instrument.LcrSerial.UI.csproj", "{A9F5C1F1-9175-40DF-B9CC-921D8184172F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InsulationResistance.UI", "AppFramework.Module.InsulationResistance.UI\AppFramework.Module.InsulationResistance.UI.csproj", "{5BFB5AC7-12E2-4FEB-A394-D94DE4238254}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30", "AppFramework.Hardware.Instrument.TH2518A30\AppFramework.Hardware.Instrument.TH2518A30.csproj", "{441919EE-5AA6-4493-B0A3-DB3ECF6B5322}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Capacitance.UI", "AppFramework.Module.Capacitance.UI\AppFramework.Module.Capacitance.UI.csproj", "{B6E278E5-AD82-4EA5-B5DE-C67CC1D31B82}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.Serial.Tests", "tests\AppFramework.Hardware.Instrument.Serial.Tests\AppFramework.Hardware.Instrument.Serial.Tests.csproj", "{14AA6407-F7D3-444B-8B29-D0C182D07723}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30.UI", "AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj", "{3B70D90C-2A9F-46A1-85C8-071E40209AF8}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2690", "AppFramework.Hardware.Instrument.TH2690\AppFramework.Hardware.Instrument.TH2690.csproj", "{B3E835AA-8749-4E12-A936-ED2728E4E052}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2690.UI", "AppFramework.Hardware.Instrument.TH2690.UI\AppFramework.Hardware.Instrument.TH2690.UI.csproj", "{D3C83AEE-09C5-4BF7-B6BB-9AD54E89BFEC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH9110", "AppFramework.Hardware.Instrument.TH9110\AppFramework.Hardware.Instrument.TH9110.csproj", "{9D2E5B71-4A3C-4F8E-B6D5-7C1A0E9F2B83}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH9110.UI", "AppFramework.Hardware.Instrument.TH9110.UI\AppFramework.Hardware.Instrument.TH9110.UI.csproj", "{C7A5E4D2-9B1F-4C6E-8A3D-5F2B7E0C4D91}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.UI", "AppFramework.Hardware.Instrument.UI\AppFramework.Hardware.Instrument.UI.csproj", "{C7A7C59F-8DC7-437D-9AEA-CCE7584C9A1B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC", "AppFramework.Hardware.PLC\AppFramework.Hardware.PLC.csproj", "{6F1D2E3B-4C5A-4B7C-8D9E-0A1B2C3D4E5F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC.Keyence", "AppFramework.Hardware.PLC.Keyence\AppFramework.Hardware.PLC.Keyence.csproj", "{4EC89867-D314-4067-99F1-DA8519774B37}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC.Modbus", "AppFramework.Hardware.PLC.Modbus\AppFramework.Hardware.PLC.Modbus.csproj", "{A7D4F5E6-6B8C-4D0E-8F3A-4B5C6D7E8F04}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.PLC.UI", "AppFramework.Hardware.PLC.UI\AppFramework.Hardware.PLC.UI.csproj", "{825AA824-2F4D-4CE6-860A-AAE4CE233AA5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan", "AppFramework.Hardware.Scan\AppFramework.Hardware.Scan.csproj", "{6C5FD608-F6A1-478C-9094-CD7FD0A04275}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.Ethernet", "AppFramework.Hardware.Scan.Ethernet\AppFramework.Hardware.Scan.Ethernet.csproj", "{3A88BFD9-BF68-44C7-94B9-6B8203FB454D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.Serial", "AppFramework.Hardware.Scan.Serial\AppFramework.Hardware.Scan.Serial.csproj", "{D5A1C7F3-9E42-4B8C-A6D5-3F1E2B9C8A47}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.UI", "AppFramework.Hardware.Scan.UI\AppFramework.Hardware.Scan.UI.csproj", "{FE24672A-0B1D-440A-B02F-BF32C6A325A2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Scan.Usb", "AppFramework.Hardware.Scan.Usb\AppFramework.Hardware.Scan.Usb.csproj", "{1A68083D-C99E-42E1-A1E0-7E0C7C011A29}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Installer", "installer\bootstrapper\AppFramework.Installer.csproj", "{CCB9EE5C-428D-4C83-9D1B-E8FF534BA98E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Updater", "AppFramework.Updater\AppFramework.Updater.csproj", "{5A19C3C6-B10B-4885-A3E4-1F9A3F2A7FAE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module", "AppFramework.Module\AppFramework.Module.csproj", "{70DDD25B-5416-4834-9226-E023CC05E1A8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Capacitance", "AppFramework.Module.Capacitance\AppFramework.Module.Capacitance.csproj", "{B92C309B-328C-4791-9D70-3EC2293075BC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Capacitance.UI", "AppFramework.Module.Capacitance.UI\AppFramework.Module.Capacitance.UI.csproj", "{B6E278E5-AD82-4EA5-B5DE-C67CC1D31B82}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.HipotTest", "AppFramework.Module.HipotTest\AppFramework.Module.HipotTest.csproj", "{D4F6A8B2-3C5E-4A7B-9D1F-6E8C0A2B4D93}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.HipotTest.UI", "AppFramework.Module.HipotTest.UI\AppFramework.Module.HipotTest.UI.csproj", "{E8C4D2F6-6A1B-4C3D-9E5F-7A2B8C0D4E96}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InsulationResistance", "AppFramework.Module.InsulationResistance\AppFramework.Module.InsulationResistance.csproj", "{2F538910-9567-462D-BC06-2D3689FD1992}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InsulationResistance.UI", "AppFramework.Module.InsulationResistance.UI\AppFramework.Module.InsulationResistance.UI.csproj", "{5BFB5AC7-12E2-4FEB-A394-D94DE4238254}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InternalResistance", "AppFramework.Module.InternalResistance\AppFramework.Module.InternalResistance.csproj", "{8BBDBF64-3AAE-42A5-95C6-B3AA020055AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InternalResistance.UI", "AppFramework.Module.InternalResistance.UI\AppFramework.Module.InternalResistance.UI.csproj", "{E5169E1C-040A-4B0B-B1D6-3D6A25228DF4}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.RightWiperMotor", "AppFramework.Module.RightWiperMotor\AppFramework.Module.RightWiperMotor.csproj", "{8018EFDE-09A8-4236-8239-B52EF3C4AEC1}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.RightWiperMotor.UI", "AppFramework.Module.RightWiperMotor.UI\AppFramework.Module.RightWiperMotor.UI.csproj", "{49DAABDC-76B1-42C1-8FB2-7936C39EE265}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.RightWiperMotor.Tests", "tests\AppFramework.Module.RightWiperMotor.Tests\AppFramework.Module.RightWiperMotor.Tests.csproj", "{9C72AAC8-F5C7-4DC1-B1AF-843013140199}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.ServoPress", "AppFramework.Module.ServoPress\AppFramework.Module.ServoPress.csproj", "{E53C5CAC-F154-461C-AA54-FE0EA2E854CA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Android", "AppFramework.Hardware.Android\AppFramework.Hardware.Android.csproj", "{F2041E26-4FA0-4019-905A-86EDC8578074}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.ServoPress.UI", "AppFramework.Module.ServoPress.UI\AppFramework.Module.ServoPress.UI.csproj", "{D385B811-CB4B-458D-9492-C4EC32F67E9B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.TorqueTest", "AppFramework.Module.TorqueTest\AppFramework.Module.TorqueTest.csproj", "{B8E5A6F7-7C9D-4E1F-9A4B-5C6D7E8F9A05}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.TorqueTest.UI", "AppFramework.Module.TorqueTest.UI\AppFramework.Module.TorqueTest.UI.csproj", "{CF751704-00D8-45C4-9F78-36AF0C42C8F6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.VirtualPosition", "AppFramework.Module.VirtualPosition\AppFramework.Module.VirtualPosition.csproj", "{B09643DD-B03C-4C00-9DB2-DBC28E52DDCD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.VirtualPosition.UI", "AppFramework.Module.VirtualPosition.UI\AppFramework.Module.VirtualPosition.UI.csproj", "{48B7B40E-02EF-4030-8F6E-B211F254A62D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Orchestration", "AppFramework.Orchestration\AppFramework.Orchestration.csproj", "{E0138FD2-7E0A-4D3C-980F-02998B766957}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Rendering", "AppFramework.Rendering\AppFramework.Rendering.csproj", "{728E2D8D-0B79-4D92-A082-7F6CA5D536F2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Service", "AppFramework.Service\AppFramework.Service.csproj", "{F4D365B6-B715-9003-4A07-D6F563744FED}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Service.Login", "AppFramework.Service.Login\AppFramework.Service.Login.csproj", "{A6DE75DC-C4A3-4BE3-B022-E161D9C6CEF1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Client.Tests", "tests\AppFramework.Client.Tests\AppFramework.Client.Tests.csproj", "{CA386E9B-EA7A-4A2F-9755-B70A21202D98}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Android.Tests", "tests\AppFramework.Hardware.Android.Tests\AppFramework.Hardware.Android.Tests.csproj", "{B0978250-741C-4162-B7AB-DF098F86DA78}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Modules", "Modules", "{CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.Serial.Tests", "tests\AppFramework.Hardware.Instrument.Serial.Tests\AppFramework.Hardware.Instrument.Serial.Tests.csproj", "{14AA6407-F7D3-444B-8B29-D0C182D07723}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Capacitance", "AppFramework.Module.Capacitance\AppFramework.Module.Capacitance.csproj", "{B92C309B-328C-4791-9D70-3EC2293075BC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30.Tests", "tests\AppFramework.Hardware.Instrument.TH2518A30.Tests\AppFramework.Hardware.Instrument.TH2518A30.Tests.csproj", "{E199B428-1421-4C9C-8D9D-929C9B286C67}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InsulationResistance", "AppFramework.Module.InsulationResistance\AppFramework.Module.InsulationResistance.csproj", "{2F538910-9567-462D-BC06-2D3689FD1992}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Installer.Tests", "tests\AppFramework.Installer.Tests\AppFramework.Installer.Tests.csproj", "{B4A97A95-0784-4DFA-A145-5827A5AD6717}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.Capacitance.Tests", "tests\AppFramework.Module.Capacitance.Tests\AppFramework.Module.Capacitance.Tests.csproj", "{FB39CED8-4856-4F41-817C-416BB268107D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.HipotTest.Tests", "tests\AppFramework.Module.HipotTest.Tests\AppFramework.Module.HipotTest.Tests.csproj", "{F2B8D4A6-7C3E-4A9B-8D1F-5E6C0A2B4D35}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InsulationResistance.Tests", "tests\AppFramework.Module.InsulationResistance.Tests\AppFramework.Module.InsulationResistance.Tests.csproj", "{FB5A50E8-8CE1-4FA3-B16A-8748B71C6E02}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.UI", "AppFramework.Hardware.Instrument.UI\AppFramework.Hardware.Instrument.UI.csproj", "{C7A7C59F-8DC7-437D-9AEA-CCE7584C9A1B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.InternalResistance.Tests", "tests\AppFramework.Module.InternalResistance.Tests\AppFramework.Module.InternalResistance.Tests.csproj", "{A1D4CD06-1273-49B8-B737-116C0CC44A41}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.RightWiperMotor.Tests", "tests\AppFramework.Module.RightWiperMotor.Tests\AppFramework.Module.RightWiperMotor.Tests.csproj", "{9C72AAC8-F5C7-4DC1-B1AF-843013140199}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.ServoPress.Tests", "tests\AppFramework.Module.ServoPress.Tests\AppFramework.Module.ServoPress.Tests.csproj", "{95839D8E-7663-4677-8F04-5F75715DE400}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.TorqueTest.Tests", "tests\AppFramework.Module.TorqueTest.Tests\AppFramework.Module.TorqueTest.Tests.csproj", "{B3AA6D9B-273D-4BFC-ABB7-2B289678BB65}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Module.VirtualPosition.Tests", "tests\AppFramework.Module.VirtualPosition.Tests\AppFramework.Module.VirtualPosition.Tests.csproj", "{EC4DDD2B-BCC7-4A4C-BFA7-61F94BCDC2D5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Rendering.Tests", "tests\AppFramework.Rendering.Tests\AppFramework.Rendering.Tests.csproj", "{451D7CD4-C592-4751-9D1E-90C3CBEE291A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Updater.Tests", "tests\AppFramework.Updater.Tests\AppFramework.Updater.Tests.csproj", "{A440E1C3-78EC-4DDE-AC89-DDA323462FF8}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -555,30 +555,6 @@ Global
 		{70DDD25B-5416-4834-9226-E023CC05E1A8}.Release|x64.Build.0 = Release|Any CPU
 		{70DDD25B-5416-4834-9226-E023CC05E1A8}.Release|x86.ActiveCfg = Release|Any CPU
 		{70DDD25B-5416-4834-9226-E023CC05E1A8}.Release|x86.Build.0 = Release|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Debug|x64.Build.0 = Debug|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Debug|x86.Build.0 = Debug|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Release|Any CPU.Build.0 = Release|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Release|x64.ActiveCfg = Release|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Release|x64.Build.0 = Release|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Release|x86.ActiveCfg = Release|Any CPU
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB}.Release|x86.Build.0 = Release|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Debug|x64.Build.0 = Debug|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Debug|x86.Build.0 = Debug|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Release|Any CPU.Build.0 = Release|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Release|x64.ActiveCfg = Release|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Release|x64.Build.0 = Release|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Release|x86.ActiveCfg = Release|Any CPU
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D}.Release|x86.Build.0 = Release|Any CPU
 		{FE24672A-0B1D-440A-B02F-BF32C6A325A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{FE24672A-0B1D-440A-B02F-BF32C6A325A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FE24672A-0B1D-440A-B02F-BF32C6A325A2}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -1172,85 +1148,95 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{9B65C1C0-6F6A-4B90-B1C2-3462BC9DD764} = {2752586A-01CC-4C08-B70A-8F75D41682CD}
+		{FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{2207301E-D1BA-5158-9875-FB9B2F7A324E} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{6613F5F7-8D3C-50B5-A197-C50DD6BBF936} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{F02AFAD5-B669-5262-B87E-1B7218944D51} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{E3129092-11C9-5195-9497-C4C2FC13508A} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{97E2FE57-7F4B-5B97-B7FE-4BF28FE08AE6} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{D1F1FE3D-713C-5D20-83F9-5283B3B184C3} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{D8729F99-0F60-57DA-A123-5EAF49E3E839} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{BEBF589A-777E-599B-A861-FA2D77C4CC84} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{B7671570-5712-5B34-8E7D-625B44551D4F} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{060E99E2-6FE7-5A60-84D7-EF6750F513CA} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{59567608-969E-579E-B980-A5BE7EE57CB5} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{9B65C1C0-6F6A-4B90-B1C2-3462BC9DD764} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
 		{7DDA1364-F986-4BA3-93DD-A430770487CC} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
 		{CBA1EB79-305C-4C86-AC80-831ED5A1D434} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
-		{AB0D1489-D1B4-44AD-94BE-C469D4CC9BE8} = {26BB3CFD-6610-4537-B0D9-17E0E607E6BC}
-		{5C5823B3-EBD4-40A4-8366-9C13A8BA2BFE} = {2752586A-01CC-4C08-B70A-8F75D41682CD}
+		{AB0D1489-D1B4-44AD-94BE-C469D4CC9BE8} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
+		{5C5823B3-EBD4-40A4-8366-9C13A8BA2BFE} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
 		{BAB16B85-7353-418D-BE87-90E05242EC05} = {DC6497F3-518A-432D-9B8C-6C32A2470C2A}
 		{85494983-2D40-477A-9099-68290617C196} = {DC6497F3-518A-432D-9B8C-6C32A2470C2A}
 		{3E8A2B1C-5D4F-4A6B-9C8D-7E2F1A0B3C4D} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{6F1D2E3B-4C5A-4B7C-8D9E-0A1B2C3D4E5F} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{9A4B5C6D-7E8F-4A9B-0C1D-2E3F4A5B6C7D} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{A7D4F5E6-6B8C-4D0E-8F3A-4B5C6D7E8F04} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{B8E5A6F7-7C9D-4E1F-9A4B-5C6D7E8F9A05} = {E950D309-12D4-4A19-882B-34254CC643F4}
-		{D4F6A8B2-3C5E-4A7B-9D1F-6E8C0A2B4D93} = {E7B3C9D1-5F2A-4B8E-A6C4-8D0F1E3A5B72}
-		{705B7946-7480-475C-ACEE-C766B762E86A} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{9CCF9D46-3D07-4300-A14C-B10865FFA0DC} = {C2BA40CD-3425-4A7E-945A-41D71F32D614}
+		{6F1D2E3B-4C5A-4B7C-8D9E-0A1B2C3D4E5F} = {6613F5F7-8D3C-50B5-A197-C50DD6BBF936}
+		{9A4B5C6D-7E8F-4A9B-0C1D-2E3F4A5B6C7D} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
+		{A7D4F5E6-6B8C-4D0E-8F3A-4B5C6D7E8F04} = {6613F5F7-8D3C-50B5-A197-C50DD6BBF936}
+		{B8E5A6F7-7C9D-4E1F-9A4B-5C6D7E8F9A05} = {060E99E2-6FE7-5A60-84D7-EF6750F513CA}
+		{D4F6A8B2-3C5E-4A7B-9D1F-6E8C0A2B4D93} = {97E2FE57-7F4B-5B97-B7FE-4BF28FE08AE6}
+		{705B7946-7480-475C-ACEE-C766B762E86A} = {FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}
+		{9CCF9D46-3D07-4300-A14C-B10865FFA0DC} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
 		{F4D365B6-B715-9003-4A07-D6F563744FED} = {8B65FD3B-970B-4A96-B701-0C2F4FAB7C07}
-		{C5B66346-4DD7-4EA1-BD60-8A25297EB9D8} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{C5B66346-4DD7-4EA1-BD60-8A25297EB9D8} = {FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}
 		{CCFF59DF-79C1-425E-80FF-55EC764323C9} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{6C5FD608-F6A1-478C-9094-CD7FD0A04275} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{3A88BFD9-BF68-44C7-94B9-6B8203FB454D} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{1A68083D-C99E-42E1-A1E0-7E0C7C011A29} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{D5A1C7F3-9E42-4B8C-A6D5-3F1E2B9C8A47} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{9D2E5B71-4A3C-4F8E-B6D5-7C1A0E9F2B83} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{C7A5E4D2-9B1F-4C6E-8A3D-5F2B7E0C4D91} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{6C5FD608-F6A1-478C-9094-CD7FD0A04275} = {F02AFAD5-B669-5262-B87E-1B7218944D51}
+		{3A88BFD9-BF68-44C7-94B9-6B8203FB454D} = {F02AFAD5-B669-5262-B87E-1B7218944D51}
+		{1A68083D-C99E-42E1-A1E0-7E0C7C011A29} = {F02AFAD5-B669-5262-B87E-1B7218944D51}
+		{D5A1C7F3-9E42-4B8C-A6D5-3F1E2B9C8A47} = {F02AFAD5-B669-5262-B87E-1B7218944D51}
+		{9D2E5B71-4A3C-4F8E-B6D5-7C1A0E9F2B83} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{C7A5E4D2-9B1F-4C6E-8A3D-5F2B7E0C4D91} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
 		{E0138FD2-7E0A-4D3C-980F-02998B766957} = {8B65FD3B-970B-4A96-B701-0C2F4FAB7C07}
-		{CF751704-00D8-45C4-9F78-36AF0C42C8F6} = {E950D309-12D4-4A19-882B-34254CC643F4}
-		{E8C4D2F6-6A1B-4C3D-9E5F-7A2B8C0D4E96} = {E7B3C9D1-5F2A-4B8E-A6C4-8D0F1E3A5B72}
-		{70DDD25B-5416-4834-9226-E023CC05E1A8} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{B2C04578-CA33-49FF-9B22-2CC005B4E6BB} = {0E9CC38E-D230-44BD-9107-828F3704D583}
-		{4A2C7E9B-1F3D-4B6A-9C8E-2D5F7A1B3C9D} = {0E9CC38E-D230-44BD-9107-828F3704D583}
-		{0E9CC38E-D230-44BD-9107-828F3704D583} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{E950D309-12D4-4A19-882B-34254CC643F4} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{E7B3C9D1-5F2A-4B8E-A6C4-8D0F1E3A5B72} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{FE24672A-0B1D-440A-B02F-BF32C6A325A2} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{B88D7D0D-5564-4562-89DC-36241C87202A} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{825AA824-2F4D-4CE6-860A-AAE4CE233AA5} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{ED21A1CB-5A80-4D2D-9D23-E3ED3CF41C2B} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{CF751704-00D8-45C4-9F78-36AF0C42C8F6} = {060E99E2-6FE7-5A60-84D7-EF6750F513CA}
+		{E8C4D2F6-6A1B-4C3D-9E5F-7A2B8C0D4E96} = {97E2FE57-7F4B-5B97-B7FE-4BF28FE08AE6}
+		{70DDD25B-5416-4834-9226-E023CC05E1A8} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{FE24672A-0B1D-440A-B02F-BF32C6A325A2} = {F02AFAD5-B669-5262-B87E-1B7218944D51}
+		{B88D7D0D-5564-4562-89DC-36241C87202A} = {FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}
+		{825AA824-2F4D-4CE6-860A-AAE4CE233AA5} = {6613F5F7-8D3C-50B5-A197-C50DD6BBF936}
+		{ED21A1CB-5A80-4D2D-9D23-E3ED3CF41C2B} = {FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}
 		{FFFF8C92-E371-4F64-A561-AAC1BFE97CCA} = {DC6497F3-518A-432D-9B8C-6C32A2470C2A}
 		{A6DE75DC-C4A3-4BE3-B022-E161D9C6CEF1} = {8B65FD3B-970B-4A96-B701-0C2F4FAB7C07}
-		{6C370571-4D17-4190-92A2-C0BA26F222FD} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{B09643DD-B03C-4C00-9DB2-DBC28E52DDCD} = {564A3C5D-1FD8-47F4-971D-321FC598A52C}
-		{48B7B40E-02EF-4030-8F6E-B211F254A62D} = {564A3C5D-1FD8-47F4-971D-321FC598A52C}
+		{6C370571-4D17-4190-92A2-C0BA26F222FD} = {FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}
+		{B09643DD-B03C-4C00-9DB2-DBC28E52DDCD} = {59567608-969E-579E-B980-A5BE7EE57CB5}
+		{48B7B40E-02EF-4030-8F6E-B211F254A62D} = {59567608-969E-579E-B980-A5BE7EE57CB5}
 		{CCB9EE5C-428D-4C83-9D1B-E8FF534BA98E} = {1860D2E4-5C43-71D5-59A5-599A4DE1DF67}
 		{D04D3356-52EF-4651-BECC-B52160A7D53D} = {DC6497F3-518A-432D-9B8C-6C32A2470C2A}
-		{CA386E9B-EA7A-4A2F-9755-B70A21202D98} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{B3AA6D9B-273D-4BFC-ABB7-2B289678BB65} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{EC4DDD2B-BCC7-4A4C-BFA7-61F94BCDC2D5} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{B4A97A95-0784-4DFA-A145-5827A5AD6717} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{F2B8D4A6-7C3E-4A9B-8D1F-5E6C0A2B4D35} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{5500C512-6264-4C9D-97C7-E529638B3D2B} = {26BB3CFD-6610-4537-B0D9-17E0E607E6BC}
-		{564A3C5D-1FD8-47F4-971D-321FC598A52C} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{70569942-FD57-4EEF-B711-A83B5242D0F5} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{CA386E9B-EA7A-4A2F-9755-B70A21202D98} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{B3AA6D9B-273D-4BFC-ABB7-2B289678BB65} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{EC4DDD2B-BCC7-4A4C-BFA7-61F94BCDC2D5} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{B4A97A95-0784-4DFA-A145-5827A5AD6717} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{F2B8D4A6-7C3E-4A9B-8D1F-5E6C0A2B4D35} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{5500C512-6264-4C9D-97C7-E529638B3D2B} = {95CBB8BA-5D7B-41DD-ABAA-1BDE5E7D1ABE}
+		{70569942-FD57-4EEF-B711-A83B5242D0F5} = {FFBA62A1-6471-5C53-B22C-D2EA1D7F31F8}
 		{5A19C3C6-B10B-4885-A3E4-1F9A3F2A7FAE} = {1860D2E4-5C43-71D5-59A5-599A4DE1DF67}
-		{A440E1C3-78EC-4DDE-AC89-DDA323462FF8} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{E53C5CAC-F154-461C-AA54-FE0EA2E854CA} = {F0BD694A-C097-42D2-8527-1CB4BA25AD72}
-		{D385B811-CB4B-458D-9492-C4EC32F67E9B} = {F0BD694A-C097-42D2-8527-1CB4BA25AD72}
-		{95839D8E-7663-4677-8F04-5F75715DE400} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{F0BD694A-C097-42D2-8527-1CB4BA25AD72} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
+		{A440E1C3-78EC-4DDE-AC89-DDA323462FF8} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{E53C5CAC-F154-461C-AA54-FE0EA2E854CA} = {B7671570-5712-5B34-8E7D-625B44551D4F}
+		{D385B811-CB4B-458D-9492-C4EC32F67E9B} = {B7671570-5712-5B34-8E7D-625B44551D4F}
+		{95839D8E-7663-4677-8F04-5F75715DE400} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
 		{728E2D8D-0B79-4D92-A082-7F6CA5D536F2} = {8B65FD3B-970B-4A96-B701-0C2F4FAB7C07}
-		{451D7CD4-C592-4751-9D1E-90C3CBEE291A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{8BBDBF64-3AAE-42A5-95C6-B3AA020055AA} = {FEA30D1E-A5D9-4543-B800-0B6E462CA4AC}
-		{E5169E1C-040A-4B0B-B1D6-3D6A25228DF4} = {FEA30D1E-A5D9-4543-B800-0B6E462CA4AC}
-		{4EC89867-D314-4067-99F1-DA8519774B37} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{441919EE-5AA6-4493-B0A3-DB3ECF6B5322} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{3B70D90C-2A9F-46A1-85C8-071E40209AF8} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{A1D4CD06-1273-49B8-B737-116C0CC44A41} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{E199B428-1421-4C9C-8D9D-929C9B286C67} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{FEA30D1E-A5D9-4543-B800-0B6E462CA4AC} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{6BEE11AF-B611-4BF0-A06E-7487A4417715} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{A9F5C1F1-9175-40DF-B9CC-921D8184172F} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
-		{5BFB5AC7-12E2-4FEB-A394-D94DE4238254} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{B6E278E5-AD82-4EA5-B5DE-C67CC1D31B82} = {F50C7AAD-114F-40B3-B867-0619BD4C9204}
-		{14AA6407-F7D3-444B-8B29-D0C182D07723} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{9C72AAC8-F5C7-4DC1-B1AF-843013140199} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{B0978250-741C-4162-B7AB-DF098F86DA78} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{B92C309B-328C-4791-9D70-3EC2293075BC} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
-		{2F538910-9567-462D-BC06-2D3689FD1992} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
-		{FB39CED8-4856-4F41-817C-416BB268107D} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
-		{FB5A50E8-8CE1-4FA3-B16A-8748B71C6E02} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{451D7CD4-C592-4751-9D1E-90C3CBEE291A} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{8BBDBF64-3AAE-42A5-95C6-B3AA020055AA} = {D8729F99-0F60-57DA-A123-5EAF49E3E839}
+		{E5169E1C-040A-4B0B-B1D6-3D6A25228DF4} = {D8729F99-0F60-57DA-A123-5EAF49E3E839}
+		{4EC89867-D314-4067-99F1-DA8519774B37} = {6613F5F7-8D3C-50B5-A197-C50DD6BBF936}
+		{441919EE-5AA6-4493-B0A3-DB3ECF6B5322} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{3B70D90C-2A9F-46A1-85C8-071E40209AF8} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{A1D4CD06-1273-49B8-B737-116C0CC44A41} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{E199B428-1421-4C9C-8D9D-929C9B286C67} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{6BEE11AF-B611-4BF0-A06E-7487A4417715} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{A9F5C1F1-9175-40DF-B9CC-921D8184172F} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{5BFB5AC7-12E2-4FEB-A394-D94DE4238254} = {D1F1FE3D-713C-5D20-83F9-5283B3B184C3}
+		{B6E278E5-AD82-4EA5-B5DE-C67CC1D31B82} = {E3129092-11C9-5195-9497-C4C2FC13508A}
+		{14AA6407-F7D3-444B-8B29-D0C182D07723} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{B3E835AA-8749-4E12-A936-ED2728E4E052} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{D3C83AEE-09C5-4BF7-B6BB-9AD54E89BFEC} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
+		{8018EFDE-09A8-4236-8239-B52EF3C4AEC1} = {BEBF589A-777E-599B-A861-FA2D77C4CC84}
+		{49DAABDC-76B1-42C1-8FB2-7936C39EE265} = {BEBF589A-777E-599B-A861-FA2D77C4CC84}
+		{9C72AAC8-F5C7-4DC1-B1AF-843013140199} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{F2041E26-4FA0-4019-905A-86EDC8578074} = {82AEC199-9822-49B0-9801-24C8B9D371E5}
+		{B0978250-741C-4162-B7AB-DF098F86DA78} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{B92C309B-328C-4791-9D70-3EC2293075BC} = {E3129092-11C9-5195-9497-C4C2FC13508A}
+		{2F538910-9567-462D-BC06-2D3689FD1992} = {D1F1FE3D-713C-5D20-83F9-5283B3B184C3}
+		{FB39CED8-4856-4F41-817C-416BB268107D} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{FB5A50E8-8CE1-4FA3-B16A-8748B71C6E02} = {AA01B280-6A21-5735-A6BA-6686B6FC9A81}
+		{C7A7C59F-8DC7-437D-9AEA-CCE7584C9A1B} = {2207301E-D1BA-5158-9875-FB9B2F7A324E}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A7F5EA37-DE5B-4E0C-A80C-66E7646DA247}

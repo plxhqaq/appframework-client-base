@@ -102,15 +102,15 @@
                             <DataGridTextColumn Width="*" MinWidth="78"
                                                 Header="{Binding [IR_CardDetectionPoint], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding DetectionPoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding LowerLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding UpperLimit, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTemplateColumn Width="2*" MinWidth="180"
+                                                    Header="{Binding [RT_RangeText], Source={x:Static lang:LanguageManager.Instance}}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox Style="{StaticResource SettingTextBoxStyle}"
+                                                 Text="{Binding RangeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Width="*" MinWidth="72"
                                                 Header="{Binding [RT_ProfileCorrectionK], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding CorrectionK, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>

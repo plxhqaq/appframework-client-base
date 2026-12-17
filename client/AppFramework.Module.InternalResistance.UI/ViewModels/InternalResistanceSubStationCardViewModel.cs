@@ -79,14 +79,18 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
                 .OrderBy(c => c.ChannelId);
         SetReadings(
         [
-            .. channels.Select(channel => new InternalResistanceChannelReadViewModel(
-                channel.ChannelId,
-                ChannelLabel(channel),
-                null,
-                channel.LowerLimit,
-                channel.UpperLimit,
-                null,
-                decimalPlaces))
+            .. channels.Select(channel =>
+            {
+                (double? lower, double? upper) = channel.GetDisplayLimits();
+                return new InternalResistanceChannelReadViewModel(
+                    channel.ChannelId,
+                    ChannelLabel(channel),
+                    null,
+                    lower,
+                    upper,
+                    null,
+                    decimalPlaces);
+            })
         ]);
         NotifyResult();
     }

@@ -37,6 +37,9 @@ internal static class InsulationResistanceFakes
     {
         FakeInstrument? resolvedInstrument = instrument;
         Th2690InsulationEngine engine = new();
+        InsulationResistanceProfileSection section = definition.CreateProfile();
+        section.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
+        section.Th2690.SampleCount = 1;
         return new InsulationResistanceContext(
             definition, 1, "电阻工位", "P1", resolvedInstrument?.Name ?? string.Empty,
             plc.Name, string.Empty, registry, clock)
@@ -45,7 +48,7 @@ internal static class InsulationResistanceFakes
             {
                 ProfileName = "P1",
                 ModuleId = definition.ModuleId,
-                ModuleSection = definition.CreateProfile()
+                ModuleSection = section
             },
             Runner = new InsulationResistanceSubStationRunner(definition, engine),
             Engine = engine,
@@ -116,6 +119,15 @@ internal sealed class FakeInstrument : HardwareDeviceBase, ITh2690AutoReturnDevi
             throw new TimeoutException($"模拟查询失败：{normalized}");
         }
         if (QueryResponses.TryGetValue(normalized, out string? configured)) return Task.FromResult(configured);
+        if (normalized.Equals(Th2690Commands.FetchAllWithStatusQuery, StringComparison.OrdinalIgnoreCase))
+        {
+            AutoReturnCalls++;
+            if (AutoReturnException is not null) throw AutoReturnException;
+            if (AutoReturnQueriesUsePayload) return Task.FromResult(Payload);
+            if (AutoReturnFrames.Count == 0) return Task.FromResult(Payload);
+            string frame = AutoReturnFrames[Math.Min(AutoReturnCalls - 1, AutoReturnFrames.Count - 1)];
+            return Task.FromResult(frame);
+        }
         if (normalized.Equals(Th2690Commands.AutoReturnQuery, StringComparison.OrdinalIgnoreCase))
             return Task.FromResult(_autoReturnOn ? "ON" : "OFF");
         if (normalized.Equals(Th2690Commands.SourceFunctionQuery, StringComparison.OrdinalIgnoreCase))

@@ -4,7 +4,7 @@ using AppFramework.Hardware.Instrument.TH2690;
 namespace AppFramework.Hardware.Instrument.Serial.Tests;
 
 /// <summary>
-/// TH2690 受控测量序列护栏：加压命令只能出现在受控序列内，
+/// TH2690 受控测量序列：按顺序配置、加压、取数，
 /// 且无论成功失败都必须以安全停止收尾。
 /// </summary>
 public sealed class Th2690MeasurementSequenceTests
@@ -55,103 +55,59 @@ public sealed class Th2690MeasurementSequenceTests
     }
 
     [Fact]
-    public async Task Measurement_RefusesToEnergizeWhenSourceIsNotOff()
+    public async Task Measurement_SkipsSourceOffAndVoltagePrechecks()
     {
         FakeDuplexStream stream = null!;
         stream = new((bytes, _) =>
         {
             string command = Encoding.ASCII.GetString(bytes).TrimEnd('\r', '\n');
-            if (command == Th2690Commands.IdentityQuery)
-            {
-                stream.Enqueue("ACME,TH2690,SN123,FW1.0\n");
-            }
-            else if (command == Th2690Commands.SourceFunctionQuery)
-            {
-                stream.Enqueue("ON\n");
-            }
-
+            if (command == Th2690Commands.SourceFunctionQuery) stream.Enqueue("ON\n");
+            else if (command == Th2690Commands.SourceValueQuery) stream.Enqueue("50.00\n");
+            else Respond(stream, command);
             return Task.CompletedTask;
         });
         using Th2690Transport transport = new(stream);
         using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.ExecuteMeasurementAsync(Request()));
+        Th2690MeasurementOutcome outcome = await device.ExecuteMeasurementAsync(Request());
 
-        Assert.DoesNotContain("FUNC:SRC ON", stream.Commands);
+        Assert.Contains("1.00E+06", outcome.RawResponse);
+        Assert.Contains("FUNC:SRC ON", stream.Commands);
+        Assert.Contains("FUNC:RUN", stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.SourceFunctionQuery, stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.SourceValueQuery, stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.InterlockQuery, stream.Commands);
         Assert.Equal(Th2690Commands.SafetyStopSequence, stream.Commands.TakeLast(3));
     }
 
     [Fact]
-    public async Task Measurement_RefusesToEnergizeWhenVoltageReadbackMismatches()
+    public async Task Measurement_SkipsInterlockPrecheckForHighVoltage()
     {
         FakeDuplexStream stream = null!;
         stream = new((bytes, _) =>
         {
             string command = Encoding.ASCII.GetString(bytes).TrimEnd('\r', '\n');
-            if (command == Th2690Commands.IdentityQuery)
-            {
-                stream.Enqueue("ACME,TH2690,SN123,FW1.0\n");
-            }
-            else if (command == Th2690Commands.SourceFunctionQuery)
-            {
-                stream.Enqueue("OFF\n");
-            }
-            else if (command == Th2690Commands.SourceValueQuery)
-            {
-                stream.Enqueue("50.00\n");
-            }
-
+            if (command == Th2690Commands.InterlockQuery) stream.Enqueue("OFF\n");
+            else Respond(stream, command);
             return Task.CompletedTask;
         });
         using Th2690Transport transport = new(stream);
         using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.ExecuteMeasurementAsync(Request()));
+        Th2690MeasurementOutcome outcome = await device.ExecuteMeasurementAsync(
+            Request(volts: 100, sourceRange: 2, interlock: true));
 
-        Assert.DoesNotContain("FUNC:SRC ON", stream.Commands);
+        Assert.Contains("1.00E+06", outcome.RawResponse);
+        Assert.Contains("FUNC:SRC ON", stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.InterlockQuery, stream.Commands);
+        Assert.DoesNotContain(Th2690Commands.InterlockOn, stream.Commands);
         Assert.Equal(Th2690Commands.SafetyStopSequence, stream.Commands.TakeLast(3));
     }
 
     [Fact]
-    public async Task Measurement_RefusesHighVoltageWithoutInterlock()
-    {
-        FakeDuplexStream stream = null!;
-        stream = new((bytes, _) =>
-        {
-            string command = Encoding.ASCII.GetString(bytes).TrimEnd('\r', '\n');
-            if (command == Th2690Commands.IdentityQuery)
-            {
-                stream.Enqueue("ACME,TH2690,SN123,FW1.0\n");
-            }
-            else if (command == Th2690Commands.SourceFunctionQuery)
-            {
-                stream.Enqueue("OFF\n");
-            }
-            else if (command == Th2690Commands.SourceValueQuery)
-            {
-                stream.Enqueue("100.00\n");
-            }
-            else if (command == Th2690Commands.InterlockQuery)
-            {
-                stream.Enqueue("OFF\n");
-            }
-
-            return Task.CompletedTask;
-        });
-        using Th2690Transport transport = new(stream);
-        using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
-        Assert.True(await device.ConnectAsync());
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => device.ExecuteMeasurementAsync(Request(volts: 100, sourceRange: 2, interlock: true)));
-
-        Assert.DoesNotContain("FUNC:SRC ON", stream.Commands);
-    }
-
-    [Fact]
-    public async Task GenericSend_StillRejectsEnergizingCommands()
+    public async Task GenericSend_AllowsEnergizingCommands()
     {
         FakeDuplexStream stream = null!;
         stream = new((bytes, _) =>
@@ -167,10 +123,14 @@ public sealed class Th2690MeasurementSequenceTests
         using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
 
-        await Assert.ThrowsAsync<ArgumentException>(() => device.SendAsync("FUNC:SRC ON"));
-        await Assert.ThrowsAsync<ArgumentException>(() => device.SendAsync("FUNC:AMMET ON"));
-        await Assert.ThrowsAsync<ArgumentException>(() => device.SendAsync("FUNC:RUN"));
-        await Assert.ThrowsAsync<ArgumentException>(() => device.SendAsync("SRC:VALUE 1000;FUNC:SRC ON"));
+        await device.SendAsync("FUNC:SRC ON");
+        await device.SendAsync("FUNC:AMMET ON");
+        await device.SendAsync("FUNC:RUN");
+        await device.SendAsync("SRC:VALUE 1000;FUNC:SRC ON");
+
+        Assert.Equal(
+            ["FUNC:SRC ON", "FUNC:AMMET ON", "FUNC:RUN", "SRC:VALUE 1000;FUNC:SRC ON"],
+            stream.Commands.Skip(4));
     }
 
     private static void Respond(FakeDuplexStream stream, string command)
@@ -188,6 +148,9 @@ public sealed class Th2690MeasurementSequenceTests
                 break;
             case Th2690Commands.InterlockQuery:
                 stream.Enqueue("ON\n");
+                break;
+            case Th2690Commands.FetchTimeQuery:
+                stream.Enqueue("2026/12/07 13:57:03\n");
                 break;
             case Th2690Commands.FetchAllWithStatusQuery:
                 stream.Enqueue("3.06E+00,1.99E-05,0.00E+00,1.00E+06,2026/12/07 13:57:04,2.00E+01,--.--,2.43E+01,2.64E-01,0\n");

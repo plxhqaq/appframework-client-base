@@ -12114,7 +12114,7 @@
     <value>名称</value>
   </data>
   <data name="IR_CardValue" xml:space="preserve">
-    <value>实测(Ω)</value>
+    <value>实测</value>
   </data>
   <data name="IR_CardLimits" xml:space="preserve">
     <value>判定范围</value>
@@ -12126,10 +12126,10 @@
   </data>
 
   <data name="IR_CardLowerLimit" xml:space="preserve">
-    <value>下限(Ω)</value>
+    <value>下限</value>
   </data>
   <data name="IR_CardUpperLimit" xml:space="preserve">
-    <value>上限(Ω)</value>
+    <value>上限</value>
   </data>
   <data name="IR_CardCompensation" xml:space="preserve">
     <value>补偿值</value>

@@ -6,7 +6,7 @@ using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Testing;
 
-/// <summary>子站执行器：按旧程序多通道流程切测量页→逐通道确认开启→连续4次TRIG取结果→解析判限；按档案 NG 重测次数在测试内自动重测。</summary>
+/// <summary>子站执行器：档案选择/仪表上线时一次性写入档案设置；测试用 *TRG 查询直接取回全部通道结果，按档案 NG 重测次数在测试内自动重测。</summary>
 public sealed class InternalResistanceSubStationRunner
 {
     private readonly InstrumentCommandCoordinator _coordinator;
@@ -20,6 +20,46 @@ public sealed class InternalResistanceSubStationRunner
     public InternalResistanceSubStationRunner(SemaphoreSlim instrumentGate)
         : this(new InstrumentCommandCoordinator(instrumentGate))
     {
+    }
+
+    public static string BuildProfileSignature(InternalResistanceProfileSection profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        string channels = string.Join(",", profile.Channels
+            .OrderBy(c => c.ChannelId)
+            .Select(c => $"{c.ChannelId}:{(c.Enabled ? "1" : "0")}"));
+        return $"{profile.ComparatorMode}|{profile.ForceScanMode}|{channels}";
+    }
+
+    /// <summary>把档案设置一次性写入仪表：触发源 BUS、比较器模式、扫描模式及通道开关（上下限由软件判定，不下发）。</summary>
+    public async Task ApplyProfileAsync(
+        InternalResistanceProfileSection profile,
+        IInstrumentCommandChannel instrument,
+        CancellationToken cancellationToken,
+        IInstrumentDevice? device = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(instrument);
+
+        await _coordinator.ExecuteAsync(device, async operationToken =>
+        {
+            await instrument.SendAsync(Th2518A30Commands.DisplayPageMeasure, operationToken).ConfigureAwait(false);
+            await instrument.SendAsync(
+                profile.ForceScanMode ? Th2518A30Commands.ScanMode : Th2518A30Commands.SequentialMode,
+                operationToken).ConfigureAwait(false);
+            await instrument.SendAsync(Th2518A30Commands.ComparatorMode(profile.ComparatorMode), operationToken).ConfigureAwait(false);
+            await instrument.SendAsync(Th2518A30Commands.TriggerSourceBus, operationToken).ConfigureAwait(false);
+            foreach (InternalResistanceChannelConfig channel in profile.Channels.OrderBy(c => c.ChannelId))
+            {
+                operationToken.ThrowIfCancellationRequested();
+                await instrument.SendAsync(
+                    Th2518A30Commands.ChannelState(channel.ChannelId, channel.Enabled),
+                    operationToken).ConfigureAwait(false);
+            }
+            AppLogger.Info($"档案「{profile.ModuleId}」已写入 TH2518A-30：比较器={profile.ComparatorMode}，扫描={profile.ForceScanMode}，通道={profile.Channels.Count}",
+                "InternalResistance", category: LogCategory.Device);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<InternalResistanceSubStationRunOutcome> RunAsync(
@@ -57,28 +97,21 @@ public sealed class InternalResistanceSubStationRunner
                 for (int attempt = 1; attempt <= maximumAttempts; attempt++)
                 {
                     operationToken.ThrowIfCancellationRequested();
-                    await PrepareChannelsAsync(subStation, channels, instrument, timeout, operationToken).ConfigureAwait(false);
                     attempts = attempt;
-
-                    for (int pulse = 1; pulse <= 3; pulse++)
-                    {
-                        operationToken.ThrowIfCancellationRequested();
-                        await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
-                    }
 
                     string raw;
                     try
                     {
-                        raw = await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
+                        raw = await instrument.QueryAsync(Th2518A30Commands.TriggerStar, timeout, operationToken).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        AppLogger.Warn($"[{subStation.Name}] TRIG 第 {attempt}/{maximumAttempts} 次未取得响应：{ex.Message}",
+                        AppLogger.Warn($"[{subStation.Name}] *TRG 第 {attempt}/{maximumAttempts} 次未取得响应：{ex.Message}",
                             "InternalResistance", category: LogCategory.Test);
                         throw;
                     }
 
-                    AppLogger.Info($"[{subStation.Name}] TRIG 第 {attempt}/{maximumAttempts} 次原始响应：{raw}",
+                    AppLogger.Info($"[{subStation.Name}] *TRG 第 {attempt}/{maximumAttempts} 次原始响应：{raw}",
                         "InternalResistance", category: LogCategory.Test);
                     IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
                     readings = BuildReadings(subStation.Name, channels, parsed, raw);
@@ -103,40 +136,6 @@ public sealed class InternalResistanceSubStationRunner
         }
     }
 
-    private static async Task PrepareChannelsAsync(
-        InternalResistanceSubStation subStation,
-        IReadOnlyList<InternalResistanceChannelConfig> enabled,
-        IInstrumentCommandChannel instrument,
-        TimeSpan timeout,
-        CancellationToken cancellationToken)
-    {
-        await instrument.SendAsync(Th2518A30Commands.DisplayPageMeasure, cancellationToken).ConfigureAwait(false);
-        foreach (InternalResistanceChannelConfig channel in enabled)
-        {
-            string state;
-            try
-            {
-                state = await instrument.QueryAsync(
-                    Th2518A30Commands.ChannelStateQuery(channel.ChannelId),
-                    timeout,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                AppLogger.Warn($"[{subStation.Name}] 查询 CH{channel.ChannelId} 通道状态失败：{ex.Message}",
-                    "InternalResistance", category: LogCategory.Test);
-                throw;
-            }
-
-            if (!string.Equals(state.Trim(), "1", StringComparison.Ordinal))
-            {
-                await instrument.SendAsync(
-                    Th2518A30Commands.ChannelState(channel.ChannelId, true),
-                    cancellationToken).ConfigureAwait(false);
-            }
-        }
-    }
-
     private static List<InternalResistanceChannelReading> BuildReadings(
         string sideName,
         IReadOnlyList<InternalResistanceChannelConfig> channels,
@@ -146,25 +145,24 @@ public sealed class InternalResistanceSubStationRunner
         List<InternalResistanceChannelReading> readings = [];
         foreach (InternalResistanceChannelConfig channel in channels)
         {
+            (double? lower, double? upper) = channel.GetDisplayLimits();
             if (!parsed.TryGetValue(channel.ChannelId, out Th2518A30Reading reading))
             {
                 AppLogger.Warn($"[{sideName}] CH{channel.ChannelId} 响应缺失，记 NG/0",
                     "InternalResistance", category: LogCategory.Test);
-                readings.Add(new(channel.ChannelId, Label(channel), 0, channel.LowerLimit, channel.UpperLimit, false,
+                readings.Add(new(channel.ChannelId, Label(channel), 0, lower, upper, false,
                     RawResponse: rawResponse));
                 continue;
             }
 
-            double compensated = Math.Abs(reading.RawValue) + channel.Compensation;
-            double finalValue = compensated * channel.CorrectionK + channel.CorrectionB;
-            bool inRange = (channel.LowerLimit is not { } lower || finalValue >= lower)
-                        && (channel.UpperLimit is not { } upper || finalValue <= upper);
+            double finalValue = Math.Abs(reading.RawValue) * channel.CorrectionK + channel.CorrectionB;
+            bool inRange = channel.IsInRange(finalValue);
             readings.Add(new(
                 channel.ChannelId,
                 Label(channel),
                 finalValue,
-                channel.LowerLimit,
-                channel.UpperLimit,
+                lower,
+                upper,
                 inRange,
                 reading.RawValue,
                 rawResponse));
@@ -182,7 +180,10 @@ public sealed class InternalResistanceSubStationRunner
         List<InternalResistanceChannelReading> readings =
         [
             .. (channels ?? []).Select(c =>
-                new InternalResistanceChannelReading(c.ChannelId, Label(c), 0, c.LowerLimit, c.UpperLimit, false))
+            {
+                (double? lower, double? upper) = c.GetDisplayLimits();
+                return new InternalResistanceChannelReading(c.ChannelId, Label(c), 0, lower, upper, false);
+            })
         ];
         InternalResistanceSubStationResult result = new(
             subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts);

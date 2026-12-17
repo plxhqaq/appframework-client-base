@@ -166,6 +166,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
                 : _profileManager.GetProfile(profileName);
             RefreshPlaceholders();
             PersistProfileSelection(profileName);
+            _ = _context.ApplySelectedProfileAsync(force: true);
         }
     }
 
@@ -422,6 +423,7 @@ public sealed class InternalResistanceStationViewModel : ViewModelBase, IDisposa
         else if (_selectedProfile.Length > 0)
         {
             _context.Profile = _profileManager.GetProfile(_selectedProfile);
+            _ = _context.ApplySelectedProfileAsync(force: true);
         }
 
         _profiles = profiles;

@@ -21,6 +21,8 @@ public static class Th2518A30Commands
     public const string ScanMode = "SYST:MEASMODE SCAN";
     public const string SequentialMode = "SYST:MEASMODE SEQ";
     public const string MeasureModeQuery = "SYST:MEASMODE?";
+    public const string TriggerSourceQuery = "TRIG:SOUR?";
+    public const string TriggerSourceBus = "TRIG:SOUR BUS";
 
     /// <summary>比较器模式命令；仅接受 <c>ATOL</c>/<c>PTOL</c>/<c>ABS</c>（忽略大小写与首尾空白）。</summary>
     /// <exception cref="ArgumentException"><paramref name="mode"/> 为 null、空白或非 ATOL/PTOL/ABS。</exception>

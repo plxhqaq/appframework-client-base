@@ -8,6 +8,8 @@ public sealed class Th2518A30Tests
     public void Commands_UseReferenceSpelling()
     {
         Assert.Equal("TRIG", Th2518A30Commands.Trigger);
+        Assert.Equal("*TRG", Th2518A30Commands.TriggerStar);
+        Assert.Equal("TRIG:SOUR BUS", Th2518A30Commands.TriggerSourceBus);
         Assert.Equal("DISP:PAGE MEAS", Th2518A30Commands.DisplayPageMeasure);
         Assert.Equal("COMP:STAT ON", Th2518A30Commands.ComparatorOn);
         Assert.Equal("COMP:MODE ATOL", Th2518A30Commands.ComparatorMode("ATOL"));

@@ -70,7 +70,7 @@ public sealed class InternalResistanceStateMachineTests
         Assert.True(result.Graph.OverallOk);
         Assert.Equal(InternalResistanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
-        Assert.Equal(4, instrument.TriggerCount);
+        Assert.Equal(1, instrument.TriggerCount);
         Assert.Contains(InternalResistanceEvents.Reset, machine.Events);
         Assert.NotNull(context.TestStartedAt);
         Assert.NotNull(context.TestFinishedAt);
@@ -122,13 +122,14 @@ public sealed class InternalResistanceStateMachineTests
 
         await context.PollIdleAsync(CancellationToken.None);
         context.Profile = Profile(new InternalResistanceProfileSection { ChannelCount = 16, Channels = [] });
+        int sentBefore = instrument.SentCommands.Count;
         await new TestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         Assert.Single(completed);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
         Assert.Equal(0, instrument.TriggerCount);
-        Assert.Empty(instrument.SentCommands);
+        Assert.Equal(sentBefore, instrument.SentCommands.Count);
         Assert.False(string.IsNullOrWhiteSpace(context.ErrorMessage));
     }
 
@@ -148,12 +149,13 @@ public sealed class InternalResistanceStateMachineTests
         plc.Strings["DM320"] = "SN-START-NG";
 
         await context.PollIdleAsync(CancellationToken.None);
+        int sentBefore = instrument.SentCommands.Count;
         await new TestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         // 开工检查拒绝不是一次测试：只回写 PLC NG，不合成结果（不落库、不上传）。
         Assert.Empty(completed);
         Assert.Equal(0, instrument.TriggerCount);
-        Assert.Empty(instrument.SentCommands);
+        Assert.Equal(sentBefore, instrument.SentCommands.Count);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.Equal((ushort)1, plc.Words["DM314"]);
         Assert.Contains("工装未就绪", context.ErrorMessage);
@@ -179,7 +181,7 @@ public sealed class InternalResistanceStateMachineTests
         await new TestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         Assert.True(Assert.Single(completed).Result.IsOk);
-        Assert.Equal(4, instrument.TriggerCount);
+        Assert.Equal(1, instrument.TriggerCount);
         Assert.Equal(InternalResistanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(InternalResistanceContext.ModuleIdValue, validator.Request?.ModuleId);
     }
@@ -659,7 +661,7 @@ public sealed class InternalResistanceStateMachineTests
             => _devices.FirstOrDefault(d => d.Category == category && d.Name == name);
     }
 
-    /// <summary>假仪器：TRIG 返回脚本化读数，其余命令只记录。</summary>
+    /// <summary>假仪器：*TRG 返回脚本化读数，其余命令只记录。</summary>
     private sealed class FakeInstrument(string payload) : HardwareDeviceBase("TH2518A30-1", "TH2518A30", "TEST_Display", HardwareCategory.Instrument), IInstrumentDevice
     {
         public List<string> SentCommands { get; } = [];
@@ -676,7 +678,7 @@ public sealed class InternalResistanceStateMachineTests
         public async Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
         {
             QueryCount++;
-            if (string.Equals(command, Th2518A30Commands.Trigger, StringComparison.Ordinal))
+            if (string.Equals(command, Th2518A30Commands.TriggerStar, StringComparison.Ordinal))
             {
                 TriggerCount++;
                 TriggerStarted.TrySetResult();

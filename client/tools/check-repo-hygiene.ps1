@@ -159,11 +159,7 @@ foreach ($f in (Get-SourceFiles -Extensions @('.csproj'))) {
 
 # Projects that are intentionally not consumed by anything. Every entry MUST
 # carry a reason, otherwise the audit degrades into noise and gets ignored.
-# Note: AppFramework.Module.Template itself IS consumed (by its .UI half), so
-# only the leaf project needs an entry here.
-$unconsumedAllowlist = @{
-    'AppFramework.Module.Template.UI' = 'Decision R1: UI half of the sample skeleton used as a starting point for authoring new test modules; deliberately not wired into TestModules.All and deliberately not deleted.'
-}
+$unconsumedAllowlist = @{}
 
 $referenced = @{}
 foreach ($p in $projects.Values) { foreach ($r in $p.Refs) { $referenced[$r] = $true } }

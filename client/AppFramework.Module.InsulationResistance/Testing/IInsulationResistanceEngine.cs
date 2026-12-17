@@ -18,17 +18,6 @@ public interface IInsulationResistanceEngine
         InsulationResistanceProfileSection profile, InsulationResistanceSubStation subStation,
         CancellationToken cancellationToken = default);
 
-    bool RequiresSafetyFixture => false;
-    bool RequiresSafetyFixtureFor(InsulationResistanceProfileSection profile) => RequiresSafetyFixture;
-    bool IsSafetyFixtureConfigured => true;
-    bool IsSafetyFixtureConfiguredFor(InsulationResistanceProfileSection profile) => IsSafetyFixtureConfigured;
-    bool RequiresSafetyConfirmation => false;
-    bool RequiresSafetyConfirmationFor(InsulationResistanceProfileSection profile) => RequiresSafetyConfirmation;
-    bool LatchesSafetyFault => false;
-    bool LatchesSafetyFaultFor(InsulationResistanceProfileSection profile) => LatchesSafetyFault;
-    Task<bool> IsSafetyRecoveredAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
-    Task<bool> IsSafetyRecoveredAsync(InsulationResistanceProfileSection profile, CancellationToken cancellationToken = default) =>
-        IsSafetyRecoveredAsync(cancellationToken);
     IReadOnlyList<InsulationResistanceDebugCommand> GetDebugCommands() => [];
     IReadOnlyList<InsulationResistanceDebugCommand> GetDebugCommandsFor(InsulationResistanceProfileSection profile) => GetDebugCommands();
 }
@@ -76,7 +65,7 @@ public static class InsulationResistanceEngineSupport
         new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
 
     public static double Compensate(InsulationResistanceProfileSection profile, InsulationResistanceChannelConfig channel, double raw) =>
-        (raw + profile.Compensation + channel.Compensation) * channel.CorrectionK + channel.CorrectionB;
+        (raw + profile.Compensation) * channel.CorrectionK + channel.CorrectionB;
 
     public static bool InRange(InsulationResistanceChannelConfig channel, double value)
     {

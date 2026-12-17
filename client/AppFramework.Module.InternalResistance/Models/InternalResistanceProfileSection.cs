@@ -1,4 +1,5 @@
 using AppFramework.Core.Config.Model;
+using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.InternalResistance.Models;
@@ -31,6 +32,7 @@ public sealed class InternalResistanceProfileSection : IModuleProfileSection
         {
             ChannelId = id,
             Label = $"CH{id}",
+            RangeText = "[0,1000]",
             LowerLimit = 0,
             UpperLimit = 1000,
             Enabled = true
@@ -44,9 +46,10 @@ public sealed class InternalResistanceChannelConfig
     public string Label { get; set; } = string.Empty;
     public double? LowerLimit { get; set; } = 0;
     public double? UpperLimit { get; set; } = 1000;
-    public double Compensation { get; set; }
+    /// <summary>OK 判定范围字符串，格式同框架 RangeCollection（如 [0,1000]；支持分号分段）。</summary>
+    public string RangeText { get; set; } = "[0,1000]";
 
-    /// <summary>线性校正比例系数 K：最终值 =（|读数| + 通道补偿）× K + B。</summary>
+    /// <summary>线性校正比例系数 K：最终值 = |读数| × K + B。</summary>
     public double CorrectionK { get; set; } = 1;
 
     /// <summary>线性校正偏移量 B。</summary>
@@ -55,4 +58,30 @@ public sealed class InternalResistanceChannelConfig
     /// <summary>检测点（旧程序 Detectionpoint；非空时通道显示标签形如 1(2)，支持分号分段由现场约定填写）。</summary>
     public string DetectionPoint { get; set; } = string.Empty;
     public bool Enabled { get; set; }
+
+    public bool IsInRange(double value)
+    {
+        if (!string.IsNullOrWhiteSpace(RangeText))
+        {
+            RangeCollection range = RangeCollection.Parse(RangeText);
+            if (!range.IsEmpty) return range.IsInRange(value);
+        }
+        return (LowerLimit is not { } lower || value >= lower)
+            && (UpperLimit is not { } upper || value <= upper);
+    }
+
+    public (double? Lower, double? Upper) GetDisplayLimits()
+    {
+        if (!string.IsNullOrWhiteSpace(RangeText))
+        {
+            RangeCollection range = RangeCollection.Parse(RangeText);
+            if (!range.IsEmpty)
+            {
+                return range.Segments.Count == 1
+                    ? (range.Segments[0].Low, range.Segments[0].High)
+                    : (null, null);
+            }
+        }
+        return (LowerLimit, UpperLimit);
+    }
 }

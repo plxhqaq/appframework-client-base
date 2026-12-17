@@ -196,11 +196,15 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
             .. Context.ResolveRunSettings().Channels
                 .Where(c => c.Enabled)
                 .OrderBy(c => c.ChannelId)
-                .Select(c => new InternalResistanceChannelReading(c.ChannelId,
-                    !string.IsNullOrWhiteSpace(c.DetectionPoint)
-                        ? $"{c.ChannelId}({c.DetectionPoint.Trim()})"
-                        : string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
-                    0, c.LowerLimit, c.UpperLimit, false))
+                .Select(c =>
+                {
+                    (double? lower, double? upper) = c.GetDisplayLimits();
+                    return new InternalResistanceChannelReading(c.ChannelId,
+                        !string.IsNullOrWhiteSpace(c.DetectionPoint)
+                            ? $"{c.ChannelId}({c.DetectionPoint.Trim()})"
+                            : string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
+                        0, lower, upper, false);
+                })
         ];
         InternalResistanceSubStationResult result = new(
             sub.Name, barcode, DateTimeOffset.Now, DateTimeOffset.Now, channels, 0);
