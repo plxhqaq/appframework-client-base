@@ -502,6 +502,24 @@ public sealed class CapacitanceStateMachineTests
     }
 
     [Fact]
+    public void ResolveInstrument_ReplacedSameNameBinding_IsPickedUpImmediately()
+    {
+        FakePlcClient plc = CapacitanceFakes.CreatePlc();
+        FakeInstrument original = CapacitanceFakes.CreateInstrument("", "LcrSerial", "LCR-1");
+        FakeRegistry registry = CapacitanceFakes.CreateRegistry(plc, original);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        CapacitanceContext context = CapacitanceFakes.CreateContext(
+            CapacitanceDefinition.Instance, plc, registry, original, clock: () => now);
+
+        Assert.Same(original, context.ResolveInstrument());
+        Assert.True(registry.Unregister(HardwareCategory.Instrument, original.Name));
+        FakeInstrument replacement = CapacitanceFakes.CreateInstrument("", "LcrSerial", original.Name);
+        registry.Register(replacement);
+
+        Assert.Same(replacement, context.ResolveInstrument());
+    }
+
+    [Fact]
     public void ResolveInstrument_NoMatchingConcreteType_ReturnsNull()
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();

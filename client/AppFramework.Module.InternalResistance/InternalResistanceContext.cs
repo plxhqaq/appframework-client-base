@@ -243,6 +243,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
         // PLC 绑定每次都对齐：硬件热重载会 Dispose 旧实例并注册新实例，
         // 只在首次解析时缓存会让工位继续读写已释放的客户端。
+        bool plcReplaced = false;
         if (PlcName.Length > 0)
         {
             IPlcClient? bound = _hardwareRegistry.Get(HardwareCategory.Plc, PlcName) as IPlcClient;
@@ -253,23 +254,48 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                 lock (_pendingLock) _pollBackoff.Clear();
                 // 地址权限表按实际绑定的 PLC 类型生成地址串（基恩士 DM / Modbus 数字）。
                 InternalResistancePlcAddressTables.Publish(StationNumber, _plcStationNumber, StationSettings, bound?.TypeId);
+                plcReplaced = true;
             }
         }
 
-        if (_testWordAccess is not null && _instrument is not null)
+        bool instrumentReplaced = RefreshInstrumentBinding();
+        if (_testWordAccess is not null && _instrument is not null && !plcReplaced && !instrumentReplaced)
         {
             return;
         }
 
-        DateTime now = DateTime.UtcNow;
-        if ((now - _lastResolveAttempt).TotalSeconds < 1)
+        DateTime now = _clock().UtcDateTime;
+        if (!instrumentReplaced && (now - _lastResolveAttempt).TotalSeconds < 1)
         {
             return;
         }
         _lastResolveAttempt = now;
 
-        _instrument ??= InstrumentDeviceResolver.Resolve(
-            _hardwareRegistry, InstrumentName, HardwareDeviceTypes.TH2518A30);
+        if (_instrument is null || instrumentReplaced)
+        {
+            _instrument = InstrumentDeviceResolver.Resolve(
+                _hardwareRegistry, InstrumentName, HardwareDeviceTypes.TH2518A30);
+        }
+    }
+
+    /// <summary>
+    /// 按工位绑定名对齐当前仪表实例：硬件热重载或重新连接可能替换注册表实例，
+    /// 只在首次解析时缓存会让调试页/测试一直持有已断开或已释放的旧仪表。
+    /// </summary>
+    private bool RefreshInstrumentBinding()
+    {
+        if (InstrumentName.Length > 0)
+        {
+            IInstrumentDevice? bound = _hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName) as IInstrumentDevice;
+            if (bound is not null
+                && string.Equals(bound.TypeId, HardwareDeviceTypes.TH2518A30, StringComparison.OrdinalIgnoreCase)
+                && !ReferenceEquals(bound, _instrument))
+            {
+                return true;
+            }
+        }
+        return _instrument is not null
+            && !ReferenceEquals(_hardwareRegistry!.Get(HardwareCategory.Instrument, _instrument.Name), _instrument);
     }
 
     /// <summary>

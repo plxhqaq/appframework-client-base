@@ -15,7 +15,7 @@ public sealed class InternalResistanceProfileSection : IModuleProfileSection
     public bool ForceScanMode { get; set; } = true;
 
     [ConfigRange(1000, 120000, DecimalPlaces = 0, Increment = 1000)]
-    public int TriggerTimeoutMs { get; set; } = 5000;
+    public int TriggerTimeoutMs { get; set; } = 15000;
 
     /// <summary>测试结果 NG 后的自动重测次数（0 = 不重测，最多 10 次）。</summary>
     [ConfigRange(0, 10, DecimalPlaces = 0, Increment = 1)]

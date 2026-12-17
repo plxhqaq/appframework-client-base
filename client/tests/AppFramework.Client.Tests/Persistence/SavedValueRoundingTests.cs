@@ -108,10 +108,27 @@ public sealed class SavedValueRoundingTests
     [Fact]
     public void Apply_ClampsDecimalPlaces()
     {
-        // 负数按 0 位（取整到整数）处理，超大位数按上限 15 处理，均不抛异常
+        // 负数按 0 位（取整到整数）处理，超大位数按上限 20 处理，均不抛异常
         Assert.Equal(1d, SavedValueRounding.Apply(MakePayload(), -3).ItemResults[0].Value!.Value);
         double high = SavedValueRounding.Apply(MakePayload(), 99).ItemResults[0].Value!.Value;
         Assert.Equal(1.23456789, high, 12);
+        Assert.Equal(20, SavedValueRounding.MaxDecimalPlaces);
+    }
+
+    [Fact]
+    public void Round_SupportsTwentyDecimalPlaces_ForTinyCapacitanceValues()
+    {
+        // pF 级小值（如 0.70000 pF）在 20 位精度下不能因 Math.Round 上限 15 抛异常
+        Assert.Equal(0.7, SavedValueRounding.Round(0.7, 20));
+        Assert.Equal(1e-18, SavedValueRounding.Round(1e-18, 20));
+        Assert.Equal(0.00000000000000000001, SavedValueRounding.Round(1e-20, 20));
+
+        PersistenceEntry entry = Assert.Single(
+            SavedValueRounding.Apply(new PersistencePayload
+            {
+                Entries = [new PersistenceEntry { SourceName = "pF", Kind = DataKind.Value, Value = 0.7 }],
+            }, 20).Entries);
+        Assert.Equal(0.7, entry.Value!.Value);
     }
 
     [Fact]

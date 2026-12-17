@@ -11,7 +11,6 @@ namespace AppFramework.Hardware.Instrument.TH2690;
 /// </summary>
 public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, ITh2690AutoReturnDevice, IInstrumentCommandSetProvider
 {
-    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SafetyShutdownTimeout = TimeSpan.FromSeconds(2);
 
     private readonly Th2690Transport _transport;
@@ -39,6 +38,8 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
 
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
 
+    public override HeartbeatProbeMode ProbeMode => HeartbeatProbeMode.None;
+
     public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     public Th2690ConnectionMode Mode => _options.Mode;
@@ -47,10 +48,20 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
 
     public Th2690Identity? LastIdentity { get; private set; }
 
-    public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
+    public async Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
     {
         string validated = Th2690Commands.ValidateQuery(command);
-        return _transport.QueryAsync(validated, _options.ResponseTimeout, cancellationToken);
+        try
+        {
+            string response = await _transport.QueryAsync(validated, _options.ResponseTimeout, cancellationToken).ConfigureAwait(false);
+            MarkResponseReceivedOnline();
+            return response;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
     }
 
     public Task<string> QueryIdentityAsync(CancellationToken cancellationToken = default)
@@ -65,11 +76,26 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     public Task<string> QueryAutoReturnAsync(CancellationToken cancellationToken = default)
         => QueryAsync(Th2690Commands.AutoReturnQuery, cancellationToken);
 
-    public Task SendAsync(string command, CancellationToken cancellationToken = default)
+    public async Task SendAsync(string command, CancellationToken cancellationToken = default)
     {
         string validated = Th2690Commands.ValidateSend(command);
-        return _transport.SendAsync(validated, cancellationToken);
+        try
+        {
+            await _transport.SendAsync(validated, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
     }
+
+    private static bool IsLinkLost(Exception ex)
+        => ex is TimeoutException or IOException
+           || ex is InvalidOperationException
+              && (ex.Message.Contains("connection is closed", StringComparison.OrdinalIgnoreCase)
+                  || ex.Message.Contains("connection is lost", StringComparison.OrdinalIgnoreCase)
+                  || ex.Message.Contains("connection lost", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>依次发送受控安全停止序列；即使单条失败也继续尝试其余命令。</summary>
     public async Task ExecuteControlledSafetyStopAsync(CancellationToken cancellationToken = default)
@@ -528,38 +554,6 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         return new HeartbeatLease(this);
     }
 
-    protected override async Task<bool> OnProbeAliveAsync(CancellationToken cancellationToken)
-    {
-        if (Volatile.Read(ref _heartbeatSuppressCount) > 0)
-        {
-            return true;
-        }
-
-        if (State != HardwareConnectionState.Connected)
-        {
-            return false;
-        }
-
-        try
-        {
-            using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(HeartbeatTimeout);
-            string identity = await _transport.QueryAsync(Th2690Commands.IdentityQuery, HeartbeatTimeout, cts.Token)
-                .ConfigureAwait(false);
-            return Th2690Identity.TryParse(identity, out _);
-        }
-        catch (OperationCanceledException)
-        {
-            AppendLog(HardwareLogLevel.Warn, "TH2690 heartbeat probe cancelled or timed out.");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            AppendLog(HardwareLogLevel.Warn, $"TH2690 heartbeat probe failed: {ex.Message}");
-            return false;
-        }
-    }
-
     private async Task BestEffortSafetyStopAndCloseAsync()
     {
         using CancellationTokenSource gateCts = new();
@@ -647,11 +641,16 @@ public sealed class Th2690Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         string text = Encoding.ASCII.GetString(e.Data);
         string hex = Convert.ToHexString(e.Data);
         AppendLog(HardwareLogLevel.Info, $"[{direction}] text=\"{Escape(text)}\" hex={hex}");
+        if (e.Direction == Th2690TraceDirection.Receive && e.Data.Length > 0)
+        {
+            MarkResponseReceivedOnline();
+        }
     }
 
     private void OnTransportConnectionLost(object? sender, IOException e)
     {
         AppendLog(HardwareLogLevel.Error, $"TH2690 communication lost: {e.Message}; device enters fault state and never restarts a test.");
+        MarkNoResponseOffline(e.Message);
         SetState(HardwareConnectionState.Error);
         _ = SafeShutdownAfterConnectionLossAsync();
     }

@@ -25,32 +25,38 @@ public sealed class InternalResistanceRunnerTests
         new() { Name = "工位1" };
 
     [Fact]
-    public async Task RunAsync_ConfiguresAllEnabledChannelsAndFullPhysicalRange_TriggersOnceAndReturnsOk()
+    public async Task RunAsync_OldPlcFlow_QueriesChannelStates_SendsOnOnlyWhenNeeded_TriggersFourTimes()
     {
-        FakeInstrument instrument = new("CH01,1.5,+01;CH02,9.0,+01;CH03,1.0,+01;CH04,2.0,+01");
+        FakeInstrument instrument = new("CH01,1.5,+01;CH02,2.0,+01");
+        instrument.ChannelStates[1] = "0";
+        instrument.ChannelStates[2] = "1";
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
-            Station(), ProfileWith(4), instrument, CancellationToken.None);
+            Station(), ProfileWith(2), instrument, CancellationToken.None);
 
         Assert.True(outcome.Result.IsOk);
         Assert.Null(outcome.Error);
-        Assert.Equal(4, outcome.Result.Channels.Count);
+        Assert.Equal(2, outcome.Result.Channels.Count);
         Assert.Equal(1, outcome.Result.Attempts);
-        Assert.Contains("COMP:MODE ABS", instrument.Sent);
-        Assert.Contains("CHAN1:RES:ABS:UPP 10", instrument.Sent);
-        Assert.Contains("CHAN3:STAT ON", instrument.Sent);
-        Assert.Contains("CHAN5:STAT OFF", instrument.Sent);
-        Assert.Contains("CHAN16:STAT OFF", instrument.Sent);
-        Assert.Equal(1, instrument.QueryCount);
+        Assert.Equal(["DISP:PAGE MEAS", "CHAN1:STAT ON"], instrument.Sent);
+        Assert.Equal(["CHAN1:STAT?", "CHAN2:STAT?", "TRIG", "TRIG", "TRIG", "TRIG"], instrument.Queries);
+        Assert.Equal(6, instrument.QueryCount);
+        Assert.All(outcome.Result.Channels, c => Assert.Equal("CH01,1.5,+01;CH02,2.0,+01", c.RawResponse));
+        Assert.DoesNotContain(instrument.Sent, command => command.Contains("COMP:", StringComparison.Ordinal));
+        Assert.DoesNotContain(instrument.Sent, command => command.Contains(":RES:", StringComparison.Ordinal));
+        Assert.DoesNotContain(instrument.Sent, command => command.Contains(":STAT OFF", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task RunAsync_NgThenOk_RetriesUntilOk()
+    public async Task RunAsync_NgThenOk_RetriesOldFlowUntilOk()
     {
-        FakeInstrument instrument = new("CH01,20,+01", "CH01,1.5,+01");
+        FakeInstrument instrument = new(
+            "", "", "", "CH01,20,+01",
+            "", "", "", "CH01,1.5,+01");
         InternalResistanceProfileSection profile = ProfileWith(1);
         profile.NgRetryCount = 2;
+        instrument.ChannelStates[1] = "0";
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
 
         InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
@@ -58,8 +64,12 @@ public sealed class InternalResistanceRunnerTests
 
         Assert.True(outcome.Result.IsOk);
         Assert.Equal(2, outcome.Result.Attempts);
-        Assert.Equal(2, instrument.QueryCount);
-        Assert.Contains("CHAN1:STAT ON", instrument.Sent);
+        Assert.Equal(10, instrument.QueryCount);
+        Assert.Equal(8, instrument.Queries.Count(q => q == Th2518A30Commands.Trigger));
+        Assert.Equal(2, instrument.Queries.Count(q => q == "CHAN1:STAT?"));
+        Assert.Equal(
+            ["DISP:PAGE MEAS", "CHAN1:STAT ON", "DISP:PAGE MEAS", "CHAN1:STAT ON"],
+            instrument.Sent);
     }
 
     [Fact]
@@ -75,7 +85,8 @@ public sealed class InternalResistanceRunnerTests
 
         Assert.False(outcome.Result.IsOk);
         Assert.Equal(2, outcome.Result.Attempts);
-        Assert.Equal(2, instrument.QueryCount);
+        Assert.Equal(10, instrument.QueryCount);
+        Assert.Equal(8, instrument.Queries.Count(q => q == Th2518A30Commands.Trigger));
     }
 
     [Fact]
@@ -91,7 +102,7 @@ public sealed class InternalResistanceRunnerTests
         Assert.Equal(0, outcome.Result.Channels.Single(c => c.ChannelId == 2).Value);
         Assert.Equal(4, outcome.Result.Channels.Count);
         Assert.Equal(1, outcome.Result.Attempts);
-        Assert.Equal(1, instrument.QueryCount);
+        Assert.Equal(8, instrument.QueryCount);
     }
 
     [Theory]
@@ -146,7 +157,7 @@ public sealed class InternalResistanceRunnerTests
     }
 
     [Fact]
-    public async Task RunAsync_ConfigurationFailureHasZeroAttemptsAndCompleteNgRows()
+    public async Task RunAsync_PrepareFailureHasZeroAttemptsAndCompleteNgRows()
     {
         FakeInstrument instrument = new() { ThrowOnSend = new InvalidOperationException("configure failed") };
         InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
@@ -187,6 +198,24 @@ public sealed class InternalResistanceRunnerTests
         Assert.Equal(4, outcome.Result.Channels.Count);
         Assert.All(outcome.Result.Channels, c => Assert.False(c.IsOk));
         Assert.Equal(1, instrument.QueryCount);
+        Assert.Equal(0, outcome.Result.Attempts);
+    }
+
+    [Fact]
+    public async Task RunAsync_TriggerTimeout_ReturnsFailureWithAttempts()
+    {
+        FakeInstrument instrument = new() { ThrowOnQueryCommand = Th2518A30Commands.Trigger };
+        InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
+
+        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
+            Station(), ProfileWith(1), instrument, CancellationToken.None);
+
+        Assert.False(outcome.Result.IsOk);
+        Assert.Contains("模拟触发超时", outcome.Error);
+        Assert.Equal(1, outcome.Result.Attempts);
+        Assert.Equal(2, instrument.QueryCount);
+        Assert.Equal(1, outcome.Result.Channels.Count);
+        Assert.False(outcome.Result.Channels[0].IsOk);
     }
 
     [Fact]
@@ -287,25 +316,59 @@ public sealed class InternalResistanceRunnerTests
         }
     }
 
-    private sealed class FakeInstrument(params string[] responses) : IInstrumentCommandChannel
+    private sealed class FakeInstrument : IInstrumentCommandChannel
     {
-        private int _index;
+        private readonly string[] _triggerResponses;
+        private int _triggerIndex;
+
+        public FakeInstrument(params string[] triggerResponses)
+        {
+            _triggerResponses = triggerResponses;
+        }
+
         public List<string> Sent { get; } = [];
+        public List<string> Queries { get; } = [];
+        public Dictionary<int, string> ChannelStates { get; } = [];
         public int QueryCount { get; private set; }
         public Exception? ThrowOnQuery { get; init; }
         public Exception? ThrowOnSend { get; init; }
+        public string? ThrowOnQueryCommand { get; init; }
 
         public Task<string> QueryAsync(string command, TimeSpan timeout, CancellationToken ct)
         {
             QueryCount++;
+            Queries.Add(command);
             if (ThrowOnQuery is not null) throw ThrowOnQuery;
-            string response = responses[Math.Min(_index++, responses.Length - 1)];
-            return Task.FromResult(response);
+            if (ThrowOnQueryCommand is not null
+                && string.Equals(command, ThrowOnQueryCommand, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new TimeoutException($"模拟触发超时：{command}");
+            }
+            if (command.StartsWith("CHAN", StringComparison.OrdinalIgnoreCase)
+                && command.EndsWith(":STAT?", StringComparison.Ordinal))
+            {
+                string digits = command[4..^6];
+                string state = int.TryParse(digits, out int id) && ChannelStates.TryGetValue(id, out string? configured)
+                    ? configured
+                    : "1";
+                return Task.FromResult(state);
+            }
+            if (string.Equals(command, Th2518A30Commands.Trigger, StringComparison.Ordinal))
+            {
+                if (_triggerResponses.Length == 0) return Task.FromResult(string.Empty);
+                if (_triggerResponses.Length == 1) return Task.FromResult(_triggerResponses[0]);
+                return Task.FromResult(_triggerResponses[Math.Min(_triggerIndex++, _triggerResponses.Length - 1)]);
+            }
+            return Task.FromResult(string.Empty);
         }
 
         public Task SendAsync(string command, CancellationToken ct)
         {
-            if (ThrowOnSend is not null) throw ThrowOnSend;
+            if (ThrowOnSend is not null)
+            {
+                throw ThrowOnSend;
+            }
+
             Sent.Add(command);
             return Task.CompletedTask;
         }

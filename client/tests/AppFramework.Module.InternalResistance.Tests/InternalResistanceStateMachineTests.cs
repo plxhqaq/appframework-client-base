@@ -9,6 +9,7 @@ using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module;
 using AppFramework.Module.InternalResistance;
 using AppFramework.Module.InternalResistance.Extensions;
+using AppFramework.Module.InternalResistance.Instrument;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 using AppFramework.Module.InternalResistance.States;
@@ -69,7 +70,7 @@ public sealed class InternalResistanceStateMachineTests
         Assert.True(result.Graph.OverallOk);
         Assert.Equal(InternalResistanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
-        Assert.Equal(1, instrument.TriggerCount);
+        Assert.Equal(4, instrument.TriggerCount);
         Assert.Contains(InternalResistanceEvents.Reset, machine.Events);
         Assert.NotNull(context.TestStartedAt);
         Assert.NotNull(context.TestFinishedAt);
@@ -178,7 +179,7 @@ public sealed class InternalResistanceStateMachineTests
         await new TestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         Assert.True(Assert.Single(completed).Result.IsOk);
-        Assert.Equal(1, instrument.TriggerCount);
+        Assert.Equal(4, instrument.TriggerCount);
         Assert.Equal(InternalResistanceAddressTable.ResultOk, plc.Words["DM313"]);
         Assert.Equal(InternalResistanceContext.ModuleIdValue, validator.Request?.ModuleId);
     }
@@ -509,12 +510,12 @@ public sealed class InternalResistanceStateMachineTests
         });
         Task consoleCommand = console.QueryCommand.Execute().FirstAsync().ToTask().WaitAsync(TimeSpan.FromSeconds(5));
         await Task.Delay(50);
-        Assert.Equal(0, instrument.TriggerCount);
+        Assert.Equal(0, instrument.QueryCount);
         Assert.False(consoleCommand.IsCompleted);
         release.SetResult();
         await runner;
         await consoleCommand;
-        Assert.Equal(1, instrument.TriggerCount);
+        Assert.Equal(1, instrument.QueryCount);
     }
 
     private static InternalResistanceProfileSection EnabledProfile()
@@ -663,6 +664,7 @@ public sealed class InternalResistanceStateMachineTests
     {
         public List<string> SentCommands { get; } = [];
 
+        public int QueryCount { get; private set; }
         public int TriggerCount { get; private set; }
         public bool BlockTrigger { get; init; }
         public TaskCompletionSource TriggerStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -673,10 +675,20 @@ public sealed class InternalResistanceStateMachineTests
 
         public async Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
         {
-            TriggerCount++;
-            TriggerStarted.TrySetResult();
-            if (BlockTrigger) await Task.Delay(Timeout.Infinite, cancellationToken);
-            return payload;
+            QueryCount++;
+            if (string.Equals(command, Th2518A30Commands.Trigger, StringComparison.Ordinal))
+            {
+                TriggerCount++;
+                TriggerStarted.TrySetResult();
+                if (BlockTrigger) await Task.Delay(Timeout.Infinite, cancellationToken);
+                return payload;
+            }
+            if (command.StartsWith("CHAN", StringComparison.OrdinalIgnoreCase)
+                && command.EndsWith(":STAT?", StringComparison.Ordinal))
+            {
+                return "1";
+            }
+            return string.Empty;
         }
 
         public Task SendAsync(string command, CancellationToken cancellationToken = default)

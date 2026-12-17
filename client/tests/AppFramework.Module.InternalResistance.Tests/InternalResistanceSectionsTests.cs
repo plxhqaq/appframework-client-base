@@ -9,7 +9,7 @@ public sealed class InternalResistanceSectionsTests
     {
         InternalResistanceProfileSection profile = new();
         Assert.Equal("ABS", profile.ComparatorMode);
-        Assert.Equal(5000, profile.TriggerTimeoutMs);
+        Assert.Equal(15000, profile.TriggerTimeoutMs);
         Assert.Equal(2, profile.NgRetryCount);
         Assert.Equal(16, profile.ChannelCount);
         Assert.Equal(Enumerable.Range(1, 16), profile.Channels.Select(c => c.ChannelId));

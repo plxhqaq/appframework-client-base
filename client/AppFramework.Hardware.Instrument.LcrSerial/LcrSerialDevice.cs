@@ -10,7 +10,6 @@ namespace AppFramework.Hardware.Instrument.LcrSerial;
 /// </summary>
 public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, IInstrumentCommandSetProvider
 {
-    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3);
     private readonly LcrSerialTransport _transport;
     private readonly LcrSerialConnectionOptions _options;
     private int _heartbeatSuppressCount;
@@ -35,13 +34,44 @@ public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IIn
 
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
 
+    public override HeartbeatProbeMode ProbeMode => HeartbeatProbeMode.None;
+
     public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
-    public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
-        => _transport.QueryAsync(command, _options.ResponseTimeout, cancellationToken);
+    public async Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string response = await _transport.QueryAsync(command, _options.ResponseTimeout, cancellationToken).ConfigureAwait(false);
+            MarkResponseReceivedOnline();
+            return response;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
+    }
 
-    public Task SendAsync(string command, CancellationToken cancellationToken = default)
-        => _transport.SendAsync(command, cancellationToken);
+    public async Task SendAsync(string command, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _transport.SendAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
+    }
+
+    private static bool IsLinkLost(Exception ex)
+        => ex is TimeoutException or IOException
+           || ex is InvalidOperationException
+              && (ex.Message.Contains("断开", StringComparison.Ordinal)
+                  || ex.Message.Contains("关闭", StringComparison.Ordinal)
+                  || ex.Message.Contains("未连接", StringComparison.Ordinal));
 
     protected override async Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
     {
@@ -75,29 +105,6 @@ public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IIn
         return new HeartbeatLease(this);
     }
 
-    protected override async Task<bool> OnProbeAliveAsync(CancellationToken cancellationToken)
-    {
-        if (Volatile.Read(ref _heartbeatSuppressCount) > 0) return true;
-        if (State != HardwareConnectionState.Connected) return false;
-        try
-        {
-            using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(HeartbeatTimeout);
-            string identity = await _transport.QueryAsync("*IDN?", HeartbeatTimeout, cts.Token).ConfigureAwait(false);
-            return !string.IsNullOrWhiteSpace(identity);
-        }
-        catch (OperationCanceledException)
-        {
-            AppendLog(HardwareLogLevel.Warn, "心跳探测取消或超时");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            AppendLog(HardwareLogLevel.Warn, $"心跳探测失败：{ex.Message}");
-            return false;
-        }
-    }
-
     private void SubscribeTransport()
     {
         _transport.DataReceived += OnTransportDataReceived;
@@ -117,11 +124,16 @@ public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IIn
         string text = System.Text.Encoding.ASCII.GetString(e.Data);
         string hex = Convert.ToHexString(e.Data);
         AppendLog(HardwareLogLevel.Info, $"[{direction}] text=\"{Escape(text)}\" hex={hex}");
+        if (e.Direction == SerialTraceDirection.Receive && e.Data.Length > 0)
+        {
+            MarkResponseReceivedOnline();
+        }
     }
 
     private void OnTransportConnectionLost(object? sender, IOException e)
     {
         AppendLog(HardwareLogLevel.Error, $"串口通讯中断：{e.Message}；设备进入故障态，需人工确认后重新连接");
+        MarkNoResponseOffline(e.Message);
         SetState(HardwareConnectionState.Error);
         _ = _transport.CloseAsync();
     }

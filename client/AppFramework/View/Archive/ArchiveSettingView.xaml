@@ -240,7 +240,7 @@
                                         <TextBlock x:Name="SavedValueDecimalPlacesLabelBlock" Grid.Column="2" Margin="16,0,8,0" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
                                         <!-- 整数位数输入：Value 为 double?，与 VM 的 int 在代码后置带转换绑定 -->
                                         <hc:NumericUpDown x:Name="SavedValueDecimalPlacesUpDown" Grid.Column="3" Margin="0,5"
-                                                          VerticalAlignment="Center" Minimum="0" Maximum="15"
+                                                          VerticalAlignment="Center" Minimum="0" Maximum="20"
                                                           DecimalPlaces="0" Increment="1"
                                                           Style="{StaticResource SettingNumberUpDownStyle}"/>
                                     </Grid>

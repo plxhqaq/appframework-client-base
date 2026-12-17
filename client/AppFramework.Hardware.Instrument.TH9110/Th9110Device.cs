@@ -26,9 +26,6 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     /// <summary>握手/短查询超时</summary>
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>心跳探测超时（统一心跳服务另有外层超时，取更短值）</summary>
-    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3);
-
     private readonly Th9110Transport _transport;
     private readonly Th9110ConnectionOptions _options;
 
@@ -50,16 +47,47 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     /// <inheritdoc />
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
 
+    public override HeartbeatProbeMode ProbeMode => HeartbeatProbeMode.None;
+
     /// <inheritdoc />
     public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     /// <inheritdoc />
-    public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
-        => _transport.QueryAsync(command, _options.ResponseTimeout, cancellationToken);
+    public async Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string response = await _transport.QueryAsync(command, _options.ResponseTimeout, cancellationToken).ConfigureAwait(false);
+            MarkResponseReceivedOnline();
+            return response;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
+    }
 
     /// <inheritdoc />
-    public Task SendAsync(string command, CancellationToken cancellationToken = default)
-        => _transport.SendAsync(command, cancellationToken);
+    public async Task SendAsync(string command, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _transport.SendAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
+    }
+
+    private static bool IsLinkLost(Exception ex)
+        => ex is TimeoutException or IOException
+           || ex is InvalidOperationException
+              && (ex.Message.Contains("断开", StringComparison.Ordinal)
+                  || ex.Message.Contains("关闭", StringComparison.Ordinal)
+                  || ex.Message.Contains("未连接", StringComparison.Ordinal));
 
     /// <inheritdoc />
     protected override async Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
@@ -117,7 +145,7 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
     public IDisposable SuppressHeartbeat()
     {
         int prior = Interlocked.Increment(ref _heartbeatSuppressCount);
-        if (prior == 0)
+        if (prior == 1)
         {
             AppendLog(HardwareLogLevel.Info, "心跳探测已挂起（测试流程中仪表不响应探测指令）");
         }
@@ -142,44 +170,6 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         }
     }
 
-    /// <inheritdoc />
-    protected override async Task<bool> OnProbeAliveAsync(CancellationToken cancellationToken)
-    {
-        // 测试流程挂起期（G4-TH9110 心跳缺陷）：仪表忙时不响应 *IDN?，探测
-        // 必超时会被统一心跳服务误判失联→关串口当场 abort 进行中的测试；
-        // 且探测会占传输层单查询等待槽，有把自动返回结果帧误吞成探测响应的
-        // 风险 → 挂起期间直接判活，不发任何指令。
-        if (Volatile.Read(ref _heartbeatSuppressCount) > 0)
-        {
-            return true;
-        }
-
-        if (State != HardwareConnectionState.Connected)
-        {
-            return false;
-        }
-
-        try
-        {
-            using CancellationTokenSource probeCts =
-                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            probeCts.CancelAfter(HeartbeatTimeout);
-            string identity = await _transport.QueryAsync(Th9110Commands.Identity, HeartbeatTimeout, probeCts.Token).ConfigureAwait(false);
-            return !string.IsNullOrWhiteSpace(identity);
-        }
-        catch (OperationCanceledException)
-        {
-            // 原为静默返 false：心跳掉线无痕迹难排查，补可视化日志（不抛，仍由心跳服务计数）
-            AppendLog(HardwareLogLevel.Warn, $"心跳探测超时（{HeartbeatTimeout.TotalSeconds:0.#}s）：*IDN? 未响应");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            AppendLog(HardwareLogLevel.Warn, $"心跳探测失败：{ex.Message}");
-            return false;
-        }
-    }
-
     private void OnTransportDataReceived(object? sender, InstrumentDataReceivedEventArgs e)
         => DataReceived?.Invoke(this, e);
 
@@ -189,6 +179,10 @@ public sealed class Th9110Device : HardwareDeviceBase, IInstrumentDevice, IInstr
         string text = System.Text.Encoding.ASCII.GetString(e.Data);
         string hex = Convert.ToHexString(e.Data);
         AppendLog(HardwareLogLevel.Info, $"[{direction}] text=\"{Escape(text)}\" hex={hex}");
+        if (e.Direction == Th9110TraceDirection.Receive && e.Data.Length > 0)
+        {
+            MarkResponseReceivedOnline();
+        }
     }
 
     private static string Escape(string value) => value

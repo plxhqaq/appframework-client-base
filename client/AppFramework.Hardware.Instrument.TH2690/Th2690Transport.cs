@@ -24,17 +24,21 @@ public sealed class Th2690TraceEventArgs(
 }
 
 /// <summary>
-/// TH2690 ASCII SCPI 传输层。串口固定 8N1、无握手并以 LF 结束；LAN 当前采用
-/// Raw TCP + LF 候选实现，该承载与回包格式尚未实机确认。单读循环仅按 LF 分帧，
-/// 查询串行化，并对超时、EOF、断线、取消和重连代次进行隔离。
+/// TH2690 ASCII SCPI 传输层。串口固定 8N1、无握手，部分回包带 LF、部分不带换行；
+/// 单读循环按 CR/LF 或静默间隔（最后一次字节后）分帧，查询串行化，
+/// 并对超时、EOF、断线、取消和重连代次进行隔离。
 /// </summary>
 public sealed class Th2690Transport : IDisposable
 {
     public const int MaximumFrameLength = 65536;
 
+    /// <summary>无换行回包在最后一次收到字节后等待的静默分帧间隔。</summary>
+    public static readonly TimeSpan DefaultFrameIdleTimeout = TimeSpan.FromMilliseconds(100);
+
     private readonly SemaphoreSlim _ioGate = new(1, 1);
     private readonly object _sync = new();
     private readonly TimeSpan _commandTimeout;
+    private readonly TimeSpan _frameIdleTimeout;
     private readonly InstrumentCommandFormatOptions _format;
 
     private Stream? _stream;
@@ -81,20 +85,34 @@ public sealed class Th2690Transport : IDisposable
     {
     }
 
-    internal Th2690Transport(TimeSpan commandTimeout, InstrumentCommandFormatOptions? format = null)
+    internal Th2690Transport(
+        TimeSpan commandTimeout,
+        InstrumentCommandFormatOptions? format = null,
+        TimeSpan? frameIdleTimeout = null)
     {
         if (commandTimeout <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(commandTimeout));
         }
 
+        TimeSpan idle = frameIdleTimeout ?? DefaultFrameIdleTimeout;
+        if (idle <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frameIdleTimeout));
+        }
+
         _commandTimeout = commandTimeout;
+        _frameIdleTimeout = idle;
         _format = format ?? new InstrumentCommandFormatOptions { Delimiter = InstrumentCommandDelimiter.Lf };
     }
 
     /// <summary>测试接缝：注入已连接的双工流，不打开物理串口或 LAN。</summary>
-    internal Th2690Transport(Stream attachedStream, TimeSpan? commandTimeout = null, InstrumentCommandFormatOptions? format = null)
-        : this(commandTimeout ?? TimeSpan.FromSeconds(2), format)
+    internal Th2690Transport(
+        Stream attachedStream,
+        TimeSpan? commandTimeout = null,
+        InstrumentCommandFormatOptions? format = null,
+        TimeSpan? frameIdleTimeout = null)
+        : this(commandTimeout ?? TimeSpan.FromSeconds(2), format, frameIdleTimeout)
     {
         ArgumentNullException.ThrowIfNull(attachedStream);
         lock (_sync)
@@ -491,6 +509,41 @@ public sealed class Th2690Transport : IDisposable
     {
         byte[] buffer = new byte[512];
         StringBuilder line = new();
+        object frameLock = new();
+        long lastByteTicks = 0;
+        bool idleArmed = false;
+        double idleMs = _frameIdleTimeout.TotalMilliseconds;
+        Timer? idleTimer = null;
+
+        void OnIdle(object? state)
+        {
+            string? frame = null;
+            lock (frameLock)
+            {
+                if (!idleArmed || line.Length == 0)
+                {
+                    return;
+                }
+
+                double elapsed = Environment.TickCount64 - lastByteTicks;
+                if (elapsed < idleMs)
+                {
+                    idleTimer!.Change((long)Math.Ceiling(idleMs - elapsed), Timeout.Infinite);
+                    return;
+                }
+
+                frame = NormalizeLine(line.ToString());
+                line.Clear();
+                idleArmed = false;
+            }
+
+            if (frame is not null)
+            {
+                DispatchLine(frame, generation);
+            }
+        }
+
+        idleTimer = new Timer(OnIdle, null, Timeout.Infinite, Timeout.Infinite);
         try
         {
             while (!token.IsCancellationRequested)
@@ -503,25 +556,49 @@ public sealed class Th2690Transport : IDisposable
 
                 byte[] snapshot = buffer[..read];
                 Trace?.Invoke(this, new Th2690TraceEventArgs(Th2690TraceDirection.Receive, snapshot, DateTimeOffset.Now));
-                for (int index = 0; index < read; index++)
+                List<string> frames = [];
+                lock (frameLock)
                 {
-                    char character = (char)buffer[index];
-                    if (character == '\r' || character == '\n')
+                    lastByteTicks = Environment.TickCount64;
+                    for (int index = 0; index < read; index++)
                     {
-                        if (line.Length > 0)
+                        char character = (char)buffer[index];
+                        if (character == '\r' || character == '\n')
                         {
-                            DispatchLine(NormalizeLine(line.ToString()), generation);
-                            line.Clear();
+                            if (line.Length > 0)
+                            {
+                                frames.Add(NormalizeLine(line.ToString()));
+                                line.Clear();
+                            }
+                        }
+                        else
+                        {
+                            line.Append(character);
+                            if (line.Length > MaximumFrameLength)
+                            {
+                                throw new IOException($"TH2690 response frame exceeds {MaximumFrameLength} characters.");
+                            }
                         }
                     }
-                    else
+
+                    if (line.Length > 0)
                     {
-                        line.Append(character);
-                        if (line.Length > MaximumFrameLength)
+                        if (!idleArmed)
                         {
-                            throw new IOException($"TH2690 response frame exceeds {MaximumFrameLength} characters.");
+                            idleArmed = true;
+                            idleTimer.Change(_frameIdleTimeout, Timeout.InfiniteTimeSpan);
                         }
                     }
+                    else if (idleArmed)
+                    {
+                        idleArmed = false;
+                        idleTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                    }
+                }
+
+                foreach (string frame in frames)
+                {
+                    DispatchLine(frame, generation);
                 }
             }
         }
@@ -534,6 +611,7 @@ public sealed class Th2690Transport : IDisposable
         }
         finally
         {
+            idleTimer.Dispose();
             if (token.IsCancellationRequested)
             {
                 Cancel(connectionCts);

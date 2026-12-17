@@ -17,9 +17,6 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
     /// <summary>连接握手超时</summary>
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>心跳探测超时（统一心跳服务另有外层超时，取更短值）</summary>
-    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3);
-
     private readonly Th2518A30Transport _transport;
     private readonly Th2518A30ConnectionOptions _options;
 
@@ -40,16 +37,50 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
     /// <inheritdoc />
     public event EventHandler<InstrumentDataReceivedEventArgs>? DataReceived;
 
+    public override HeartbeatProbeMode ProbeMode => HeartbeatProbeMode.None;
+
     /// <inheritdoc />
     public InstrumentCommandSet CommandSet => _options.CommandFormat.CommandSet;
 
     /// <inheritdoc />
-    public Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
-        => _transport.QueryAsync(command, TimeSpan.FromMilliseconds(_options.ResponseTimeoutMs), cancellationToken);
+    public async Task<string> QueryAsync(string command, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string response = await _transport.QueryAsync(
+                command,
+                TimeSpan.FromMilliseconds(_options.ResponseTimeoutMs),
+                cancellationToken).ConfigureAwait(false);
+            MarkResponseReceivedOnline();
+            return response;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
+    }
 
     /// <inheritdoc />
-    public Task SendAsync(string command, CancellationToken cancellationToken = default)
-        => _transport.SendAsync(command, cancellationToken);
+    public async Task SendAsync(string command, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _transport.SendAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && IsLinkLost(ex))
+        {
+            MarkNoResponseOffline(ex.Message);
+            throw;
+        }
+    }
+
+    private static bool IsLinkLost(Exception ex)
+        => ex is TimeoutException or IOException
+           || ex is InvalidOperationException
+              && (ex.Message.Contains("断开", StringComparison.Ordinal)
+                  || ex.Message.Contains("关闭", StringComparison.Ordinal)
+                  || ex.Message.Contains("未连接", StringComparison.Ordinal));
 
     /// <inheritdoc />
     protected override async Task<bool> OnConnectCoreAsync(CancellationToken cancellationToken)
@@ -103,40 +134,6 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
         }
     }
 
-    /// <inheritdoc />
-    protected override async Task<bool> OnProbeAliveAsync(CancellationToken cancellationToken)
-    {
-        // 挂起期间直接判活，不发命令，也不占用传输层查询等待槽。
-        if (Volatile.Read(ref _heartbeatSuppressCount) > 0)
-        {
-            return true;
-        }
-
-        if (State != HardwareConnectionState.Connected)
-        {
-            return false;
-        }
-
-        try
-        {
-            using CancellationTokenSource probeCts =
-                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            probeCts.CancelAfter(HeartbeatTimeout);
-            string identity = await _transport.QueryAsync("*IDN?", HeartbeatTimeout, probeCts.Token).ConfigureAwait(false);
-            return !string.IsNullOrWhiteSpace(identity);
-        }
-        catch (OperationCanceledException)
-        {
-            AppendLog(HardwareLogLevel.Warn, $"心跳探测超时（{HeartbeatTimeout.TotalSeconds:0.#}s）：*IDN? 未响应");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            AppendLog(HardwareLogLevel.Warn, $"心跳探测失败：{ex.Message}");
-            return false;
-        }
-    }
-
     private void OnTransportDataReceived(object? sender, InstrumentDataReceivedEventArgs e)
     {
         TouchDataReceived();
@@ -149,6 +146,10 @@ public sealed class Th2518A30Device : HardwareDeviceBase, IInstrumentDevice, IIn
         string text = System.Text.Encoding.ASCII.GetString(e.Data);
         string hex = Convert.ToHexString(e.Data);
         AppendLog(HardwareLogLevel.Info, $"[{direction}] text=\"{Escape(text)}\" hex={hex}");
+        if (e.Direction == Th2518A30TraceDirection.Receive && e.Data.Length > 0)
+        {
+            MarkResponseReceivedOnline();
+        }
     }
 
     private static string Escape(string value) => value

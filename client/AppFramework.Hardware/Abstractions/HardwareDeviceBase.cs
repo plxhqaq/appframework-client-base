@@ -37,6 +37,7 @@ public abstract class HardwareDeviceBase : IHardwareDevice
     private DateTimeOffset? _lastDisconnectedAt;
     private HardwareConfigItem[] _configSnapshot = [];
     private long _lastDataReceivedTicksUtc;
+    private int _responseOffline;
     private int _disposed;
 
     /// <param name="name">实例名（全局唯一）</param>
@@ -199,6 +200,10 @@ public abstract class HardwareDeviceBase : IHardwareDevice
                 _lastDisconnectedAt = DateTimeOffset.Now;
             }
         }
+        if (success)
+        {
+            Interlocked.Exchange(ref _responseOffline, 0);
+        }
         RaiseStateChanged(previous, _state);
 
         AppendLog(
@@ -306,6 +311,36 @@ public abstract class HardwareDeviceBase : IHardwareDevice
     protected void TouchDataReceived()
     {
         Interlocked.Exchange(ref _lastDataReceivedTicksUtc, UtcNowTicks());
+    }
+
+    /// <summary>指令收发通道是否因未收到返回内容而被标记为离线。</summary>
+    protected bool IsResponseOffline => Volatile.Read(ref _responseOffline) != 0;
+
+    /// <summary>发送指令未收到任何返回内容（超时或连接中断）时标记设备离线。</summary>
+    protected void MarkNoResponseOffline(string reason)
+    {
+        if (Interlocked.Exchange(ref _responseOffline, 1) == 0)
+        {
+            if (State == HardwareConnectionState.Connected)
+            {
+                SetState(HardwareConnectionState.Error);
+            }
+            AppendLog(HardwareLogLevel.Warn, $"指令未收到返回内容，设备标记为离线：{reason}");
+        }
+    }
+
+    /// <summary>收到仪表任意返回内容（即使无法解析）时清除离线标记并恢复已连接状态。</summary>
+    protected void MarkResponseReceivedOnline()
+    {
+        if (Interlocked.Exchange(ref _responseOffline, 0) == 0)
+        {
+            return;
+        }
+        if (State == HardwareConnectionState.Error)
+        {
+            SetState(HardwareConnectionState.Connected);
+        }
+        AppendLog(HardwareLogLevel.Info, "收到仪表返回内容，通信状态恢复为已连接");
     }
 
     /// <summary>

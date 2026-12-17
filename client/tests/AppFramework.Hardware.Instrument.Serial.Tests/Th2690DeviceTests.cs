@@ -198,22 +198,23 @@ public sealed class Th2690DeviceTests
     }
 
     [Fact]
-    public async Task HeartbeatSuppression_DoesNotSendProbe_AndLeaseIsIdempotent()
+    public async Task HeartbeatDisabled_ProbeNeverSendsCommand_BeforeOrAfterLease()
     {
         FakeDuplexStream stream = CreateIdentityResponder();
         using Th2690Transport transport = new(stream);
         using Th2690Device device = new("th2690", new Th2690ConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
         int count = stream.Writes.Count;
-        IDisposable lease = device.SuppressHeartbeat();
+        Assert.Equal(HeartbeatProbeMode.None, device.ProbeMode);
 
+        IDisposable lease = device.SuppressHeartbeat();
         Assert.True(await device.ProbeAliveAsync());
         lease.Dispose();
         lease.Dispose();
 
         Assert.Equal(count, stream.Writes.Count);
         Assert.True(await device.ProbeAliveAsync());
-        Assert.Equal(count + 1, stream.Writes.Count);
+        Assert.Equal(count, stream.Writes.Count);
     }
 
     [Fact]

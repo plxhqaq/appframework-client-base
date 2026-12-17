@@ -1,3 +1,4 @@
+using System.Globalization;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Models;
 
@@ -22,8 +23,8 @@ namespace AppFramework.Service.Persistence
         /// <summary>允许的最小小数位数（0 = 取整到整数）</summary>
         public const int MinDecimalPlaces = 0;
 
-        /// <summary>允许的最大小数位数（再大只剩 double 尾差，没有物理意义）</summary>
-        public const int MaxDecimalPlaces = 15;
+        /// <summary>允许的最大小数位数（覆盖 pF 等小单位测量结果，按十进制表示取整）</summary>
+        public const int MaxDecimalPlaces = 20;
 
         /// <summary>
         /// 按指定小数位取整载荷（位数先按 <see cref="MinDecimalPlaces"/>..<see cref="MaxDecimalPlaces"/> 收敛）。
@@ -57,7 +58,19 @@ namespace AppFramework.Service.Persistence
         /// 记录本应保存原始标记而不是被改写成 0）。
         /// </summary>
         public static double Round(double value, int decimalPlaces)
-            => double.IsFinite(value) ? Math.Round(value, ClampDecimalPlaces(decimalPlaces)) : value;
+        {
+            if (!double.IsFinite(value))
+            {
+                return value;
+            }
+            int digits = ClampDecimalPlaces(decimalPlaces);
+            if (digits <= 15)
+            {
+                return Math.Round(value, digits);
+            }
+            // Math.Round(double,int) 上限 15 位；更高位数改按十进制表示格式化再解析，避免抛 ArgumentOutOfRange
+            return double.Parse(value.ToString("F" + digits, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
 
         /// <summary>可空值取整（null 保持 null；供上传载荷等共享此口径的调用方复用）</summary>
         public static double? RoundNullable(double? value, int decimalPlaces)

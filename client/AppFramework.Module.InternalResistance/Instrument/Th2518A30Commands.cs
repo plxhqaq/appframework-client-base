@@ -30,6 +30,9 @@ public static class Th2518A30Commands
     public static string ChannelState(int channelId, bool on)
         => $"CHAN{channelId}:STAT {(on ? "ON" : "OFF")}";
 
+    public static string ChannelStateQuery(int channelId)
+        => $"CHAN{channelId}:STAT?";
+
     /// <summary>通道限值命令；限值按 InvariantCulture 与 <c>0.###</c> 输出。</summary>
     /// <exception cref="ArgumentException"><paramref name="mode"/> 为 null、空白或非 ATOL/PTOL/ABS。</exception>
     public static string ChannelLimit(int channelId, string? mode, bool upper, double value)

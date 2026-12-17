@@ -77,6 +77,33 @@ public sealed class LcrSerialTests
     }
 
     [Fact]
+    public async Task NoResponseMarksOffline_ThenAnyReceivedContentRestoresConnected_WithoutHeartbeatProbe()
+    {
+        FakeDuplexStream stream = null!;
+        stream = new((bytes, _) =>
+        {
+            if (Encoding_ASCII(bytes).TrimEnd('\r', '\n') == "*IDN?")
+                stream.Enqueue("Generic,LCR\r\n");
+            return Task.CompletedTask;
+        });
+        using LcrSerialTransport transport = new(stream);
+        using LcrSerialDevice device = new("lcr", new LcrSerialConnectionOptions { ResponseTimeoutMs = 100 }, transport);
+        Assert.True(await device.ConnectAsync());
+        Assert.Equal(HeartbeatProbeMode.None, device.ProbeMode);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => device.QueryAsync("NO-RESPONSE?"));
+        Assert.Equal(HardwareConnectionState.Error, device.State);
+
+        int writes = stream.Writes.Count;
+        Assert.True(await device.ProbeAliveAsync());
+        Assert.Equal(writes, stream.Writes.Count);
+
+        stream.Enqueue("UNPARSABLE-RAW\r\n");
+        await TestAsync.WaitUntilAsync(() => device.State == HardwareConnectionState.Connected);
+        Assert.Equal(HardwareConnectionState.Connected, device.State);
+    }
+
+    [Fact]
     public void DefaultsAndDescriptor_AreGenericSerial_WithNoModelSpecificSetup()
     {
         LcrSerialConnectionOptions options = new();

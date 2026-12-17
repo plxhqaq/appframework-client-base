@@ -6,7 +6,7 @@ using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Testing;
 
-/// <summary>子站执行器：配置启用通道 → TRIG → 解析 → 判限；按档案 NG 重测次数在测试内自动重测。</summary>
+/// <summary>子站执行器：按旧程序多通道流程切测量页→逐通道确认开启→连续4次TRIG取结果→解析判限；按档案 NG 重测次数在测试内自动重测。</summary>
 public sealed class InternalResistanceSubStationRunner
 {
     private readonly InstrumentCommandCoordinator _coordinator;
@@ -52,14 +52,20 @@ public sealed class InternalResistanceSubStationRunner
             return await _coordinator.ExecuteAsync(device, async operationToken =>
             {
                 TimeSpan timeout = TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs);
-                await ConfigureAsync(subStation, profile, channels, profile.ComparatorMode, instrument, operationToken).ConfigureAwait(false);
-
                 int maximumAttempts = Math.Clamp(profile.NgRetryCount, 0, 10) + 1;
                 IReadOnlyList<InternalResistanceChannelReading> readings = [];
                 for (int attempt = 1; attempt <= maximumAttempts; attempt++)
                 {
                     operationToken.ThrowIfCancellationRequested();
+                    await PrepareChannelsAsync(subStation, channels, instrument, timeout, operationToken).ConfigureAwait(false);
                     attempts = attempt;
+
+                    for (int pulse = 1; pulse <= 3; pulse++)
+                    {
+                        operationToken.ThrowIfCancellationRequested();
+                        await instrument.QueryAsync(Th2518A30Commands.Trigger, timeout, operationToken).ConfigureAwait(false);
+                    }
+
                     string raw;
                     try
                     {
@@ -97,53 +103,37 @@ public sealed class InternalResistanceSubStationRunner
         }
     }
 
-    private static async Task ConfigureAsync(
+    private static async Task PrepareChannelsAsync(
         InternalResistanceSubStation subStation,
-        InternalResistanceProfileSection profile,
         IReadOnlyList<InternalResistanceChannelConfig> enabled,
-        string? mode,
         IInstrumentCommandChannel instrument,
+        TimeSpan timeout,
         CancellationToken cancellationToken)
     {
         await instrument.SendAsync(Th2518A30Commands.DisplayPageMeasure, cancellationToken).ConfigureAwait(false);
-        await instrument.SendAsync(Th2518A30Commands.ComparatorOn, cancellationToken).ConfigureAwait(false);
-        await instrument.SendAsync(Th2518A30Commands.ComparatorMode(mode), cancellationToken).ConfigureAwait(false);
-        await instrument.SendAsync(
-            profile.ForceScanMode ? Th2518A30Commands.ScanMode : Th2518A30Commands.SequentialMode,
-            cancellationToken).ConfigureAwait(false);
-
-        Dictionary<int, InternalResistanceChannelConfig> byId = enabled.ToDictionary(c => c.ChannelId);
-        if (profile.ForceScanMode)
+        foreach (InternalResistanceChannelConfig channel in enabled)
         {
-            for (int channelId = 1; channelId <= InternalResistanceSectionValidator.PhysicalChannelCount; channelId++)
+            string state;
+            try
             {
-                if (byId.TryGetValue(channelId, out InternalResistanceChannelConfig? channel))
-                {
-                    await instrument.SendAsync(
-                        Th2518A30Commands.ChannelLimit(channelId, mode, true, channel.UpperLimit ?? 0),
-                        cancellationToken).ConfigureAwait(false);
-                    await instrument.SendAsync(
-                        Th2518A30Commands.ChannelLimit(channelId, mode, false, channel.LowerLimit ?? 0),
-                        cancellationToken).ConfigureAwait(false);
-                    await instrument.SendAsync(Th2518A30Commands.ChannelState(channelId, true), cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    await instrument.SendAsync(Th2518A30Commands.ChannelState(channelId, false), cancellationToken).ConfigureAwait(false);
-                }
+                state = await instrument.QueryAsync(
+                    Th2518A30Commands.ChannelStateQuery(channel.ChannelId),
+                    timeout,
+                    cancellationToken).ConfigureAwait(false);
             }
-            return;
-        }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                AppLogger.Warn($"[{subStation.Name}] 查询 CH{channel.ChannelId} 通道状态失败：{ex.Message}",
+                    "InternalResistance", category: LogCategory.Test);
+                throw;
+            }
 
-        // 非扫描模式：旧程序设置页走全局 COMP:RES:{mode}:UPP/Low，范围取本侧启用通道的并集。
-        double upperLimit = enabled.Where(c => c.UpperLimit is not null).Select(c => c.UpperLimit!.Value).DefaultIfEmpty(0).Max();
-        double lowerLimit = enabled.Where(c => c.LowerLimit is not null).Select(c => c.LowerLimit!.Value).DefaultIfEmpty(0).Min();
-        await instrument.SendAsync(Th2518A30Commands.GlobalLimit(mode, true, upperLimit), cancellationToken).ConfigureAwait(false);
-        await instrument.SendAsync(Th2518A30Commands.GlobalLimit(mode, false, lowerLimit), cancellationToken).ConfigureAwait(false);
-        for (int channelId = 1; channelId <= InternalResistanceSectionValidator.PhysicalChannelCount; channelId++)
-        {
-            await instrument.SendAsync(
-                Th2518A30Commands.ChannelState(channelId, byId.ContainsKey(channelId)), cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(state.Trim(), "1", StringComparison.Ordinal))
+            {
+                await instrument.SendAsync(
+                    Th2518A30Commands.ChannelState(channel.ChannelId, true),
+                    cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

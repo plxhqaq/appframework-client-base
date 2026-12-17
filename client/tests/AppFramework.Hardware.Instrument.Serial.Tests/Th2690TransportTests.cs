@@ -107,10 +107,10 @@ public sealed class Th2690TransportTests
     }
 
     [Fact]
-    public async Task QueryAsync_FramesOnlyOnLf_AcrossReadChunks()
+    public async Task QueryAsync_FramesOnLf_AcrossReadChunks_WhenIdleGapTimeoutIsLong()
     {
         FakeDuplexStream stream = new();
-        using Th2690Transport transport = new(stream);
+        using Th2690Transport transport = new(stream, frameIdleTimeout: TimeSpan.FromSeconds(5));
         Task<string> query = transport.QueryAsync(Th2690Commands.IdentityQuery, TimeSpan.FromSeconds(2));
 
         stream.Enqueue("TH26");
@@ -119,6 +119,32 @@ public sealed class Th2690TransportTests
         stream.Enqueue("\n");
 
         Assert.Equal("TH2690", await query.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public async Task QueryAsync_NoNewlineResponse_DispatchesAfterIdleGap_AcrossSplitChunks()
+    {
+        FakeDuplexStream stream = new();
+        using Th2690Transport transport = new(stream, frameIdleTimeout: TimeSpan.FromMilliseconds(300));
+        Task<string> query = transport.QueryAsync("FUNC:SRC?", TimeSpan.FromSeconds(2));
+
+        stream.Enqueue("O");
+        await Task.Delay(20);
+        stream.Enqueue("FF");
+
+        Assert.Equal("OFF", await query.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public async Task QueryAsync_NoNewlineResponse_IdentityWithoutLf_IsDelivered()
+    {
+        FakeDuplexStream stream = new();
+        using Th2690Transport transport = new(stream, frameIdleTimeout: TimeSpan.FromMilliseconds(50));
+        Task<string> query = transport.QueryAsync(Th2690Commands.IdentityQuery, TimeSpan.FromSeconds(2));
+
+        stream.Enqueue("TH2690,V1.0.47,R08C230105");
+
+        Assert.Equal("TH2690,V1.0.47,R08C230105", await query.WaitAsync(TimeSpan.FromSeconds(2)));
     }
 
     [Fact]

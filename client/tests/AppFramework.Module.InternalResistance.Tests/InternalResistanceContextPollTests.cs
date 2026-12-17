@@ -167,6 +167,31 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
+    public void ResolveInstrument_ReplacedSameNameBinding_IsPickedUpImmediately()
+    {
+        FakeRegistry registry = new(new FakePlcClient());
+        DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        InternalResistanceContext context = new(
+            stationNumber: 1,
+            stationName: "电阻工位",
+            profileName: "P1",
+            instrumentName: "TH-1",
+            plcName: "PLC1",
+            moduleSectionJson: null,
+            hardwareRegistry: registry,
+            clock: () => now);
+        FakeInstrument original = new("TH-1", HardwareDeviceTypes.TH2518A30);
+        registry.Register(original);
+
+        Assert.Same(original, context.ResolveInstrument());
+        Assert.True(registry.Unregister(HardwareCategory.Instrument, original.Name));
+        FakeInstrument replacement = new(original.Name, HardwareDeviceTypes.TH2518A30);
+        registry.Register(replacement);
+
+        Assert.Same(replacement, context.ResolveInstrument());
+    }
+
+    [Fact]
     public void ResolveInstrument_BoundNameWithWrongType_FallsBackOnlyToTh2518A30()
     {
         FakeInstrument wrong = new("Shared", "LcrSerial");
@@ -368,7 +393,8 @@ public sealed class InternalResistanceContextPollTests
 
         public void Register(IHardwareDevice device) => _devices.Add(device);
 
-        public bool Unregister(HardwareCategory category, string name) => false;
+        public bool Unregister(HardwareCategory category, string name)
+            => _devices.RemoveAll(d => d.Category == category && d.Name == name) > 0;
 
         public IHardwareDevice? Get(HardwareCategory category, string name)
             => _devices.FirstOrDefault(d => d.Category == category && d.Name == name);

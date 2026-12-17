@@ -209,21 +209,41 @@ public sealed class InsulationResistanceContext : IStationRuntime
         bool instrumentNeedsResolve = _instrument is null
             || !Definition.SupportedInstrumentTypeIds.Contains(_instrument.TypeId, StringComparer.OrdinalIgnoreCase)
             || !string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
+        bool instrumentReplaced = RefreshInstrumentBinding(expectedTypeId);
         bool plcReplaced = RefreshPlcBinding();
-        if (!instrumentNeedsResolve && !plcReplaced && _testWordAccess is not null) return;
+        if (!instrumentNeedsResolve && !instrumentReplaced && !plcReplaced && _testWordAccess is not null) return;
         DateTime now = _clock().UtcDateTime;
-        if ((now - _lastResolveAttempt).TotalSeconds < 1) return;
+        if (!instrumentReplaced && (now - _lastResolveAttempt).TotalSeconds < 1) return;
         _lastResolveAttempt = now;
-        if (!instrumentNeedsResolve) return;
+        if (!instrumentNeedsResolve && !instrumentReplaced) return;
         _deviceResolutionError = null;
         _instrument = InstrumentDeviceResolver.Resolve(_hardwareRegistry, InstrumentName, expectedTypeId);
+    }
+
+    /// <summary>
+    /// 按工位绑定名对齐当前仪表实例：硬件热重载或重新连接可能替换注册表实例，
+    /// 只在首次解析时缓存会让调试页/测试一直持有已断开或已释放的旧仪表。
+    /// </summary>
+    private bool RefreshInstrumentBinding(string expectedTypeId)
+    {
+        if (InstrumentName.Length > 0)
+        {
+            IInstrumentDevice? bound = _hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName) as IInstrumentDevice;
+            if (bound is not null
+                && string.Equals(bound.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase)
+                && !ReferenceEquals(bound, _instrument))
+            {
+                return true;
+            }
+        }
+        return _instrument is not null
+            && !ReferenceEquals(_hardwareRegistry!.Get(HardwareCategory.Instrument, _instrument.Name), _instrument);
     }
 
     private void EnsureSafetyDevices(InsulationResistanceProfileSection profile)
     {
         const string expectedTypeId = HardwareDeviceTypes.TH2690;
-        bool bindingReplaced = InstrumentName.Length > 0
-            && !ReferenceEquals(_hardwareRegistry!.Get(HardwareCategory.Instrument, InstrumentName), _instrument);
+        bool bindingReplaced = RefreshInstrumentBinding(expectedTypeId);
         bool instrumentReady = _instrument is not null
             && string.Equals(_instrument.TypeId, expectedTypeId, StringComparison.OrdinalIgnoreCase);
         bool plcReplaced = RefreshPlcBinding();
