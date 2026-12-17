@@ -1,16 +1,13 @@
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.InternalResistance.Models;
 
 namespace AppFramework.Module.InternalResistance.Protocol;
 
-/// <summary>PLC 握手地址表（整字协议；位语义经掩码解析）。</summary>
+/// <summary>
+/// 电子测试点位表地址表：按 PLC 工位号取显式字地址，字内位号对应点位表的 .0/.1；
+/// 地址串按 PLC 类型生成（基恩士 <c>DM{字}</c>，Modbus 纯数字）。
+/// </summary>
 public static class InternalResistanceAddressTable
 {
-    public const int StartRequestWordOffset = 1;
-    public const int AckWordOffset = 10;
-    public const int ResultWordOffset = 13;
-    public const int ValidationFailWordOffset = 14;
-    public const int BarcodeWordOffset = 20;
     public const int BarcodeCharCount = 24;
 
     public const ushort AckIdle = 0;
@@ -21,27 +18,35 @@ public static class InternalResistanceAddressTable
     public const ushort ResultNg = 2;
 
     /// <summary>按 PLC 类型生成地址串（基恩士 DM / Modbus 纯数字）。</summary>
-    public static string Word(string? plcTypeId, int addressStart, int offset)
-        => PlcAddressFormat.Word(plcTypeId, addressStart, offset);
+    public static string Word(string? plcTypeId, int word) => PlcAddressFormat.Word(plcTypeId, word, 0);
 
     public static IReadOnlyList<InternalResistanceAddressEntry> ForStation(
         int plcStationNumber, string? plcTypeId = null) =>
-        ForAddressStart(InternalResistancePlcStationMap.Resolve(plcStationNumber).AddressStart, plcTypeId);
+        ForConfig(InternalResistancePlcStationMap.Resolve(plcStationNumber), plcTypeId);
 
-    public static IReadOnlyList<InternalResistanceAddressEntry> ForAddressStart(
-        int addressStart, string? plcTypeId = null) =>
+    public static IReadOnlyList<InternalResistanceAddressEntry> ForConfig(
+        InternalResistancePlcStationConfig config, string? plcTypeId = null) =>
     [
-        new("StartRequest", "IR_Addr_StartRequest", Word(plcTypeId, addressStart, StartRequestWordOffset), "bit0"),
-        new("ResetRequest", "IR_Addr_ResetRequest", Word(plcTypeId, addressStart, StartRequestWordOffset), "bit1"),
-        new("AckWord", "IR_Addr_AckWord", Word(plcTypeId, addressStart, AckWordOffset), "ushort"),
-        new("ResultWord", "IR_Addr_ResultWord", Word(plcTypeId, addressStart, ResultWordOffset), "ushort"),
-        new("ValidationFail", "IR_Addr_ValidationFail", Word(plcTypeId, addressStart, ValidationFailWordOffset), "bit0"),
-        new("Barcode", "IR_Addr_Barcode", Word(plcTypeId, addressStart, BarcodeWordOffset), "string24")
+        Bit("Trigger", "IR_Addr_Trigger", config.Trigger, plcTypeId),
+        Bit("ResultReceived", "IR_Addr_ResultReceived", config.ResultReceived, plcTypeId),
+        new("Barcode", "IR_Addr_Barcode", Word(plcTypeId, config.BarcodeWord), "string24"),
+        Bit("TestComplete", "IR_Addr_TestComplete", config.TestComplete, plcTypeId),
+        Bit("TriggerReply", "IR_Addr_TriggerReply", config.TriggerReply, plcTypeId),
+        Bit("ResultOk", "IR_Addr_ResultOk", config.ResultOk, plcTypeId),
+        Bit("ResultNg", "IR_Addr_ResultNg", config.ResultNg, plcTypeId),
+        new("HeartbeatRead", "IR_Addr_HeartbeatRead", Word(plcTypeId, config.HeartbeatReadWord), "ushort"),
+        new("HeartbeatWrite", "IR_Addr_HeartbeatWrite", Word(plcTypeId, config.HeartbeatWriteWord), "ushort"),
+        new("HeartbeatFlow", "IR_Addr_HeartbeatFlow", Word(plcTypeId, config.HeartbeatFlowWord), "ushort")
     ];
+
+    private static InternalResistanceAddressEntry Bit(
+        string key, string descriptionKey, InternalResistancePlcSignalAddress signal, string? plcTypeId) =>
+        new(key, descriptionKey, Word(plcTypeId, signal.Word), "bit", signal.Bit);
 }
 
 public sealed record InternalResistanceAddressEntry(
     string Key,
     string DescriptionKey,
     string Address,
-    string DataType);
+    string DataType,
+    int? BitIndex = null);

@@ -7,7 +7,7 @@ namespace AppFramework.Module.InternalResistance.Protocol;
 
 /// <summary>
 /// 按工位发布 PLC 地址权限表，供 PLC 设备功能页按工位号取表调试。
-/// 地址块基址来自模块内按 PLC 工位号写死的映射（InternalResistancePlcStationMap），
+/// 地址来自模块内按 PLC 工位号写死的点位表映射（InternalResistancePlcStationMap），
 /// 工位上下文装配或换绑 PLC 时按实际绑定的 PLC 类型发布；未发布时返回空表。
 /// </summary>
 public static class InternalResistancePlcAddressTables
@@ -18,47 +18,60 @@ public static class InternalResistancePlcAddressTables
     public static void Publish(int stationNumber, InternalResistanceStationSection settings, string? plcTypeId) =>
         Publish(stationNumber, stationNumber, settings, plcTypeId);
 
-    /// <summary>按运行时工位键发布地址表，地址块基址按实际 PLC 工位号映射解析。</summary>
+    /// <summary>按运行时工位键发布地址表，地址按实际 PLC 工位号映射解析。</summary>
     public static void Publish(int stationNumber, int plcStationNumber, InternalResistanceStationSection settings, string? plcTypeId)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        int addressStart = InternalResistancePlcStationMap.Resolve(plcStationNumber).AddressStart;
+        InternalResistancePlcStationConfig config = InternalResistancePlcStationMap.Resolve(plcStationNumber);
 
         List<HardwareAddressPoint> points = [];
         foreach (InternalResistanceSubStation sub in settings.SubStations.Where(s => s.Enabled))
         {
             string prefix = string.IsNullOrWhiteSpace(sub.Name) ? $"S{plcStationNumber}" : sub.Name;
             points.Add(new HardwareAddressPoint(
-                $"{prefix}.RequestWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, InternalResistanceAddressTable.StartRequestWordOffset),
+                $"{prefix}.TriggerWord",
+                InternalResistanceAddressTable.Word(plcTypeId, config.RequestWord),
                 AddressAccess.Read,
                 AddressKind.UInt16,
-                "IR_Addr_StartRequest"));
+                "IR_Addr_Trigger"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.AckWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, InternalResistanceAddressTable.AckWordOffset),
+                InternalResistanceAddressTable.Word(plcTypeId, config.AckWord),
                 AddressAccess.ReadWrite,
                 AddressKind.UInt16,
-                "IR_Addr_AckWord"));
+                "IR_Addr_TestComplete"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.ResultWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, InternalResistanceAddressTable.ResultWordOffset),
+                InternalResistanceAddressTable.Word(plcTypeId, config.ResultWord),
                 AddressAccess.Write,
                 AddressKind.UInt16,
-                "IR_Addr_ResultWord"));
-            points.Add(new HardwareAddressPoint(
-                $"{prefix}.ValidationFailWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, InternalResistanceAddressTable.ValidationFailWordOffset),
-                AddressAccess.Write,
-                AddressKind.UInt16,
-                "IR_Addr_ValidationFail"));
+                "IR_Addr_ResultOk"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
-                PlcAddressFormat.Word(plcTypeId, addressStart, InternalResistanceAddressTable.BarcodeWordOffset),
+                InternalResistanceAddressTable.Word(plcTypeId, config.BarcodeWord),
                 AddressAccess.Read,
                 AddressKind.String,
                 "IR_Addr_Barcode"));
         }
+        string stationPrefix = $"S{plcStationNumber}";
+        points.Add(new HardwareAddressPoint(
+            $"{stationPrefix}.HeartbeatRead",
+            InternalResistanceAddressTable.Word(plcTypeId, config.HeartbeatReadWord),
+            AddressAccess.Read,
+            AddressKind.UInt16,
+            "IR_Addr_HeartbeatRead"));
+        points.Add(new HardwareAddressPoint(
+            $"{stationPrefix}.HeartbeatWrite",
+            InternalResistanceAddressTable.Word(plcTypeId, config.HeartbeatWriteWord),
+            AddressAccess.ReadWrite,
+            AddressKind.UInt16,
+            "IR_Addr_HeartbeatWrite"));
+        points.Add(new HardwareAddressPoint(
+            $"{stationPrefix}.HeartbeatFlow",
+            InternalResistanceAddressTable.Word(plcTypeId, config.HeartbeatFlowWord),
+            AddressAccess.ReadWrite,
+            AddressKind.UInt16,
+            "IR_Addr_HeartbeatFlow"));
 
         Tables[stationNumber] = new PlcAddressTable(points);
     }

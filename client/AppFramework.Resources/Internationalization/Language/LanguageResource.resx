@@ -12264,7 +12264,34 @@
     <value>校验失败位（结果 NG 时置 1）</value>
   </data>
   <data name="IR_Addr_Barcode" xml:space="preserve">
-    <value>条码区</value>
+    <value>产品SN码</value>
+  </data>
+  <data name="IR_Addr_Trigger" xml:space="preserve">
+    <value>触发信号</value>
+  </data>
+  <data name="IR_Addr_ResultReceived" xml:space="preserve">
+    <value>收结果完成</value>
+  </data>
+  <data name="IR_Addr_TestComplete" xml:space="preserve">
+    <value>测试完成</value>
+  </data>
+  <data name="IR_Addr_TriggerReply" xml:space="preserve">
+    <value>上位收到触发回复</value>
+  </data>
+  <data name="IR_Addr_ResultOk" xml:space="preserve">
+    <value>测试OK</value>
+  </data>
+  <data name="IR_Addr_ResultNg" xml:space="preserve">
+    <value>测试NG</value>
+  </data>
+  <data name="IR_Addr_HeartbeatRead" xml:space="preserve">
+    <value>心跳（PLC→上位）</value>
+  </data>
+  <data name="IR_Addr_HeartbeatWrite" xml:space="preserve">
+    <value>心跳（上位→PLC）</value>
+  </data>
+  <data name="IR_Addr_HeartbeatFlow" xml:space="preserve">
+    <value>心跳流程</value>
   </data>
   <data name="HSW_PluginKeyenceMc" xml:space="preserve">
     <value>基恩士 MC PLC</value>
@@ -12306,7 +12333,34 @@
     <value>校验失败位（结果 NG 时置 1）</value>
   </data>
   <data name="RT_Addr_Barcode" xml:space="preserve">
-    <value>条码区</value>
+    <value>产品SN码</value>
+  </data>
+  <data name="RT_Addr_Trigger" xml:space="preserve">
+    <value>触发信号</value>
+  </data>
+  <data name="RT_Addr_ResultReceived" xml:space="preserve">
+    <value>收结果完成</value>
+  </data>
+  <data name="RT_Addr_TestComplete" xml:space="preserve">
+    <value>测试完成</value>
+  </data>
+  <data name="RT_Addr_TriggerReply" xml:space="preserve">
+    <value>上位收到触发回复</value>
+  </data>
+  <data name="RT_Addr_ResultOk" xml:space="preserve">
+    <value>测试OK</value>
+  </data>
+  <data name="RT_Addr_ResultNg" xml:space="preserve">
+    <value>测试NG</value>
+  </data>
+  <data name="RT_Addr_HeartbeatRead" xml:space="preserve">
+    <value>心跳（PLC→上位）</value>
+  </data>
+  <data name="RT_Addr_HeartbeatWrite" xml:space="preserve">
+    <value>心跳（上位→PLC）</value>
+  </data>
+  <data name="RT_Addr_HeartbeatFlow" xml:space="preserve">
+    <value>心跳流程</value>
   </data>
   <data name="RT_Err_ModuleId" xml:space="preserve">
     <value>模块标识与测试类型不一致</value>

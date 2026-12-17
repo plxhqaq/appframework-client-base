@@ -108,7 +108,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     /// <summary>工位号（从 1 开始）</summary>
     public int StationNumber { get; }
     public int PlcStationNumber => _plcStationNumber;
-    public int PlcAddressStart => InternalResistancePlcStationMap.Resolve(_plcStationNumber).AddressStart;
 
     /// <summary>工位名称（与状态机同名）</summary>
     public string StationName { get; }
@@ -508,7 +507,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                         }
                         else if (barcode.Length == 0)
                         {
-                            await BoundedAsync(() => handshake.WriteValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                             await handshake.WriteAckAsync(InternalResistanceAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
                             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.ResultOwed);
                             await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false);
@@ -797,13 +795,15 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     private async Task<bool> PollInternalHeartbeatAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
     {
         InternalResistancePlcStationConfig stationConfig = InternalResistancePlcStationMap.Resolve(_plcStationNumber);
-        string key = string.Join('|', stationConfig.PlcStationNumber, stationConfig.HeartbeatReadAddress,
-            stationConfig.HeartbeatWriteAddress, stationConfig.HeartbeatPeriodMs, stationConfig.HeartbeatTimeoutMs);
+        string heartbeatReadAddress = plc.Word(stationConfig.HeartbeatReadWord, 0);
+        string heartbeatWriteAddress = plc.Word(stationConfig.HeartbeatWriteWord, 0);
+        string key = string.Join('|', stationConfig.PlcStationNumber, heartbeatReadAddress,
+            heartbeatWriteAddress, stationConfig.HeartbeatPeriodMs, stationConfig.HeartbeatTimeoutMs);
         if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
         {
             _internalHeartbeat = new PlcInternalHeartbeatChannel(
-                stationConfig.HeartbeatReadAddress,
-                stationConfig.HeartbeatWriteAddress,
+                heartbeatReadAddress,
+                heartbeatWriteAddress,
                 stationConfig.HeartbeatPeriodMs,
                 stationConfig.HeartbeatTimeoutMs,
                 _clock);

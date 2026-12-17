@@ -61,7 +61,7 @@ public sealed class CapacitanceStateMachineTests
         Assert.Equal(0, instrument.QueryCount);
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal((ushort)1, plc.Words["DM314"]);
+        Assert.False(plc.Words.ContainsKey("DM314"));
         Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM310"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);

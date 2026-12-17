@@ -11743,7 +11743,34 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Validation fail bit (set on NG validation)</value>
   </data>
   <data name="IR_Addr_Barcode" xml:space="preserve">
-    <value>Barcode area</value>
+    <value>Product SN</value>
+  </data>
+  <data name="IR_Addr_Trigger" xml:space="preserve">
+    <value>Trigger signal</value>
+  </data>
+  <data name="IR_Addr_ResultReceived" xml:space="preserve">
+    <value>Result received complete</value>
+  </data>
+  <data name="IR_Addr_TestComplete" xml:space="preserve">
+    <value>Test complete</value>
+  </data>
+  <data name="IR_Addr_TriggerReply" xml:space="preserve">
+    <value>Trigger reply received by PC</value>
+  </data>
+  <data name="IR_Addr_ResultOk" xml:space="preserve">
+    <value>Test OK</value>
+  </data>
+  <data name="IR_Addr_ResultNg" xml:space="preserve">
+    <value>Test NG</value>
+  </data>
+  <data name="IR_Addr_HeartbeatRead" xml:space="preserve">
+    <value>Heartbeat (PLC to PC)</value>
+  </data>
+  <data name="IR_Addr_HeartbeatWrite" xml:space="preserve">
+    <value>Heartbeat (PC to PLC)</value>
+  </data>
+  <data name="IR_Addr_HeartbeatFlow" xml:space="preserve">
+    <value>Heartbeat flow</value>
   </data>
   <data name="HSW_PluginKeyenceMc" xml:space="preserve">
     <value>Keyence MC PLC</value>
@@ -11785,7 +11812,34 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Validation fail bit (set on NG validation)</value>
   </data>
   <data name="RT_Addr_Barcode" xml:space="preserve">
-    <value>Barcode area</value>
+    <value>Product SN</value>
+  </data>
+  <data name="RT_Addr_Trigger" xml:space="preserve">
+    <value>Trigger signal</value>
+  </data>
+  <data name="RT_Addr_ResultReceived" xml:space="preserve">
+    <value>Result received complete</value>
+  </data>
+  <data name="RT_Addr_TestComplete" xml:space="preserve">
+    <value>Test complete</value>
+  </data>
+  <data name="RT_Addr_TriggerReply" xml:space="preserve">
+    <value>Trigger reply received by PC</value>
+  </data>
+  <data name="RT_Addr_ResultOk" xml:space="preserve">
+    <value>Test OK</value>
+  </data>
+  <data name="RT_Addr_ResultNg" xml:space="preserve">
+    <value>Test NG</value>
+  </data>
+  <data name="RT_Addr_HeartbeatRead" xml:space="preserve">
+    <value>Heartbeat (PLC to PC)</value>
+  </data>
+  <data name="RT_Addr_HeartbeatWrite" xml:space="preserve">
+    <value>Heartbeat (PC to PLC)</value>
+  </data>
+  <data name="RT_Addr_HeartbeatFlow" xml:space="preserve">
+    <value>Heartbeat flow</value>
   </data>
   <data name="RT_Err_ModuleId" xml:space="preserve">
     <value>Module ID does not match the test type</value>

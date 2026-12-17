@@ -236,13 +236,9 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
             try
             {
                 await handshake.WriteResultAsync(
-                    result.IsOk ? InternalResistanceAddressTable.ResultOk : InternalResistanceAddressTable.ResultNg,
+                    rejectKind is not null || !result.IsOk ? InternalResistanceAddressTable.ResultNg : InternalResistanceAddressTable.ResultOk,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
-                if (rejectKind is not null)
-                {
-                    await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
-                }
                 await handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }

@@ -190,13 +190,10 @@ public sealed class CapacitanceTestingState(CapacitanceContext context) : Capaci
             CapacitancePlcHandshake handshake = CapacitancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
             try
             {
-                await handshake.WriteResultAsync(result.IsOk ? CapacitanceAddressTable.ResultOk : CapacitanceAddressTable.ResultNg,
+                await handshake.WriteResultAsync(
+                    rejectKind is not null || !result.IsOk ? CapacitanceAddressTable.ResultNg : CapacitanceAddressTable.ResultOk,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
-                if (rejectKind is not null)
-                {
-                    await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
-                }
                 await handshake.WriteAckAsync(CapacitanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }

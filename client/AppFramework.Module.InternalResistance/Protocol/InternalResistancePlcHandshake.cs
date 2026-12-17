@@ -1,9 +1,8 @@
-using System.Text;
 using AppFramework.Hardware.PLC.Abstractions;
 
 namespace AppFramework.Module.InternalResistance.Protocol;
 
-/// <summary>一次握手读数快照（启动/复位请求来自同一字的 bit0/bit1）。</summary>
+/// <summary>一次握手读数快照（启动/收结果完成请求来自同一字的 bit0/bit1）。</summary>
 public readonly record struct InternalResistancePlcSnapshot(
     bool StartRequest,
     bool ResetRequest,
@@ -15,27 +14,27 @@ public readonly record struct InternalResistancePlcSnapshot(
     public bool IsResultReady => AckWord == InternalResistanceAddressTable.AckResultReady;
 }
 
-/// <summary>子站握手协议读写（地址块基址由 PLC 工位号映射写死）。</summary>
+/// <summary>子站握手协议读写（地址来自 PLC 工位号点位表映射）。</summary>
 public sealed class InternalResistancePlcHandshake
 {
     private readonly IPlcWordAccess _plc;
+    private readonly InternalResistancePlcStationConfig _config;
 
-    public InternalResistancePlcHandshake(IPlcWordAccess plc, int addressStart)
+    public InternalResistancePlcHandshake(IPlcWordAccess plc, InternalResistancePlcStationConfig config)
     {
         _plc = plc ?? throw new ArgumentNullException(nameof(plc));
-        AddressStart = addressStart;
+        _config = config ?? throw new ArgumentNullException(nameof(config));
     }
 
     public static InternalResistancePlcHandshake CreateForStation(IPlcWordAccess plc, int plcStationNumber) =>
-        new(plc, InternalResistancePlcStationMap.Resolve(plcStationNumber).AddressStart);
+        new(plc, InternalResistancePlcStationMap.Resolve(plcStationNumber));
 
-    public int AddressStart { get; }
+    public InternalResistancePlcStationConfig Config => _config;
 
-    public string StartRequestAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.StartRequestWordOffset);
-    public string AckWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.AckWordOffset);
-    public string ResultWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.ResultWordOffset);
-    public string ValidationFailWordAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.ValidationFailWordOffset);
-    public string BarcodeAddress => _plc.Word(AddressStart, InternalResistanceAddressTable.BarcodeWordOffset);
+    public string StartRequestAddress => _plc.Word(_config.RequestWord, 0);
+    public string AckWordAddress => _plc.Word(_config.AckWord, 0);
+    public string ResultWordAddress => _plc.Word(_config.ResultWord, 0);
+    public string BarcodeAddress => _plc.Word(_config.BarcodeWord, 0);
 
     public async Task<InternalResistancePlcSnapshot> ReadAsync(CancellationToken cancellationToken = default)
     {
@@ -43,8 +42,8 @@ public sealed class InternalResistancePlcHandshake
         ushort ack = await _plc.ReadWordAsync(AckWordAddress, cancellationToken).ConfigureAwait(false);
 
         return new InternalResistancePlcSnapshot(
-            StartRequest: (request & 0b01) != 0,
-            ResetRequest: (request & 0b10) != 0,
+            StartRequest: (request & _config.Trigger.Mask) != 0,
+            ResetRequest: (request & _config.ResultReceived.Mask) != 0,
             AckWord: ack);
     }
 
@@ -54,21 +53,12 @@ public sealed class InternalResistancePlcHandshake
     public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
         => _plc.WriteWordAsync(ResultWordAddress, value, cancellationToken);
 
-    public async Task WriteValidationFailAsync(CancellationToken cancellationToken = default)
-    {
-        ushort word = await _plc.ReadWordAsync(ValidationFailWordAddress, cancellationToken).ConfigureAwait(false);
-        await _plc.WriteWordAsync(ValidationFailWordAddress, PlcBitOperations.SetBit(word, 0), cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>点位表无独立校验失败位，校验失败以结果 NG 位回写。</summary>
+    public Task WriteValidationFailAsync(CancellationToken cancellationToken = default)
+        => WriteResultAsync(InternalResistanceAddressTable.ResultNg, cancellationToken);
 
-    public async Task ClearValidationFailAsync(CancellationToken cancellationToken = default)
-    {
-        ushort word = await _plc.ReadWordAsync(ValidationFailWordAddress, cancellationToken).ConfigureAwait(false);
-        if (!PlcBitOperations.GetBit(word, 0))
-        {
-            return;
-        }
-        await _plc.WriteWordAsync(ValidationFailWordAddress, PlcBitOperations.ClearBit(word, 0), cancellationToken).ConfigureAwait(false);
-    }
+    public Task ClearValidationFailAsync(CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
     public async Task<string> ReadBarcodeAsync(
         int length = InternalResistanceAddressTable.BarcodeCharCount,

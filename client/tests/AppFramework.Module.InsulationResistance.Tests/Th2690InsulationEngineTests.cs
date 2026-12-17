@@ -223,7 +223,7 @@ public sealed class Th2690InsulationEngineTests
         Assert.Empty(instrument.SentCommands);
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal((ushort)1, plc.Words["DM314"]);
+        Assert.False(plc.Words.ContainsKey("DM314"));
         Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
     }
 

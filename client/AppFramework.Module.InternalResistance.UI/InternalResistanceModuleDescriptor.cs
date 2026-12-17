@@ -76,7 +76,7 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
     /// 默认图为空图（档案页数据链编辑区无节点可编辑）。</remarks>
     public ProcessingGraphDefinition CreateDefaultGraph() => new();
 
-    /// <summary>PLC 地址权限表按工位发布（地址来自子站 AddressStart），供 PLC 设备功能页调试。</summary>
+    /// <summary>PLC 地址权限表按工位发布（地址来自点位表工位映射），供 PLC 设备功能页调试。</summary>
     public Func<int, IPlcAddressTable>? AddressTableFactory => InternalResistancePlcAddressTables.Create;
 
     /// <inheritdoc />

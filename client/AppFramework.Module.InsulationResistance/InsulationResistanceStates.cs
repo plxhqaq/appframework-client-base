@@ -190,13 +190,10 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
             InsulationResistancePlcHandshake handshake = InsulationResistancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
             try
             {
-                await handshake.WriteResultAsync(result.IsOk ? InsulationResistanceAddressTable.ResultOk : InsulationResistanceAddressTable.ResultNg,
+                await handshake.WriteResultAsync(
+                    rejectKind is not null || !result.IsOk ? InsulationResistanceAddressTable.ResultNg : InsulationResistanceAddressTable.ResultOk,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
-                if (rejectKind is not null)
-                {
-                    await handshake.WriteValidationFailAsync(cancellationToken).ConfigureAwait(false);
-                }
                 await handshake.WriteAckAsync(InsulationResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }

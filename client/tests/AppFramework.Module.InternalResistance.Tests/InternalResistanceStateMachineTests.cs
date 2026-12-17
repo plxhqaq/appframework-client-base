@@ -157,7 +157,7 @@ public sealed class InternalResistanceStateMachineTests
         Assert.Equal(0, instrument.TriggerCount);
         Assert.Equal(sentBefore, instrument.SentCommands.Count);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal((ushort)1, plc.Words["DM314"]);
+        Assert.False(plc.Words.ContainsKey("DM314"));
         Assert.Contains("工装未就绪", context.ErrorMessage);
         Assert.Equal(InternalResistanceContext.ModuleIdValue, validator.Request?.ModuleId);
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);

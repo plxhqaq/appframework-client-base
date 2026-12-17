@@ -7,7 +7,7 @@ namespace AppFramework.Module.Capacitance.Protocol;
 
 /// <summary>
 /// 按工位发布 PLC 地址权限表，供 PLC 设备功能页按工位号取表调试。
-/// 地址块基址来自模块内按 PLC 工位号写死的映射（CapacitancePlcStationMap），
+/// 地址来自模块内按 PLC 工位号写死的点位表映射（CapacitancePlcStationMap），
 /// 工位上下文装配或换绑 PLC 时按实际绑定的 PLC 类型发布；未发布时返回空表。
 /// </summary>
 public static class CapacitancePlcAddressTables
@@ -18,47 +18,60 @@ public static class CapacitancePlcAddressTables
     public static void Publish(int stationNumber, CapacitanceStationSection settings, string? plcTypeId) =>
         Publish(stationNumber, stationNumber, settings, plcTypeId);
 
-    /// <summary>按运行时工位键发布地址表，地址块基址按实际 PLC 工位号映射解析。</summary>
+    /// <summary>按运行时工位键发布地址表，地址按实际 PLC 工位号映射解析。</summary>
     public static void Publish(int stationNumber, int plcStationNumber, CapacitanceStationSection settings, string? plcTypeId)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        int addressStart = CapacitancePlcStationMap.Resolve(plcStationNumber).AddressStart;
+        CapacitancePlcStationConfig config = CapacitancePlcStationMap.Resolve(plcStationNumber);
 
         List<HardwareAddressPoint> points = [];
         foreach (CapacitanceSubStation sub in settings.SubStations.Where(s => s.Enabled))
         {
             string prefix = string.IsNullOrWhiteSpace(sub.Name) ? $"S{plcStationNumber}" : sub.Name;
             points.Add(new HardwareAddressPoint(
-                $"{prefix}.RequestWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, CapacitanceAddressTable.StartRequestWordOffset),
+                $"{prefix}.TriggerWord",
+                CapacitanceAddressTable.Word(plcTypeId, config.RequestWord),
                 AddressAccess.Read,
                 AddressKind.UInt16,
-                "RT_Addr_StartRequest"));
+                "RT_Addr_Trigger"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.AckWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, CapacitanceAddressTable.AckWordOffset),
+                CapacitanceAddressTable.Word(plcTypeId, config.AckWord),
                 AddressAccess.ReadWrite,
                 AddressKind.UInt16,
-                "RT_Addr_AckWord"));
+                "RT_Addr_TestComplete"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.ResultWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, CapacitanceAddressTable.ResultWordOffset),
+                CapacitanceAddressTable.Word(plcTypeId, config.ResultWord),
                 AddressAccess.Write,
                 AddressKind.UInt16,
-                "RT_Addr_ResultWord"));
-            points.Add(new HardwareAddressPoint(
-                $"{prefix}.ValidationFailWord",
-                PlcAddressFormat.Word(plcTypeId, addressStart, CapacitanceAddressTable.ValidationFailWordOffset),
-                AddressAccess.Write,
-                AddressKind.UInt16,
-                "RT_Addr_ValidationFail"));
+                "RT_Addr_ResultOk"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
-                PlcAddressFormat.Word(plcTypeId, addressStart, CapacitanceAddressTable.BarcodeWordOffset),
+                CapacitanceAddressTable.Word(plcTypeId, config.BarcodeWord),
                 AddressAccess.Read,
                 AddressKind.String,
                 "RT_Addr_Barcode"));
         }
+        string stationPrefix = $"S{plcStationNumber}";
+        points.Add(new HardwareAddressPoint(
+            $"{stationPrefix}.HeartbeatRead",
+            CapacitanceAddressTable.Word(plcTypeId, config.HeartbeatReadWord),
+            AddressAccess.Read,
+            AddressKind.UInt16,
+            "RT_Addr_HeartbeatRead"));
+        points.Add(new HardwareAddressPoint(
+            $"{stationPrefix}.HeartbeatWrite",
+            CapacitanceAddressTable.Word(plcTypeId, config.HeartbeatWriteWord),
+            AddressAccess.ReadWrite,
+            AddressKind.UInt16,
+            "RT_Addr_HeartbeatWrite"));
+        points.Add(new HardwareAddressPoint(
+            $"{stationPrefix}.HeartbeatFlow",
+            CapacitanceAddressTable.Word(plcTypeId, config.HeartbeatFlowWord),
+            AddressAccess.ReadWrite,
+            AddressKind.UInt16,
+            "RT_Addr_HeartbeatFlow"));
 
         Tables[stationNumber] = new PlcAddressTable(points);
     }

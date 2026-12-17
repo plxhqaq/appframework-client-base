@@ -40,18 +40,18 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task PollIdle_Station2_UsesMappedAddressBlock()
+    public async Task PollIdle_Station2_UsesPointTableAddresses()
     {
         FakeWordAccess plc = new();
-        plc.Words["DM501"] = 1;
-        plc.Strings["DM520"] = "R";
+        plc.Words["DM302"] = 1;
+        plc.Strings["DM340"] = "R";
         InternalResistanceContext context = Create(plc, stationNumber: 2);
 
         await context.PollIdleAsync(CancellationToken.None);
 
         Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
         Assert.Equal("R", context.GetBarcode("工位1"));
-        Assert.Equal((ushort)2, plc.Words["DM510"]);
+        Assert.Equal((ushort)2, plc.Words["DM311"]);
         Assert.False(plc.Words.ContainsKey("DM310"));
     }
 
