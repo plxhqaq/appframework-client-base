@@ -29,6 +29,31 @@ public static class PlcAddressFormat
             ? $"MR{addressStart + offset}"
             : (addressStart + offset).ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// 解析 Modbus 风格的字内位地址串（<c>{字}.{位}</c>，位号 0–15）；
+    /// 仅匹配纯数字字号，不匹配基恩士 <c>DM{字}.{位}</c>。
+    /// </summary>
+    public static bool TryParseWordBit(string? address, out string wordAddress, out int bitIndex)
+    {
+        wordAddress = string.Empty;
+        bitIndex = 0;
+        if (string.IsNullOrWhiteSpace(address)) return false;
+        string[] parts = address.Trim().Split('.');
+        if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0) return false;
+        if (!parts[0].All(char.IsAsciiDigit) || !parts[1].All(char.IsAsciiDigit)) return false;
+        if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bit) || bit > 15) return false;
+        wordAddress = parts[0];
+        bitIndex = bit;
+        return true;
+    }
+
+    /// <summary>按 PLC 类型生成字内位地址串（基恩士 DM{字}.{位}，Modbus {字}.{位}）。</summary>
+    public static string WordBit(string? plcTypeId, int word, int bit)
+    {
+        if (bit is < 0 or > 15) throw new ArgumentOutOfRangeException(nameof(bit));
+        return $"{Word(plcTypeId, word, 0)}.{bit}";
+    }
+
     /// <summary>按模式/地址起始/偏移/位号生成信号描述（字内位统一以整字地址 + 位号表示，读改写兼容所有品牌）。</summary>
     public static PlcSignalAddress Signal(string? plcTypeId, PlcSignalMode mode, int addressStart, int offset, int bitIndex = 0)
     {

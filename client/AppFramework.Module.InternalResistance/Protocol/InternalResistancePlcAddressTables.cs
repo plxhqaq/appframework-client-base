@@ -29,23 +29,41 @@ public static class InternalResistancePlcAddressTables
         {
             string prefix = string.IsNullOrWhiteSpace(sub.Name) ? $"S{plcStationNumber}" : sub.Name;
             points.Add(new HardwareAddressPoint(
-                $"{prefix}.TriggerWord",
-                InternalResistanceAddressTable.Word(plcTypeId, config.RequestWord),
+                $"{prefix}.Trigger",
+                PlcAddressFormat.WordBit(plcTypeId, config.Trigger.Word, config.Trigger.Bit),
                 AddressAccess.Read,
-                AddressKind.UInt16,
+                AddressKind.Bool,
                 "IR_Addr_Trigger"));
             points.Add(new HardwareAddressPoint(
-                $"{prefix}.AckWord",
-                InternalResistanceAddressTable.Word(plcTypeId, config.AckWord),
+                $"{prefix}.ResultReceived",
+                PlcAddressFormat.WordBit(plcTypeId, config.ResultReceived.Word, config.ResultReceived.Bit),
+                AddressAccess.Read,
+                AddressKind.Bool,
+                "IR_Addr_ResultReceived"));
+            points.Add(new HardwareAddressPoint(
+                $"{prefix}.TestComplete",
+                PlcAddressFormat.WordBit(plcTypeId, config.TestComplete.Word, config.TestComplete.Bit),
                 AddressAccess.ReadWrite,
-                AddressKind.UInt16,
+                AddressKind.Bool,
                 "IR_Addr_TestComplete"));
             points.Add(new HardwareAddressPoint(
-                $"{prefix}.ResultWord",
-                InternalResistanceAddressTable.Word(plcTypeId, config.ResultWord),
+                $"{prefix}.TriggerReply",
+                PlcAddressFormat.WordBit(plcTypeId, config.TriggerReply.Word, config.TriggerReply.Bit),
+                AddressAccess.ReadWrite,
+                AddressKind.Bool,
+                "IR_Addr_TriggerReply"));
+            points.Add(new HardwareAddressPoint(
+                $"{prefix}.ResultOk",
+                PlcAddressFormat.WordBit(plcTypeId, config.ResultOk.Word, config.ResultOk.Bit),
                 AddressAccess.Write,
-                AddressKind.UInt16,
+                AddressKind.Bool,
                 "IR_Addr_ResultOk"));
+            points.Add(new HardwareAddressPoint(
+                $"{prefix}.ResultNg",
+                PlcAddressFormat.WordBit(plcTypeId, config.ResultNg.Word, config.ResultNg.Bit),
+                AddressAccess.Write,
+                AddressKind.Bool,
+                "IR_Addr_ResultNg"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
                 InternalResistanceAddressTable.Word(plcTypeId, config.BarcodeWord),

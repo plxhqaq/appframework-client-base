@@ -31,7 +31,7 @@ public sealed record InternalResistancePlcStationConfig(
 
 public static class InternalResistancePlcStationMap
 {
-    public const int DefaultHeartbeatPeriodMs = 1000;
+    public const int DefaultHeartbeatPeriodMs = 500;
     public const int DefaultHeartbeatTimeoutMs = 3000;
 
     /// <summary>

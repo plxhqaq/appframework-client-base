@@ -22,7 +22,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
 {
     private readonly IHardwareRegistry? _hardwareRegistry;
     private readonly object _pendingLock = new();
-    private PlcInternalHeartbeatChannel? _internalHeartbeat;
+    private PlcChangeReplyHeartbeatChannel? _internalHeartbeat;
     private string? _internalHeartbeatKey;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private readonly List<string> _pendingRuns = [];
@@ -472,7 +472,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
             heartbeatWriteAddress, stationConfig.HeartbeatPeriodMs, stationConfig.HeartbeatTimeoutMs);
         if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
         {
-            _internalHeartbeat = new PlcInternalHeartbeatChannel(
+            _internalHeartbeat = new PlcChangeReplyHeartbeatChannel(
                 heartbeatReadAddress,
                 heartbeatWriteAddress,
                 stationConfig.HeartbeatPeriodMs,
@@ -502,7 +502,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         }
         if (_internalHeartbeat.IsTimedOut)
         {
-            ReportPollErrorOnce("工站内部 PLC 心跳超时，暂停接单（收到回显后自动恢复）");
+            ReportPollErrorOnce("工站内部 PLC 心跳超时，暂停接单（收到 PLC 心跳变化并回复后自动恢复）");
             return false;
         }
         return true;

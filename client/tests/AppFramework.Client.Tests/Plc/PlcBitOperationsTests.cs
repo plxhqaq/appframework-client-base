@@ -176,6 +176,66 @@ public sealed class PlcBitOperationsTests
             (_, _, _) => throw new InvalidOperationException("不应读写"), start);
     }
 
+    [Fact]
+    public async Task ChangeReplyHeartbeat_RepliesAlternatingOnChangeAndRecoversFromTimeout()
+    {
+        DateTimeOffset start = new(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
+        Dictionary<string, ushort> words = new(StringComparer.OrdinalIgnoreCase);
+        List<ushort> replies = [];
+        PlcChangeReplyHeartbeatChannel channel = new("DM3000", "DM3002", 500, 3000, () => start);
+        Assert.True(channel.IsEnabled);
+
+        Task Poll(DateTimeOffset now) => channel.PollAsync(
+            (address, ct) => Task.FromResult(words.GetValueOrDefault(address, (ushort)0)),
+            (address, value, ct) => { words[address] = value; replies.Add(value); return Task.CompletedTask; }, now);
+
+        words["DM3000"] = 10;
+        await Poll(start);
+        Assert.Empty(replies);
+        Assert.False(channel.IsTimedOut);
+
+        await Poll(start.AddMilliseconds(500));
+        Assert.Empty(replies);
+        Assert.False(channel.IsTimedOut);
+
+        words["DM3000"] = 11;
+        await Poll(start.AddMilliseconds(1000));
+        Assert.Equal<ushort>([1], replies);
+        Assert.Equal((ushort)1, words["DM3002"]);
+        Assert.False(channel.IsTimedOut);
+
+        words["DM3000"] = 12;
+        await Poll(start.AddMilliseconds(1500));
+        Assert.Equal<ushort>([1, 2], replies);
+
+        words["DM3000"] = 13;
+        await Poll(start.AddMilliseconds(2000));
+        Assert.Equal<ushort>([1, 2, 1], replies);
+
+        await Poll(start.AddSeconds(5.1));
+        Assert.True(channel.IsTimedOut);
+
+        words["DM3000"] = 14;
+        await Poll(start.AddSeconds(5.6));
+        Assert.False(channel.IsTimedOut);
+        Assert.Equal<ushort>([1, 2, 1, 2], replies);
+
+        words["DM3000"] = 15;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => channel.PollAsync(
+            (address, ct) => Task.FromResult(words.GetValueOrDefault(address, (ushort)0)),
+            (_, _, _) => throw new InvalidOperationException("写失败"),
+            start.AddSeconds(6.1)));
+        await Poll(start.AddSeconds(6.6));
+        Assert.Equal<ushort>([1, 2, 1, 2, 1], replies);
+        Assert.False(channel.IsTimedOut);
+
+        PlcChangeReplyHeartbeatChannel disabled = new("DM3000", "", 500, 3000, () => start);
+        Assert.False(disabled.IsEnabled);
+        await disabled.PollAsync(
+            (_, _) => throw new InvalidOperationException("不应读写"),
+            (_, _, _) => throw new InvalidOperationException("不应读写"), start);
+    }
+
     private sealed class FakePlcClient : IPlcClient
     {
         public Dictionary<string, ushort> Words { get; } = new(StringComparer.OrdinalIgnoreCase);

@@ -77,3 +77,77 @@ public sealed class PlcInternalHeartbeatChannel
         }
     }
 }
+
+/// <summary>
+/// 变化应答式 PLC 心跳通道：轮询 PLC→上位心跳字，检测到值变化后向上位→PLC 心跳字写交替回复值（1/2）。
+/// 首次轮询只建立基线不回复；同值超过超时窗口置超时，值再次变化并成功回复后自动恢复。
+/// </summary>
+public sealed class PlcChangeReplyHeartbeatChannel
+{
+    private readonly PlcHeartbeatMonitor _monitor;
+    private readonly string _readAddress;
+    private readonly string _writeAddress;
+    private bool _hasBaseline;
+    private ushort _lastPlcValue;
+    private ushort _nextReply = 1;
+
+    public PlcChangeReplyHeartbeatChannel(
+        string? readAddress,
+        string? writeAddress,
+        int periodMs,
+        int timeoutMs,
+        Func<DateTimeOffset>? clock = null)
+    {
+        _readAddress = readAddress?.Trim() ?? string.Empty;
+        _writeAddress = writeAddress?.Trim() ?? string.Empty;
+        int period = Math.Clamp(periodMs, 100, 60000);
+        int timeout = Math.Clamp(timeoutMs, period, 120000);
+        _monitor = new PlcHeartbeatMonitor(
+            TimeSpan.FromMilliseconds(period),
+            TimeSpan.FromMilliseconds(timeout),
+            (clock ?? (() => DateTimeOffset.UtcNow))());
+    }
+
+    public bool IsEnabled => _readAddress.Length > 0 && _writeAddress.Length > 0;
+
+    public bool IsTimedOut => _monitor.IsTimedOut;
+
+    public DateTimeOffset? LastWritten => _monitor.LastWritten;
+
+    public DateTimeOffset? LastAcknowledged => _monitor.LastAcknowledged;
+
+    public async Task PollAsync(
+        Func<string, CancellationToken, Task<ushort>> readWord,
+        Func<string, ushort, CancellationToken, Task> writeWord,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(readWord);
+        ArgumentNullException.ThrowIfNull(writeWord);
+        if (!IsEnabled)
+        {
+            return;
+        }
+
+        ushort value = await readWord(_readAddress, cancellationToken).ConfigureAwait(false);
+        if (!_hasBaseline)
+        {
+            _hasBaseline = true;
+            _lastPlcValue = value;
+            _monitor.MarkAcknowledged(now);
+            return;
+        }
+        if (value == _lastPlcValue)
+        {
+            _monitor.EvaluateTimeout(now);
+            return;
+        }
+
+        ushort reply = _nextReply;
+        await writeWord(_writeAddress, reply, cancellationToken).ConfigureAwait(false);
+        _lastPlcValue = value;
+        _nextReply = reply == 1 ? (ushort)2 : (ushort)1;
+        _monitor.MarkWritten(now);
+        _monitor.MarkAcknowledged(now);
+    }
+}

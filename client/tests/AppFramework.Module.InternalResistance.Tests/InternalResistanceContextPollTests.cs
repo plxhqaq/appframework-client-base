@@ -333,6 +333,22 @@ public sealed class InternalResistanceContextPollTests
             return Task.CompletedTask;
         }
 
+        public Task WriteBitsAsync(string address, IReadOnlyList<(int BitIndex, bool Value)> bits, CancellationToken ct)
+        {
+            if (ThrowOnWrite.Contains(address))
+            {
+                throw new InvalidOperationException($"写 {address} 失败（模拟）");
+            }
+
+            ushort word = Words.GetValueOrDefault(address);
+            foreach ((int bitIndex, bool value) in bits)
+            {
+                word = value ? PlcBitOperations.SetBit(word, bitIndex) : PlcBitOperations.ClearBit(word, bitIndex);
+            }
+            Words[address] = word;
+            return Task.CompletedTask;
+        }
+
         public Task<string> ReadStringAsync(string address, int length, CancellationToken ct)
         {
             BeforeBarcodeRead?.Invoke();

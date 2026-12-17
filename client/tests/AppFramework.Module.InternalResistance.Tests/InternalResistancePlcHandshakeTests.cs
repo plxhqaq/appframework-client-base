@@ -1,4 +1,7 @@
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Hardware.Addressing;
+using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 
 namespace AppFramework.Module.InternalResistance.Tests;
@@ -73,14 +76,15 @@ public sealed class InternalResistancePlcHandshakeTests
     [InlineData(3, false, false)]
     [InlineData(4, false, false)]
     [InlineData(65535, false, false)]
-    public async Task ReadAsync_AckIsExactWholeWord(ushort ack, bool busy, bool ready)
+    public async Task ReadAsync_AckReadsConfiguredBitsAndIgnoresOtherBits(ushort ack, bool busy, bool ready)
     {
         FakeWordAccess plc = new();
         plc.Words["DM310"] = ack;
         InternalResistancePlcSnapshot snapshot = await InternalResistancePlcHandshake.CreateForStation(plc, 1).ReadAsync();
+        Assert.Equal((ushort)(ack & 0b11), snapshot.AckWord);
         Assert.Equal(busy, snapshot.IsBusy);
         Assert.Equal(ready, snapshot.IsResultReady);
-        Assert.Equal(ack is 0 or 1 or 2, snapshot.IsValidAck);
+        Assert.Equal((ack & 0b11) != 0b11, snapshot.IsValidAck);
     }
 
     [Fact]
@@ -143,6 +147,63 @@ public sealed class InternalResistancePlcHandshakeTests
         await handshake.ClearValidationFailAsync(CancellationToken.None);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.Equal((ushort)0b0100, plc.Words["DM314"]);
+    }
+
+    [Fact]
+    public async Task WriteAckAndResult_PreserveOtherBitsInSameWord()
+    {
+        FakeWordAccess plc = new();
+        plc.Words["DM310"] = 0b1010_0000;
+        plc.Words["DM313"] = 0b1010_0100;
+        InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(plc, 1);
+
+        await handshake.WriteAckAsync(InternalResistanceAddressTable.AckTesting);
+        Assert.Equal((ushort)0b1010_0010, plc.Words["DM310"]);
+
+        await handshake.WriteResultAsync(InternalResistanceAddressTable.ResultOk);
+        Assert.Equal((ushort)0b1010_0101, plc.Words["DM313"]);
+
+        await handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady);
+        Assert.Equal((ushort)0b1010_0001, plc.Words["DM310"]);
+
+        await handshake.WriteResultAsync(InternalResistanceAddressTable.ResultNg);
+        Assert.Equal((ushort)0b1010_0110, plc.Words["DM313"]);
+    }
+
+    [Fact]
+    public void Publish_EmitsPointTableBitAddressesAndHeartbeatWords()
+    {
+        InternalResistancePlcAddressTables.Publish(1, 1, new InternalResistanceStationSection(),
+            HardwareDeviceTypes.KeyenceMc);
+        IPlcAddressTable table = InternalResistancePlcAddressTables.Create(1);
+
+        AssertPoint(table, "工位1.Trigger", "DM301.0", AddressAccess.Read, AddressKind.Bool, "IR_Addr_Trigger");
+        AssertPoint(table, "工位1.ResultReceived", "DM301.1", AddressAccess.Read, AddressKind.Bool, "IR_Addr_ResultReceived");
+        AssertPoint(table, "工位1.TestComplete", "DM310.0", AddressAccess.ReadWrite, AddressKind.Bool, "IR_Addr_TestComplete");
+        AssertPoint(table, "工位1.TriggerReply", "DM310.1", AddressAccess.ReadWrite, AddressKind.Bool, "IR_Addr_TriggerReply");
+        AssertPoint(table, "工位1.ResultOk", "DM313.0", AddressAccess.Write, AddressKind.Bool, "IR_Addr_ResultOk");
+        AssertPoint(table, "工位1.ResultNg", "DM313.1", AddressAccess.Write, AddressKind.Bool, "IR_Addr_ResultNg");
+        AssertPoint(table, "工位1.Barcode", "DM320", AddressAccess.Read, AddressKind.String, "IR_Addr_Barcode");
+        AssertPoint(table, "S1.HeartbeatRead", "DM3000", AddressAccess.Read, AddressKind.UInt16, "IR_Addr_HeartbeatRead");
+        AssertPoint(table, "S1.HeartbeatWrite", "DM3002", AddressAccess.ReadWrite, AddressKind.UInt16, "IR_Addr_HeartbeatWrite");
+        AssertPoint(table, "S1.HeartbeatFlow", "DM3008", AddressAccess.ReadWrite, AddressKind.UInt16, "IR_Addr_HeartbeatFlow");
+
+        InternalResistancePlcAddressTables.Publish(1, 2, new InternalResistanceStationSection(),
+            HardwareDeviceTypes.ModbusTcp);
+        IPlcAddressTable modbus = InternalResistancePlcAddressTables.Create(1);
+        AssertPoint(modbus, "工位1.Trigger", "302.0", AddressAccess.Read, AddressKind.Bool, "IR_Addr_Trigger");
+        AssertPoint(modbus, "工位1.TestComplete", "311.0", AddressAccess.ReadWrite, AddressKind.Bool, "IR_Addr_TestComplete");
+        AssertPoint(modbus, "工位1.ResultNg", "314.1", AddressAccess.Write, AddressKind.Bool, "IR_Addr_ResultNg");
+    }
+
+    private static void AssertPoint(IPlcAddressTable table, string key, string address,
+        AddressAccess access, AddressKind kind, string descriptionKey)
+    {
+        Assert.True(table.TryResolve(key, out HardwareAddressPoint point), key);
+        Assert.Equal(address, point.Address.PhysicalAddress);
+        Assert.Equal(access, point.Address.Access);
+        Assert.Equal(kind, point.Address.Kind);
+        Assert.Equal(descriptionKey, point.Address.DescriptionKey);
     }
 
     [Fact]

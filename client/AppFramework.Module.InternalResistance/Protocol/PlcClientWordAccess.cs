@@ -15,6 +15,19 @@ public sealed class PlcClientWordAccess(IPlcClient plc) : IPlcWordAccess
     public Task WriteWordAsync(string address, ushort value, CancellationToken cancellationToken = default)
         => _plc.WriteAsync(address, value, cancellationToken);
 
+    public Task WriteBitsAsync(string address, IReadOnlyList<(int BitIndex, bool Value)> bits,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bits);
+        if (bits.Count == 0) return Task.CompletedTask;
+        List<(PlcSignalAddress Signal, bool Value)> writes = new(bits.Count);
+        foreach ((int bitIndex, bool value) in bits)
+        {
+            writes.Add((new PlcSignalAddress(PlcSignalMode.WordBit, address, bitIndex), value));
+        }
+        return PlcSignalIo.WriteManyAsync(_plc, writes, cancellationToken);
+    }
+
     public Task<string> ReadStringAsync(string address, int length, CancellationToken cancellationToken = default)
         => _plc is IPlcStringReader reader
             ? reader.ReadStringAsync(address, length, cancellationToken)

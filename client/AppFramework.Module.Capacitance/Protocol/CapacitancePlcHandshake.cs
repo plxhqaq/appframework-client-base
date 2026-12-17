@@ -82,14 +82,28 @@ public sealed class CapacitancePlcHandshake
     {
         ushort request = await _plc.ReadWordAsync(StartRequestAddress, cancellationToken).ConfigureAwait(false);
         ushort ack = await _plc.ReadWordAsync(AckWordAddress, cancellationToken).ConfigureAwait(false);
-        return new((request & _config.Trigger.Mask) != 0,
-            (request & _config.ResultReceived.Mask) != 0, ack);
+        bool resultReady = PlcBitOperations.GetBit(ack, _config.TestComplete.Bit);
+        bool triggerReply = PlcBitOperations.GetBit(ack, _config.TriggerReply.Bit);
+        ushort normalizedAck = (ushort)(
+            (resultReady ? CapacitanceAddressTable.AckResultReady : 0)
+            | (triggerReply ? CapacitanceAddressTable.AckTesting : 0));
+        return new(PlcBitOperations.GetBit(request, _config.Trigger.Bit),
+            PlcBitOperations.GetBit(request, _config.ResultReceived.Bit),
+            normalizedAck);
     }
 
     public Task WriteAckAsync(ushort value, CancellationToken cancellationToken = default)
-        => _plc.WriteWordAsync(AckWordAddress, value, cancellationToken);
+        => _plc.WriteBitsAsync(AckWordAddress,
+        [
+            (_config.TestComplete.Bit, (value & CapacitanceAddressTable.AckResultReady) != 0),
+            (_config.TriggerReply.Bit, (value & CapacitanceAddressTable.AckTesting) != 0)
+        ], cancellationToken);
     public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
-        => _plc.WriteWordAsync(ResultWordAddress, value, cancellationToken);
+        => _plc.WriteBitsAsync(ResultWordAddress,
+        [
+            (_config.ResultOk.Bit, (value & CapacitanceAddressTable.ResultOk) != 0),
+            (_config.ResultNg.Bit, (value & CapacitanceAddressTable.ResultNg) != 0)
+        ], cancellationToken);
 
     /// <summary>点位表无独立校验失败位，校验失败以结果 NG 位回写。</summary>
     public Task WriteValidationFailAsync(CancellationToken cancellationToken = default)

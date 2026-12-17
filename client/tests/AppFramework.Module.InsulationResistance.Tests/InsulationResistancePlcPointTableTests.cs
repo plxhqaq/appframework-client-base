@@ -1,4 +1,7 @@
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Hardware.Addressing;
+using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Protocol;
 
 namespace AppFramework.Module.InsulationResistance.Tests;
@@ -53,6 +56,42 @@ public sealed class InsulationResistancePlcPointTableTests
         Assert.Equal("DM3000", points.Single(p => p.Key == "HeartbeatRead").Address);
         Assert.Equal("DM3002", points.Single(p => p.Key == "HeartbeatWrite").Address);
         Assert.Equal("DM3008", points.Single(p => p.Key == "HeartbeatFlow").Address);
+    }
+
+    [Fact]
+    public void Publish_EmitsPointTableBitAddressesAndHeartbeatWords()
+    {
+        InsulationResistancePlcAddressTables.Publish(1, 1, new InsulationResistanceStationSection(),
+            HardwareDeviceTypes.KeyenceMc);
+        IPlcAddressTable table = InsulationResistancePlcAddressTables.Create(1);
+
+        AssertPoint(table, "工位1.Trigger", "DM301.0", AddressAccess.Read, AddressKind.Bool, "RT_Addr_Trigger");
+        AssertPoint(table, "工位1.ResultReceived", "DM301.1", AddressAccess.Read, AddressKind.Bool, "RT_Addr_ResultReceived");
+        AssertPoint(table, "工位1.TestComplete", "DM310.0", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TestComplete");
+        AssertPoint(table, "工位1.TriggerReply", "DM310.1", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TriggerReply");
+        AssertPoint(table, "工位1.ResultOk", "DM313.0", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultOk");
+        AssertPoint(table, "工位1.ResultNg", "DM313.1", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultNg");
+        AssertPoint(table, "工位1.Barcode", "DM320", AddressAccess.Read, AddressKind.String, "RT_Addr_Barcode");
+        AssertPoint(table, "S1.HeartbeatRead", "DM3000", AddressAccess.Read, AddressKind.UInt16, "RT_Addr_HeartbeatRead");
+        AssertPoint(table, "S1.HeartbeatWrite", "DM3002", AddressAccess.ReadWrite, AddressKind.UInt16, "RT_Addr_HeartbeatWrite");
+        AssertPoint(table, "S1.HeartbeatFlow", "DM3008", AddressAccess.ReadWrite, AddressKind.UInt16, "RT_Addr_HeartbeatFlow");
+
+        InsulationResistancePlcAddressTables.Publish(1, 2, new InsulationResistanceStationSection(),
+            HardwareDeviceTypes.ModbusTcp);
+        IPlcAddressTable modbus = InsulationResistancePlcAddressTables.Create(1);
+        AssertPoint(modbus, "工位1.Trigger", "302.0", AddressAccess.Read, AddressKind.Bool, "RT_Addr_Trigger");
+        AssertPoint(modbus, "工位1.TestComplete", "311.0", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TestComplete");
+        AssertPoint(modbus, "工位1.ResultNg", "314.1", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultNg");
+    }
+
+    private static void AssertPoint(IPlcAddressTable table, string key, string address,
+        AddressAccess access, AddressKind kind, string descriptionKey)
+    {
+        Assert.True(table.TryResolve(key, out HardwareAddressPoint point), key);
+        Assert.Equal(address, point.Address.PhysicalAddress);
+        Assert.Equal(access, point.Address.Access);
+        Assert.Equal(kind, point.Address.Kind);
+        Assert.Equal(descriptionKey, point.Address.DescriptionKey);
     }
 
     private static void AssertBit(

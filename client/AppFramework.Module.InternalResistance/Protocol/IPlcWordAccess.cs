@@ -1,3 +1,5 @@
+using AppFramework.Hardware.PLC.Abstractions;
+
 namespace AppFramework.Module.InternalResistance.Protocol;
 
 /// <summary>PLC 整字/定长字符串访问最小面（便于用假实现测协议，不依赖完整 IPlcClient）。</summary>
@@ -11,6 +13,23 @@ public interface IPlcWordAccess
 
     Task<ushort> ReadWordAsync(string address, CancellationToken cancellationToken = default);
     Task WriteWordAsync(string address, ushort value, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 按位写同一整字内的若干位（读改写保留其余位）。默认实现仅供测试替身使用；
+    /// 生产实现覆盖为经 PLC 客户端互斥闸门的同字原子读改写。
+    /// </summary>
+    async Task WriteBitsAsync(string address, IReadOnlyList<(int BitIndex, bool Value)> bits,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bits);
+        if (bits.Count == 0) return;
+        ushort word = await ReadWordAsync(address, cancellationToken).ConfigureAwait(false);
+        foreach ((int bitIndex, bool value) in bits)
+        {
+            word = value ? PlcBitOperations.SetBit(word, bitIndex) : PlcBitOperations.ClearBit(word, bitIndex);
+        }
+        await WriteWordAsync(address, word, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>按字符数读取定长字符串。</summary>
     /// <param name="address">起始字地址（如 DM320）。</param>

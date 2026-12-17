@@ -31,7 +31,7 @@ public sealed record CapacitancePlcStationConfig(
 
 public static class CapacitancePlcStationMap
 {
-    public const int DefaultHeartbeatPeriodMs = 1000;
+    public const int DefaultHeartbeatPeriodMs = 500;
     public const int DefaultHeartbeatTimeoutMs = 3000;
 
     /// <summary>

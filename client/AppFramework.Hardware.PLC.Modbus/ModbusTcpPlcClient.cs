@@ -204,6 +204,11 @@ public sealed class ModbusTcpPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         var type = typeof(T);
         if (type == typeof(bool))
         {
+            if (PlcAddressFormat.TryParseWordBit(address, out string wordAddress, out int bitIndex))
+            {
+                ushort word = await ExecuteReadAsync(() => _client.ReadUInt16(wordAddress), cancellationToken).ConfigureAwait(false);
+                return (T)(object)PlcBitOperations.GetBit(word, bitIndex);
+            }
             return (T)(object)await ExecuteReadAsync(() => _client.ReadBool(address), cancellationToken).ConfigureAwait(false);
         }
         if (type == typeof(short))
@@ -252,6 +257,10 @@ public sealed class ModbusTcpPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         var type = typeof(T);
         if (type == typeof(bool))
         {
+            if (PlcAddressFormat.TryParseWordBit(address, out string wordAddress, out int bitIndex))
+            {
+                return WriteWordBitAsync(wordAddress, bitIndex, (bool)(object)value!, cancellationToken);
+            }
             return ExecuteWriteAsync(() => _client.Write(address, (bool)(object)value!), cancellationToken);
         }
         if (type == typeof(short))
@@ -301,7 +310,19 @@ public sealed class ModbusTcpPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
     /// <inheritdoc />
     public Task WriteBitAsync(string address, bool value, CancellationToken cancellationToken = default)
     {
+        if (PlcAddressFormat.TryParseWordBit(address, out string wordAddress, out int bitIndex))
+        {
+            return WriteWordBitAsync(wordAddress, bitIndex, value, cancellationToken);
+        }
         return ExecuteWriteAsync(() => _client.Write(address, value), cancellationToken);
+    }
+
+    /// <summary>Modbus 字内位写：读保持寄存器后仅改目标位再回写，保留同字其余位。</summary>
+    private async Task WriteWordBitAsync(string wordAddress, int bitIndex, bool value, CancellationToken cancellationToken)
+    {
+        ushort word = await ExecuteReadAsync(() => _client.ReadUInt16(wordAddress), cancellationToken).ConfigureAwait(false);
+        ushort updated = value ? PlcBitOperations.SetBit(word, bitIndex) : PlcBitOperations.ClearBit(word, bitIndex);
+        await ExecuteWriteAsync(() => _client.Write(wordAddress, updated), cancellationToken).ConfigureAwait(false);
     }
 
     #endregion
