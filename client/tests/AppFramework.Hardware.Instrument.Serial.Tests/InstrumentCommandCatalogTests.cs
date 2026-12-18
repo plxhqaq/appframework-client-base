@@ -1,4 +1,4 @@
-using AppFramework.Hardware.Instrument.LcrSerial.UI.Catalogs;
+using AppFramework.Hardware.Instrument.UC2836B.UI.Catalogs;
 using AppFramework.Hardware.Instrument.TH2518A30.UI.Catalogs;
 using AppFramework.Hardware.Instrument.TH2690.UI.Catalogs;
 using AppFramework.Hardware.Instrument.TH9110;
@@ -75,21 +75,21 @@ public sealed class InstrumentCommandCatalogTests
     }
 
     [Fact]
-    public void LcrCatalog_ContainsManualCommandsAndGroups()
+    public void Uc2836BCatalog_ContainsManualCommandsAndGroups()
     {
-        IReadOnlyList<InstrumentCatalogNode> zh = LcrCommandCatalog.Build(english: false);
+        IReadOnlyList<InstrumentCatalogNode> zh = Uc2836BCommandCatalog.Build(english: false);
 
         Assert.True(zh.Count >= 9);
         AssertCommands(zh,
             "*IDN?",
-            "DISPlay:LINE \"<string>\"",
-            "FUNCtion:IMPedance <function>",
-            "LIST:BIAS:CURRent <value>[,<value>...]",
+            "DISPlay:LINE \"Resistor meas\"",
+            "FUNCtion:IMPedance CPD",
+            "LIST:BIAS:CURRent 1A,2A",
             "CORRection:LOAD:TYPE?",
-            "CORRection:SPOT<n>:LOAD:STANdard <REF.A>,<REF.B>",
-            "COMParator:SEQuence:BIN <BIN1_low>,<BIN1_high>,<BIN2_high>...",
-            "DCRR <value>",
-            "MMEMory:STOR:STATe <value>");
+            "CORRection:SPOT1:LOAD:STANdard 100,0",
+            "COMParator:SEQuence:BIN 10,20,30,40,50",
+            "DCRR 0",
+            "MMEMory:STOR:STATe 1");
     }
 
     [Fact]
@@ -100,13 +100,14 @@ public sealed class InstrumentCommandCatalogTests
         Assert.True(zh.Count >= 8);
         AssertCommands(zh,
             "*IDN?",
-            "FUNC:MUNIT UNIT<n>",
-            "CHAN<n>:STAT ON|OFF",
-            "CHAN<n>:ASSIGN <unit>,<highTerm>,<lowTerm>",
-            "CHAN<n>:RES:<mode>:UPP <value>",
-            "CHAN<n>:RES:<mode>:LOW <value>",
-            "SYST:SAVE <index>,<name>",
-            "SYST:LOAD <index>");
+            "FUNC:MUNIT UNIT1",
+            "CHAN8:STAT?",
+            "CHAN8:STAT ON|OFF",
+            "CHAN8:ASSIGN 1,1,2",
+            "CHAN8:RES:ATOL:UPP 10.5",
+            "CHAN8:RES:ATOL:LOW 0.5",
+            "SYST:SAVE 1,TEST",
+            "SYST:LOAD 1");
     }
 
     [Fact]
@@ -118,17 +119,17 @@ public sealed class InstrumentCommandCatalogTests
         AssertCommands(zh,
             "*IDN?",
             "*FACT",
-            "FUNC:FUNC <function>",
+            "FUNC:FUNC RES",
             "FUNC:SRC ON|OFF",
-            "CURR:RANGE <1-11>",
-            "CHAR:LEVEL <1-4>",
+            "CURR:RANGE 2",
+            "CHAR:LEVEL 2",
             "SRC:TRIG",
             "FILT:MODE OFF|AVER|MED|SLIDE",
-            "MATH:ITEMS <item>",
+            "MATH:ITEMS NONE",
             "WAVE:GRAPH:AUTOR ON|OFF",
-            "BIN:SETBIN <n>,<ON|OFF>,<IN|OUT>,<b>,<c>,<d>,<e>",
-            "VSFUNC:LSET <index>,<voltage>,<time>",
-            "SYS:ENVI:DATETIME <y>,<m>,<d>,<h>,<min>,<s>",
+            "BIN:SETBIN 1,OFF,OUT,4,8,0.1,-0.1",
+            "VSFUNC:LSET 10,1.2,2.2",
+            "SYS:ENVI:DATETIME 2021,8,10,9,25,30",
             "HAND:PIN1:SIG START|STOP|RESET|SRCON|SRCOFF|SRCTRG",
             "HAND:PIN4:LEV LEVEL|PULSE",
             "FETCH:ALL_S?");
@@ -144,25 +145,38 @@ public sealed class InstrumentCommandCatalogTests
             Th9110Commands.Identity,
             "FUNC:START",
             "*STOP",
-            "FUNC:MODE <0|1>",
-            "FUNC:SOUR:STEP <sn>:AC:VOLT <50..5000>",
-            "FUNC:SOUR:STEP <sn>:DC:RAMP ON|OFF",
-            "FUNC:SOUR:STEP <sn>:IR:RANG <0..6>",
-            "FUNC:SOUR:STEP <sn>:PA:MESSAge <message>",
-            "FUNC:SOUR:STEP <sn>:OS:GET",
-            "FUNC:BREAK:STEP <2..999>",
+            "FUNC:MODE 1",
+            "FUNC:SOUR:STEP 1:AC:VOLT 1000",
+            "FUNC:SOUR:STEP 1:DC:RAMP ON|OFF",
+            "FUNC:SOUR:STEP 1:IR:RANG 0",
+            "FUNC:SOUR:STEP 1:PA:MESSAge HELLO!",
+            "FUNC:SOUR:STEP 1:OS:GET",
+            "FUNC:BREAK:STEP 10",
             "FUNC:BREAK:SAVE",
-            "SYSTem:MEA:TRGMODE <0|1|2>",
-            "SYSTem:ENV:DATE <yyyy MM dd>",
-            "USB:COPY <name>",
+            "SYSTem:MEA:TRGMODE 2",
+            "SYSTem:ENV:DATE 2026 12 18",
+            "USB:COPY TEST1",
             Th9110Commands.AutoFetchQuery,
             "FETCh?");
+    }
+
+    [Theory]
+    [MemberData(nameof(CatalogNames))]
+    public void Catalog_CommandsAreRunnableExamplesWithoutPlaceholders(string name)
+    {
+        (IReadOnlyList<InstrumentCatalogNode> zh, IReadOnlyList<InstrumentCatalogNode> en) = Build(name);
+
+        foreach (string command in Flatten(zh).Concat(Flatten(en)).Select(i => i.Command))
+        {
+            Assert.DoesNotContain("<", command, StringComparison.Ordinal);
+            Assert.DoesNotContain(">", command, StringComparison.Ordinal);
+        }
     }
 
     private static (IReadOnlyList<InstrumentCatalogNode> Zh, IReadOnlyList<InstrumentCatalogNode> En) Build(string name)
         => name switch
         {
-            "Lcr" => (LcrCommandCatalog.Build(false), LcrCommandCatalog.Build(true)),
+            "Lcr" => (Uc2836BCommandCatalog.Build(false), Uc2836BCommandCatalog.Build(true)),
             "Th2518" => (Th2518CommandCatalog.Build(false), Th2518CommandCatalog.Build(true)),
             "Th2690" => (Th2690CommandCatalog.Build(false), Th2690CommandCatalog.Build(true)),
             "Th9110" => (Th9110CommandCatalog.Build(false), Th9110CommandCatalog.Build(true)),
