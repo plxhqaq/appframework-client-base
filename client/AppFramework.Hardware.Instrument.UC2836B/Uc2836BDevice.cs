@@ -2,29 +2,29 @@ using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 
-namespace AppFramework.Hardware.Instrument.LcrSerial;
+namespace AppFramework.Hardware.Instrument.UC2836B;
 
 /// <summary>
 /// 通用串口 SCPI/命令式 LCR。驱动只负责 *IDN? 握手和原样命令收发；
 /// Setup/Query 命令必须来自测试档案，不包含任何未确认型号的私有指令。
 /// </summary>
-public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, IInstrumentCommandSetProvider
+public sealed class Uc2836BDevice : HardwareDeviceBase, IInstrumentDevice, IInstrumentHeartbeatControl, IInstrumentCommandSetProvider
 {
-    private readonly LcrSerialTransport _transport;
-    private readonly LcrSerialConnectionOptions _options;
+    private readonly Uc2836BTransport _transport;
+    private readonly Uc2836BConnectionOptions _options;
     private int _heartbeatSuppressCount;
 
-    public LcrSerialDevice(string name, LcrSerialConnectionOptions options)
-        : base(name, HardwareDeviceTypes.LcrSerial, "HSW_PluginLcrSerial", HardwareCategory.Instrument)
+    public Uc2836BDevice(string name, Uc2836BConnectionOptions options)
+        : base(name, HardwareDeviceTypes.UC2836B, "HSW_PluginUC2836B", HardwareCategory.Instrument)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _options.Validate();
-        _transport = new LcrSerialTransport(_options.CommandTimeout, _options.CommandFormat);
+        _transport = new Uc2836BTransport(_options.CommandTimeout, _options.CommandFormat);
         SubscribeTransport();
     }
 
-    internal LcrSerialDevice(string name, LcrSerialConnectionOptions options, LcrSerialTransport transport)
-        : base(name, HardwareDeviceTypes.LcrSerial, "HSW_PluginLcrSerial", HardwareCategory.Instrument)
+    internal Uc2836BDevice(string name, Uc2836BConnectionOptions options, Uc2836BTransport transport)
+        : base(name, HardwareDeviceTypes.UC2836B, "HSW_PluginUC2836B", HardwareCategory.Instrument)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _options.Validate();
@@ -153,7 +153,7 @@ public sealed class LcrSerialDevice : HardwareDeviceBase, IInstrumentDevice, IIn
         _transport.Dispose();
     }
 
-    private sealed class HeartbeatLease(LcrSerialDevice device) : IDisposable
+    private sealed class HeartbeatLease(Uc2836BDevice device) : IDisposable
     {
         private int _released;
 

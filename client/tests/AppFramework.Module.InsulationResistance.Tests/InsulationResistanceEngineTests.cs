@@ -85,7 +85,15 @@ public sealed class InsulationResistanceEngineTests
         InsulationResistanceReading reading = Assert.Single(result.Readings);
         Assert.Equal(2e9, reading.RawValue);
         Assert.Equal(2e9, reading.Value);
-        Assert.Equal(2, instrument.SentCommands.Count(c => c == Th2690Commands.Run));
+        Assert.Equal(
+        [
+            Th2690Commands.AmmeterOn,
+            Th2690Commands.SourceOn,
+            Th2690Commands.Run,
+            Th2690Commands.Stop,
+            Th2690Commands.Run,
+            Th2690Commands.Stop
+        ], instrument.SentCommands);
     }
 
     [Fact]

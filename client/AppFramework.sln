@@ -85,9 +85,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataA
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.DataAcquisition.UI", "AppFramework.Hardware.DataAcquisition.UI\AppFramework.Hardware.DataAcquisition.UI.csproj", "{B88D7D0D-5564-4562-89DC-36241C87202A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.LcrSerial", "AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj", "{6BEE11AF-B611-4BF0-A06E-7487A4417715}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.UC2836B", "AppFramework.Hardware.Instrument.UC2836B\AppFramework.Hardware.Instrument.UC2836B.csproj", "{6BEE11AF-B611-4BF0-A06E-7487A4417715}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.LcrSerial.UI", "AppFramework.Hardware.Instrument.LcrSerial.UI\AppFramework.Hardware.Instrument.LcrSerial.UI.csproj", "{A9F5C1F1-9175-40DF-B9CC-921D8184172F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.UC2836B.UI", "AppFramework.Hardware.Instrument.UC2836B.UI\AppFramework.Hardware.Instrument.UC2836B.UI.csproj", "{A9F5C1F1-9175-40DF-B9CC-921D8184172F}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppFramework.Hardware.Instrument.TH2518A30", "AppFramework.Hardware.Instrument.TH2518A30\AppFramework.Hardware.Instrument.TH2518A30.csproj", "{441919EE-5AA6-4493-B0A3-DB3ECF6B5322}"
 EndProject

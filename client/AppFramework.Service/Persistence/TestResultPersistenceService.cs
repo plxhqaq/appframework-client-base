@@ -238,8 +238,6 @@ namespace AppFramework.Service.Persistence
                 ModulePersistenceInfo moduleInfo = _modulePersistenceResolver?.Invoke(context.ModuleId)
                     ?? new ModulePersistenceInfo(PersistenceContentKind.All, Array.Empty<(PersistenceContentKind, Func<ModuleContentGenerationContext, IReadOnlyList<(string, byte[])>>)>());
 
-                PersistenceContentKind effectiveKinds = moduleInfo.ContentKinds;
-
                 TestRunFileContext fileContext = new()
                 {
                     // 存盘目录里存的是可写的 %APPROOT% 占位符形式，落地前必须展开（否则占位符会被当成相对目录名）
@@ -252,48 +250,7 @@ namespace AppFramework.Service.Persistence
                 };
 
                 string path = await Task.Run(() =>
-                {
-                    // 先写内置内容（按模块声明的 contentKinds 调度）
-                    string runDir = TestDataFileWriter.WriteRun(fileContext, payload, effectiveKinds, context.ChartPng, context.PanelPng);
-
-                    // 再写模块自定义内容（如果有提供者）——构建真实运行时上下文传给模块
-                    if (moduleInfo.FileContentProviders.Count > 0)
-                    {
-                        // 从 payload 提取曲线字典供模块内容生成使用
-                        Dictionary<string, CurveData> curves = new(StringComparer.Ordinal);
-                        foreach (PersistenceEntry entry in payload.Entries)
-                        {
-                            if (entry.Kind == DataKind.Curve && entry.Curve is not null)
-                            {
-                                curves[entry.SourceName] = entry.Curve;
-                            }
-                        }
-
-                        ModuleContentGenerationContext contentCtx = new(
-                            ArchiveName: context.ArchiveName ?? string.Empty,
-                            SerialNumber: context.SerialNumber ?? string.Empty,
-                            StationNumber: context.StationNumber.ToString(),
-                            ExecutionResult: context.ExecutionResult,
-                            Payload: payload,
-                            ChartPng: context.ChartPng,
-                            PanelPng: context.PanelPng,
-                            Curves: curves);
-
-                        foreach (var (kind, generateContent) in moduleInfo.FileContentProviders)
-                        {
-                            if (effectiveKinds.HasFlag(kind))
-                            {
-                                var items = generateContent(contentCtx);
-                                if (items.Count > 0)
-                                {
-                                    TestDataFileWriter.WriteModuleContent(runDir, items);
-                                }
-                            }
-                        }
-                    }
-
-                    return runDir;
-                }).ConfigureAwait(false);
+                    PersistRunFiles(fileContext, context, payload, finishedAt, moduleInfo)).ConfigureAwait(false);
 
                 return (path, null, null);
             }
@@ -303,6 +260,89 @@ namespace AppFramework.Service.Persistence
                 FileSaveFailureKind kind = FileSaveExceptionClassifier.Classify(ex);
                 return (string.Empty, kind, FileSaveExceptionClassifier.LocalizedMessage(kind));
             }
+        }
+
+        /// <summary>
+        /// 按模块声明生成一次测试的运行目录与文件：SaveFileGenerator 非 null 时完全替代默认模板，
+        /// 否则写默认模板并叠加 FileContentProviders。抽为 internal 供测试直接验证自定义存盘分支。
+        /// </summary>
+        internal static string PersistRunFiles(
+            TestRunFileContext fileContext,
+            TestResultPersistenceContext context,
+            PersistencePayload payload,
+            DateTime finishedAt,
+            ModulePersistenceInfo moduleInfo)
+        {
+            // 先按框架统一目录口径分配运行目录
+            string runDirectory = TestDataFileWriter.CreateRunDirectory(fileContext);
+
+            // 从 payload 提取曲线字典供模块内容生成使用
+            Dictionary<string, CurveData> curves = new(StringComparer.Ordinal);
+            foreach (PersistenceEntry entry in payload.Entries)
+            {
+                if (entry.Kind == DataKind.Curve && entry.Curve is not null)
+                {
+                    curves[entry.SourceName] = entry.Curve;
+                }
+            }
+
+            // 模块定义存盘目录结构与文件内容时，完全替代框架默认模板与滚动汇总
+            IReadOnlyList<(string RelativePath, byte[] Content)>? customFiles = null;
+            if (moduleInfo.SaveFileGenerator is not null)
+            {
+                ModuleSaveGenerationContext saveCtx = new(
+                    ArchiveName: context.ArchiveName ?? string.Empty,
+                    SerialNumber: context.SerialNumber ?? string.Empty,
+                    StationNumber: context.StationNumber.ToString(),
+                    RecordTime: finishedAt,
+                    RunDirectoryName: Path.GetFileName(runDirectory),
+                    ExecutionResult: context.ExecutionResult,
+                    Payload: payload,
+                    ChartPng: context.ChartPng,
+                    PanelPng: context.PanelPng,
+                    Curves: curves);
+                customFiles = moduleInfo.SaveFileGenerator(saveCtx);
+            }
+
+            if (customFiles is not null)
+            {
+                TestDataFileWriter.WriteModuleContent(runDirectory, customFiles);
+                return runDirectory;
+            }
+
+            PersistenceContentKind effectiveKinds = moduleInfo.ContentKinds;
+
+            // 未定义自定义存盘内容：写框架默认模板（按模块声明的 contentKinds 调度）
+            TestDataFileWriter.WriteDefaultContent(
+                runDirectory, fileContext, payload, effectiveKinds, context.ChartPng, context.PanelPng);
+
+            // 再写模块自定义补充内容（如果有提供者）——叠加在默认模板之上
+            if (moduleInfo.FileContentProviders.Count > 0)
+            {
+                ModuleContentGenerationContext contentCtx = new(
+                    ArchiveName: context.ArchiveName ?? string.Empty,
+                    SerialNumber: context.SerialNumber ?? string.Empty,
+                    StationNumber: context.StationNumber.ToString(),
+                    ExecutionResult: context.ExecutionResult,
+                    Payload: payload,
+                    ChartPng: context.ChartPng,
+                    PanelPng: context.PanelPng,
+                    Curves: curves);
+
+                foreach (var (kind, generateContent) in moduleInfo.FileContentProviders)
+                {
+                    if (effectiveKinds.HasFlag(kind))
+                    {
+                        var items = generateContent(contentCtx);
+                        if (items.Count > 0)
+                        {
+                            TestDataFileWriter.WriteModuleContent(runDirectory, items);
+                        }
+                    }
+                }
+            }
+
+            return runDirectory;
         }
     }
 }

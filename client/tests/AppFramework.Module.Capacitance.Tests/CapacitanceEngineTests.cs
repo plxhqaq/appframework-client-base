@@ -17,9 +17,9 @@ public sealed class CapacitanceEngineTests
     [InlineData("+3.2mF", 3.2e-3)]
     [InlineData("4.25F", 4.25)]
     [InlineData("1e-3 F", 1e-3)]
-    public void LcrParser_ConvertsUnitsToFarads(string response, double expected)
+    public void Uc2836BParser_ConvertsUnitsToFarads(string response, double expected)
     {
-        Assert.True(LcrResponseParser.TryParseFarads(response, out double actual, out string? error));
+        Assert.True(Uc2836BResponseParser.TryParseFarads(response, out double actual, out string? error));
         Assert.Null(error);
         Assert.Equal(expected, actual, 12);
     }
@@ -30,14 +30,14 @@ public sealed class CapacitanceEngineTests
     [InlineData("1ohm")]
     [InlineData("NaN F")]
     [InlineData("C=2.5uF")]
-    public void LcrParser_RejectsMissingOrNonCapacitanceValues(string response)
-        => Assert.False(LcrResponseParser.TryParseFarads(response, out _, out _));
+    public void Uc2836BParser_RejectsMissingOrNonCapacitanceValues(string response)
+        => Assert.False(Uc2836BResponseParser.TryParseFarads(response, out _, out _));
 
     [Fact]
-    public void LcrFetchParser_ParsesManualThreeFieldResponse()
+    public void Uc2836BFetchParser_ParsesManualThreeFieldResponse()
     {
-        Assert.True(LcrResponseParser.TryParseFetch("+1.234567E-09,+5.000000E-04,+0", "CPD",
-            out LcrFetchResult? result, out string? error));
+        Assert.True(Uc2836BResponseParser.TryParseFetch("+1.234567E-09,+5.000000E-04,+0", "CPD",
+            out Uc2836BFetchResult? result, out string? error));
         Assert.Null(error);
         Assert.NotNull(result);
         Assert.Equal(1.234567e-9, result!.PrimaryValue, 15);
@@ -46,11 +46,11 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public void LcrFetchParser_ConvertsUnitSuffixAndRejectsUnitMismatch()
+    public void Uc2836BFetchParser_ConvertsUnitSuffixAndRejectsUnitMismatch()
     {
-        Assert.True(LcrResponseParser.TryParseFetch("1.5nF,0.02,0", "CPD", out LcrFetchResult? parsed, out _));
+        Assert.True(Uc2836BResponseParser.TryParseFetch("1.5nF,0.02,0", "CPD", out Uc2836BFetchResult? parsed, out _));
         Assert.Equal(1.5e-9, parsed!.PrimaryValue, 15);
-        Assert.False(LcrResponseParser.TryParseFetch("1.5nF,0.02,0", "LPD", out _, out string? error));
+        Assert.False(Uc2836BResponseParser.TryParseFetch("1.5nF,0.02,0", "LPD", out _, out string? error));
         Assert.Contains("单位不匹配", error);
     }
 
@@ -60,9 +60,9 @@ public sealed class CapacitanceEngineTests
     [InlineData("+2")]
     [InlineData("+3")]
     [InlineData("+4")]
-    public void LcrFetchParser_RejectsAbnormalStatus(string status)
+    public void Uc2836BFetchParser_RejectsAbnormalStatus(string status)
     {
-        Assert.False(LcrResponseParser.TryParseFetch($"1.0E-09,0.1,{status}", "CPD", out _, out string? error));
+        Assert.False(Uc2836BResponseParser.TryParseFetch($"1.0E-09,0.1,{status}", "CPD", out _, out string? error));
         Assert.Contains("状态码", error);
     }
 
@@ -72,15 +72,15 @@ public sealed class CapacitanceEngineTests
     [InlineData("1.0E-09,0.1,abc")]
     [InlineData("abc,0.1,0")]
     [InlineData("1.0E-09,abc,0")]
-    public void LcrFetchParser_RejectsMalformedResponse(string raw)
-        => Assert.False(LcrResponseParser.TryParseFetch(raw, "CPD", out _, out _));
+    public void Uc2836BFetchParser_RejectsMalformedResponse(string raw)
+        => Assert.False(Uc2836BResponseParser.TryParseFetch(raw, "CPD", out _, out _));
 
     [Theory]
     [InlineData("10OHM", "10")]
     [InlineData("1.2kOHM", "1200")]
-    public void LcrQuantityParser_ParsesNumbersAndOhmSuffixes(string text, string expected)
+    public void Uc2836BQuantityParser_ParsesNumbersAndOhmSuffixes(string text, string expected)
     {
-        Assert.True(LcrResponseParser.TryParseQuantity(text, out double value, out string? dimension, out _));
+        Assert.True(Uc2836BResponseParser.TryParseQuantity(text, out double value, out string? dimension, out _));
         Assert.Equal(double.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), value, 9);
         Assert.Equal("OHM", dimension);
     }
@@ -89,11 +89,11 @@ public sealed class CapacitanceEngineTests
     [InlineData(10, true)]
     [InlineData(30000, true)]
     [InlineData(20000, false)]
-    public void LcrManualRange_MustMatchManualTable(double ohm, bool expected)
-        => Assert.Equal(expected, LcrCommands.IsValidManualRange(ohm));
+    public void Uc2836BManualRange_MustMatchManualTable(double ohm, bool expected)
+        => Assert.Equal(expected, Uc2836BCommands.IsValidManualRange(ohm));
 
     [Fact]
-    public void LcrValidation_RejectsOutOfManualRanges()
+    public void Uc2836BValidation_RejectsOutOfManualRanges()
     {
         CapacitanceProfileSection profile = CapacitanceProfile();
         profile.FrequencyHz = 10;
@@ -101,10 +101,10 @@ public sealed class CapacitanceEngineTests
         profile.MeasurementFunction = "UNKNOWN";
         profile.AutoRange = false;
         profile.ManualRangeOhm = 12345;
-        profile.Aperture = (LcrAperture)99;
-        profile.TriggerSource = (LcrTriggerSource)99;
+        profile.Aperture = (Uc2836BAperture)99;
+        profile.TriggerSource = (Uc2836BTriggerSource)99;
 
-        IReadOnlyList<SectionValidationError> errors = new LcrSerialEngine().ValidateProfile(profile);
+        IReadOnlyList<SectionValidationError> errors = new Uc2836BEngine().ValidateProfile(profile);
 
         Assert.Contains(errors, e => e.Key == "RT_Err_Frequency" && e.Member == nameof(profile.FrequencyHz));
         Assert.Contains(errors, e => e.Key == "RT_Err_AcVoltage" && e.Member == nameof(profile.AcVoltage));
@@ -115,14 +115,14 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrInvalidProfile_FailsClosed_WithoutSendingAnything()
+    public async Task Uc2836BInvalidProfile_FailsClosed_WithoutSendingAnything()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         await instrument.ConnectAsync();
         CapacitanceProfileSection profile = CapacitanceProfile();
         profile.FrequencyHz = 0;
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Invalid, result.Outcome);
@@ -131,13 +131,13 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrEngine_SendsProfileSettingsDirectly_TriggersAndStoresFarads()
+    public async Task Uc2836BEngine_SendsProfileSettingsDirectly_TriggersAndStoresFarads()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         await instrument.ConnectAsync();
         CapacitanceProfileSection profile = CapacitanceProfile();
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
@@ -149,16 +149,16 @@ public sealed class CapacitanceEngineTests
             "FUNC:IMP:RANG:AUTO ON",
             "APER MED",
             "TRIG:SOUR BUS",
-            LcrCommands.Trigger
+            Uc2836BCommands.Trigger
         ], instrument.SentCommands);
-        Assert.Equal([LcrCommands.FetchQuery], instrument.QueriedCommands);
+        Assert.Equal([Uc2836BCommands.FetchQuery], instrument.QueriedCommands);
         Assert.Equal(1e-9, Assert.Single(result.Readings).RawValue!.Value, 15);
         Assert.Equal(1e-9, result.Readings[0].Value!.Value, 15);
         Assert.Equal("F", result.Readings[0].Unit);
     }
 
     [Fact]
-    public async Task LcrEngine_WritesChangedSettings_DirectlyAndTriggers()
+    public async Task Uc2836BEngine_WritesChangedSettings_DirectlyAndTriggers()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad);
         await instrument.ConnectAsync();
@@ -168,11 +168,11 @@ public sealed class CapacitanceEngineTests
         profile.MeasurementFunction = "CSRS";
         profile.AutoRange = false;
         profile.ManualRangeOhm = 10000;
-        profile.Aperture = LcrAperture.Slow;
-        profile.TriggerSource = LcrTriggerSource.Internal;
+        profile.Aperture = Uc2836BAperture.Slow;
+        profile.TriggerSource = Uc2836BTriggerSource.Internal;
         profile.Channels[0].RangeText = "[0.5e-9,2e-9]";
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
@@ -187,11 +187,11 @@ public sealed class CapacitanceEngineTests
             "TRIG:SOUR INT",
             "TRIG"
         ], instrument.SentCommands);
-        Assert.Equal([LcrCommands.FetchQuery], instrument.QueriedCommands);
+        Assert.Equal([Uc2836BCommands.FetchQuery], instrument.QueriedCommands);
     }
 
     [Fact]
-    public async Task LcrEngine_ConvertsToDisplayUnit_BeforeCorrectionAndRangeStringJudgment()
+    public async Task Uc2836BEngine_ConvertsToDisplayUnit_BeforeCorrectionAndRangeStringJudgment()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+2.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
@@ -201,7 +201,7 @@ public sealed class CapacitanceEngineTests
         profile.Channels[0].CorrectionB = 0.5;
         profile.Channels[0].RangeText = "[4.4,4.6]";
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
@@ -214,7 +214,7 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrEngine_DisplayUnitJudgesConvertedValue_AsNgOutsideRange()
+    public async Task Uc2836BEngine_DisplayUnitJudgesConvertedValue_AsNgOutsideRange()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+2.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
@@ -222,7 +222,7 @@ public sealed class CapacitanceEngineTests
         profile.DisplayUnit = "μF";
         profile.Channels[0].RangeText = "[1,2]";
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Ng, result.Outcome);
@@ -242,12 +242,12 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrEngine_InvalidFetchStatus_ReturnsInvalidWithErrorReadings()
+    public async Task Uc2836BEngine_InvalidFetchStatus_ReturnsInvalidWithErrorReadings()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument("9.9E+37,9.9E+37,+3");
         await instrument.ConnectAsync();
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, CapacitanceProfile(), profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Invalid, result.Outcome);
@@ -256,12 +256,12 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrEngine_WrongInstrumentType_DoesNotTouchInstrument()
+    public async Task Uc2836BEngine_WrongInstrumentType_DoesNotTouchInstrument()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument(OneNanoFarad, "TH2690");
         await instrument.ConnectAsync();
 
-        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+        CapacitanceRunResult result = await new Uc2836BEngine().RunAsync(
             instrument, CapacitanceProfile(), profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Invalid, result.Outcome);
@@ -270,13 +270,13 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public void LcrDebugCommands_AreStructuredWhitelist()
+    public void Uc2836BDebugCommands_AreStructuredWhitelist()
     {
-        IReadOnlyList<CapacitanceDebugCommand> commands = new LcrSerialEngine().GetDebugCommands();
+        IReadOnlyList<CapacitanceDebugCommand> commands = new Uc2836BEngine().GetDebugCommands();
 
-        Assert.Contains(commands, c => c.Command == LcrCommands.FetchQuery && c.Query);
-        Assert.Contains(commands, c => c.Command == LcrCommands.Trigger && !c.Query);
-        Assert.Contains(commands, c => c.Command == LcrCommands.Abort && !c.Query);
+        Assert.Contains(commands, c => c.Command == Uc2836BCommands.FetchQuery && c.Query);
+        Assert.Contains(commands, c => c.Command == Uc2836BCommands.Trigger && !c.Query);
+        Assert.Contains(commands, c => c.Command == Uc2836BCommands.Abort && !c.Query);
         Assert.DoesNotContain(commands, c => c.Command.Contains("FREQ ", StringComparison.Ordinal));
         Assert.DoesNotContain(commands, c => c.Command.StartsWith("CHAN", StringComparison.OrdinalIgnoreCase));
     }

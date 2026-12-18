@@ -3,10 +3,10 @@ using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 
-namespace AppFramework.Hardware.Instrument.LcrSerial;
+namespace AppFramework.Hardware.Instrument.UC2836B;
 
-/// <summary>LCR 插件描述符。</summary>
-public sealed class LcrSerialPlugin : IInstrumentPluginDescriptor
+/// <summary>优策 UC2836B 插件描述符。</summary>
+public sealed class Uc2836BPlugin : IInstrumentPluginDescriptor
 {
     private static readonly ChoiceOption[] BaudRates =
     [
@@ -40,44 +40,44 @@ public sealed class LcrSerialPlugin : IInstrumentPluginDescriptor
 
     private const InstrumentCommandDelimiter DefaultDelimiter = InstrumentCommandDelimiter.CrLf;
 
-    private LcrSerialPlugin() { }
+    private Uc2836BPlugin() { }
 
-    public string TypeId => HardwareDeviceTypes.LcrSerial;
-    public string DisplayNameKey => "HSW_PluginLcrSerial";
+    public string TypeId => HardwareDeviceTypes.UC2836B;
+    public string DisplayNameKey => "HSW_PluginUC2836B";
 
     public IReadOnlyList<ConnectionPropertyDescriptor> ConnectionProperties { get; } =
     [
-        new() { Key = "PortName", DisplayNameKey = "HSW_LcrPortName", Kind = PropertyEditorKind.Choice, DefaultValue = "COM1", ChoicesProvider = SerialPortChoices },
-        new() { Key = "BaudRate", DisplayNameKey = "HSW_LcrBaudRate", Kind = PropertyEditorKind.Choice, DefaultValue = "9600", ChoicesProvider = static () => BaudRates },
-        new() { Key = "DataBits", DisplayNameKey = "HSW_LcrDataBits", Kind = PropertyEditorKind.Choice, DefaultValue = "8", ChoicesProvider = static () => DataBitsChoices },
-        new() { Key = "StopBits", DisplayNameKey = "HSW_LcrStopBits", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(StopBits.One), ChoicesProvider = static () => StopBitsChoices },
-        new() { Key = "Parity", DisplayNameKey = "HSW_LcrParity", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(Parity.None), ChoicesProvider = static () => ParityChoices },
-        new() { Key = "FlowControl", DisplayNameKey = "HSW_LcrFlowControl", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(Handshake.None), ChoicesProvider = static () => HandshakeChoices },
-        new() { Key = "CommandTimeoutMs", DisplayNameKey = "HSW_LcrCommandTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "2000", Min = 100, Max = 120000 },
-        new() { Key = "ResponseTimeoutMs", DisplayNameKey = "HSW_LcrResponseTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "3000", Min = 100, Max = 120000 },
-        new() { Key = "HandshakeTimeoutMs", DisplayNameKey = "HSW_LcrHandshakeTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "5000", Min = 100, Max = 120000 },
+        new() { Key = "PortName", DisplayNameKey = "HSW_UC2836BPortName", Kind = PropertyEditorKind.Choice, DefaultValue = "COM1", ChoicesProvider = SerialPortChoices },
+        new() { Key = "BaudRate", DisplayNameKey = "HSW_UC2836BBaudRate", Kind = PropertyEditorKind.Choice, DefaultValue = "9600", ChoicesProvider = static () => BaudRates },
+        new() { Key = "DataBits", DisplayNameKey = "HSW_UC2836BDataBits", Kind = PropertyEditorKind.Choice, DefaultValue = "8", ChoicesProvider = static () => DataBitsChoices },
+        new() { Key = "StopBits", DisplayNameKey = "HSW_UC2836BStopBits", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(StopBits.One), ChoicesProvider = static () => StopBitsChoices },
+        new() { Key = "Parity", DisplayNameKey = "HSW_UC2836BParity", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(Parity.None), ChoicesProvider = static () => ParityChoices },
+        new() { Key = "FlowControl", DisplayNameKey = "HSW_UC2836BFlowControl", Kind = PropertyEditorKind.Choice, DefaultValue = nameof(Handshake.None), ChoicesProvider = static () => HandshakeChoices },
+        new() { Key = "CommandTimeoutMs", DisplayNameKey = "HSW_UC2836BCommandTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "2000", Min = 100, Max = 120000 },
+        new() { Key = "ResponseTimeoutMs", DisplayNameKey = "HSW_UC2836BResponseTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "3000", Min = 100, Max = 120000 },
+        new() { Key = "HandshakeTimeoutMs", DisplayNameKey = "HSW_UC2836BHandshakeTimeout", Kind = PropertyEditorKind.Integer, DefaultValue = "5000", Min = 100, Max = 120000 },
         ..InstrumentCommandPropertyFactory.CreateProperties(DefaultDelimiter)
     ];
 
-    public static LcrSerialPlugin Instance { get; } = new();
+    public static Uc2836BPlugin Instance { get; } = new();
 
     public IInstrumentDevice CreateInstrument(IServiceProvider services, InstrumentInstanceConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        LcrSerialConnectionOptions options = new()
+        Uc2836BConnectionOptions options = new()
         {
             PortName = InstrumentConfigReader.GetString(ConnectionProperties, config, "PortName"),
             BaudRate = InstrumentConfigReader.GetInt(ConnectionProperties, config, "BaudRate"),
             DataBits = InstrumentConfigReader.GetInt(ConnectionProperties, config, "DataBits"),
-            StopBits = LcrSerialConnectionOptions.ParseStopBits(InstrumentConfigReader.GetString(ConnectionProperties, config, "StopBits")),
-            Parity = LcrSerialConnectionOptions.ParseParity(InstrumentConfigReader.GetString(ConnectionProperties, config, "Parity")),
-            Handshake = LcrSerialConnectionOptions.ParseHandshake(InstrumentConfigReader.GetString(ConnectionProperties, config, "FlowControl")),
+            StopBits = Uc2836BConnectionOptions.ParseStopBits(InstrumentConfigReader.GetString(ConnectionProperties, config, "StopBits")),
+            Parity = Uc2836BConnectionOptions.ParseParity(InstrumentConfigReader.GetString(ConnectionProperties, config, "Parity")),
+            Handshake = Uc2836BConnectionOptions.ParseHandshake(InstrumentConfigReader.GetString(ConnectionProperties, config, "FlowControl")),
             CommandTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "CommandTimeoutMs"),
             ResponseTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "ResponseTimeoutMs"),
             HandshakeTimeoutMs = InstrumentConfigReader.GetInt(ConnectionProperties, config, "HandshakeTimeoutMs"),
             CommandFormat = InstrumentCommandPropertyFactory.Read(ConnectionProperties, config, DefaultDelimiter)
         };
-        LcrSerialDevice device = new(config.Name, options)
+        Uc2836BDevice device = new(config.Name, options)
         {
             AutoStart = config.AutoStart,
             AutoReconnect = config.AutoReconnect,

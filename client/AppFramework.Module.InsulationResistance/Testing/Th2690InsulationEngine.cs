@@ -144,6 +144,7 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         string? invalidReason = null;
         string? failureMessage = null;
         TimeSpan queryTimeout = TimeSpan.FromMilliseconds(Math.Max(1000, profile.TriggerTimeoutMs));
+        bool stopNeeded = false;
 
         try
         {
@@ -185,16 +186,21 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
                 for (int i = 0; i < settings.SampleCount; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    stopNeeded = true;
                     await adapter.SendAsync(Th2690Commands.Run, cancellationToken).ConfigureAwait(false);
                     if (settleSeconds > 0)
                         await Task.Delay(TimeSpan.FromSeconds(settleSeconds), cancellationToken).ConfigureAwait(false);
-                    if (!await ReadSampleAsync().ConfigureAwait(false)) break;
+                    bool sampleOk = await ReadSampleAsync().ConfigureAwait(false);
+                    // 单次模式需先停止本次测量，下一次 FUNC:RUN 才会触发新的测量而不是返回缓存值。
+                    stopNeeded = !await SafeSendAsync(adapter, Th2690Commands.Stop).ConfigureAwait(false);
+                    if (!sampleOk) break;
                     if (i < settings.SampleCount - 1 && interval > TimeSpan.Zero)
                         await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
                 }
             }
             else
             {
+                stopNeeded = true;
                 await adapter.SendAsync(Th2690Commands.Run, cancellationToken).ConfigureAwait(false);
                 if (settleSeconds > 0)
                     await Task.Delay(TimeSpan.FromSeconds(settleSeconds), cancellationToken).ConfigureAwait(false);
@@ -221,7 +227,8 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         }
         finally
         {
-            await SafeSendAsync(adapter, Th2690Commands.Stop).ConfigureAwait(false);
+            if (stopNeeded)
+                await SafeSendAsync(adapter, Th2690Commands.Stop).ConfigureAwait(false);
         }
 
         if (failureMessage is not null)
@@ -282,12 +289,13 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
             await adapter.SendAsync(onCommand, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task SafeSendAsync(InstrumentCommandAdapter adapter, string command,
+    private static async Task<bool> SafeSendAsync(InstrumentCommandAdapter adapter, string command,
         CancellationToken cancellationToken = default)
     {
         try
         {
             await adapter.SendAsync(command, cancellationToken).ConfigureAwait(false);
+            return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -295,6 +303,7 @@ public sealed class Th2690InsulationEngine : IInsulationResistanceEngine
         }
         catch
         {
+            return false;
         }
     }
 

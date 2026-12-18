@@ -14,9 +14,14 @@ namespace AppFramework.Service.Persistence
     /// <param name="ExportFileGenerator">
     /// 模块自定义 Zip 导出内容生成器：返回空表示使用框架默认导出。
     /// </param>
+    /// <param name="SaveFileGenerator">
+    /// 模块自定义存盘内容生成器：返回 null 表示使用框架默认存盘模板；
+    /// 返回集合（可为空）则替代默认模板写入本次测试目录。
+    /// </param>
     public sealed record ModulePersistenceInfo(
         PersistenceContentKind ContentKinds,
         IReadOnlyList<(PersistenceContentKind Kind, Func<ModuleContentGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>> GenerateContent)> FileContentProviders,
-        Func<ModuleExportGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? ExportFileGenerator = null
+        Func<ModuleExportGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? ExportFileGenerator = null,
+        Func<ModuleSaveGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>?>? SaveFileGenerator = null
     );
 }

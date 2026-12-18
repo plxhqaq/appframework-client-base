@@ -2,13 +2,13 @@ using System.IO.Ports;
 using System.Text;
 using AppFramework.Hardware.Instrument;
 
-namespace AppFramework.Hardware.Instrument.LcrSerial;
+namespace AppFramework.Hardware.Instrument.UC2836B;
 
 /// <summary>
 /// LCR传输层。固定 ASCII + CRLF，单读线程按 CR 或 LF 分帧；
 /// 所有命令/查询经 SemaphoreSlim 串行化，写超时与响应超时分别可配置。
 /// </summary>
-public sealed class LcrSerialTransport : IDisposable
+public sealed class Uc2836BTransport : IDisposable
 {
     private readonly SemaphoreSlim _ioGate = new(1, 1);
     private readonly object _sync = new();
@@ -43,9 +43,9 @@ public sealed class LcrSerialTransport : IDisposable
         }
     }
 
-    public LcrSerialTransport() : this(TimeSpan.FromSeconds(2), null) { }
+    public Uc2836BTransport() : this(TimeSpan.FromSeconds(2), null) { }
 
-    internal LcrSerialTransport(TimeSpan commandTimeout, InstrumentCommandFormatOptions? format = null)
+    internal Uc2836BTransport(TimeSpan commandTimeout, InstrumentCommandFormatOptions? format = null)
     {
         if (commandTimeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(commandTimeout));
         _commandTimeout = commandTimeout;
@@ -53,7 +53,7 @@ public sealed class LcrSerialTransport : IDisposable
     }
 
     /// <summary>测试接缝：注入已连接的双工流，不打开物理串口。</summary>
-    internal LcrSerialTransport(Stream attachedStream, TimeSpan? commandTimeout = null, InstrumentCommandFormatOptions? format = null)
+    internal Uc2836BTransport(Stream attachedStream, TimeSpan? commandTimeout = null, InstrumentCommandFormatOptions? format = null)
         : this(commandTimeout ?? TimeSpan.FromSeconds(2), format)
     {
         ArgumentNullException.ThrowIfNull(attachedStream);
@@ -64,7 +64,7 @@ public sealed class LcrSerialTransport : IDisposable
         }
     }
 
-    public async Task OpenAsync(LcrSerialConnectionOptions options, CancellationToken cancellationToken = default)
+    public async Task OpenAsync(Uc2836BConnectionOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();

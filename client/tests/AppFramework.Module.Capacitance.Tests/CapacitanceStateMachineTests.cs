@@ -380,10 +380,10 @@ public sealed class CapacitanceStateMachineTests
         services.AddSingleton<IProfileManager>(new EmptyProfileManager());
         services.AddSingleton<IStateMachineManager>(new StateMachineManager());
         services.AddSingleton<IHardwareRegistry>(CapacitanceFakes.CreateRegistry(plc));
-        services.AddCapacitanceSystem(CapacitanceDefinition.Instance, _ => new LcrSerialEngine());
+        services.AddCapacitanceSystem(CapacitanceDefinition.Instance, _ => new Uc2836BEngine());
         using ServiceProvider provider = services.BuildServiceProvider();
 
-        Assert.IsType<LcrSerialEngine>(provider.GetRequiredKeyedService<ICapacitanceEngine>("Capacitance"));
+        Assert.IsType<Uc2836BEngine>(provider.GetRequiredKeyedService<ICapacitanceEngine>("Capacitance"));
         Assert.NotNull(provider.GetRequiredKeyedService<CapacitanceSubStationRunner>("Capacitance"));
         Assert.NotNull(provider.GetRequiredKeyedService<CapacitanceStateMachineFactory>("Capacitance"));
         Assert.Same(InstrumentCommandCoordinator.Shared, provider.GetRequiredService<InstrumentCommandCoordinator>());
@@ -392,7 +392,7 @@ public sealed class CapacitanceStateMachineTests
     [Fact]
     public void Descriptor_DeclaresStableIdentityAndInstrumentCapabilities()
     {
-        AssertDescriptor(new CapacitanceModuleDescriptor(), "Capacitance", 5, "LcrSerial");
+        AssertDescriptor(new CapacitanceModuleDescriptor(), "Capacitance", 5, "UC2836B");
     }
 
     [Fact]
@@ -514,7 +514,7 @@ public sealed class CapacitanceStateMachineTests
     public void ResolveInstrument_ReplacedSameNameBinding_IsPickedUpImmediately()
     {
         FakePlcClient plc = CapacitanceFakes.CreatePlc();
-        FakeInstrument original = CapacitanceFakes.CreateInstrument("", "LcrSerial", "LCR-1");
+        FakeInstrument original = CapacitanceFakes.CreateInstrument("", "UC2836B", "LCR-1");
         FakeRegistry registry = CapacitanceFakes.CreateRegistry(plc, original);
         DateTimeOffset now = DateTimeOffset.UtcNow;
         CapacitanceContext context = CapacitanceFakes.CreateContext(
@@ -522,7 +522,7 @@ public sealed class CapacitanceStateMachineTests
 
         Assert.Same(original, context.ResolveInstrument());
         Assert.True(registry.Unregister(HardwareCategory.Instrument, original.Name));
-        FakeInstrument replacement = CapacitanceFakes.CreateInstrument("", "LcrSerial", original.Name);
+        FakeInstrument replacement = CapacitanceFakes.CreateInstrument("", "UC2836B", original.Name);
         registry.Register(replacement);
 
         Assert.Same(replacement, context.ResolveInstrument());

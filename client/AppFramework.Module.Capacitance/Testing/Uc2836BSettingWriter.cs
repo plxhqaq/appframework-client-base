@@ -4,7 +4,7 @@ using AppFramework.Module.Capacitance.Models;
 namespace AppFramework.Module.Capacitance.Testing;
 
 /// <summary>LCR 设置写入器：直接按档案下发配置命令，不做阻塞式查询确认。</summary>
-public sealed class LcrSettingWriter(InstrumentCommandAdapter adapter, TimeSpan? queryTimeout = null)
+public sealed class Uc2836BSettingWriter(InstrumentCommandAdapter adapter, TimeSpan? queryTimeout = null)
 {
     private readonly InstrumentCommandAdapter _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
     private readonly TimeSpan _queryTimeout = queryTimeout ?? TimeSpan.FromSeconds(5);
@@ -15,13 +15,13 @@ public sealed class LcrSettingWriter(InstrumentCommandAdapter adapter, TimeSpan?
     public async Task ApplyProfileAsync(CapacitanceProfileSection profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        string function = LcrMeasurementFunctions.Normalize(profile.MeasurementFunction);
-        await SendAsync(LcrCommands.Frequency(profile.FrequencyHz), cancellationToken).ConfigureAwait(false);
-        await SendAsync(LcrCommands.AcVoltage(profile.AcVoltage), cancellationToken).ConfigureAwait(false);
-        await SendAsync(LcrCommands.Function(function), cancellationToken).ConfigureAwait(false);
-        await SendAsync(LcrCommands.RangeAuto(profile.AutoRange), cancellationToken).ConfigureAwait(false);
+        string function = Uc2836BMeasurementFunctions.Normalize(profile.MeasurementFunction);
+        await SendAsync(Uc2836BCommands.Frequency(profile.FrequencyHz), cancellationToken).ConfigureAwait(false);
+        await SendAsync(Uc2836BCommands.AcVoltage(profile.AcVoltage), cancellationToken).ConfigureAwait(false);
+        await SendAsync(Uc2836BCommands.Function(function), cancellationToken).ConfigureAwait(false);
+        await SendAsync(Uc2836BCommands.RangeAuto(profile.AutoRange), cancellationToken).ConfigureAwait(false);
         if (!profile.AutoRange)
-            await SendAsync(LcrCommands.Range(profile.ManualRangeOhm), cancellationToken).ConfigureAwait(false);
+            await SendAsync(Uc2836BCommands.Range(profile.ManualRangeOhm), cancellationToken).ConfigureAwait(false);
         await EnsureApertureAsync(profile.Aperture, cancellationToken).ConfigureAwait(false);
         await EnsureTriggerSourceAsync(profile.TriggerSource, cancellationToken).ConfigureAwait(false);
     }
@@ -30,11 +30,11 @@ public sealed class LcrSettingWriter(InstrumentCommandAdapter adapter, TimeSpan?
         CancellationToken cancellationToken = default) =>
         SendAsync(setCommand, cancellationToken);
 
-    public Task EnsureApertureAsync(LcrAperture aperture, CancellationToken cancellationToken = default) =>
-        SendAsync(LcrCommands.Aperture(aperture), cancellationToken);
+    public Task EnsureApertureAsync(Uc2836BAperture aperture, CancellationToken cancellationToken = default) =>
+        SendAsync(Uc2836BCommands.Aperture(aperture), cancellationToken);
 
-    public Task EnsureTriggerSourceAsync(LcrTriggerSource source, CancellationToken cancellationToken = default) =>
-        SendAsync(LcrCommands.TriggerSource(source), cancellationToken);
+    public Task EnsureTriggerSourceAsync(Uc2836BTriggerSource source, CancellationToken cancellationToken = default) =>
+        SendAsync(Uc2836BCommands.TriggerSource(source), cancellationToken);
 
     public Task EnsureNumberAsync(string name, string query, string setCommand, double expected,
         string expectedDimension, CancellationToken cancellationToken = default) =>
@@ -53,7 +53,7 @@ public sealed class LcrSettingWriter(InstrumentCommandAdapter adapter, TimeSpan?
     public static bool NumbersEquivalent(double expected, string expectedDimension, string? actual)
     {
         if (string.IsNullOrWhiteSpace(actual)) return false;
-        if (!LcrResponseParser.TryParseQuantity(actual, out double value, out string? dimension, out _)) return false;
+        if (!Uc2836BResponseParser.TryParseQuantity(actual, out double value, out string? dimension, out _)) return false;
         if (dimension is not null && !string.Equals(dimension, expectedDimension, StringComparison.Ordinal)) return false;
         double tolerance = Math.Max(1e-6, Math.Abs(expected) * 1e-4);
         return Math.Abs(value - expected) <= tolerance;
@@ -74,7 +74,7 @@ public sealed class LcrSettingWriter(InstrumentCommandAdapter adapter, TimeSpan?
             value = false;
             return true;
         }
-        if (LcrResponseParser.TryParseQuantity(text, out double numeric, out string? dimension, out _)
+        if (Uc2836BResponseParser.TryParseQuantity(text, out double numeric, out string? dimension, out _)
             && dimension is null)
         {
             if (Math.Abs(numeric - 1) < 1e-9) { value = true; return true; }

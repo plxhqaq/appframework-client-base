@@ -52,7 +52,7 @@ public static class CapacitanceEngineSupport
     /// <summary>有效显示单位：电容类功能用档案设置单位，其他功能沿用功能自身单位。</summary>
     public static string DisplayUnit(CapacitanceProfileSection profile)
     {
-        string baseUnit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        string baseUnit = Uc2836BMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
         return string.Equals(baseUnit, "F", StringComparison.Ordinal)
             ? CapacitanceUnits.Normalize(profile.DisplayUnit)
             : baseUnit;
@@ -60,7 +60,7 @@ public static class CapacitanceEngineSupport
 
     public static double ConvertToDisplayUnit(CapacitanceProfileSection profile, double baseValue)
     {
-        string baseUnit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        string baseUnit = Uc2836BMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
         return string.Equals(baseUnit, "F", StringComparison.Ordinal)
             ? CapacitanceUnits.ConvertFromBase(baseValue, profile.DisplayUnit)
             : baseValue;

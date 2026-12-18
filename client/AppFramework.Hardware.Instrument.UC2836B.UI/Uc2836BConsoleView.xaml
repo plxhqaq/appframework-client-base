@@ -1,14 +1,14 @@
-<UserControl x:Class="AppFramework.Hardware.Instrument.LcrSerial.UI.Views.LcrSerialConsoleView"
+<UserControl x:Class="AppFramework.Hardware.Instrument.UC2836B.UI.Views.Uc2836BConsoleView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
-             xmlns:vm="clr-namespace:AppFramework.Hardware.Instrument.LcrSerial.UI.ViewModels"
+             xmlns:vm="clr-namespace:AppFramework.Hardware.Instrument.UC2836B.UI.ViewModels"
              xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              d:DesignHeight="900" d:DesignWidth="1040"
-             d:DataContext="{d:DesignInstance Type=vm:LcrSerialConsoleViewModel, IsDesignTimeCreatable=False}"
+             d:DataContext="{d:DesignInstance Type=vm:Uc2836BConsoleViewModel, IsDesignTimeCreatable=False}"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
     <ui:InstrumentFunctionPage/>
 </UserControl>

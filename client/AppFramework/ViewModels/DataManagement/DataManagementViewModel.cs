@@ -43,6 +43,7 @@ namespace AppFramework.ViewModels.DataManagement
         private readonly IAppLogger _logger;
         private readonly IConfigManager _configManager;
         private readonly INotificationService _notification;
+        private readonly Func<string, ModulePersistenceInfo?>? _modulePersistenceResolver;
 
         // 预览状态（清理历史用；清理条件变更时清除，防止确认文案与删除条件不一致）
         private int _previewRecords;
@@ -56,7 +57,8 @@ namespace AppFramework.ViewModels.DataManagement
             IAppLogger logger,
             IConfigManager configManager,
             IPermissionService permissionService,
-            INotificationService notification)
+            INotificationService notification,
+            Func<string, ModulePersistenceInfo?>? modulePersistenceResolver = null)
         {
             _historyRecordService = historyRecordService ?? throw new ArgumentNullException(nameof(historyRecordService));
             _statisticsService = statisticsService ?? throw new ArgumentNullException(nameof(statisticsService));
@@ -65,6 +67,7 @@ namespace AppFramework.ViewModels.DataManagement
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
             _notification = notification;
+            _modulePersistenceResolver = modulePersistenceResolver;
 
             IsSqlite = _maintenanceService.IsSqlite;
 
@@ -933,7 +936,7 @@ namespace AppFramework.ViewModels.DataManagement
                     destination, $"{LanguageManager.Instance["DM_HistoryBackupPrefix"]}_{DateTime.Now:yyyyMMdd_HHmmss}.zip");
                 try
                 {
-                    await HistoryRecordPackageExporter.ExportZipAsync(_historyRecordService, records, zipPath);
+                    await HistoryRecordPackageExporter.ExportZipAsync(_historyRecordService, records, zipPath, modulePersistenceResolver: _modulePersistenceResolver);
                 }
                 catch (Exception ex)
                 {

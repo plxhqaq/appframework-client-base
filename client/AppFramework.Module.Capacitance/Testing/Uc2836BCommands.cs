@@ -4,7 +4,7 @@ using AppFramework.Module.Capacitance.Models;
 namespace AppFramework.Module.Capacitance.Testing;
 
 /// <summary>LCR SCPI 指令集中文手册（§1.1.2~1.1.13）的命令集中定义，禁止页面或引擎散落硬编码。</summary>
-public static class LcrCommands
+public static class Uc2836BCommands
 {
     public const string IdentityQuery = "*IDN?";
     public const string Abort = "ABOR";
@@ -32,7 +32,7 @@ public static class LcrCommands
         $"VOLT {volts.ToString("G9", CultureInfo.InvariantCulture)}";
 
     public static string Function(string code) =>
-        $"FUNC:IMP {LcrMeasurementFunctions.Normalize(code)}";
+        $"FUNC:IMP {Uc2836BMeasurementFunctions.Normalize(code)}";
 
     public static string RangeAuto(bool auto) =>
         $"FUNC:IMP:RANG:AUTO {(auto ? "ON" : "OFF")}";
@@ -40,30 +40,30 @@ public static class LcrCommands
     public static string Range(double ohm) =>
         $"FUNC:IMP:RANG {ohm.ToString("0.#####", CultureInfo.InvariantCulture)}OHM";
 
-    public static string Aperture(LcrAperture aperture) => aperture switch
+    public static string Aperture(Uc2836BAperture aperture) => aperture switch
     {
-        LcrAperture.Fast => "APER FAST",
-        LcrAperture.Medium => "APER MED",
-        LcrAperture.Slow => "APER SLOW",
+        Uc2836BAperture.Fast => "APER FAST",
+        Uc2836BAperture.Medium => "APER MED",
+        Uc2836BAperture.Slow => "APER SLOW",
         _ => throw new ArgumentOutOfRangeException(nameof(aperture))
     };
 
-    public static string ApertureToken(LcrAperture aperture) => aperture switch
+    public static string ApertureToken(Uc2836BAperture aperture) => aperture switch
     {
-        LcrAperture.Fast => "FAST",
-        LcrAperture.Medium => "MED",
-        LcrAperture.Slow => "SLOW",
+        Uc2836BAperture.Fast => "FAST",
+        Uc2836BAperture.Medium => "MED",
+        Uc2836BAperture.Slow => "SLOW",
         _ => throw new ArgumentOutOfRangeException(nameof(aperture))
     };
 
-    public static string TriggerSource(LcrTriggerSource source) => $"TRIG:SOUR {TriggerSourceToken(source)}";
+    public static string TriggerSource(Uc2836BTriggerSource source) => $"TRIG:SOUR {TriggerSourceToken(source)}";
 
-    public static string TriggerSourceToken(LcrTriggerSource source) => source switch
+    public static string TriggerSourceToken(Uc2836BTriggerSource source) => source switch
     {
-        LcrTriggerSource.Internal => "INT",
-        LcrTriggerSource.External => "EXT",
-        LcrTriggerSource.Bus => "BUS",
-        LcrTriggerSource.Hold => "HOLD",
+        Uc2836BTriggerSource.Internal => "INT",
+        Uc2836BTriggerSource.External => "EXT",
+        Uc2836BTriggerSource.Bus => "BUS",
+        Uc2836BTriggerSource.Hold => "HOLD",
         _ => throw new ArgumentOutOfRangeException(nameof(source))
     };
 
@@ -71,12 +71,12 @@ public static class LcrCommands
         double.IsFinite(ohm) && ManualRangesOhm.Any(range => Math.Abs(range - ohm) <= 1e-9);
 }
 
-public sealed record LcrMeasurementFunctionInfo(string Code, string LabelKey, string Unit);
+public sealed record Uc2836BMeasurementFunctionInfo(string Code, string LabelKey, string Unit);
 
 /// <summary>FUNC:IMP 功能码与主参数单位映射；Data A 按功能对应到档案单位。</summary>
-public static class LcrMeasurementFunctions
+public static class Uc2836BMeasurementFunctions
 {
-    private static readonly IReadOnlyList<LcrMeasurementFunctionInfo> All =
+    private static readonly IReadOnlyList<Uc2836BMeasurementFunctionInfo> All =
     [
         new("CPD", "RT_LcrFunc_CPD", "F"),
         new("CPQ", "RT_LcrFunc_CPQ", "F"),
@@ -102,7 +102,7 @@ public static class LcrMeasurementFunctions
         new("DCR", "RT_LcrFunc_DCR", "Ω")
     ];
 
-    public static IReadOnlyList<LcrMeasurementFunctionInfo> Items => All;
+    public static IReadOnlyList<Uc2836BMeasurementFunctionInfo> Items => All;
 
     public static string Normalize(string? code)
     {
@@ -124,7 +124,7 @@ public static class LcrMeasurementFunctions
     public static bool IsSupported(string? code) =>
         All.Any(item => string.Equals(item.Code, Normalize(code), StringComparison.Ordinal));
 
-    public static LcrMeasurementFunctionInfo Get(string? code)
+    public static Uc2836BMeasurementFunctionInfo Get(string? code)
     {
         string normalized = Normalize(code);
         return All.FirstOrDefault(item => string.Equals(item.Code, normalized, StringComparison.Ordinal))

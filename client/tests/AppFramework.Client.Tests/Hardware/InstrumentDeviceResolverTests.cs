@@ -9,7 +9,7 @@ public sealed class InstrumentDeviceResolverTests
     [Fact]
     public void Resolve_RequiredType_RejectsSameNamedInstrumentOfOtherType()
     {
-        FakeInstrument wrong = new("Shared", "LcrSerial");
+        FakeInstrument wrong = new("Shared", "UC2836B");
         FakeInstrument expected = new("Expected", "TH2518A30");
         using HardwareRegistry registry = new();
         registry.Register(wrong);
@@ -52,7 +52,7 @@ public sealed class InstrumentDeviceResolverTests
     public void FindAllowed_RequiredType_IsCaseInsensitiveAndFiltersCategory()
     {
         FakeInstrument expected = new("Instrument-1", "th2518a30");
-        FakeInstrument wrongType = new("Instrument-2", "LcrSerial");
+        FakeInstrument wrongType = new("Instrument-2", "UC2836B");
         using HardwareRegistry registry = new();
         registry.Register(expected);
         registry.Register(wrongType);

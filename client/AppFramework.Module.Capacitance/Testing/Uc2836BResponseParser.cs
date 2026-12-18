@@ -3,18 +3,18 @@ using System.Text.RegularExpressions;
 
 namespace AppFramework.Module.Capacitance.Testing;
 
-public sealed record LcrFetchResult(double PrimaryValue, double SecondaryValue, int StatusCode);
+public sealed record Uc2836BFetchResult(double PrimaryValue, double SecondaryValue, int StatusCode);
 
 /// <summary>
 /// LCR FETCh? 响应解析（手册 §1.1.13）：ASCII 「DATA A,DATA B,状态」。
 /// DATA A/B 为 12 位科学计数法并可带单位；状态 0 为正常，-1 无数据、+1~+4 为异常。
 /// </summary>
-public static partial class LcrResponseParser
+public static partial class Uc2836BResponseParser
 {
     [GeneratedRegex(@"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-zµμΩ]*)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex Quantity();
 
-    public static bool TryParseFetch(string? response, string? functionCode, out LcrFetchResult? result, out string? error)
+    public static bool TryParseFetch(string? response, string? functionCode, out Uc2836BFetchResult? result, out string? error)
     {
         result = null;
         error = null;
@@ -41,7 +41,7 @@ public static partial class LcrResponseParser
             return false;
         }
 
-        string expectedUnit = LcrMeasurementFunctions.UnitSymbol(functionCode);
+        string expectedUnit = Uc2836BMeasurementFunctions.UnitSymbol(functionCode);
         if (!TryParseQuantity(fields[0], out double primary, out string? unit, out string? parseError))
         {
             error = $"LCR DATA A 非法：{parseError}";
@@ -57,7 +57,7 @@ public static partial class LcrResponseParser
             error = $"LCR DATA B 非法：{secondaryError}";
             return false;
         }
-        result = new LcrFetchResult(primary, secondary, status);
+        result = new Uc2836BFetchResult(primary, secondary, status);
         return true;
     }
 

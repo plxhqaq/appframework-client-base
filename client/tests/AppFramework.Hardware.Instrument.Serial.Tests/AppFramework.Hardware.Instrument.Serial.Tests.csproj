@@ -13,8 +13,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
-    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.LcrSerial.UI\AppFramework.Hardware.Instrument.LcrSerial.UI.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.UC2836B\AppFramework.Hardware.Instrument.UC2836B.csproj" />
+    <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.UC2836B.UI\AppFramework.Hardware.Instrument.UC2836B.UI.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH2690\AppFramework.Hardware.Instrument.TH2690.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH2690.UI\AppFramework.Hardware.Instrument.TH2690.UI.csproj" />
     <ProjectReference Include="..\..\AppFramework.Hardware.Instrument.TH2518A30.UI\AppFramework.Hardware.Instrument.TH2518A30.UI.csproj" />

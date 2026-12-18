@@ -80,8 +80,8 @@ public sealed class InternalResistanceModuleDescriptor : ITestModuleDescriptor
     public Func<int, IPlcAddressTable>? AddressTableFactory => InternalResistancePlcAddressTables.Create;
 
     /// <inheritdoc />
-    /// <remarks>无落库贡献：结果记录沿用框架默认（通道/判定/条码由持久化上下文直接落库）。</remarks>
-    public IModulePersistenceContribution? PersistenceContribution => null;
+    /// <remarks>结果仅单值与 OK/NG：存盘与历史导出由模块自定义简化 CSV，不写框架通用模板的 X/Y/等级列。</remarks>
+    public IModulePersistenceContribution? PersistenceContribution => InternalResistancePersistenceContribution.Instance;
 
     /// <inheritdoc />
     /// <remarks>只允许 MES 中转站上传；两侧子站差异由条码/工位名体现。</remarks>

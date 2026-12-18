@@ -37,7 +37,7 @@ public sealed class InsulationResistanceModuleDescriptor : ITestModuleDescriptor
 
     /// <summary>PLC 地址权限表按工位发布（地址块基址由 PLC 工位号映射写死），供 PLC 设备功能页调试。</summary>
     public Func<int, IPlcAddressTable>? AddressTableFactory => InsulationResistancePlcAddressTables.Create;
-    public IModulePersistenceContribution? PersistenceContribution => null;
+    public IModulePersistenceContribution? PersistenceContribution => InsulationResistancePersistenceContribution.Instance;
     public IModuleUploadContribution? UploadContribution => MesRelayOnlyUploadContribution.Instance;
 
     /// <summary>电阻家族只走 MesRelay：开工检查（校验）+ 完工上传，上传独占。</summary>

@@ -39,7 +39,7 @@
       "label": "电容电阻",
       "productName": "电容电阻测试",
       "moduleIds": [ "EcgInternalResistance", "InsulationResistance", "Capacitance" ],
-      "hardwareIds": [ "KeyenceMc", "TH2518A30", "TH2690", "LcrSerial", "ModbusTcp", "ModbusRtu", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "hardwareIds": [ "KeyenceMc", "TH2518A30", "TH2690", "UC2836B", "ModbusTcp", "ModbusRtu", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
       "recommendedComponents": []
     },
     {

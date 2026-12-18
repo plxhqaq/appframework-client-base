@@ -28,22 +28,22 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         _section = _definition.CreateProfile();
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
         _displayUnit = CapacitanceUnits.Normalize(_section.DisplayUnit);
-        MeasurementFunctionOptions = [.. LcrMeasurementFunctions.Items.Select(item =>
+        MeasurementFunctionOptions = [.. Uc2836BMeasurementFunctions.Items.Select(item =>
             new CapacitanceEditorOption<string>(item.Code, item.LabelKey))];
-        ManualRangeOptions = [.. LcrCommands.ManualRangesOhm.Select(ohm =>
+        ManualRangeOptions = [.. Uc2836BCommands.ManualRangesOhm.Select(ohm =>
             new CapacitanceEditorOption<double>(ohm, $"{ohm.ToString("G9", CultureInfo.InvariantCulture)} Ω"))];
         ApertureOptions =
         [
-            new(LcrAperture.Fast, "RT_LcrApertureFast"),
-            new(LcrAperture.Medium, "RT_LcrApertureMedium"),
-            new(LcrAperture.Slow, "RT_LcrApertureSlow")
+            new(Uc2836BAperture.Fast, "RT_Uc2836BApertureFast"),
+            new(Uc2836BAperture.Medium, "RT_Uc2836BApertureMedium"),
+            new(Uc2836BAperture.Slow, "RT_Uc2836BApertureSlow")
         ];
         TriggerSourceOptions =
         [
-            new(LcrTriggerSource.Internal, "RT_LcrTriggerInternal"),
-            new(LcrTriggerSource.External, "RT_LcrTriggerExternal"),
-            new(LcrTriggerSource.Bus, "RT_LcrTriggerBus"),
-            new(LcrTriggerSource.Hold, "RT_LcrTriggerHold")
+            new(Uc2836BTriggerSource.Internal, "RT_LcrTriggerInternal"),
+            new(Uc2836BTriggerSource.External, "RT_LcrTriggerExternal"),
+            new(Uc2836BTriggerSource.Bus, "RT_LcrTriggerBus"),
+            new(Uc2836BTriggerSource.Hold, "RT_LcrTriggerHold")
         ];
         SamplingModeOptions =
         [
@@ -66,8 +66,8 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     public ObservableCollection<CapacitanceChannelRowViewModel> Channels { get; } = [];
     public IReadOnlyList<CapacitanceEditorOption<string>> MeasurementFunctionOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<double>> ManualRangeOptions { get; }
-    public IReadOnlyList<CapacitanceEditorOption<LcrAperture>> ApertureOptions { get; }
-    public IReadOnlyList<CapacitanceEditorOption<LcrTriggerSource>> TriggerSourceOptions { get; }
+    public IReadOnlyList<CapacitanceEditorOption<Uc2836BAperture>> ApertureOptions { get; }
+    public IReadOnlyList<CapacitanceEditorOption<Uc2836BTriggerSource>> TriggerSourceOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<CapacitanceSamplingMode>> SamplingModeOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<CapacitanceAggregationMode>> AggregationOptions { get; }
     public IReadOnlyList<string> DisplayUnits => CapacitanceUnits.Units;
@@ -110,8 +110,8 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     }
     public string MeasurementFunction
     {
-        get => LcrMeasurementFunctions.Normalize(_section.MeasurementFunction);
-        set => SetSection(string.IsNullOrWhiteSpace(value) ? "CPD" : LcrMeasurementFunctions.Normalize(value),
+        get => Uc2836BMeasurementFunctions.Normalize(_section.MeasurementFunction);
+        set => SetSection(string.IsNullOrWhiteSpace(value) ? "CPD" : Uc2836BMeasurementFunctions.Normalize(value),
             v => _section.MeasurementFunction = v);
     }
     public bool AutoRange
@@ -132,12 +132,12 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         get => _section.ManualRangeOhm;
         set => SetSection(value, v => _section.ManualRangeOhm = v);
     }
-    public LcrAperture Aperture
+    public Uc2836BAperture Aperture
     {
         get => _section.Aperture;
         set => SetSection(value, v => _section.Aperture = v);
     }
-    public LcrTriggerSource TriggerSource
+    public Uc2836BTriggerSource TriggerSource
     {
         get => _section.TriggerSource;
         set => SetSection(value, v => _section.TriggerSource = v);
@@ -145,8 +145,18 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     public CapacitanceSamplingMode SamplingMode
     {
         get => _section.SamplingMode;
-        set => SetSection(value, v => _section.SamplingMode = v);
+        set
+        {
+            if (_section.SamplingMode == value) return;
+            _section.SamplingMode = value;
+            Raise();
+            Raise(nameof(IsSamplingByCount));
+            Raise(nameof(IsSamplingByDuration));
+            NotifyChanged();
+        }
     }
+    public bool IsSamplingByCount => _section.SamplingMode == CapacitanceSamplingMode.ByCount;
+    public bool IsSamplingByDuration => _section.SamplingMode == CapacitanceSamplingMode.ByDuration;
     public int SampleCount
     {
         get => _section.SampleCount;
@@ -201,6 +211,8 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         Raise(nameof(Aperture));
         Raise(nameof(TriggerSource));
         Raise(nameof(SamplingMode));
+        Raise(nameof(IsSamplingByCount));
+        Raise(nameof(IsSamplingByDuration));
         Raise(nameof(SampleCount));
         Raise(nameof(SamplingDurationSeconds));
         Raise(nameof(SamplingIntervalSeconds));

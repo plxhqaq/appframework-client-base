@@ -107,44 +107,14 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
                 await Task.Run(() =>
                 {
                     PersistencePayload payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
-                    byte[]? chartPng = HistoryFileStorage.ResolveChartPng(data);
-                    byte[]? panelPng = HistoryFileStorage.ResolvePanelPng(data);
-
-                    IReadOnlyList<(string RelativePath, byte[] Content)> custom = moduleInfo?.ExportFileGenerator?.Invoke(
-                        new ModuleExportGenerationContext(
-                            group.ModuleId,
-                            record.ArchiveName,
-                            record.SerialNumber,
-                            record.WorkStationNumber ?? string.Empty,
-                            record.RecordTime,
-                            record.TestFileSavePath,
-                            new GraphExecutionResult
-                            {
-                                OverallOk = payload.OverallOk,
-                                OverallLevel = payload.OverallLevel,
-                                ItemResults = payload.ItemResults,
-                            },
-                            payload,
-                            chartPng,
-                            panelPng,
-                            ExtractCurves(payload))) ?? [];
-
-                    if (custom.Count > 0)
-                    {
-                        WriteModuleFiles(tempRoot, record, custom);
-                        return;
-                    }
-
-                    TestRunFileContext context = new()
-                    {
-                        RootPath = tempRoot,
-                        ArchiveName = record.ArchiveName,
-                        StationNumber = ExtractStationNumber(record.WorkStationNumber),
-                        SerialNumber = record.SerialNumber,
-                        RecordTime = record.RecordTime,
-                        WriteRollingSummaries = true,
-                    };
-                    TestDataFileWriter.WriteRun(context, payload, PersistenceContentKind.All, chartPng, panelPng);
+                    ModuleRecordFileExporter.WriteRecord(
+                        tempRoot,
+                        record,
+                        group.ModuleId,
+                        moduleInfo,
+                        payload,
+                        HistoryFileStorage.ResolveChartPng(data),
+                        HistoryFileStorage.ResolvePanelPng(data));
                 }, request.CancellationToken).ConfigureAwait(false);
             }
 
@@ -194,55 +164,6 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
         return string.IsNullOrWhiteSpace(moduleId) ? "Module" : moduleId;
     }
 
-    /// <summary>按模块声明的相对路径写入记录子目录；拒绝越出记录目录的路径。</summary>
-    private static void WriteModuleFiles(
-        string tempRoot,
-        HistoryRecord record,
-        IReadOnlyList<(string RelativePath, byte[] Content)> files)
-    {
-        string recordDirectory = Path.GetFullPath(Path.Combine(
-            tempRoot,
-            SanitizeSegment($"{record.RecordTime:yyyy-MM-dd_HHmmss}_{record.SerialNumber}_{record.HistoryRecordId.ToString("N")[..8]}", "Record")));
-        string prefix = recordDirectory.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-
-        foreach ((string relativePath, byte[] content) in files)
-        {
-            if (string.IsNullOrWhiteSpace(relativePath))
-            {
-                continue;
-            }
-
-            string target = Path.GetFullPath(Path.Combine(recordDirectory, relativePath));
-            if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                AppLogger.Warn($"模块导出文件路径越界，已跳过{LanguageManager.Instance["SY_Colon"]}{relativePath}", category: LogCategory.Data);
-                continue;
-            }
-
-            string? directory = Path.GetDirectoryName(target);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.WriteAllBytes(target, content);
-        }
-    }
-
-    private static IReadOnlyDictionary<string, CurveData> ExtractCurves(PersistencePayload payload)
-    {
-        Dictionary<string, CurveData> curves = new(StringComparer.Ordinal);
-        foreach (PersistenceEntry entry in payload.Entries)
-        {
-            if (entry.Kind == DataKind.Curve && entry.Curve is not null)
-            {
-                curves[entry.SourceName] = entry.Curve;
-            }
-        }
-
-        return curves;
-    }
-
     /// <summary>
     /// 反序列化持久化载荷：按 <paramref name="payloadVersion"/> 分支解码（H7-B：1=Newtonsoft、≥2=STJ，见 <see cref="PersistencePayloadCodec"/>）；
     /// JSON 为空或解析失败返回 null（失败仅记日志，由调用方决定提示）
@@ -263,24 +184,6 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
             AppLogger.Warn($"{LanguageManager.Instance["RQW_Preview_PayloadInvalid"]}({record.SerialNumber}){LanguageManager.Instance["SY_Colon"]}{ex.Message}", category: LogCategory.Data);
             return null;
         }
-    }
-
-    /// <summary>
-    /// 从「{N}#工位」格式的工位号提取数字（解析失败返回 0）
-    /// </summary>
-    private static int ExtractStationNumber(string? workStationNumber)
-    {
-        if (!string.IsNullOrEmpty(workStationNumber))
-        {
-            int separatorIndex = workStationNumber.IndexOf('#');
-            string numberPart = separatorIndex > 0 ? workStationNumber[..separatorIndex] : workStationNumber;
-            if (int.TryParse(numberPart, out int number))
-            {
-                return number;
-            }
-        }
-
-        return 0;
     }
 
     private static string UniquePath(string path)

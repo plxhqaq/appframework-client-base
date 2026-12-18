@@ -55,7 +55,7 @@ public class InstallFamiliesTests
         }, resistance.ModuleIds);
         Assert.Equal(new[]
         {
-            "KeyenceMc", "TH2518A30", "TH2690", "LcrSerial", "ModbusTcp", "ModbusRtu",
+            "KeyenceMc", "TH2518A30", "TH2690", "UC2836B", "ModbusTcp", "ModbusRtu",
             "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer"
         }, resistance.HardwareIds);
         Assert.DoesNotContain(resistance.RecommendedComponents,

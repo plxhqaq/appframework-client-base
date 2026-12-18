@@ -39,7 +39,31 @@ namespace AppFramework.Module
         /// 相对路径以记录目录为根，由框架负责安全校验与落盘。
         /// </summary>
         IReadOnlyList<FileContentItem> CreateExportFiles(ModuleExportContext context) => [];
+
+        /// <summary>
+        /// 模块专属的存盘文件内容与目录结构（实时存盘时调用）。
+        /// 返回 null = 使用框架默认存盘模板（曲线/点/数值/详细数据/截图/汇总）。
+        /// 返回集合（可为空）则完全由模块决定本次测试目录内的目录结构与文件内容，框架不再写入默认模板和滚动汇总。
+        /// 相对路径以本次测试目录为根，由框架负责安全校验与落盘。
+        /// </summary>
+        IReadOnlyList<FileContentItem>? CreateSaveFiles(ModuleSaveContext context) => null;
     }
+
+    /// <summary>
+    /// 模块存盘文件生成上下文（实时存盘 → 模块自定义存盘内容）。
+    /// </summary>
+    public sealed record ModuleSaveContext(
+        string ArchiveName,
+        string SerialNumber,
+        string StationNumber,
+        DateTime RecordTime,
+        string RunDirectoryName,
+        GraphExecutionResult? ExecutionResult,
+        PersistencePayload? Payload,
+        byte[]? ChartPng,
+        byte[]? PanelPng,
+        IReadOnlyDictionary<string, CurveData> Curves
+    );
 
     /// <summary>
     /// 模块导出文件生成上下文（历史记录 → 模块自定义 zip 内容）。

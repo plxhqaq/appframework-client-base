@@ -89,11 +89,21 @@ namespace AppFramework.Service.Persistence
             ArgumentNullException.ThrowIfNull(context);
             ArgumentNullException.ThrowIfNull(payload);
 
-            string serial = string.IsNullOrWhiteSpace(context.SerialNumber)
-                ? context.RecordTime.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)
-                : context.SerialNumber.Trim();
+            string runDirectory = CreateRunDirectory(context);
+            WriteDefaultContent(runDirectory, context, payload, contentKinds, chartPng, panelPng);
+            return runDirectory;
+        }
 
-            string archive = string.IsNullOrWhiteSpace(context.ArchiveName) ? WriterHelpers.NoArchiveFolderName : context.ArchiveName.Trim();
+        /// <summary>
+        /// 创建并返回本次测试的序号目录（{RootPath}\{档案}\{yyyy}\{MM}\{dd}\{N}#工位\测试结果\{SN}）。
+        /// 供模块自定义存盘内容复用框架统一的目录与重名序号分配口径。
+        /// </summary>
+        public static string CreateRunDirectory(TestRunFileContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            string serial = ResolveSerial(context);
+            string archive = ResolveArchive(context);
             string baseDirectory = BuildRunBasePath(context.RootPath, archive, context.StationNumber, context.RecordTime);
             Directory.CreateDirectory(baseDirectory);
 
@@ -101,10 +111,42 @@ namespace AppFramework.Service.Persistence
             string directoryName = WriterHelpers.SanitizeFileName(serial);
             string runDirectory = Path.Combine(baseDirectory, AllocateRunDirectoryName(baseDirectory, directoryName));
             Directory.CreateDirectory(runDirectory);
-
-            WriteContent(runDirectory, context, payload, contentKinds, chartPng, panelPng, archive, serial);
             return runDirectory;
         }
+
+        /// <summary>
+        /// 向已创建的运行目录写入框架默认存盘模板（曲线/点/数值/详细数据/截图/合成 Excel/汇总及滚动汇总）。
+        /// </summary>
+        public static void WriteDefaultContent(
+            string runDirectory,
+            TestRunFileContext context,
+            PersistencePayload payload,
+            PersistenceContentKind contentKinds,
+            byte[]? chartPng,
+            byte[]? panelPng)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(runDirectory);
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(payload);
+
+            WriteContent(
+                runDirectory,
+                context,
+                payload,
+                contentKinds,
+                chartPng,
+                panelPng,
+                ResolveArchive(context),
+                ResolveSerial(context));
+        }
+
+        private static string ResolveSerial(TestRunFileContext context) =>
+            string.IsNullOrWhiteSpace(context.SerialNumber)
+                ? context.RecordTime.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)
+                : context.SerialNumber.Trim();
+
+        private static string ResolveArchive(TestRunFileContext context) =>
+            string.IsNullOrWhiteSpace(context.ArchiveName) ? WriterHelpers.NoArchiveFolderName : context.ArchiveName.Trim();
 
         /// <summary>
         /// 直接向指定目录写入一轮测试的完整内容（不分层建目录、不分配序号目录）。
@@ -255,9 +297,24 @@ namespace AppFramework.Service.Persistence
         /// <param name="items">模块提供者生成的文件内容条目</param>
         public static void WriteModuleContent(string runDirectory, IReadOnlyList<(string RelativePath, byte[] Content)> items)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(runDirectory);
+            ArgumentNullException.ThrowIfNull(items);
+
+            string root = Path.GetFullPath(runDirectory);
+            string prefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             foreach (var item in items)
             {
-                string fullPath = Path.Combine(runDirectory, item.RelativePath);
+                if (string.IsNullOrWhiteSpace(item.RelativePath))
+                {
+                    continue;
+                }
+
+                string fullPath = Path.GetFullPath(Path.Combine(root, item.RelativePath));
+                if (!fullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"模块存盘文件路径越界：{item.RelativePath}");
+                }
+
                 string? dir = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(dir))
                 {

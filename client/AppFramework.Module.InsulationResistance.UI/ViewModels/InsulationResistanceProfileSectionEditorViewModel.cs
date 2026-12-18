@@ -209,8 +209,18 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     public Th2690SamplingMode Th2690SamplingMode
     {
         get => _section.Th2690.SamplingMode;
-        set => SetTh2690(value, v => _section.Th2690.SamplingMode = v);
+        set
+        {
+            if (_section.Th2690.SamplingMode == value) return;
+            _section.Th2690.SamplingMode = value;
+            Raise();
+            Raise(nameof(IsTh2690SamplingByCount));
+            Raise(nameof(IsTh2690SamplingByDuration));
+            NotifyChanged();
+        }
     }
+    public bool IsTh2690SamplingByCount => _section.Th2690.SamplingMode == Th2690SamplingMode.ByCount;
+    public bool IsTh2690SamplingByDuration => _section.Th2690.SamplingMode == Th2690SamplingMode.ByDuration;
     public int Th2690SampleCount
     {
         get => _section.Th2690.SampleCount;
@@ -262,6 +272,8 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(Th2690SourceStartDelaySeconds));
         Raise(nameof(Th2690InterlockConfirmed));
         Raise(nameof(Th2690SamplingMode));
+        Raise(nameof(IsTh2690SamplingByCount));
+        Raise(nameof(IsTh2690SamplingByDuration));
         Raise(nameof(Th2690SampleCount));
         Raise(nameof(Th2690SamplingDurationSeconds));
         Raise(nameof(Th2690SamplingIntervalSeconds));

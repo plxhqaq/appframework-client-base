@@ -194,7 +194,7 @@ public sealed class InternalResistanceContextPollTests
     [Fact]
     public void ResolveInstrument_BoundNameWithWrongType_FallsBackOnlyToTh2518A30()
     {
-        FakeInstrument wrong = new("Shared", "LcrSerial");
+        FakeInstrument wrong = new("Shared", "UC2836B");
         FakeInstrument expected = new("TH2518A30-1", "TH2518A30");
         FakeRegistry registry = new(wrong, expected);
         InternalResistanceContext context = new(

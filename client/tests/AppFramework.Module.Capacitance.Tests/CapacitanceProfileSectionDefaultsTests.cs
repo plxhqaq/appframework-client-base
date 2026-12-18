@@ -1,4 +1,6 @@
 using AppFramework.Module.Capacitance.Models;
+using AppFramework.Module.Capacitance.Testing;
+using AppFramework.Module.Capacitance.UI.ViewModels;
 
 namespace AppFramework.Module.Capacitance.Tests;
 
@@ -68,5 +70,30 @@ public sealed class CapacitanceProfileSectionDefaultsTests
         profile.NgRetryCount = retryCount;
 
         Assert.Empty(CapacitanceSectionValidator.ValidateProfile(profile));
+    }
+
+    [Fact]
+    public void ProfileEditor_SamplingModeTogglesCountAndDurationFields()
+    {
+        using CapacitanceProfileSectionEditorViewModel editor = new();
+        editor.Load(new CapacitanceProfileSection(), () => { });
+
+        editor.SamplingMode = CapacitanceSamplingMode.ByDuration;
+        Assert.False(editor.IsSamplingByCount);
+        Assert.True(editor.IsSamplingByDuration);
+
+        editor.SamplingMode = CapacitanceSamplingMode.ByCount;
+        Assert.True(editor.IsSamplingByCount);
+        Assert.False(editor.IsSamplingByDuration);
+    }
+
+    [Fact]
+    public void ValidateProfile_ByDuration_IsAcceptedWithDefaultTimeout()
+    {
+        CapacitanceProfileSection profile = CapacitanceDefinition.Instance.CreateProfile();
+        profile.SamplingMode = CapacitanceSamplingMode.ByDuration;
+        profile.SamplingDurationSeconds = 30;
+
+        Assert.Empty(new Uc2836BEngine().ValidateProfile(profile));
     }
 }

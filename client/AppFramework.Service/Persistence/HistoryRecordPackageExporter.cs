@@ -25,7 +25,13 @@ namespace AppFramework.Service.Persistence
         /// <param name="records">待导出的记录集合</param>
         /// <param name="zipPath">Zip 输出路径</param>
         /// <param name="cancellationToken">取消令牌</param>
-        public static async Task ExportZipAsync(IHistoryRecordService historyRecordService, IReadOnlyList<HistoryRecord> records, string zipPath, CancellationToken cancellationToken = default)
+        /// <param name="modulePersistenceResolver">模块持久化声明解析器（为空时全部走框架默认导出）</param>
+        public static async Task ExportZipAsync(
+            IHistoryRecordService historyRecordService,
+            IReadOnlyList<HistoryRecord> records,
+            string zipPath,
+            CancellationToken cancellationToken = default,
+            Func<string, ModulePersistenceInfo?>? modulePersistenceResolver = null)
         {
             ArgumentNullException.ThrowIfNull(historyRecordService);
             ArgumentNullException.ThrowIfNull(records);
@@ -63,16 +69,16 @@ namespace AppFramework.Service.Persistence
                     await Task.Run(() =>
                     {
                         PersistencePayload payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
-                        TestRunFileContext context = new()
-                        {
-                            RootPath = tempRoot,
-                            ArchiveName = record.ArchiveName,
-                            StationNumber = ExtractStationNumber(record.WorkStationNumber),
-                            SerialNumber = record.SerialNumber,
-                            RecordTime = record.RecordTime,
-                            WriteRollingSummaries = true,
-                        };
-                        TestDataFileWriter.WriteRun(context, payload, PersistenceContentKind.All, HistoryFileStorage.ResolveChartPng(data), HistoryFileStorage.ResolvePanelPng(data));
+                        string moduleId = record.ModuleId ?? string.Empty;
+                        ModulePersistenceInfo? moduleInfo = modulePersistenceResolver?.Invoke(moduleId);
+                        ModuleRecordFileExporter.WriteRecord(
+                            tempRoot,
+                            record,
+                            moduleId,
+                            moduleInfo,
+                            payload,
+                            HistoryFileStorage.ResolveChartPng(data),
+                            HistoryFileStorage.ResolvePanelPng(data));
                     }, cancellationToken).ConfigureAwait(false);
                 }
 
@@ -122,22 +128,5 @@ namespace AppFramework.Service.Persistence
             }
         }
 
-        /// <summary>
-        /// 从「{N}#工位」格式的工位号提取数字（解析失败返回 0）
-        /// </summary>
-        private static int ExtractStationNumber(string? workStationNumber)
-        {
-            if (!string.IsNullOrEmpty(workStationNumber))
-            {
-                int separatorIndex = workStationNumber.IndexOf('#');
-                string numberPart = separatorIndex > 0 ? workStationNumber[..separatorIndex] : workStationNumber;
-                if (int.TryParse(numberPart, out int number))
-                {
-                    return number;
-                }
-            }
-
-            return 0;
-        }
     }
 }

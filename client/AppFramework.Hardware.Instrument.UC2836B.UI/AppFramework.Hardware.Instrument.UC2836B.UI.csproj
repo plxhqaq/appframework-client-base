@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <!-- 镜像宿主 WinForms 设置：消除 UserControl 二义性（UI 项目必须与宿主一致） -->
     <UseWindowsForms>true</UseWindowsForms>
-    <RootNamespace>AppFramework.Hardware.Instrument.LcrSerial.UI</RootNamespace>
+    <RootNamespace>AppFramework.Hardware.Instrument.UC2836B.UI</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AppFramework.Hardware.Instrument.LcrSerial\AppFramework.Hardware.Instrument.LcrSerial.csproj" />
+    <ProjectReference Include="..\AppFramework.Hardware.Instrument.UC2836B\AppFramework.Hardware.Instrument.UC2836B.csproj" />
     <ProjectReference Include="..\AppFramework.Hardware.Instrument.UI\AppFramework.Hardware.Instrument.UI.csproj" />
     <ProjectReference Include="..\AppFramework.UI\AppFramework.UI.csproj" />
     <ProjectReference Include="..\AppFramework.Core.Share\AppFramework.Core.Share.csproj" />

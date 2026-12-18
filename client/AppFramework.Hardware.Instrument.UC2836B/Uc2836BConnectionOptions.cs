@@ -1,10 +1,10 @@
 using System.IO.Ports;
 using AppFramework.Hardware.Instrument;
 
-namespace AppFramework.Hardware.Instrument.LcrSerial;
+namespace AppFramework.Hardware.Instrument.UC2836B;
 
 /// <summary>LCR 连接参数。命令与响应均以 CRLF 结束。</summary>
-public sealed class LcrSerialConnectionOptions
+public sealed class Uc2836BConnectionOptions
 {
     public string PortName { get; init; } = "COM1";
     public int BaudRate { get; init; } = 9600;

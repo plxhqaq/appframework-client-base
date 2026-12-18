@@ -46,8 +46,8 @@ namespace AppFramework.Core.Config.Model.Configuration
         /// <summary>同惠 TH2690 高阻绝缘电阻测试仪（RS232 / 仪器原生 LAN，SCPI）</summary>
         public const string TH2690 = "TH2690";
 
-        /// <summary>通用串口 SCPI/命令式 LCR（型号命令由测试档案配置）</summary>
-        public const string LcrSerial = "LcrSerial";
+        /// <summary>优策 UC2836B 电容测试仪（RS232 串口 SCPI）</summary>
+        public const string UC2836B = "UC2836B";
 
         /// <summary>ADB 安卓设备</summary>
         public const string AdbAndroid = "AdbAndroid";

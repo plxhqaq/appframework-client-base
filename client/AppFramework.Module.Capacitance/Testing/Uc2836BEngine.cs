@@ -9,10 +9,10 @@ using AppFramework.Module.Capacitance.Models;
 namespace AppFramework.Module.Capacitance.Testing;
 
 /// <summary>
-/// LCR 串口引擎：按档案直接下发结构化设置，再逐通道 TRIG + FETC?，
+/// 优策 UC2836B 引擎：按档案直接下发结构化设置，再逐通道 TRIG + FETC?，
 /// 解析「DATA A,DATA B,状态」、补偿后按框架范围串判定，不依赖仪表比较器结果。
 /// </summary>
-public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status = null) : ICapacitanceEngine
+public sealed class Uc2836BEngine(ConcurrentDictionary<string, bool>? status = null) : ICapacitanceEngine
 {
     public IReadOnlyList<SectionValidationError> ValidateProfile(CapacitanceProfileSection profile)
     {
@@ -22,13 +22,13 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
             errors.Add(new("RT_Err_Frequency", nameof(profile.FrequencyHz)));
         if (!double.IsFinite(profile.AcVoltage) || profile.AcVoltage < 0.005 || profile.AcVoltage > 2)
             errors.Add(new("RT_Err_AcVoltage", nameof(profile.AcVoltage)));
-        if (!LcrMeasurementFunctions.IsSupported(profile.MeasurementFunction))
+        if (!Uc2836BMeasurementFunctions.IsSupported(profile.MeasurementFunction))
             errors.Add(new("RT_Err_MeasureFunction", nameof(profile.MeasurementFunction)));
         if (!Enum.IsDefined(profile.Aperture))
             errors.Add(new("RT_Err_Aperture", nameof(profile.Aperture)));
         if (!Enum.IsDefined(profile.TriggerSource))
             errors.Add(new("RT_Err_TriggerSource", nameof(profile.TriggerSource)));
-        if (!profile.AutoRange && !LcrCommands.IsValidManualRange(profile.ManualRangeOhm))
+        if (!profile.AutoRange && !Uc2836BCommands.IsValidManualRange(profile.ManualRangeOhm))
             errors.Add(new("RT_Err_ManualRange", nameof(profile.ManualRangeOhm)));
         if (!Enum.IsDefined(profile.SamplingMode))
             errors.Add(new("RT_Err_CapSamplingMode", nameof(profile.SamplingMode)));
@@ -42,33 +42,27 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
             errors.Add(new("RT_Err_CapSamplingInterval", nameof(profile.SamplingIntervalSeconds)));
         if (!Enum.IsDefined(profile.Aggregation))
             errors.Add(new("RT_Err_CapAggregation", nameof(profile.Aggregation)));
-        double requiredMs = Math.Ceiling(
-            (profile.SamplingMode == CapacitanceSamplingMode.ByDuration
-                ? profile.SamplingDurationSeconds
-                : Math.Max(0, profile.SampleCount - 1) * profile.SamplingIntervalSeconds) * 1000) + 1000;
-        if (requiredMs > profile.TriggerTimeoutMs)
-            errors.Add(new("RT_Err_CapTimeout", nameof(profile.TriggerTimeoutMs)));
         return errors;
     }
 
     public IReadOnlyList<CapacitanceDebugCommand> GetDebugCommands() =>
     [
-        new(LcrCommands.IdentityQuery, true),
-        new(LcrCommands.FrequencyQuery, true),
-        new(LcrCommands.AcVoltageQuery, true),
-        new(LcrCommands.FunctionQuery, true),
-        new(LcrCommands.RangeAutoQuery, true),
-        new(LcrCommands.RangeQuery, true),
-        new(LcrCommands.ApertureQuery, true),
-        new(LcrCommands.TriggerSourceQuery, true),
-        new(LcrCommands.CorrectionOpenQuery, true),
-        new(LcrCommands.CorrectionShortQuery, true),
-        new(LcrCommands.FetchQuery, true),
-        new(LcrCommands.Trigger, false),
+        new(Uc2836BCommands.IdentityQuery, true),
+        new(Uc2836BCommands.FrequencyQuery, true),
+        new(Uc2836BCommands.AcVoltageQuery, true),
+        new(Uc2836BCommands.FunctionQuery, true),
+        new(Uc2836BCommands.RangeAutoQuery, true),
+        new(Uc2836BCommands.RangeQuery, true),
+        new(Uc2836BCommands.ApertureQuery, true),
+        new(Uc2836BCommands.TriggerSourceQuery, true),
+        new(Uc2836BCommands.CorrectionOpenQuery, true),
+        new(Uc2836BCommands.CorrectionShortQuery, true),
+        new(Uc2836BCommands.FetchQuery, true),
+        new(Uc2836BCommands.Trigger, false),
         new("DISP:PAGE MEAS", false),
-        new(LcrCommands.CorrectionOpen, false),
-        new(LcrCommands.CorrectionShort, false),
-        new(LcrCommands.Abort, false)
+        new(Uc2836BCommands.CorrectionOpen, false),
+        new(Uc2836BCommands.CorrectionShort, false),
+        new(Uc2836BCommands.Abort, false)
     ];
 
     public async Task<CapacitanceRunResult> RunAsync(IInstrumentDevice instrument,
@@ -79,9 +73,9 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(subStation);
         DateTimeOffset startedAt = DateTimeOffset.Now;
-        if (!string.Equals(instrument.TypeId, HardwareDeviceTypes.LcrSerial, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(instrument.TypeId, HardwareDeviceTypes.UC2836B, StringComparison.OrdinalIgnoreCase))
             return CapacitanceEngineSupport.Failure(profile, subStation,
-                $"绑定仪表不是 LCR 串口仪表（{HardwareDeviceTypes.LcrSerial}），禁止触发仪器", startedAt);
+                $"绑定仪表不是优策 UC2836B（{HardwareDeviceTypes.UC2836B}），禁止触发仪器", startedAt);
 
         IReadOnlyList<SectionValidationError> errors = CapacitanceSectionValidator.ValidateProfile(profile, null, this);
         List<CapacitanceChannelConfig> channels = [.. profile.Channels
@@ -92,7 +86,7 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
                 "LCR 配置无效或无启用测试项：" + string.Join(";", errors.Select(e => e.Key)), startedAt);
 
         InstrumentCommandAdapter adapter = new(instrument);
-        LcrSettingWriter writer = new(adapter, TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000)));
+        Uc2836BSettingWriter writer = new(adapter, TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000)));
         string unit = CapacitanceEngineSupport.DisplayUnit(profile);
         try
         {
@@ -108,15 +102,15 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    await adapter.SendAsync(LcrCommands.Trigger, cancellationToken).ConfigureAwait(false);
-                    string raw = await adapter.QueryAsync(LcrCommands.FetchQuery,
+                    await adapter.SendAsync(Uc2836BCommands.Trigger, cancellationToken).ConfigureAwait(false);
+                    string raw = await adapter.QueryAsync(Uc2836BCommands.FetchQuery,
                         TimeSpan.FromMilliseconds(profile.TriggerTimeoutMs), cancellationToken).ConfigureAwait(false);
                     lastRaw = raw;
                     AppLogger.Info(
-                        $"[Capacitance] CH{channel.ChannelId} 查询「{LcrCommands.FetchQuery}」原始响应：{raw}",
+                        $"[Capacitance] CH{channel.ChannelId} 查询「{Uc2836BCommands.FetchQuery}」原始响应：{raw}",
                         "Capacitance",
                         category: LogCategory.Device);
-                    if (!LcrResponseParser.TryParseFetch(raw, profile.MeasurementFunction, out LcrFetchResult? parsed, out string? parseError)
+                    if (!Uc2836BResponseParser.TryParseFetch(raw, profile.MeasurementFunction, out Uc2836BFetchResult? parsed, out string? parseError)
                         || parsed is null)
                         throw new InvalidOperationException($"CH{channel.ChannelId}: {parseError}");
                     samples.Add(parsed.PrimaryValue);

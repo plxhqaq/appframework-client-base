@@ -1,11 +1,11 @@
 using System.IO.Ports;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Hardware.Instrument.LcrSerial;
+using AppFramework.Hardware.Instrument.UC2836B;
 
 namespace AppFramework.Hardware.Instrument.Serial.Tests;
 
-public sealed class LcrSerialTests
+public sealed class Uc2836BTests
 {
     [Fact]
     public async Task Connect_OnlyHandshakes_ThenProfileCommandsPassThroughUnchanged()
@@ -18,8 +18,8 @@ public sealed class LcrSerialTests
             else if (command == "PROFILE:SETUP?") stream.Enqueue("PROFILE-SETUP-VALUE\r\n");
             return Task.CompletedTask;
         });
-        using LcrSerialTransport transport = new(stream);
-        using LcrSerialDevice device = new("lcr", new LcrSerialConnectionOptions(), transport);
+        using Uc2836BTransport transport = new(stream);
+        using Uc2836BDevice device = new("lcr", new Uc2836BConnectionOptions(), transport);
 
         Assert.True(await device.ConnectAsync());
         string response = await device.QueryAsync("PROFILE:SETUP?");
@@ -33,7 +33,7 @@ public sealed class LcrSerialTests
     public async Task QueryAsync_UsesCrLfFraming_AndSupportsLoneLf()
     {
         FakeDuplexStream stream = new();
-        using LcrSerialTransport transport = new(stream);
+        using Uc2836BTransport transport = new(stream);
         Task<string> query = transport.QueryAsync("*IDN?", TimeSpan.FromSeconds(2));
 
         stream.Enqueue("Generic");
@@ -46,7 +46,7 @@ public sealed class LcrSerialTests
     [Fact]
     public async Task QueryAsync_TimeoutAndCancellation_DoNotRequirePhysicalPort()
     {
-        using LcrSerialTransport transport = new(new FakeDuplexStream());
+        using Uc2836BTransport transport = new(new FakeDuplexStream());
         await Assert.ThrowsAsync<TimeoutException>(() =>
             transport.QueryAsync("*IDN?", TimeSpan.FromMilliseconds(100)));
 
@@ -66,8 +66,8 @@ public sealed class LcrSerialTests
                 stream.Enqueue("Generic,LCR\r\n");
             return Task.CompletedTask;
         });
-        using LcrSerialTransport transport = new(stream);
-        using LcrSerialDevice device = new("lcr", new LcrSerialConnectionOptions(), transport);
+        using Uc2836BTransport transport = new(stream);
+        using Uc2836BDevice device = new("lcr", new Uc2836BConnectionOptions(), transport);
         Assert.True(await device.ConnectAsync());
 
         stream.CompleteReads();
@@ -86,8 +86,8 @@ public sealed class LcrSerialTests
                 stream.Enqueue("Generic,LCR\r\n");
             return Task.CompletedTask;
         });
-        using LcrSerialTransport transport = new(stream);
-        using LcrSerialDevice device = new("lcr", new LcrSerialConnectionOptions { ResponseTimeoutMs = 100 }, transport);
+        using Uc2836BTransport transport = new(stream);
+        using Uc2836BDevice device = new("lcr", new Uc2836BConnectionOptions { ResponseTimeoutMs = 100 }, transport);
         Assert.True(await device.ConnectAsync());
         Assert.Equal(HeartbeatProbeMode.None, device.ProbeMode);
 
@@ -106,21 +106,21 @@ public sealed class LcrSerialTests
     [Fact]
     public void DefaultsAndDescriptor_AreGenericSerial_WithNoModelSpecificSetup()
     {
-        LcrSerialConnectionOptions options = new();
+        Uc2836BConnectionOptions options = new();
         Assert.Equal(9600, options.BaudRate);
         Assert.Equal(8, options.DataBits);
         Assert.Equal(Parity.None, options.Parity);
         Assert.Equal(StopBits.One, options.StopBits);
         Assert.Equal(Handshake.None, options.Handshake);
         Assert.Equal(3000, options.ResponseTimeoutMs);
-        Assert.Equal(HardwareDeviceTypes.LcrSerial, LcrSerialPlugin.Instance.TypeId);
-        Assert.Equal("HSW_PluginLcrSerial", LcrSerialPlugin.Instance.DisplayNameKey);
+        Assert.Equal(HardwareDeviceTypes.UC2836B, Uc2836BPlugin.Instance.TypeId);
+        Assert.Equal("HSW_PluginUC2836B", Uc2836BPlugin.Instance.DisplayNameKey);
         Assert.Equal(
             ["PortName", "BaudRate", "DataBits", "StopBits", "Parity", "FlowControl",
                 "CommandTimeoutMs", "ResponseTimeoutMs", "HandshakeTimeoutMs",
                 "CommandSet", "CommandDelimiter", "CommandCase"],
-            LcrSerialPlugin.Instance.ConnectionProperties.Select(static property => property.Key));
-        Assert.DoesNotContain(LcrSerialPlugin.Instance.ConnectionProperties,
+            Uc2836BPlugin.Instance.ConnectionProperties.Select(static property => property.Key));
+        Assert.DoesNotContain(Uc2836BPlugin.Instance.ConnectionProperties,
             static property => property.Key.Contains("Model", StringComparison.OrdinalIgnoreCase)
                 || property.Key.EndsWith("SetupCommand", StringComparison.OrdinalIgnoreCase)
                 || property.Key.EndsWith("QueryCommand", StringComparison.OrdinalIgnoreCase));

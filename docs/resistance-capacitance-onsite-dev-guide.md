@@ -61,7 +61,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 内腔电阻 | `InternalResistance` | 3 | `TH2518A30` | `client/AppFramework.Module.InternalResistance` | `client/AppFramework.Module.InternalResistance.UI` |
 | 绝缘电阻 | `InsulationResistance` | 4 | `Keithley2602` / `TH2690`（档案内可切换） | `client/AppFramework.Module.InsulationResistance` | `client/AppFramework.Module.InsulationResistance.UI` |
-| 电容 | `Capacitance` | 5 | `LcrSerial` | `client/AppFramework.Module.Capacitance` | `client/AppFramework.Module.Capacitance.UI` |
+| 电容 | `Capacitance` | 5 | `UC2836B` | `client/AppFramework.Module.Capacitance` | `client/AppFramework.Module.Capacitance.UI` |
 | ECG 电阻 | `EcgResistance` | 6 | `TH2518A30` | `client/AppFramework.Module.EcgResistance` | `client/AppFramework.Module.EcgResistance.UI` |
 
 - 模块定义：`Models/{M}Definition.cs`（`Instance` 含默认档案与仪表种类），UI 入口：`{M}ModuleDescriptor.cs`（`[TestModule("{ModuleId}", Order = …)]`）。
@@ -152,7 +152,7 @@ client/tests/AppFramework.Module.{M}.Tests/
 
 ### B3 🔴 电容 LCR 的频率 / 电压 / 测量功能只校验、不下发
 
-- `Testing/LcrSerialEngine.cs` 校验 `FrequencyHz` / `AcVoltage` / `MeasurementFunction`，但 `RunAsync` 实际只发：`SetupCommands` → `CHAN{通道号}` → `*TRG` → `QueryCommand`。
+- `Testing/Uc2836BEngine.cs` 校验 `FrequencyHz` / `AcVoltage` / `MeasurementFunction`，但 `RunAsync` 实际只发：`SetupCommands` → `CHAN{通道号}` → `*TRG` → `QueryCommand`。
 - 仪表不会因为档案里改了频率/电压/功能而改变；必须由现场把对应 SCPI 手写进 `SetupCommands`（或在引擎里补下发）。
 - 通道选择 `CHAN{n}` 与触发 `*TRG` 是**硬编码**；解析器只认带电容单位后缀的数值。
 - **处置**：出发前确认现场 LCR 型号的「通道选择 + 触发 + 频率/电压/功能设置 + 查询」四条命令，写进默认档案的 `SetupCommands` / `QueryCommand`，并按实机响应校准解析器（见 [§9](#9-优化建议按出发前--现场--回来后分级) P0）。
@@ -255,7 +255,7 @@ PLC 启动请求（DM+1 bit0）
 1. **模型**：`client/AppFramework.Module.{M}/Models/{M}ProfileSection.cs` 加属性 + `[ConfigRange]`（范围/小数位/步进写在这里，UI 会反射读取）。绝缘的 TH2690 专用参数加在 `Models/Th2690ProfileSettings.cs`。
 2. **校验**：
    - 通用结构：`Models/{M}SectionValidator.ValidateProfile`（键名形如 `RT_Err_xxx`）。
-   - 引擎业务：对应 Engine 的 `ValidateProfile`（电容 `LcrSerialEngine`；Keithley `Keithley2602InsulationEngine`；TH2690 `Th2690InsulationEngine`；ECG `EcgResistanceEngine` 目前返回空）。
+   - 引擎业务：对应 Engine 的 `ValidateProfile`（电容 `Uc2836BEngine`；Keithley `Keithley2602InsulationEngine`；TH2690 `Th2690InsulationEngine`；ECG `EcgResistanceEngine` 目前返回空）。
 3. **UI VM**：`{M}.UI/ViewModels/{M}ProfileSectionEditorViewModel.cs` 加绑定属性（setter 里钳制 + `SetSection`）+ 在 `Load()` 里 `Raise(nameof(...))`。
 4. **UI View**：`{M}.UI/Views/{M}ProfileSectionEditorView.xaml` 加输入控件（数值用 `hc:NumericUpDown`，推荐 `{utils:ConfigRange}` 反射范围，不要写死上下限）。
 5. **默认值**：`Models/{M}Definition.cs` 的 `Instance`（或 `CreateProfile`）。
@@ -427,7 +427,7 @@ PLC 启动请求（DM+1 bit0）
 
 | 仪表 | 传输 | 终止符/分帧 | 连接参数 | 引擎实现（2026-12-08 位置） | 现场可用的调试入口 |
 | --- | --- | --- | --- | --- | --- |
-| `LcrSerial`（电容） | 串口 | 写 `CRLF`；**CR 或 LF 任一分帧**；回显过滤 `OrdinalIgnoreCase` | 端口/波特率/数据位/停止位/校验/流控 + 3 个超时 | `client/AppFramework.Module.Capacitance/Testing/LcrSerialEngine.cs` + `LcrResponseParser.cs` | 设备功能窗控制台（**有 RawTraffic**） |
+| `UC2836B`（电容） | 串口 | 写 `CRLF`；**CR 或 LF 任一分帧**；回显过滤 `OrdinalIgnoreCase` | 端口/波特率/数据位/停止位/校验/流控 + 3 个超时 | `client/AppFramework.Module.Capacitance/Testing/Uc2836BEngine.cs` + `Uc2836BResponseParser.cs` | 设备功能窗控制台（**有 RawTraffic**） |
 | `Keithley2602`（绝缘） | 串口 | 同上（传输层是 LCR 的逐行拷贝） | 同上（`ResponseTimeoutMs` 默认 5000） | `.../AppFramework.Module.InsulationResistance/Testing/Keithley2602InsulationEngine.cs` | 控制台（有 RawTraffic） |
 | `TH2690`（绝缘） | 串口 **或** LAN | 写 `LF`；**仅 LF 分帧**；回显过滤 **大小写敏感**；**查询超时会主动拆链** | `Mode`(Com/Lan) + 端口/波特率（白名单 9600/38400/57600/115200）或 IP/端口 | `.../AppFramework.Module.InsulationResistance/Testing/Th2690InsulationEngine.cs` + `Th2690MeasurementParser.cs` | 只读诊断页（预置查询命令；自由命令禁用） |
 | `TH2518A30`（ECG + 内阻） | TCP | 写 `LF`；仅 LF 分帧；**写入无超时**；**无行长上限**；读循环异常**完全静默** | 仅 IP / 端口 / 连接超时 / 响应超时（默认 30s），**无 `Validate()`** | ECG：`.../AppFramework.Module.EcgResistance/Testing/EcgResistanceEngine.cs` + `Th2518A30Protocol.cs`；内阻：`.../AppFramework.Module.InternalResistance/Instrument/Th2518A30Commands.cs` + `Th2518A30ResponseParser.cs` | 控制台（TH2518 传输层已补 Trace，控制台可看 `[TX]/[RX]`） |
@@ -586,7 +586,7 @@ PLC 启动请求（DM+1 bit0）
 
 | 仪表 | 必改文件（均在对应模块内） |
 | --- | --- |
-| LCR | `AppFramework.Module.Capacitance/Testing/LcrSerialEngine.cs`（`GetDebugCommands()` 或 `RunAsync` 序列） |
+| LCR | `AppFramework.Module.Capacitance/Testing/Uc2836BEngine.cs`（`GetDebugCommands()` 或 `RunAsync` 序列） |
 | Keithley | `AppFramework.Module.InsulationResistance/Testing/Keithley2602InsulationEngine.cs` 的 `Keithley2602Commands` + `GetDebugCommands()` |
 | TH2690 | ① **必须先加进** `client/AppFramework.Hardware.Instrument.TH2690/Th2690Commands.cs` 的白名单（不加直接 `ArgumentException`）；② `Th2690InsulationEngine.GetDebugCommands()`；③ 可选：诊断页 VM/View |
 | TH2518（ECG） | `AppFramework.Module.EcgResistance/Testing/Th2518A30Protocol.cs` + `EcgResistanceEngine.cs` |
@@ -607,7 +607,7 @@ PLC 启动请求（DM+1 bit0）
 
 | 目标 | 位置 |
 | --- | --- |
-| 电容单位/正则 | `AppFramework.Module.Capacitance/Testing/LcrResponseParser.cs` |
+| 电容单位/正则 | `AppFramework.Module.Capacitance/Testing/Uc2836BResponseParser.cs` |
 | Keithley 采样对解析 | `Keithley2602InsulationEngine.cs`（`SamplePair` 正则 + `TryParseSample`） |
 | Keithley 电压容差/限流/最小可报告电流 | 同上 `RunAsync` 内三道校验 |
 | TH2518 状态位判定（`"+01"`） | ECG：`Th2518A30Protocol.cs`；内阻：`Th2518A30ResponseParser.cs` |
@@ -968,12 +968,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build-platform-package.ps1
 `AppFramework.Module.Capacitance.dll` / `AppFramework.Module.Capacitance.UI.dll`、
 `AppFramework.Module.InsulationResistance.dll` / `AppFramework.Module.InsulationResistance.UI.dll`、
 `AppFramework.Module.EcgResistance.dll` / `AppFramework.Module.EcgResistance.UI.dll`、
-`AppFramework.Module.InternalResistance.UI.dll`，以及 Keyence MC / TH2518A30 / Keithley2602 / TH2690 / LcrSerial 及其 `.UI`。
+`AppFramework.Module.InternalResistance.UI.dll`，以及 Keyence MC / TH2518A30 / Keithley2602 / TH2690 / UC2836B 及其 `.UI`。
 **共享内核 `ResistanceTest(.UI).dll` 已删除，不再出现在断言里；若再看到它说明打到了旧产物。**
 
 `resistance` family 的安装器清单（`client/installer/scripts/components.manifest.json`）：
 `moduleIds = [InternalResistance, InsulationResistance, Capacitance, EcgResistance]`，
-`hardwareIds = [KeyenceMc, TH2518A30, Keithley2602, TH2690, LcrSerial, ScanUsb, ScanSerial, ScanEthernetClient, ScanEthernetServer]`。
+`hardwareIds = [KeyenceMc, TH2518A30, Keithley2602, TH2690, UC2836B, ScanUsb, ScanSerial, ScanEthernetClient, ScanEthernetServer]`。
 
 ### 8.4 现场快速迭代
 
@@ -1028,7 +1028,7 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | 6 | 给 TH2518 控制台补 Trace / 原始报文 | TH2518 传输层 + 控制台 | 现场抓不到原始报文 | ✅ 已做 |
 | 7 | 给四模块补 `AddressTableFactory` | 各描述符 + `{M}PlcAddressTables` | 解锁 PLC 功能页读写寄存器 | ✅ 已做（由上下文按实际子站地址发布） |
 | 8 | 消除 TH2518 两份实现的漂移风险 | ECG / 内阻命令表 | 改一处漏一处是必然的 | ✅ 已加 `Th2518A30CommandParityTests` 护栏 |
-| 9 | 补 LCR 的频率/电压/功能下发 | `LcrSerialEngine.RunAsync` | 现在这三个字段只校验不下发（B3） | ⬜ 未做（需现场型号命令） |
+| 9 | 补 LCR 的频率/电压/功能下发 | `Uc2836BEngine.RunAsync` | 现在这三个字段只校验不下发（B3） | ⬜ 未做（需现场型号命令） |
 | 10 | 确认 LCR 型号的四条命令并写进默认档案 | `CapacitanceDefinition.Instance` | 通道选择与触发目前硬编码 | ⬜ 待现场确认 |
 
 ### P1 — 现场按需（看当天遇到什么）
@@ -1047,15 +1047,15 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | 通讯异常不重试 | 引擎 `catch → Failure(Invalid)`，只有 `Ng` 才重测 |
 | `InstrumentDeviceResolver` 绑错名回落首台 | `client/AppFramework.Hardware/Instrument/InstrumentDeviceResolver.cs`（已记 Warn） |
 | 解析失败静默 `continue` | 两份 TH2518 解析器；响应格式变化会静默变「响应缺失」 |
-| LCR 解析器只认带电容单位的数值 | `LcrResponseParser.cs`；不认 `OVER`/`-----`/`INF`/裸数 |
-| 串口参数解析未知值静默回落默认 | `LcrSerialConnectionOptions.cs`（Keithley 同） |
+| LCR 解析器只认带电容单位的数值 | `Uc2836BResponseParser.cs`；不认 `OVER`/`-----`/`INF`/裸数 |
+| 串口参数解析未知值静默回落默认 | `Uc2836BConnectionOptions.cs`（Keithley 同） |
 | `StandardValue` 恒为上下限中点 | `MesRelayTestUploadMapper.cs`（`TestItemResult` 无该属性） |
 | 单位不进 MES payload | `MesRelayFinishworkCheckDetail` 无 unit 字段 |
 | `itemCode` 无稳定编码 | 直接用 `"{子站名}-{通道Label}"`，改档案标签就改 MES 编码 |
 
 ### P2 — 回来再议（结构性重构，不建议现场做）
 
-- `Keithley2602Transport` / `LcrSerialTransport` 是 400+ 行**逐行拷贝**（Plugin / Options 同样同构）。
+- `Keithley2602Transport` / `Uc2836BTransport` 是 400+ 行**逐行拷贝**（Plugin / Options 同样同构）。
 - 三个模块的 `InstrumentCommandAdapter` / `EngineSupport` 逻辑同构，可抽公共库（当前刻意不抽，保持模块独立）。
 - 死代码 / 陈旧注释：`InternalResistanceInstrumentGate`（已被 `InstrumentCommandCoordinator` 取代）、未使用的 i18n 键 `IR_Err_NoEnabledChannel`。
 - `InstrumentCommandCoordinator._gates` 字典只增不删（仪表热重载后旧 key 泄漏）。
@@ -1084,7 +1084,7 @@ Copy-Item client\AppFramework.Module.Capacitance.UI\bin\Release\net10.0-windows1
 | 「未配置真实安全夹具，禁止加压测试」 | `IInsulationSafetyFixture` 无生产实现 | B1；必须补真实夹具适配，不得改 `RequiresSafetyFixture` |
 | TH2690 测量结果 Invalid / 「疑似未产生新样本」 | 回包格式或时间戳判据与实机不符 | B2；抓 `TH2690 measurement captured` 日志，按实机格式改解析器 |
 | 「LCR 配置无效或无启用测试项」 | 档案校验失败或档案内没有启用通道 | 看错误串里的 `RT_Err_*` 键；检查档案通道列表里是否有启用项（已无首通道/本侧通道数窗口设置） |
-| 「LCR 响应没有可识别的数值/电容单位」 | 解析器只认带电容单位的数值 | 抓 RawTraffic，按实机格式改 `LcrResponseParser` |
+| 「LCR 响应没有可识别的数值/电容单位」 | 解析器只认带电容单位的数值 | 抓 RawTraffic，按实机格式改 `Uc2836BResponseParser` |
 | 「仪器未连接」 | 仪器实例未创建 / 未连接 / TypeId 不匹配 | 硬件设置确认绑定；注意 `InstrumentDeviceResolver` 会回落同型首台 |
 | 仪表读数不随档案频率/电压变化 | LCR 三字段只校验不下发 | B3；把 SCPI 写进 `SetupCommands` |
 | 改 PLC 参数后工位报 `ObjectDisposedException` 或假死 | 只改了 JSON 没走设置页保存 / 设备未重绑 | 走设置页保存触发热重载；确认 PLC 功能窗恢复在线 |

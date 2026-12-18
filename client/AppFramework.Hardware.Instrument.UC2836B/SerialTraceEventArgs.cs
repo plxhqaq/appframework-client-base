@@ -1,4 +1,4 @@
-namespace AppFramework.Hardware.Instrument.LcrSerial;
+namespace AppFramework.Hardware.Instrument.UC2836B;
 
 /// <summary>串口原始字节方向。</summary>
 public enum SerialTraceDirection

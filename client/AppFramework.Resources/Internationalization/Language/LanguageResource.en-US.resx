@@ -6462,9 +6462,9 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <value>Clear</value>
     <comment>Device function window - clear communication log button</comment>
   </data>
-  <data name="DWF_LcrModelWarning" xml:space="preserve">
-    <value>The generic LCR serial driver only passes commands through. Configure commands from the actual instrument manual and verify the response format on hardware.</value>
-    <comment>LCR function window - model command warning</comment>
+  <data name="DWF_UC2836BModelWarning" xml:space="preserve">
+    <value>Commands for Youce UC2836B are built into the driver; free commands from the console are passed through verbatim, so verify they match the instrument model before use.</value>
+    <comment>UC2836B function window - model command warning</comment>
   </data>
   <data name="DWF_SerialRawTraffic" xml:space="preserve">
     <value>Raw Serial Traffic</value>
@@ -12073,34 +12073,34 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="HSW_Th2690QueryAllCompleted" xml:space="preserve"><value>All queries completed</value></data>
   <data name="HSW_Th2690SafetyStopCompleted" xml:space="preserve"><value>Safety-stop commands sent</value></data>
   <data name="HSW_Th2690SafetyStopFailed" xml:space="preserve"><value>Safety stop did not complete fully: </value></data>
-  <data name="HSW_PluginLcrSerial" xml:space="preserve">
-    <value>Serial LCR meter</value>
+  <data name="HSW_PluginUC2836B" xml:space="preserve">
+    <value>Youce UC2836B LCR meter</value>
   </data>
-  <data name="HSW_LcrPortName" xml:space="preserve">
+  <data name="HSW_UC2836BPortName" xml:space="preserve">
     <value>Serial port</value>
   </data>
-  <data name="HSW_LcrBaudRate" xml:space="preserve">
+  <data name="HSW_UC2836BBaudRate" xml:space="preserve">
     <value>Baud rate</value>
   </data>
-  <data name="HSW_LcrDataBits" xml:space="preserve">
+  <data name="HSW_UC2836BDataBits" xml:space="preserve">
     <value>Data bits</value>
   </data>
-  <data name="HSW_LcrStopBits" xml:space="preserve">
+  <data name="HSW_UC2836BStopBits" xml:space="preserve">
     <value>Stop bits</value>
   </data>
-  <data name="HSW_LcrParity" xml:space="preserve">
+  <data name="HSW_UC2836BParity" xml:space="preserve">
     <value>Parity</value>
   </data>
-  <data name="HSW_LcrFlowControl" xml:space="preserve">
+  <data name="HSW_UC2836BFlowControl" xml:space="preserve">
     <value>Flow control</value>
   </data>
-  <data name="HSW_LcrCommandTimeout" xml:space="preserve">
+  <data name="HSW_UC2836BCommandTimeout" xml:space="preserve">
     <value>Command timeout (ms)</value>
   </data>
-  <data name="HSW_LcrResponseTimeout" xml:space="preserve">
+  <data name="HSW_UC2836BResponseTimeout" xml:space="preserve">
     <value>Response timeout (ms)</value>
   </data>
-  <data name="HSW_LcrHandshakeTimeout" xml:space="preserve">
+  <data name="HSW_UC2836BHandshakeTimeout" xml:space="preserve">
     <value>Handshake timeout (ms)</value>
   </data>
   <data name="MESR_InternalResistance" xml:space="preserve">
@@ -12408,13 +12408,13 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_ProfileTriggerSource" xml:space="preserve">
     <value>Trigger source (TRIG:SOUR)</value>
   </data>
-  <data name="RT_LcrApertureFast" xml:space="preserve">
+  <data name="RT_Uc2836BApertureFast" xml:space="preserve">
     <value>Fast (FAST)</value>
   </data>
-  <data name="RT_LcrApertureMedium" xml:space="preserve">
+  <data name="RT_Uc2836BApertureMedium" xml:space="preserve">
     <value>Medium (MED)</value>
   </data>
-  <data name="RT_LcrApertureSlow" xml:space="preserve">
+  <data name="RT_Uc2836BApertureSlow" xml:space="preserve">
     <value>Slow (SLOW)</value>
   </data>
   <data name="RT_LcrTriggerInternal" xml:space="preserve">
@@ -12553,7 +12553,6 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Err_CapSamplingDuration" xml:space="preserve"><value>Capacitance sampling duration must be between 1 and 86400 seconds</value></data>
   <data name="RT_Err_CapSamplingInterval" xml:space="preserve"><value>Capacitance sampling interval must be between 1 and 86400 seconds</value></data>
   <data name="RT_Err_CapAggregation" xml:space="preserve"><value>Capacitance aggregation must be max, min, average or median</value></data>
-  <data name="RT_Err_CapTimeout" xml:space="preserve"><value>Capacitance trigger timeout is insufficient for the sampling duration plus 1 second margin</value></data>
   <data name="RT_StartNoProfile" xml:space="preserve"><value>Please select a test profile first</value></data>
   <data name="RT_ProfileCorrectionK" xml:space="preserve"><value>Scale factor K</value></data>
   <data name="RT_ProfileCorrectionB" xml:space="preserve"><value>Offset B</value></data>

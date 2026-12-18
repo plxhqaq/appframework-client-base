@@ -6981,9 +6981,9 @@
     <value>清空</value>
     <comment>Device function window - clear communication log button</comment>
   </data>
-  <data name="DWF_LcrModelWarning" xml:space="preserve">
-    <value>通用 LCR 串口仅提供命令透传；请按实际仪表手册配置测试指令，并在实机验证响应格式。</value>
-    <comment>LCR function window - model command warning</comment>
+  <data name="DWF_UC2836BModelWarning" xml:space="preserve">
+    <value>优策 UC2836B 指令由驱动按型号内置；控制台自由命令将原样透传，执行前请确认与仪表型号一致。</value>
+    <comment>UC2836B function window - model command warning</comment>
   </data>
   <data name="DWF_SerialRawTraffic" xml:space="preserve">
     <value>原始串口数据</value>
@@ -12594,34 +12594,34 @@
   <data name="HSW_Th2690QueryAllCompleted" xml:space="preserve"><value>全部查询完成</value></data>
   <data name="HSW_Th2690SafetyStopCompleted" xml:space="preserve"><value>安全停止命令已发送</value></data>
   <data name="HSW_Th2690SafetyStopFailed" xml:space="preserve"><value>安全停止未完整执行：</value></data>
-  <data name="HSW_PluginLcrSerial" xml:space="preserve">
-    <value>LCR 串口测试仪</value>
+  <data name="HSW_PluginUC2836B" xml:space="preserve">
+    <value>优策 UC2836B LCR 测试仪</value>
   </data>
-  <data name="HSW_LcrPortName" xml:space="preserve">
+  <data name="HSW_UC2836BPortName" xml:space="preserve">
     <value>串口</value>
   </data>
-  <data name="HSW_LcrBaudRate" xml:space="preserve">
+  <data name="HSW_UC2836BBaudRate" xml:space="preserve">
     <value>波特率</value>
   </data>
-  <data name="HSW_LcrDataBits" xml:space="preserve">
+  <data name="HSW_UC2836BDataBits" xml:space="preserve">
     <value>数据位</value>
   </data>
-  <data name="HSW_LcrStopBits" xml:space="preserve">
+  <data name="HSW_UC2836BStopBits" xml:space="preserve">
     <value>停止位</value>
   </data>
-  <data name="HSW_LcrParity" xml:space="preserve">
+  <data name="HSW_UC2836BParity" xml:space="preserve">
     <value>校验位</value>
   </data>
-  <data name="HSW_LcrFlowControl" xml:space="preserve">
+  <data name="HSW_UC2836BFlowControl" xml:space="preserve">
     <value>流控</value>
   </data>
-  <data name="HSW_LcrCommandTimeout" xml:space="preserve">
+  <data name="HSW_UC2836BCommandTimeout" xml:space="preserve">
     <value>命令超时(ms)</value>
   </data>
-  <data name="HSW_LcrResponseTimeout" xml:space="preserve">
+  <data name="HSW_UC2836BResponseTimeout" xml:space="preserve">
     <value>响应超时(ms)</value>
   </data>
-  <data name="HSW_LcrHandshakeTimeout" xml:space="preserve">
+  <data name="HSW_UC2836BHandshakeTimeout" xml:space="preserve">
     <value>握手超时(ms)</value>
   </data>
   <data name="MESR_InternalResistance" xml:space="preserve">
@@ -12929,13 +12929,13 @@
   <data name="RT_ProfileTriggerSource" xml:space="preserve">
     <value>触发源（TRIG:SOUR）</value>
   </data>
-  <data name="RT_LcrApertureFast" xml:space="preserve">
+  <data name="RT_Uc2836BApertureFast" xml:space="preserve">
     <value>快速（FAST）</value>
   </data>
-  <data name="RT_LcrApertureMedium" xml:space="preserve">
+  <data name="RT_Uc2836BApertureMedium" xml:space="preserve">
     <value>中速（MED）</value>
   </data>
-  <data name="RT_LcrApertureSlow" xml:space="preserve">
+  <data name="RT_Uc2836BApertureSlow" xml:space="preserve">
     <value>慢速（SLOW）</value>
   </data>
   <data name="RT_LcrTriggerInternal" xml:space="preserve">
@@ -13074,7 +13074,6 @@
   <data name="RT_Err_CapSamplingDuration" xml:space="preserve"><value>电容采样时长必须在 1 到 86400 秒之间</value></data>
   <data name="RT_Err_CapSamplingInterval" xml:space="preserve"><value>电容采样间隔必须在 1 到 86400 秒之间</value></data>
   <data name="RT_Err_CapAggregation" xml:space="preserve"><value>电容聚合方式必须为最大、最小、平均或中位数</value></data>
-  <data name="RT_Err_CapTimeout" xml:space="preserve"><value>电容触发超时不足以覆盖采样时长与 1 秒通信余量</value></data>
   <data name="RT_StartNoProfile" xml:space="preserve"><value>请先选择测试档案</value></data>
   <data name="RT_ProfileCorrectionK" xml:space="preserve"><value>比例系数 K</value></data>
   <data name="RT_ProfileCorrectionB" xml:space="preserve"><value>偏移量 B</value></data>

@@ -739,6 +739,9 @@ namespace AppFramework
             });
             services.AddSingleton<IExportFormatProvider, CsvExportFormatProvider>();
             services.AddSingleton<IExportFormatProvider, XlsxExportFormatProvider>();
+            // 非 DI 工厂直接构造的调用方（数据管理导出清理等）经 DI 注入同一模块持久化解析器
+            services.AddSingleton<Func<string, ModulePersistenceInfo?>>(sp =>
+                BuildModulePersistenceResolver(sp.GetService<ITestModuleRegistry>()) ?? (_ => null));
 
             // 服务提供者自身可注入（共享主页宿主为模块自定义页透传创建参数；容器构建前的工厂引用合法）
             services.AddSingleton<IServiceProvider>(sp => sp);
@@ -967,7 +970,24 @@ namespace AppFramework
                     return [.. contribution.CreateExportFiles(moduleCtx).Select(i => (i.RelativePath, i.Content))];
                 };
 
-                return new ModulePersistenceInfo(kinds, adaptedProviders, exportGenerator);
+                Func<ModuleSaveGenerationContext, IReadOnlyList<(string, byte[])>?> saveGenerator = ctx =>
+                {
+                    ModuleSaveContext moduleCtx = new(
+                        ctx.ArchiveName,
+                        ctx.SerialNumber,
+                        ctx.StationNumber,
+                        ctx.RecordTime,
+                        ctx.RunDirectoryName,
+                        ctx.ExecutionResult,
+                        ctx.Payload,
+                        ctx.ChartPng,
+                        ctx.PanelPng,
+                        ctx.Curves);
+                    IReadOnlyList<FileContentItem>? files = contribution.CreateSaveFiles(moduleCtx);
+                    return files?.Select(i => (i.RelativePath, i.Content)).ToList();
+                };
+
+                return new ModulePersistenceInfo(kinds, adaptedProviders, exportGenerator, saveGenerator);
             };
         }
 

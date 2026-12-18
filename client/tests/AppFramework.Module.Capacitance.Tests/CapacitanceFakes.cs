@@ -14,7 +14,7 @@ namespace AppFramework.Module.Capacitance.Tests;
 internal static class CapacitanceFakes
 {
     public static FakePlcClient CreatePlc() => new();
-    public static FakeInstrument CreateInstrument(string payload, string typeId = "LcrSerial", string? name = null) =>
+    public static FakeInstrument CreateInstrument(string payload, string typeId = "UC2836B", string? name = null) =>
         new(payload, typeId, name);
     public static FakeRegistry CreateRegistry(params IHardwareDevice[] devices) => new(devices);
 
@@ -26,7 +26,7 @@ internal static class CapacitanceFakes
         PreTestValidationPipeline? validation = null,
         Func<DateTimeOffset>? clock = null)
     {
-        ICapacitanceEngine engine = new LcrSerialEngine();
+        ICapacitanceEngine engine = new Uc2836BEngine();
         return new CapacitanceContext(
             definition, 1, "电容工位", "P1", instrument?.Name ?? string.Empty,
             plc.Name, string.Empty, registry, clock)

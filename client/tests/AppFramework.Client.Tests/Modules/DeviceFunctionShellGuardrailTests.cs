@@ -25,7 +25,7 @@ public sealed class DeviceFunctionShellGuardrailTests
         @"client\AppFramework.Hardware.Instrument.TH9110.UI\Views\Th9110PanelView.xaml",
         @"client\AppFramework.Hardware.Instrument.TH2690.UI\Views\Th2690DiagnosticsView.xaml",
         @"client\AppFramework.Hardware.Instrument.TH2518A30.UI\Views\Th2518A30ConsoleView.xaml",
-        @"client\AppFramework.Hardware.Instrument.LcrSerial.UI\LcrSerialConsoleView.xaml",
+        @"client\AppFramework.Hardware.Instrument.UC2836B.UI\Uc2836BConsoleView.xaml",
     ];
 
     [Fact]

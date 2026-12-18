@@ -28,7 +28,7 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
     [ConfigRange(0.005, 2, DecimalPlaces = 3, Increment = 0.005)]
     public double AcVoltage { get; set; } = 1;
 
-    /// <summary>FUNC:IMP 功能码，见 LcrMeasurementFunctions。</summary>
+    /// <summary>FUNC:IMP 功能码，见 Uc2836BMeasurementFunctions。</summary>
     public string MeasurementFunction { get; set; } = "CPD";
 
     public bool AutoRange { get; set; } = true;
@@ -37,9 +37,9 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
     [ConfigRange(10, 100000, DecimalPlaces = 0, Increment = 10)]
     public double ManualRangeOhm { get; set; } = 1000;
 
-    public LcrAperture Aperture { get; set; } = LcrAperture.Medium;
+    public Uc2836BAperture Aperture { get; set; } = Uc2836BAperture.Medium;
 
-    public LcrTriggerSource TriggerSource { get; set; } = LcrTriggerSource.Bus;
+    public Uc2836BTriggerSource TriggerSource { get; set; } = Uc2836BTriggerSource.Bus;
 
     public CapacitanceSamplingMode SamplingMode { get; set; } = CapacitanceSamplingMode.ByCount;
 
@@ -55,14 +55,14 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
     public CapacitanceAggregationMode Aggregation { get; set; } = CapacitanceAggregationMode.Average;
 }
 
-public enum LcrAperture
+public enum Uc2836BAperture
 {
     Fast,
     Medium,
     Slow
 }
 
-public enum LcrTriggerSource
+public enum Uc2836BTriggerSource
 {
     Internal,
     External,

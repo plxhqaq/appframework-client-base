@@ -21,7 +21,7 @@ using AppFramework.Hardware.Instrument.TH9110.UI;
 #if BRANCH_FULL || BRANCH_RESISTANCE
 using AppFramework.Hardware.Instrument.TH2518A30.UI;
 using AppFramework.Hardware.Instrument.TH2690.UI;
-using AppFramework.Hardware.Instrument.LcrSerial.UI;
+using AppFramework.Hardware.Instrument.UC2836B.UI;
 #endif
 #if BRANCH_FULL || BRANCH_SERVOPRESS
 using AppFramework.Module.ServoPress.UI;
@@ -68,7 +68,7 @@ namespace AppFramework.Composition
             // 按 (Category=Instrument, TypeId=TH2518A30) 精确页：自由命令控制台
             Th2518A30DeviceWindowDescriptor.Instance,
             Th2690DeviceWindowDescriptor.Instance,
-            LcrSerialDeviceWindowDescriptor.Instance,
+            Uc2836BDeviceWindowDescriptor.Instance,
 #endif
         ];
     }

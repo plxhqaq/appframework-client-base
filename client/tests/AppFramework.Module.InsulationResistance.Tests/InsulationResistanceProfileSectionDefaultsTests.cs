@@ -77,4 +77,19 @@ public sealed class InsulationResistanceProfileSectionDefaultsTests
         editor.NgRetryCount = -1;
         Assert.Equal(0, editor.NgRetryCount);
     }
+
+    [Fact]
+    public void ProfileEditor_SamplingModeTogglesCountAndDurationFields()
+    {
+        using InsulationResistanceProfileSectionEditorViewModel editor = new();
+        editor.Load(new InsulationResistanceProfileSection(), () => { });
+
+        editor.Th2690SamplingMode = Th2690SamplingMode.ByDuration;
+        Assert.False(editor.IsTh2690SamplingByCount);
+        Assert.True(editor.IsTh2690SamplingByDuration);
+
+        editor.Th2690SamplingMode = Th2690SamplingMode.ByCount;
+        Assert.True(editor.IsTh2690SamplingByCount);
+        Assert.False(editor.IsTh2690SamplingByDuration);
+    }
 }

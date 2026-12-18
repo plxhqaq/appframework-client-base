@@ -23,7 +23,7 @@ using AppFramework.Hardware.Instrument.TH9110;
 // 列表里的插件项由下方 #if 控制，非 motor 家族得到空清单。
 using AppFramework.Hardware.Android;
 #if BRANCH_FULL || BRANCH_RESISTANCE
-using AppFramework.Hardware.Instrument.LcrSerial;
+using AppFramework.Hardware.Instrument.UC2836B;
 using AppFramework.Hardware.Instrument.TH2518A30;
 using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Hardware.PLC.Keyence.Plugins;
@@ -86,7 +86,7 @@ namespace AppFramework.Composition
 #if BRANCH_FULL || BRANCH_RESISTANCE
             Th2518A30Plugin.Instance,
             Th2690Plugin.Instance,
-            LcrSerialPlugin.Instance
+            Uc2836BPlugin.Instance
 #endif
         ];
 

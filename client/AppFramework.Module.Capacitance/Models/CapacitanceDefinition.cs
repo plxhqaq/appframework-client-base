@@ -11,7 +11,7 @@ public sealed record CapacitanceDefinition(
     public IReadOnlyList<string> SupportedInstrumentTypeIds { get; init; } = [InstrumentTypeId];
 
     public static CapacitanceDefinition Instance { get; } = new(
-        "Capacitance", "MOD_Capacitance", "LcrSerial", "F", static () => new CapacitanceProfileSection());
+        "Capacitance", "MOD_Capacitance", "UC2836B", "F", static () => new CapacitanceProfileSection());
 
     public static CapacitanceChannelConfig Channel(int id, double lower, double upper, bool enabled) => new()
     {
