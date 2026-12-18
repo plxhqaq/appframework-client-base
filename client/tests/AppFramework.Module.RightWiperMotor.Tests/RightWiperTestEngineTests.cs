@@ -622,6 +622,102 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
+    public async Task ScanCheck_RejectedCode_ReturnsToWaitBeforePromptAndNextScanNeedsNewStart()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.Profile!.CodeRule = "SN-***";
+        context.AutoScanOnStart = true;
+        context.ScanTimeoutMs = 5000;
+
+        using ManualResetEventSlim releasePrompt = new(false);
+        TaskCompletionSource promptShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.ErrorReported += (_, _) =>
+        {
+            promptShown.TrySetResult();
+            // 模拟表现层阻塞式居中弹窗：提示未关闭前调用线程不返回。
+            releasePrompt.Wait();
+        };
+
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await WaitForStateAsync(context, RightWiperStates.ScanCheck);
+
+            await context.SubmitSerialNumberAsync("BAD-01");
+
+            // 即使阻塞提示尚未关闭，流程也必须及时退出扫码态回到待机。
+            await WaitForStateAsync(context, RightWiperStates.Wait);
+            await promptShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Equal(string.Empty, context.SerialNumber);
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
+
+            // 校验失败后 PLC Start 仍保持高电平：下一次扫码不得直接开测（必须重新按启动按钮）。
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.SubmitSerialNumberAsync("SN-002");
+            await context.PollIdleAsync();
+            await Task.Delay(150);
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Null(context.CurrentSnapshot);
+
+            // 启动信号先回到 0 再由操作员重新按下（0→1 上升沿），才允许开始测试。
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+            plc.Set(context.Addresses.Start, (ushort)0);
+            await context.PollIdleAsync();
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+
+            Assert.Equal("SN-002", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            releasePrompt.Set();
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PollIdle_RejectedCode_RaisesPromptWithoutBlockingPolling()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.Profile!.CodeRule = "SN-***";
+        using ManualResetEventSlim releasePrompt = new(false);
+        TaskCompletionSource promptShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.ErrorReported += (_, _) =>
+        {
+            promptShown.TrySetResult();
+            releasePrompt.Wait();
+        };
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            await context.SubmitSerialNumberAsync("BAD-99");
+            plc.Set(context.Addresses.Start, (ushort)1);
+
+            // 提示在阻塞弹窗里等待时，待机轮询必须能正常返回，不能被弹窗卡住。
+            await context.PollIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await promptShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Equal(string.Empty, context.SerialNumber);
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
+        }
+        finally
+        {
+            releasePrompt.Set();
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
     public async Task Running_EntryRejectedByBusyBoard_EndsAsNgAndReturnsToWait()
     {
         FakePlcTransport plc = CreatePlc();

@@ -33,6 +33,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     private IPreemptiveClaimSource? _preemptiveClaimSource;
     private bool _preemptiveScanSignaled;
     private bool _startSignalHigh;
+    private string? _pendingWaitErrorMessage;
 
     public RightWiperContext(
         int stationNumber,
@@ -69,6 +70,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             .AddTransition("Running.Completed", RightWiperStates.Running, RightWiperStates.Completed, RightWiperEvents.Completed)
             .AddTransition("Completed.Reset", RightWiperStates.Completed, RightWiperStates.Wait, RightWiperEvents.Reset)
             .Build();
+        StateMachine.StateChanged += OnStateMachineStateChanged;
     }
 
     public string ModuleId => _moduleId;
@@ -271,9 +273,15 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             return;
         }
 
-        // 自动扫码只在启动信号上升沿发起一轮，避免 PLC 保持高电平时超时后反复重扫。
+        // 自动扫码只在启动信号上升沿发起一轮，避免 PLC 保持高电平时超时后反复重扫；
+        // 带码启动同样只认上升沿：校验失败退回待机后，PLC 即使仍保持高电平，
+        // 下一次扫码也必须重新按下启动按钮（Start 0→1）才能开测。
         bool risingEdge = !_startSignalHigh;
         _startSignalHigh = true;
+        if (!risingEdge)
+        {
+            return;
+        }
 
         string? pending = TakePendingBarcode();
         if (!string.IsNullOrWhiteSpace(pending))
@@ -286,7 +294,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         {
             if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
             {
-                ErrorMessage = rejected.Reason;
+                RaiseErrorAsync(rejected.Reason);
                 return;
             }
 
@@ -303,7 +311,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
                 SerialNumber = claimed.Trim();
                 if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
                 {
-                    ErrorMessage = rejected.Reason;
+                    RaiseErrorAsync(rejected.Reason);
                     return;
                 }
 
@@ -313,7 +321,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         }
 
         // 本地无码且开启自动扫码：进入等待扫码态，由扫码路由触发扫码枪（成功即开始测试，超时回退待机）。
-        if (AutoScanOnStart && risingEdge)
+        if (AutoScanOnStart)
         {
             await StateMachine.TriggerEventAsync(RightWiperEvents.ScanCheck, cancellationToken).ConfigureAwait(false);
         }
@@ -335,7 +343,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         {
             if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
             {
-                ErrorMessage = rejected.Reason;
+                RaiseErrorAsync(rejected.Reason);
                 return;
             }
 
@@ -507,9 +515,47 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         }
 
         await RejectScannedSerialAsync(cancellationToken).ConfigureAwait(false);
+        // 先登记提示文案再投递 Reset：状态机回到 Wait（Wait.OnEnter 清空 ErrorMessage）后，
+        // 由 StateChanged 在后台触发阻塞式提示，确保流程先退出扫码态、不被弹窗卡住。
+        Volatile.Write(ref _pendingWaitErrorMessage, reason);
         await FireEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
-        // ResetForWait 会清空错误信息；提示放在回待机之后，确保操作员能看到校验失败原因。
-        ErrorMessage = reason;
+    }
+
+    private void OnStateMachineStateChanged(object? sender, string stateName)
+    {
+        if (stateName != RightWiperStates.Wait)
+        {
+            return;
+        }
+
+        string? message = Interlocked.Exchange(ref _pendingWaitErrorMessage, null);
+        if (message is not null)
+        {
+            RaiseErrorAsync(message);
+        }
+    }
+
+    /// <summary>
+    /// 错误提示在独立后台任务触发：表现层桥接为阻塞式弹窗（ShowDialog），若在状态机事件循环
+    /// 或待机轮询线程上同步触发，会把状态转换/轮询卡在弹窗上（扫码校验失败后退不出扫码态，
+    /// 下一次扫码会被等待扫码态直接消费并开测）。这里只投递，不阻塞调用方。
+    /// </summary>
+    private void RaiseErrorAsync(string message)
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                ErrorMessage = message;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn(
+                    $"[{StationName}] 显示错误提示失败：{ex.Message}",
+                    "RightWiperMotor",
+                    category: LogCategory.Device);
+            }
+        });
     }
 
     /// <summary>绑定本轮序列号（等待扫码态消费到条码后调用）。</summary>

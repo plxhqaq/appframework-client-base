@@ -43,3 +43,17 @@ public interface IResultUploadChannelWithOutcome : IResultUploadChannel
         TestResultUploadPayload payload,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// 带结论通道的单次分发结果（供调用方把通道结论同步到工位日志等展示层，
+/// 不改变 <see cref="ResultUploadDispatcher"/> 的日志与重试行为）。
+/// </summary>
+/// <param name="ChannelId">通道标识</param>
+/// <param name="Status">本次上传尝试结论</param>
+/// <param name="Message">失败原因（成功时为 null）</param>
+/// <param name="RetryQueued">失败且已写入重发队列时为 true</param>
+public sealed record UploadChannelDispatchResult(
+    string ChannelId,
+    UploadAttemptStatus Status,
+    string? Message,
+    bool RetryQueued);

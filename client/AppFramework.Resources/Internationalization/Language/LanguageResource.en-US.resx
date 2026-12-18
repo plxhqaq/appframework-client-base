@@ -12248,6 +12248,11 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_SaveUploadFailed" xml:space="preserve"><value>Station {0} result save/upload failed: {1}</value></data>
   <data name="RW_Log_TestEntryFailed" xml:space="preserve"><value>Station {0} test could not start and was finalized as a failure: {1}</value></data>
   <data name="RW_Log_CsvSaveFailed" xml:space="preserve"><value>Station {0} fixed-format CSV save failed: {1}</value></data>
+  <data name="RW_Log_MesUploadOk" xml:space="preserve"><value>MES test result uploaded: SN={0}</value></data>
+  <data name="RW_Log_MesUploadFailed" xml:space="preserve"><value>MES test result upload failed: SN={0}, {1}</value></data>
+  <data name="RW_Log_MesSendValueOk" xml:space="preserve"><value>MES station data reported: SN={0}</value></data>
+  <data name="RW_Log_MesSendValueFailed" xml:space="preserve"><value>MES station data report failed: SN={0}, {1}</value></data>
+  <data name="RW_Log_MesRetryQueued" xml:space="preserve"><value> (queued for retry)</value></data>
   <data name="RW_DbSaveFailedSpool" xml:space="preserve"><value>Database save failed; data written to spool for automatic retry (SN={0})</value></data>
   <data name="RW_None" xml:space="preserve"><value>N/A</value></data>
   <data name="ADB_NoAndroidDevice" xml:space="preserve"><value>No Android device bound</value></data>

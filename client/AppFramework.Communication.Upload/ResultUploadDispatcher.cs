@@ -40,7 +40,26 @@ public sealed class ResultUploadDispatcher
     /// <summary>
     /// 向所有启用的通道分发上传载荷。整体异常隔离，绝不向调用方抛异常。
     /// </summary>
-    public async Task DispatchAsync(TestResultUploadPayload payload, CancellationToken cancellationToken = default)
+    public Task DispatchAsync(TestResultUploadPayload payload, CancellationToken cancellationToken = default)
+        => DispatchCoreAsync(payload, onChannelDispatched: null, cancellationToken);
+
+    /// <summary>
+    /// 向所有启用的通道分发上传载荷，并在每个带结论通道执行完后回调其结论。
+    /// 回调异常被隔离，不影响上传与其他通道；整体异常隔离，绝不向调用方抛异常。
+    /// </summary>
+    public Task DispatchAsync(
+        TestResultUploadPayload payload,
+        Action<UploadChannelDispatchResult> onChannelDispatched,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(onChannelDispatched);
+        return DispatchCoreAsync(payload, onChannelDispatched, cancellationToken);
+    }
+
+    private async Task DispatchCoreAsync(
+        TestResultUploadPayload payload,
+        Action<UploadChannelDispatchResult>? onChannelDispatched,
+        CancellationToken cancellationToken)
     {
         // 总开关检查
         if (!_config.Get<Core.Config.Model.Configuration.SoftwareSettings>().EnableResultUpload)
@@ -77,6 +96,9 @@ public sealed class ResultUploadDispatcher
 
                 if (outcome.IsSuccess)
                 {
+                    NotifyChannelDispatched(
+                        onChannelDispatched,
+                        new UploadChannelDispatchResult(channel.ChannelId, outcome.Status, null, RetryQueued: false));
                     continue;
                 }
 
@@ -85,11 +107,19 @@ public sealed class ResultUploadDispatcher
                 AppLogger.Warn(
                     $"[{channel.ChannelId}] 上传失败：SN={payload.SerialNumber}，{outcome.Message ?? outcome.Error?.Message}",
                     "Upload", category: LogCategory.External);
+                bool retryQueued = false;
                 if (outcome.Status == UploadAttemptStatus.Retryable)
                 {
-                    await TryEnqueueRetryAsync(channel, view, outcome, cancellationToken).ConfigureAwait(false);
+                    retryQueued = await TryEnqueueRetryAsync(channel, view, outcome, cancellationToken).ConfigureAwait(false);
                 }
 
+                NotifyChannelDispatched(
+                    onChannelDispatched,
+                    new UploadChannelDispatchResult(
+                        channel.ChannelId,
+                        outcome.Status,
+                        outcome.Message ?? outcome.Error?.Message,
+                        retryQueued));
                 continue;
             }
 
@@ -125,7 +155,8 @@ public sealed class ResultUploadDispatcher
     }
 
     /// <summary>把可重试的失败载荷写入重发队列（按接口自身开关；同一结果只入队一次）。</summary>
-    private async Task TryEnqueueRetryAsync(
+    /// <returns>是否确实写入了重发队列。</returns>
+    private async Task<bool> TryEnqueueRetryAsync(
         IResultUploadChannel channel,
         TestResultUploadPayload payload,
         UploadAttemptOutcome outcome,
@@ -133,20 +164,20 @@ public sealed class ResultUploadDispatcher
     {
         if (_retryStore is null || channel is not IUploadRetryChannel retryChannel)
         {
-            return;
+            return false;
         }
 
         UploadRetryPolicy policy = retryChannel.RetryPolicy;
         if (!policy.Enabled)
         {
-            return;
+            return false;
         }
 
         string channelId = channel.ChannelId;
         string key = $"{channelId}|{payload.ModuleId}|{payload.SerialNumber}|{payload.FinishedAt:O}";
         if (!_enqueuedKeys.TryAdd(key, DateTimeOffset.Now))
         {
-            return;
+            return false;
         }
 
         PruneEnqueuedKeys();
@@ -167,10 +198,31 @@ public sealed class ResultUploadDispatcher
         {
             await _retryStore.SaveAsync(entry, cancellationToken).ConfigureAwait(false);
             AppLogger.Info($"[{channelId}] 已写入上传失败重发队列：SN={payload.SerialNumber}", "Upload", category: LogCategory.External);
+            return true;
         }
         catch (Exception ex)
         {
             AppLogger.Error($"[{channelId}] 写入上传失败重发队列失败：{ex.Message}", ex, "Upload", category: LogCategory.External);
+            return false;
+        }
+    }
+
+    private static void NotifyChannelDispatched(
+        Action<UploadChannelDispatchResult>? callback,
+        UploadChannelDispatchResult result)
+    {
+        if (callback is null)
+        {
+            return;
+        }
+
+        try
+        {
+            callback(result);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn($"上传结果回调处理异常（{result.ChannelId}）：{ex.Message}", "Upload", category: LogCategory.External);
         }
     }
 

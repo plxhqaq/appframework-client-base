@@ -12769,6 +12769,11 @@
   <data name="RW_Log_SaveUploadFailed" xml:space="preserve"><value>工位 {0} 结果保存上传失败：{1}</value></data>
   <data name="RW_Log_TestEntryFailed" xml:space="preserve"><value>工位 {0} 测试未能启动，已按失败收尾：{1}</value></data>
   <data name="RW_Log_CsvSaveFailed" xml:space="preserve"><value>工位 {0} 固定格式 CSV 保存失败：{1}</value></data>
+  <data name="RW_Log_MesUploadOk" xml:space="preserve"><value>MES 测试结果上传成功：SN={0}</value></data>
+  <data name="RW_Log_MesUploadFailed" xml:space="preserve"><value>MES 测试结果上传失败：SN={0}，{1}</value></data>
+  <data name="RW_Log_MesSendValueOk" xml:space="preserve"><value>MES 过站数据上报成功：SN={0}</value></data>
+  <data name="RW_Log_MesSendValueFailed" xml:space="preserve"><value>MES 过站数据上报失败：SN={0}，{1}</value></data>
+  <data name="RW_Log_MesRetryQueued" xml:space="preserve"><value>（已加入重发队列）</value></data>
   <data name="RW_DbSaveFailedSpool" xml:space="preserve"><value>入库失败，数据已写入 Spool 等待自动补传 (SN={0})</value></data>
   <data name="RW_None" xml:space="preserve"><value>无</value></data>
   <data name="ADB_NoAndroidDevice" xml:space="preserve"><value>未绑定 Android 设备</value></data>
