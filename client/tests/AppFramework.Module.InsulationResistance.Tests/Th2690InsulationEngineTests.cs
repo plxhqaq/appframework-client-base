@@ -220,7 +220,8 @@ public sealed class Th2690InsulationEngineTests
         await context.ReconcilePlcAcknowledgementsAsync();
 
         Assert.Empty(completed);
-        Assert.Empty(instrument.SentCommands);
+        Assert.DoesNotContain(instrument.SentCommands, c =>
+            c is "FUNC:AMMET ON" or "FUNC:SRC ON" or "FUNC:RUN");
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.False(plc.Words.ContainsKey("DM314"));
@@ -243,10 +244,41 @@ public sealed class Th2690InsulationEngineTests
         await context.PollIdleAsync();
         await context.ReconcilePlcAcknowledgementsAsync();
 
-        Assert.Empty(instrument.SentCommands);
+        Assert.DoesNotContain(instrument.SentCommands, c =>
+            c is "FUNC:AMMET ON" or "FUNC:SRC ON" or "FUNC:RUN");
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+    }
+
+    [Fact]
+    public async Task Context_ApplySelectedProfile_WritesOncePerSignatureAndAfterReconnect()
+    {
+        FakePlcClient plc = InsulationResistanceFakes.CreatePlc();
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        InsulationResistanceContext context = InsulationResistanceFakes.CreateContext(
+            InsulationResistanceDefinition.Instance, plc,
+            InsulationResistanceFakes.CreateRegistry(plc, instrument), instrument);
+
+        Assert.True(await context.ApplySelectedProfileAsync());
+        Assert.Equal(12, instrument.SentCommands.Count);
+        Assert.Empty(instrument.QueriedCommands);
+
+        instrument.SentCommands.Clear();
+        Assert.True(await context.ApplySelectedProfileAsync());
+        Assert.Empty(instrument.SentCommands);
+
+        ((InsulationResistanceProfileSection)context.Profile!.ModuleSection!).Th2690.TestSpeed = Th2690TestSpeed.Fast;
+        Assert.True(await context.ApplySelectedProfileAsync());
+        Assert.Contains(Th2690Commands.ResistanceSpeed("FAST"), instrument.SentCommands);
+
+        instrument.SentCommands.Clear();
+        await instrument.DisconnectAsync();
+        await context.PollIdleAsync();
+        await instrument.ConnectAsync();
+        await context.PollIdleAsync();
+        Assert.Equal(12, instrument.SentCommands.Count);
     }
 
     [Fact]

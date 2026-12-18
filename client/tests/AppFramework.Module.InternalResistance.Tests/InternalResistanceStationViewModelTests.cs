@@ -209,7 +209,6 @@ public sealed class InternalResistanceStationViewModelTests : IDisposable
                     {
                         ChannelId = id,
                         Label = $"CH{id}",
-                        DetectionPoint = id == 1 ? "P1" : string.Empty,
                         LowerLimit = 0,
                         UpperLimit = 1000,
                         Enabled = true
@@ -227,7 +226,7 @@ public sealed class InternalResistanceStationViewModelTests : IDisposable
 
         InternalResistanceSubStationCardViewModel card = viewModel.Cards[0];
         Assert.Equal(Enumerable.Range(1, 6), card.Readings.Select(r => r.ChannelId));
-        Assert.Equal("1(P1)", card.Readings[0].Label);
+        Assert.Equal("CH1", card.Readings[0].Label);
         Assert.Equal("--", card.Readings[0].ValueText);
         Assert.Equal("--", card.Readings[0].ResultText);
         Assert.Equal(2, card.ReadingColumnCount);

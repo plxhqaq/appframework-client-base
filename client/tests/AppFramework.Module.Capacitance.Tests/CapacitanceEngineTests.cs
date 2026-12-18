@@ -191,22 +191,54 @@ public sealed class CapacitanceEngineTests
     }
 
     [Fact]
-    public async Task LcrEngine_AppliesCompensationAndRangeStringJudgment()
+    public async Task LcrEngine_ConvertsToDisplayUnit_BeforeCorrectionAndRangeStringJudgment()
     {
         FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+2.000000E-09,+0.000000E+00,+0");
         await instrument.ConnectAsync();
         CapacitanceProfileSection profile = CapacitanceProfile();
-        profile.Compensation = 1.5e-9;
-        profile.Channels[0].RangeText = "[3.6e-9,4e-9]";
+        profile.DisplayUnit = "nF";
+        profile.Channels[0].CorrectionK = 2;
+        profile.Channels[0].CorrectionB = 0.5;
+        profile.Channels[0].RangeText = "[4.4,4.6]";
+
+        CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
+            instrument, profile, profileStation(), CancellationToken.None);
+
+        Assert.Equal(CapacitanceOutcome.Ok, result.Outcome);
+        Assert.Equal("nF", result.DisplayUnit);
+        CapacitanceReading reading = Assert.Single(result.Readings);
+        Assert.Equal(2e-9, reading.RawValue!.Value, 15);
+        Assert.Equal(4.5, reading.Value!.Value, 12);
+        Assert.Equal("nF", reading.Unit);
+        Assert.True(reading.IsOk);
+    }
+
+    [Fact]
+    public async Task LcrEngine_DisplayUnitJudgesConvertedValue_AsNgOutsideRange()
+    {
+        FakeInstrument instrument = CapacitanceFakes.CreateInstrument("+2.000000E-09,+0.000000E+00,+0");
+        await instrument.ConnectAsync();
+        CapacitanceProfileSection profile = CapacitanceProfile();
+        profile.DisplayUnit = "μF";
+        profile.Channels[0].RangeText = "[1,2]";
 
         CapacitanceRunResult result = await new LcrSerialEngine().RunAsync(
             instrument, profile, profileStation(), CancellationToken.None);
 
         Assert.Equal(CapacitanceOutcome.Ng, result.Outcome);
         CapacitanceReading reading = Assert.Single(result.Readings);
-        Assert.Equal(2e-9, reading.RawValue!.Value, 15);
-        Assert.Equal(3.5e-9, reading.Value!.Value, 15);
+        Assert.Equal(0.002, reading.Value!.Value, 15);
         Assert.False(reading.IsOk);
+    }
+
+    [Fact]
+    public void CapacitanceUnits_ConvertRangeText_KeepsSegmentsAndBounds()
+    {
+        Assert.Equal("[1000,2000)", CapacitanceUnits.ConvertRangeText("[1,2)", "nF", "pF"));
+        Assert.Equal("[500,1000];[1500,2000]", CapacitanceUnits.ConvertRangeText("[0.5,1];[1.5,2]", "μF", "nF"));
+        Assert.Equal("", CapacitanceUnits.ConvertRangeText("", "nF", "pF"));
+        Assert.Equal("bad", CapacitanceUnits.ConvertRangeText("bad", "nF", "pF"));
+        Assert.Equal("[1,2]", CapacitanceUnits.ConvertRangeText("[1,2]", "nF", "nF"));
     }
 
     [Fact]

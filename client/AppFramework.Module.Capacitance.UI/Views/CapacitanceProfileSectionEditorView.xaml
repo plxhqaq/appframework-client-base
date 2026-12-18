@@ -36,15 +36,9 @@
                                           Minimum="0" Maximum="10" Increment="1"
                                           Value="{Binding NgRetryCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:LabeledField>
-                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileChannelCount], Source={x:Static lang:LanguageManager.Instance}}">
-                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Minimum="1" Maximum="16" Increment="1"
-                                          Value="{Binding ChannelCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </ui:LabeledField>
-                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}">
-                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Minimum="-1000000000000" Maximum="1000000000000" DecimalPlaces="9"
-                                          Value="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileDisplayUnit], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" ItemsSource="{Binding DisplayUnits}" SelectedItem="{Binding DisplayUnit, Mode=TwoWay}"
+                                  Style="{StaticResource SettingComboBoxStyle}"/>
                     </ui:LabeledField>
                 </StackPanel>
             </ui:CollapsibleSettingCard>

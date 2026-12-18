@@ -161,6 +161,7 @@ public sealed class IStationRuntimeSurfaceTests
                 "StationCode",
                 "TestFinishedAt",
                 "TestStartedAt",
+                "UsesInAppErrorNotification",
             },
             MemberNames(typeof(IStationPresentation)));
     }
@@ -191,14 +192,14 @@ public sealed class IStationRuntimeSurfaceTests
     [Fact]
     public void FacetUnion_CoversAllMarkerMembers_NoMoreNoLess()
     {
-        // 七面并集 = marker 全部能力，且总数锁定 36（防止成员被漏归或凭空新增）。
+        // 七面并集 = marker 全部能力，且总数锁定 37（防止成员被漏归或凭空新增）。
         var union = new SortedSet<string>(StringComparer.Ordinal);
         foreach (Type facet in Facets)
         {
             union.UnionWith(MemberNames(facet));
         }
 
-        Assert.Equal(36, union.Count);
+        Assert.Equal(37, union.Count);
     }
 
     [Fact]

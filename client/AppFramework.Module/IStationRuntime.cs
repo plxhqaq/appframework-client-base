@@ -183,6 +183,9 @@ namespace AppFramework.Module
 
         /// <summary>模块是否自行完成结果持久化与上传（true 时共享主页不再重复保存）</summary>
         bool HandlesResultPersistence => false;
+
+        /// <summary>运行错误由模块在应用内右下角气泡呈现（true 时组合根不再桥接居中阻塞弹窗）</summary>
+        bool UsesInAppErrorNotification => false;
     }
 
     /// <summary>

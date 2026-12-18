@@ -25,6 +25,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
     private PlcChangeReplyHeartbeatChannel? _internalHeartbeat;
     private string? _internalHeartbeatKey;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
+    private readonly SemaphoreSlim _profileApplyGate = new(1, 1);
     private readonly List<string> _pendingRuns = [];
     private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlcAcknowledgement> _acknowledged = new(StringComparer.Ordinal);
@@ -37,6 +38,10 @@ public sealed class InsulationResistanceContext : IStationRuntime
     private IPlcWordAccess? _testWordAccess;
     private IInstrumentDevice? _instrument;
     private DateTime _lastResolveAttempt = DateTime.MinValue;
+    private string? _appliedProfileSignature;
+    private IInstrumentDevice? _appliedProfileInstrument;
+    private bool _instrumentWasOnline;
+    private DateTime _lastProfileApplyAttempt = DateTime.MinValue;
     private string? _deviceResolutionError;
     private string? _lastPollError;
     private string? _pendingBarcode;
@@ -137,6 +142,96 @@ public sealed class InsulationResistanceContext : IStationRuntime
     }
 
     public IInstrumentDevice? ResolveInstrument() { EnsureDevices(); return _instrument; }
+
+    /// <summary>把当前档案的 TH2690 设置一次性写入在线仪表（档案切换/重连/重连后在线边沿触发）。</summary>
+    public async Task<bool> ApplySelectedProfileAsync(bool force = false, CancellationToken cancellationToken = default)
+    {
+        await _profileApplyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            InsulationResistanceProfileSection? profile = RunSettings;
+            IInstrumentDevice? instrument = ResolveInstrument();
+            if (profile is null || instrument is null || instrument.State != HardwareConnectionState.Connected)
+            {
+                _instrumentWasOnline = false;
+                _appliedProfileInstrument = null;
+                _appliedProfileSignature = null;
+                return false;
+            }
+
+            string signature = Th2690InsulationEngine.BuildProfileSignature(profile);
+            if (!force
+                && string.Equals(_appliedProfileSignature, signature, StringComparison.Ordinal)
+                && ReferenceEquals(_appliedProfileInstrument, instrument))
+            {
+                _instrumentWasOnline = true;
+                return true;
+            }
+
+            try
+            {
+                TimeSpan queryTimeout = TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000));
+                Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), queryTimeout);
+                await writer.ApplyProfileAsync(profile.Th2690 ?? new Th2690ProfileSettings(), cancellationToken)
+                    .ConfigureAwait(false);
+                _appliedProfileSignature = signature;
+                _appliedProfileInstrument = instrument;
+                _instrumentWasOnline = true;
+                return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _appliedProfileSignature = null;
+                _appliedProfileInstrument = null;
+                AppLogger.Warn($"[{StationName}] 档案设置写入仪表失败：{ex.Message}",
+                    Definition.ModuleId, category: LogCategory.Device);
+                return false;
+            }
+        }
+        finally
+        {
+            _profileApplyGate.Release();
+        }
+    }
+
+    private async Task SyncProfileToInstrumentAsync(CancellationToken cancellationToken)
+    {
+        IInstrumentDevice? instrument = ResolveInstrument();
+        bool online = instrument is not null && instrument.State == HardwareConnectionState.Connected;
+        if (!online)
+        {
+            _instrumentWasOnline = false;
+            _appliedProfileInstrument = null;
+            _appliedProfileSignature = null;
+            return;
+        }
+
+        InsulationResistanceProfileSection? profile = RunSettings;
+        if (profile is null)
+        {
+            _instrumentWasOnline = true;
+            return;
+        }
+
+        string signature = Th2690InsulationEngine.BuildProfileSignature(profile);
+        bool onlineEdge = !_instrumentWasOnline || !ReferenceEquals(instrument, _appliedProfileInstrument);
+        bool profileChanged = !string.Equals(signature, _appliedProfileSignature, StringComparison.Ordinal);
+        if (!onlineEdge && !profileChanged)
+        {
+            _instrumentWasOnline = true;
+            return;
+        }
+
+        DateTime now = _clock().UtcDateTime;
+        if ((now - _lastProfileApplyAttempt).TotalMilliseconds < 1000)
+            return;
+        _lastProfileApplyAttempt = now;
+        await ApplySelectedProfileAsync(force: false, cancellationToken).ConfigureAwait(false);
+    }
     public IPlcClient? ResolvePlc() { EnsureDevices(); return _plc; }
     public IPlcWordAccess? ResolveWordAccess() { EnsureDevices(); return _testWordAccess; }
 
@@ -238,6 +333,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
         }
         try
         {
+            await SyncProfileToInstrumentAsync(cancellationToken).ConfigureAwait(false);
             IPlcWordAccess? plc = ResolveWordAccess();
             if (plc is null) { ReportPollErrorOnce("未解析到 PLC，请检查工位 PLC 绑定"); return; }
             IReadOnlyList<SectionValidationError> addressErrors = [.. InsulationResistanceSectionValidator
@@ -514,6 +610,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
     public bool IsIdle => string.Equals(Machine?.CurrentState, InsulationResistanceStates.Wait, StringComparison.Ordinal);
     public bool IsTesting => string.Equals(Machine?.CurrentState, InsulationResistanceStates.Testing, StringComparison.Ordinal);
     public string StationCode => SerialNumber ?? string.Empty;
+    public bool UsesInAppErrorNotification => true;
     public IReadOnlyList<LiveCurveSnapshot> GetLiveCurves() => [];
     public RuntimePhase GetPhase(string stateName) => stateName == InsulationResistanceStates.Testing ? RuntimePhase.RunForward : RuntimePhase.Idle;
     public string CurrentStateDisplayName => IsTesting
@@ -553,6 +650,7 @@ public sealed class InsulationResistanceContext : IStationRuntime
     {
         AppLogger.Info($"[{StationName}] PLC={ResolvePlc()?.Name ?? "-"} 仪器={ResolveInstrument()?.Name ?? "-"}",
             Definition.ModuleId, category: LogCategory.Device);
+        _ = ApplySelectedProfileAsync();
         return Task.CompletedTask;
     }
     public IPlcClient? PlcClient => ResolvePlc();

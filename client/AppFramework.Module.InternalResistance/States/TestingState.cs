@@ -200,14 +200,18 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                 {
                     (double? lower, double? upper) = c.GetDisplayLimits();
                     return new InternalResistanceChannelReading(c.ChannelId,
-                        !string.IsNullOrWhiteSpace(c.DetectionPoint)
-                            ? $"{c.ChannelId}({c.DetectionPoint.Trim()})"
-                            : string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
+                        string.IsNullOrWhiteSpace(c.Label) ? $"CH{c.ChannelId}" : c.Label.Trim(),
                         0, lower, upper, false);
                 })
         ];
         InternalResistanceSubStationResult result = new(
-            sub.Name, barcode, DateTimeOffset.Now, DateTimeOffset.Now, channels, 0);
+            sub.Name,
+            barcode,
+            DateTimeOffset.Now,
+            DateTimeOffset.Now,
+            channels,
+            0,
+            InternalResistanceUnits.Normalize(Context.ResolveRunSettings().DisplayUnit));
         await CompleteAsync(sub, result, error, cancellationToken, rejectKind).ConfigureAwait(false);
     }
 

@@ -12,6 +12,7 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
     private const int MaxRowsPerColumn = 4;
 
     public string Name { get; } = name;
+    public string Unit { get; private set; } = InsulationResistanceUnits.Default;
     public string Barcode { get; private set; } = "--";
     public string OverallText { get; private set; } = "--";
     public bool? IsOk { get; private set; }
@@ -25,12 +26,13 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
         Barcode = string.IsNullOrWhiteSpace(result.SerialNumber) ? "--" : result.SerialNumber;
         OverallText = result.IsOk ? "OK" : "NG";
         IsOk = result.IsOk;
+        Unit = InsulationResistanceUnits.Normalize(result.DisplayUnit);
         SetReadings(
         [
             .. result.Readings.Select(channel => new InsulationResistanceChannelReadViewModel(
                 channel.ChannelId, channel.Label, channel.Value,
                 channel.LowerLimit, channel.UpperLimit, channel.IsOk, decimalPlaces))
-        ]);
+        ], Unit);
         NotifyResult();
     }
 
@@ -39,6 +41,7 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
         Barcode = "--";
         OverallText = "--";
         IsOk = null;
+        Unit = InsulationResistanceUnits.Normalize(profile?.DisplayUnit);
         IEnumerable<InsulationResistanceChannelConfig> channels = profile is null
             ? []
             : profile.Channels
@@ -54,11 +57,11 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
                 channel.UpperLimit,
                 null,
                 decimalPlaces))
-        ]);
+        ], Unit);
         NotifyResult();
     }
 
-    private void SetReadings(IReadOnlyList<InsulationResistanceChannelReadViewModel> rows)
+    private void SetReadings(IReadOnlyList<InsulationResistanceChannelReadViewModel> rows, string unit)
     {
         Readings.Clear();
         ReadingColumns.Clear();
@@ -71,7 +74,7 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
         int perColumn = rows.Count == 0 ? 0 : (rows.Count + columns - 1) / columns;
         for (int columnIndex = 0; columnIndex < columns; columnIndex++)
         {
-            InsulationResistanceReadingColumnViewModel column = new();
+            InsulationResistanceReadingColumnViewModel column = new() { Unit = unit };
             foreach (InsulationResistanceChannelReadViewModel row in rows.Skip(columnIndex * perColumn).Take(perColumn))
             {
                 column.Rows.Add(row);
@@ -83,6 +86,7 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
 
     private void NotifyResult()
     {
+        this.RaisePropertyChanged(nameof(Unit));
         this.RaisePropertyChanged(nameof(Barcode));
         this.RaisePropertyChanged(nameof(OverallText));
         this.RaisePropertyChanged(nameof(IsOk));
@@ -91,6 +95,7 @@ public sealed class InsulationResistanceSubStationCardViewModel(string name) : V
 
 public sealed class InsulationResistanceReadingColumnViewModel
 {
+    public string Unit { get; init; } = InsulationResistanceUnits.Default;
     public ObservableCollection<InsulationResistanceChannelReadViewModel> Rows { get; } = [];
 }
 

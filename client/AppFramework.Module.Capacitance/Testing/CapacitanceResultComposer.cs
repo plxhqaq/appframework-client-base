@@ -18,6 +18,7 @@ public static class CapacitanceResultComposer
             MaxValue = reading.UpperLimit,
             IsOk = reading.IsOk,
             IsJudged = true,
+            ShouldPersist = true,
             IsSuccess = result.Outcome != CapacitanceOutcome.Invalid
                 && reading.Value is double value && double.IsFinite(value)
                 && string.IsNullOrWhiteSpace(reading.Error),

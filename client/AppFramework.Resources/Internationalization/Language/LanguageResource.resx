@@ -12140,6 +12140,12 @@
   <data name="IR_ProfileComparator" xml:space="preserve">
     <value>比较器模式</value>
   </data>
+  <data name="IR_ProfileComparatorEnabled" xml:space="preserve">
+    <value>仪表比较器开关</value>
+  </data>
+  <data name="RT_ProfileDisplayUnit" xml:space="preserve">
+    <value>显示单位</value>
+  </data>
   <data name="IR_ProfileScanMode" xml:space="preserve">
     <value>扫描模式</value>
   </data>
@@ -12494,7 +12500,19 @@
   <data name="RT_Th2690Voltage" xml:space="preserve"><value>直流测试电压 (V)</value></data>
   <data name="RT_Th2690SourceRange" xml:space="preserve"><value>源量程（1≤20V，2≤1000V）</value></data>
   <data name="RT_Th2690Speed" xml:space="preserve"><value>测试速度</value></data>
-  <data name="RT_Th2690Range" xml:space="preserve"><value>电阻量程 (1-11)</value></data>
+  <data name="RT_Th2690Range" xml:space="preserve"><value>电阻量程</value></data>
+  <data name="RT_Th2690RangeAuto" xml:space="preserve"><value>自动（仪表固定 20V/200V）</value></data>
+  <data name="RT_Th2690Range100T" xml:space="preserve"><value>100TΩ（固定 200V）</value></data>
+  <data name="RT_Th2690Range10T" xml:space="preserve"><value>10TΩ（固定 200V）</value></data>
+  <data name="RT_Th2690Range1T" xml:space="preserve"><value>1TΩ（固定 200V）</value></data>
+  <data name="RT_Th2690Range100G" xml:space="preserve"><value>100GΩ（固定 20V）</value></data>
+  <data name="RT_Th2690Range10G" xml:space="preserve"><value>10GΩ（固定 20V）</value></data>
+  <data name="RT_Th2690Range1G" xml:space="preserve"><value>1GΩ（固定 20V）</value></data>
+  <data name="RT_Th2690Range100M" xml:space="preserve"><value>100MΩ（固定 20V）</value></data>
+  <data name="RT_Th2690Range10M" xml:space="preserve"><value>10MΩ（固定 20V）</value></data>
+  <data name="RT_Th2690Range1M" xml:space="preserve"><value>1MΩ（固定 20V）</value></data>
+  <data name="RT_Th2690RangeManual" xml:space="preserve"><value>手动（可自定义电压）</value></data>
+  <data name="RT_Err_DisplayUnit" xml:space="preserve"><value>显示单位非法</value></data>
   <data name="RT_Th2690Mode" xml:space="preserve"><value>电阻计算模式</value></data>
   <data name="RT_Th2690SpeedFast" xml:space="preserve"><value>快速</value></data>
   <data name="RT_Th2690SpeedMid" xml:space="preserve"><value>中速</value></data>

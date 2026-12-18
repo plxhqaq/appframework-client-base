@@ -70,14 +70,14 @@ public sealed class InternalResistanceChannelReadDisplayTests
         {
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             InternalResistanceProfileSection profile = Profile(
-                Channel(1, "", "P1", 0.001, 0.002, true),
-                Channel(2, "disabled", "", 1, 2, false),
-                Channel(3, "CH3", " 2 ", 1.23456, null, true),
-                Channel(4, "C4", "", null, null, true),
-                Channel(5, "C5", "", 0.5, 0.6, true),
-                Channel(6, "C6", "", 0.7, 0.8, true),
-                Channel(7, "C7", "", 0.9, 1.0, true),
-                Channel(8, "out-of-window", "", null, null, true));
+                Channel(1, "", 0.001, 0.002, true),
+                Channel(2, "disabled", 1, 2, false),
+                Channel(3, "CH3", 1.23456, null, true),
+                Channel(4, "C4", null, null, true),
+                Channel(5, "C5", 0.5, 0.6, true),
+                Channel(6, "C6", 0.7, 0.8, true),
+                Channel(7, "C7", 0.9, 1.0, true),
+                Channel(8, "out-of-window", null, null, true));
             InternalResistanceSubStationCardViewModel card = new("工位1");
 
             card.ShowPlaceholders(profile, 1, 7, 3);
@@ -86,8 +86,8 @@ public sealed class InternalResistanceChannelReadDisplayTests
             Assert.Equal("--", card.OverallText);
             Assert.Null(card.IsOk);
             Assert.Equal(new[] { 1, 3, 4, 5, 6, 7 }, card.Readings.Select(r => r.ChannelId));
-            Assert.Equal("1(P1)", card.Readings[0].Label);
-            Assert.Equal("3(2)", card.Readings[1].Label);
+            Assert.Equal("CH1", card.Readings[0].Label);
+            Assert.Equal("CH3", card.Readings[1].Label);
             Assert.Equal("C4", card.Readings[2].Label);
             Assert.Equal("--", card.Readings[0].ValueText);
             Assert.Equal("--", card.Readings[0].ResultText);
@@ -115,7 +115,7 @@ public sealed class InternalResistanceChannelReadDisplayTests
     public void ShowPlaceholders_NoProfileClearsRowsButKeepsHeaderColumn()
     {
         InternalResistanceSubStationCardViewModel card = new("工位1");
-        card.ShowPlaceholders(Profile(Channel(1, "C1", "", null, null, true)), 1, 8, 3);
+        card.ShowPlaceholders(Profile(Channel(1, "C1", null, null, true)), 1, 8, 3);
         Assert.Single(card.Readings);
 
         card.ShowPlaceholders(null, 1, 8, 3);
@@ -169,11 +169,10 @@ public sealed class InternalResistanceChannelReadDisplayTests
     };
 
     private static InternalResistanceChannelConfig Channel(
-        int id, string label, string detectionPoint, double? lower, double? upper, bool enabled) => new()
+        int id, string label, double? lower, double? upper, bool enabled) => new()
     {
         ChannelId = id,
         Label = label,
-        DetectionPoint = detectionPoint,
         LowerLimit = lower,
         UpperLimit = upper,
         RangeText = lower is not null && upper is not null

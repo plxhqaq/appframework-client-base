@@ -62,10 +62,12 @@ public static class InsulationResistanceEngineSupport
     public static InsulationResistanceRunResult Failure(
         InsulationResistanceProfileSection profile, InsulationResistanceSubStation sub, string error,
         DateTimeOffset startedAt, int attempts = 0, InsulationResistanceOutcome outcome = InsulationResistanceOutcome.Invalid) =>
-        new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
+        new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error,
+            InsulationResistanceUnits.Normalize(profile.DisplayUnit));
 
-    public static double Compensate(InsulationResistanceProfileSection profile, InsulationResistanceChannelConfig channel, double raw) =>
-        (raw + profile.Compensation) * channel.CorrectionK + channel.CorrectionB;
+    /// <summary>把仪表返回的 Ω 换算到档案显示单位后应用通道线性校正。</summary>
+    public static double Compensate(InsulationResistanceProfileSection profile, InsulationResistanceChannelConfig channel, double rawOhms) =>
+        InsulationResistanceUnits.ConvertFromBase(rawOhms, profile.DisplayUnit) * channel.CorrectionK + channel.CorrectionB;
 
     public static bool InRange(InsulationResistanceChannelConfig channel, double value)
     {

@@ -34,6 +34,9 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
     /// <summary>本轮判定（null=未测/占位，true=OK，false=NG）</summary>
     public bool? IsOk { get; private set; }
 
+    /// <summary>当前显示单位（结果与占位都按档案显示单位展示）</summary>
+    public string Unit { get; private set; } = InternalResistanceUnits.Default;
+
     /// <summary>通道读数行（每轮或档案切换时整体替换）</summary>
     public ObservableCollection<InternalResistanceChannelReadViewModel> Readings { get; } = [];
 
@@ -51,6 +54,7 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
         Barcode = string.IsNullOrWhiteSpace(result.SerialNumber) ? "--" : result.SerialNumber;
         OverallText = result.IsOk ? "OK" : "NG";
         IsOk = result.IsOk;
+        Unit = InternalResistanceUnits.Normalize(result.DisplayUnit);
         SetReadings(
         [
             .. result.Channels.Select(channel => new InternalResistanceChannelReadViewModel(
@@ -61,7 +65,7 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
                 channel.UpperLimit,
                 channel.IsOk,
                 decimalPlaces))
-        ]);
+        ], Unit);
         NotifyResult();
     }
 
@@ -72,6 +76,7 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
         Barcode = "--";
         OverallText = "--";
         IsOk = null;
+        Unit = InternalResistanceUnits.Normalize(profile?.DisplayUnit);
         IEnumerable<InternalResistanceChannelConfig> channels = profile is null
             ? []
             : profile.Channels
@@ -84,23 +89,18 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
                 (double? lower, double? upper) = channel.GetDisplayLimits();
                 return new InternalResistanceChannelReadViewModel(
                     channel.ChannelId,
-                    ChannelLabel(channel),
+                    string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim(),
                     null,
                     lower,
                     upper,
                     null,
                     decimalPlaces);
             })
-        ]);
+        ], Unit);
         NotifyResult();
     }
 
-    private static string ChannelLabel(InternalResistanceChannelConfig channel)
-        => !string.IsNullOrWhiteSpace(channel.DetectionPoint)
-            ? $"{channel.ChannelId}({channel.DetectionPoint.Trim()})"
-            : string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();
-
-    private void SetReadings(IReadOnlyList<InternalResistanceChannelReadViewModel> rows)
+    private void SetReadings(IReadOnlyList<InternalResistanceChannelReadViewModel> rows, string unit)
     {
         Readings.Clear();
         ReadingColumns.Clear();
@@ -113,7 +113,7 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
         int perColumn = rows.Count == 0 ? 0 : (rows.Count + columns - 1) / columns;
         for (int columnIndex = 0; columnIndex < columns; columnIndex++)
         {
-            InternalResistanceReadingColumnViewModel column = new();
+            InternalResistanceReadingColumnViewModel column = new() { Unit = unit };
             foreach (InternalResistanceChannelReadViewModel row in rows.Skip(columnIndex * perColumn).Take(perColumn))
             {
                 column.Rows.Add(row);
@@ -128,11 +128,14 @@ public sealed class InternalResistanceSubStationCardViewModel(string name) : Vie
         this.RaisePropertyChanged(nameof(Barcode));
         this.RaisePropertyChanged(nameof(OverallText));
         this.RaisePropertyChanged(nameof(IsOk));
+        this.RaisePropertyChanged(nameof(Unit));
     }
 }
 
 public sealed class InternalResistanceReadingColumnViewModel
 {
+    public string Unit { get; init; } = InternalResistanceUnits.Default;
+
     public ObservableCollection<InternalResistanceChannelReadViewModel> Rows { get; } = [];
 }
 

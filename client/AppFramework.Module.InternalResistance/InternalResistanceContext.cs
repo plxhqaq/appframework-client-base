@@ -29,6 +29,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     private PlcChangeReplyHeartbeatChannel? _internalHeartbeat;
     private string? _internalHeartbeatKey;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
+    private readonly SemaphoreSlim _profileApplyGate = new(1, 1);
     private readonly List<string> _pendingRuns = [];
     private readonly Dictionary<string, string> _barcodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _awaitingReset = new(StringComparer.Ordinal);
@@ -216,54 +217,62 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
     /// <summary>
     /// 把当前档案设置一次性写入在线仪表（档案选择与离线→在线切换时触发）。
-    /// 上下限由软件判定不下发；写入内容为触发源/比较器/扫描模式及通道开关。
+    /// 上下限仅比较器启用时随通道写入；其余内容为触发源/比较器/扫描模式及通道开关。
     /// </summary>
     public async Task<bool> ApplySelectedProfileAsync(bool force = false, CancellationToken cancellationToken = default)
     {
-        InternalResistanceProfileSection? profile = RunSettings;
-        IInstrumentDevice? instrument = ResolveInstrument();
-        if (profile is null || instrument is null || instrument.State != HardwareConnectionState.Connected)
-        {
-            _instrumentWasOnline = false;
-            _appliedProfileInstrument = null;
-            _appliedProfileSignature = null;
-            return false;
-        }
-
-        string signature = InternalResistanceSubStationRunner.BuildProfileSignature(profile);
-        if (!force
-            && string.Equals(_appliedProfileSignature, signature, StringComparison.Ordinal)
-            && ReferenceEquals(_appliedProfileInstrument, instrument))
-        {
-            _instrumentWasOnline = true;
-            return true;
-        }
-
+        await _profileApplyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            InternalResistanceSubStationRunner runner = Runner
-                ?? new InternalResistanceSubStationRunner(InstrumentCommandCoordinator.Shared);
-            await runner.ApplyProfileAsync(
-                profile,
-                new InstrumentCommandAdapter(instrument),
-                cancellationToken,
-                instrument).ConfigureAwait(false);
-            _appliedProfileSignature = signature;
-            _appliedProfileInstrument = instrument;
-            _instrumentWasOnline = true;
-            return true;
+            InternalResistanceProfileSection? profile = RunSettings;
+            IInstrumentDevice? instrument = ResolveInstrument();
+            if (profile is null || instrument is null || instrument.State != HardwareConnectionState.Connected)
+            {
+                _instrumentWasOnline = false;
+                _appliedProfileInstrument = null;
+                _appliedProfileSignature = null;
+                return false;
+            }
+
+            string signature = InternalResistanceSubStationRunner.BuildProfileSignature(profile);
+            if (!force
+                && string.Equals(_appliedProfileSignature, signature, StringComparison.Ordinal)
+                && ReferenceEquals(_appliedProfileInstrument, instrument))
+            {
+                _instrumentWasOnline = true;
+                return true;
+            }
+
+            try
+            {
+                InternalResistanceSubStationRunner runner = Runner
+                    ?? new InternalResistanceSubStationRunner(InstrumentCommandCoordinator.Shared);
+                await runner.ApplyProfileAsync(
+                    profile,
+                    new InstrumentCommandAdapter(instrument),
+                    cancellationToken,
+                    instrument).ConfigureAwait(false);
+                _appliedProfileSignature = signature;
+                _appliedProfileInstrument = instrument;
+                _instrumentWasOnline = true;
+                return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _appliedProfileSignature = null;
+                _appliedProfileInstrument = null;
+                AppLogger.Warn($"[{StationName}] 档案设置写入仪表失败：{ex.Message}",
+                    "InternalResistance", category: LogCategory.Device);
+                return false;
+            }
         }
-        catch (OperationCanceledException)
+        finally
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _appliedProfileSignature = null;
-            _appliedProfileInstrument = null;
-            AppLogger.Warn($"[{StationName}] 档案设置写入仪表失败：{ex.Message}",
-                "InternalResistance", category: LogCategory.Device);
-            return false;
+            _profileApplyGate.Release();
         }
     }
 
@@ -295,13 +304,13 @@ public sealed partial class InternalResistanceContext : IStationRuntime
             return;
         }
 
-        DateTime now = DateTime.UtcNow;
+        DateTime now = _clock().UtcDateTime;
         if ((now - _lastProfileApplyAttempt).TotalMilliseconds < 1000)
         {
             return;
         }
         _lastProfileApplyAttempt = now;
-        await ApplySelectedProfileAsync(force: true, cancellationToken).ConfigureAwait(false);
+        await ApplySelectedProfileAsync(force: false, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>按工位绑定名解析 PLC 客户端（无 PLC 工位为 null）。</summary>
@@ -939,6 +948,9 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
     /// <inheritdoc />
     public string StationCode => SerialNumber ?? string.Empty;
+
+    /// <inheritdoc />
+    public bool UsesInAppErrorNotification => true;
 
     /// <inheritdoc />
     public string CurrentStateDisplayName => Machine?.CurrentState == InternalResistanceStates.Testing

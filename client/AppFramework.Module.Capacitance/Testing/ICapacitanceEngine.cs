@@ -49,10 +49,27 @@ public sealed class InstrumentCommandAdapter(IInstrumentDevice device)
 
 public static class CapacitanceEngineSupport
 {
+    /// <summary>有效显示单位：电容类功能用档案设置单位，其他功能沿用功能自身单位。</summary>
+    public static string DisplayUnit(CapacitanceProfileSection profile)
+    {
+        string baseUnit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        return string.Equals(baseUnit, "F", StringComparison.Ordinal)
+            ? CapacitanceUnits.Normalize(profile.DisplayUnit)
+            : baseUnit;
+    }
+
+    public static double ConvertToDisplayUnit(CapacitanceProfileSection profile, double baseValue)
+    {
+        string baseUnit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        return string.Equals(baseUnit, "F", StringComparison.Ordinal)
+            ? CapacitanceUnits.ConvertFromBase(baseValue, profile.DisplayUnit)
+            : baseValue;
+    }
+
     public static List<CapacitanceReading> FailureReadings(
         CapacitanceProfileSection profile, CapacitanceSubStation sub, string? error = null)
     {
-        string unit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        string unit = DisplayUnit(profile);
         return
         [
             .. profile.Channels.Where(c => c.Enabled)
@@ -66,10 +83,11 @@ public static class CapacitanceEngineSupport
     public static CapacitanceRunResult Failure(
         CapacitanceProfileSection profile, CapacitanceSubStation sub, string error,
         DateTimeOffset startedAt, int attempts = 0, CapacitanceOutcome outcome = CapacitanceOutcome.Invalid) =>
-        new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error);
+        new(sub.Name, string.Empty, startedAt, DateTimeOffset.Now, FailureReadings(profile, sub, error), outcome, attempts, error,
+            DisplayUnit(profile));
 
     public static double Compensate(CapacitanceProfileSection profile, CapacitanceChannelConfig channel, double raw) =>
-        (raw + profile.Compensation) * channel.CorrectionK + channel.CorrectionB;
+        ConvertToDisplayUnit(profile, raw) * channel.CorrectionK + channel.CorrectionB;
 
     public static bool InRange(CapacitanceChannelConfig channel, double value)
     {

@@ -41,6 +41,21 @@
                                   SelectedItem="{Binding ComparatorMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:LabeledField>
 
+                    <!-- 比较器开关（开：仪表返回带结果段，并写入通道首段限值供显示；关：仪表返回无结果段；判定始终由软件执行） -->
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileComparatorEnabled], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ToggleButton Margin="0,5" HorizontalAlignment="Left"
+                                      Style="{StaticResource SettingSwitchStyle}"
+                                      IsChecked="{Binding ComparatorEnabled, Mode=TwoWay}"/>
+                    </ui:LabeledField>
+
+                    <!-- 显示单位（切换时自动换算各通道范围串与限值） -->
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileDisplayUnit], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" VerticalAlignment="Center"
+                                  Style="{StaticResource SettingComboBoxStyle}"
+                                  ItemsSource="{Binding DisplayUnits}"
+                                  SelectedItem="{Binding DisplayUnit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </ui:LabeledField>
+
                     <!-- 扫描模式（勾选 = 测试前切换 SYST:MEASMODE SCAN，一次触发扫描全部启用通道） -->
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_ProfileScanMode], Source={x:Static lang:LanguageManager.Instance}}">
                         <ToggleButton Margin="0,5" HorizontalAlignment="Left"
@@ -99,9 +114,6 @@
                             <DataGridTextColumn Width="2*" MinWidth="100"
                                                 Header="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Binding="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="78"
-                                                Header="{Binding [IR_CardDetectionPoint], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding DetectionPoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
                             <DataGridTemplateColumn Width="2*" MinWidth="180"
                                                     Header="{Binding [RT_RangeText], Source={x:Static lang:LanguageManager.Instance}}">
                                 <DataGridTemplateColumn.CellTemplate>

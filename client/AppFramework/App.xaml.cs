@@ -1415,6 +1415,11 @@ namespace AppFramework
                     {
                         foreach (IStationRuntime runtime in runtimeProvider.Runtimes)
                         {
+                            if (runtime.UsesInAppErrorNotification)
+                            {
+                                continue;
+                            }
+
                             runtime.ErrorReported += (_, e) => NotificationManager.PermissionUnlockAlert(
                                 key: $"ERR|{e.StationName}",
                                 title: string.Format(LanguageManager.Instance["APP_StationEmergencyTitle"], e.StationName),

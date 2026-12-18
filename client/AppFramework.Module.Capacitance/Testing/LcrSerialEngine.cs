@@ -93,7 +93,7 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
 
         InstrumentCommandAdapter adapter = new(instrument);
         LcrSettingWriter writer = new(adapter, TimeSpan.FromMilliseconds(Math.Clamp(profile.TriggerTimeoutMs, 1000, 5000)));
-        string unit = LcrMeasurementFunctions.UnitSymbol(profile.MeasurementFunction);
+        string unit = CapacitanceEngineSupport.DisplayUnit(profile);
         try
         {
             await writer.ApplyProfileAsync(profile, cancellationToken).ConfigureAwait(false);
@@ -146,7 +146,8 @@ public sealed class LcrSerialEngine(ConcurrentDictionary<string, bool>? status =
                     channel.LowerLimit, channel.UpperLimit, isOk, lastRaw, Unit: unit));
             }
             return new(subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings,
-                readings.All(r => r.IsOk) ? CapacitanceOutcome.Ok : CapacitanceOutcome.Ng, readings.Count);
+                readings.All(r => r.IsOk) ? CapacitanceOutcome.Ok : CapacitanceOutcome.Ng, readings.Count,
+                DisplayUnit: unit);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

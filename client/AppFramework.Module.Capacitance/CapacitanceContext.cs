@@ -483,6 +483,7 @@ public sealed class CapacitanceContext : IStationRuntime
     public bool IsIdle => string.Equals(Machine?.CurrentState, CapacitanceStates.Wait, StringComparison.Ordinal);
     public bool IsTesting => string.Equals(Machine?.CurrentState, CapacitanceStates.Testing, StringComparison.Ordinal);
     public string StationCode => SerialNumber ?? string.Empty;
+    public bool UsesInAppErrorNotification => true;
     public IReadOnlyList<LiveCurveSnapshot> GetLiveCurves() => [];
     public RuntimePhase GetPhase(string stateName) => stateName == CapacitanceStates.Testing ? RuntimePhase.RunForward : RuntimePhase.Idle;
     public string CurrentStateDisplayName => IsTesting

@@ -22,7 +22,8 @@ public sealed record CapacitanceRunResult(
     IReadOnlyList<CapacitanceReading> Readings,
     CapacitanceOutcome Outcome,
     int Attempts = 0,
-    string? Error = null)
+    string? Error = null,
+    string DisplayUnit = CapacitanceUnits.Default)
 {
     public bool IsOk => Outcome == CapacitanceOutcome.Ok && Readings.Count > 0 && Readings.All(r => r.IsOk);
 }

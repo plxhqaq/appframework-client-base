@@ -19,7 +19,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     private int _channelCount;
     private int _triggerTimeoutMs;
     private int _ngRetryCount;
-    private double _compensation;
+    private string _displayUnit;
     private bool _disposed;
 
     public InsulationResistanceProfileSectionEditorViewModel()
@@ -29,7 +29,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
         _ngRetryCount = _section.NgRetryCount;
-        _compensation = _section.Compensation;
+        _displayUnit = InsulationResistanceUnits.Normalize(_section.DisplayUnit);
         LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
     }
 
@@ -37,6 +37,21 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     public IModuleProfileSection? Section => _section;
     public string ModuleTitle => LanguageManager.Instance[_definition.DisplayNameKey];
     public ObservableCollection<InsulationResistanceChannelRowViewModel> Channels { get; } = [];
+    public IReadOnlyList<string> DisplayUnits => InsulationResistanceUnits.Units;
+    public IReadOnlyList<InsulationResistanceEditorOption<int>> RangeOptions { get; } =
+    [
+        new(1, "RT_Th2690RangeAuto"),
+        new(2, "RT_Th2690Range100T"),
+        new(3, "RT_Th2690Range10T"),
+        new(4, "RT_Th2690Range1T"),
+        new(5, "RT_Th2690Range100G"),
+        new(6, "RT_Th2690Range10G"),
+        new(7, "RT_Th2690Range1G"),
+        new(8, "RT_Th2690Range100M"),
+        new(9, "RT_Th2690Range10M"),
+        new(10, "RT_Th2690Range1M"),
+        new(11, "RT_Th2690RangeManual")
+    ];
     public IReadOnlyList<InsulationResistanceEditorOption<Th2690TestSpeed>> TestSpeedOptions { get; } =
     [
         new(Th2690TestSpeed.Fast, "RT_Th2690SpeedFast"),
@@ -101,10 +116,21 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         get => _ngRetryCount;
         set => SetSection(Math.Clamp(value, 0, 10), ref _ngRetryCount, v => _section.NgRetryCount = v);
     }
-    public double Compensation
+    public string DisplayUnit
     {
-        get => _compensation;
-        set => SetSection(value, ref _compensation, v => _section.Compensation = v);
+        get => _displayUnit;
+        set
+        {
+            string unit = InsulationResistanceUnits.Normalize(value);
+            if (string.Equals(_displayUnit, unit, StringComparison.Ordinal)) return;
+            string from = InsulationResistanceUnits.Normalize(_section.DisplayUnit);
+            foreach (InsulationResistanceChannelRowViewModel row in Channels)
+                row.ConvertUnit(from, unit);
+            _displayUnit = unit;
+            _section.DisplayUnit = unit;
+            Raise();
+            NotifyChanged();
+        }
     }
     public double Th2690SourceVoltageV
     {
@@ -133,8 +159,17 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
     public int Th2690ResistanceRange
     {
         get => _section.Th2690.ResistanceRange;
-        set => SetTh2690(Math.Clamp(value, 1, 11), v => _section.Th2690.ResistanceRange = v);
+        set
+        {
+            int range = Math.Clamp(value, 1, 11);
+            if (_section.Th2690.ResistanceRange == range) return;
+            _section.Th2690.ResistanceRange = range;
+            Raise();
+            Raise(nameof(IsSourceVoltageEditable));
+            NotifyChanged();
+        }
     }
+    public bool IsSourceVoltageEditable => _section.Th2690.ResistanceRange == 11;
     public Th2690ResistanceCalculationMode Th2690CalculationMode
     {
         get => _section.Th2690.CalculationMode;
@@ -205,7 +240,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
         _ngRetryCount = _section.NgRetryCount;
-        _compensation = _section.Compensation;
+        _displayUnit = InsulationResistanceUnits.Normalize(_section.DisplayUnit);
         Channels.Clear();
         foreach (InsulationResistanceChannelConfig channel in _section.Channels.OrderBy(c => c.ChannelId))
             Channels.Add(new InsulationResistanceChannelRowViewModel(channel, NotifyChanged));
@@ -213,11 +248,12 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(ChannelCount));
         Raise(nameof(TriggerTimeoutMs));
         Raise(nameof(NgRetryCount));
-        Raise(nameof(Compensation));
+        Raise(nameof(DisplayUnit));
         Raise(nameof(Th2690SourceVoltageV));
         Raise(nameof(Th2690SourceRange));
         Raise(nameof(Th2690TestSpeed));
         Raise(nameof(Th2690ResistanceRange));
+        Raise(nameof(IsSourceVoltageEditable));
         Raise(nameof(Th2690CalculationMode));
         Raise(nameof(Th2690GroundMode));
         Raise(nameof(Th2690SourceOffState));
@@ -280,6 +316,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         RefreshLabels(CurrentLimitResistorOptions);
         RefreshLabels(SamplingModeOptions);
         RefreshLabels(AggregationOptions);
+        RefreshLabels(RangeOptions);
         Raise(nameof(TestSpeedOptions));
         Raise(nameof(CalculationModeOptions));
         Raise(nameof(GroundModeOptions));
@@ -287,6 +324,7 @@ public class InsulationResistanceProfileSectionEditorViewModel : INotifyProperty
         Raise(nameof(CurrentLimitResistorOptions));
         Raise(nameof(SamplingModeOptions));
         Raise(nameof(AggregationOptions));
+        Raise(nameof(RangeOptions));
     }
 
     private static void RefreshLabels<T>(IEnumerable<InsulationResistanceEditorOption<T>> options)
@@ -385,6 +423,29 @@ public sealed class InsulationResistanceChannelRowViewModel : INotifyPropertyCha
         set => Set(value, v => model.Enabled = v);
     }
     public ReactiveCommand<RxVoid, RxVoid> EditRangeCommand { get; }
+
+    public void ConvertUnit(string fromUnit, string toUnit)
+    {
+        if (string.Equals(fromUnit, toUnit, StringComparison.Ordinal)) return;
+        string converted = InsulationResistanceUnits.ConvertRangeText(model.RangeText, fromUnit, toUnit);
+        if (!string.Equals(converted, model.RangeText, StringComparison.Ordinal))
+        {
+            model.RangeText = converted;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RangeText)));
+        }
+        double ratio = InsulationResistanceUnits.FactorToBase(fromUnit) / InsulationResistanceUnits.FactorToBase(toUnit);
+        if (model.LowerLimit is { } lower && double.IsFinite(lower))
+        {
+            model.LowerLimit = lower * ratio;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LowerLimit)));
+        }
+        if (model.UpperLimit is { } upper && double.IsFinite(upper))
+        {
+            model.UpperLimit = upper * ratio;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UpperLimit)));
+        }
+        changed();
+    }
 
     private void SyncLegacyLimits(string text)
     {

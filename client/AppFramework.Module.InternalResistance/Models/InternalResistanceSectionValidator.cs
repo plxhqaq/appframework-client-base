@@ -30,6 +30,11 @@ public static class InternalResistanceSectionValidator
             errors.Add(new("IR_Err_ComparatorMode", nameof(profile.ComparatorMode)));
         }
 
+        if (!InternalResistanceUnits.IsValid(profile.DisplayUnit))
+        {
+            errors.Add(new("RT_Err_DisplayUnit", nameof(profile.DisplayUnit)));
+        }
+
         if (profile.TriggerTimeoutMs is < 1000 or > 120000)
         {
             errors.Add(new("IR_Err_TriggerTimeout", nameof(profile.TriggerTimeoutMs)));

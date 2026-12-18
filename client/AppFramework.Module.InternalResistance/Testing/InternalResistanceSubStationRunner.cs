@@ -9,11 +9,15 @@ namespace AppFramework.Module.InternalResistance.Testing;
 /// <summary>子站执行器：档案选择/仪表上线时一次性写入档案设置；测试用 *TRG 查询直接取回全部通道结果，按档案 NG 重测次数在测试内自动重测。</summary>
 public sealed class InternalResistanceSubStationRunner
 {
-    private readonly InstrumentCommandCoordinator _coordinator;
+    private static readonly TimeSpan DefaultChannelSwitchDelay = TimeSpan.FromMilliseconds(100);
 
-    public InternalResistanceSubStationRunner(InstrumentCommandCoordinator coordinator)
+    private readonly InstrumentCommandCoordinator _coordinator;
+    private readonly TimeSpan _channelSwitchDelay;
+
+    public InternalResistanceSubStationRunner(InstrumentCommandCoordinator coordinator, TimeSpan? channelSwitchDelay = null)
     {
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
+        _channelSwitchDelay = channelSwitchDelay ?? DefaultChannelSwitchDelay;
     }
 
     /// <summary>兼容已有测试与调用方持有的 SemaphoreSlim；生产依赖注入应传入共享协调器。</summary>
@@ -27,11 +31,22 @@ public sealed class InternalResistanceSubStationRunner
         ArgumentNullException.ThrowIfNull(profile);
         string channels = string.Join(",", profile.Channels
             .OrderBy(c => c.ChannelId)
-            .Select(c => $"{c.ChannelId}:{(c.Enabled ? "1" : "0")}"));
-        return $"{profile.ComparatorMode}|{profile.ForceScanMode}|{channels}";
+            .Select(c =>
+            {
+                (double low, double high)? limits = profile.ComparatorEnabled ? c.GetFirstRangeLimits() : null;
+                string limitText = limits is { } limit
+                    ? $"{limit.low.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}:{limit.high.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}"
+                    : "-";
+                return $"{c.ChannelId}:{(c.Enabled ? "1" : "0")}:{c.RangeText}:{limitText}";
+            }));
+        return $"{profile.ComparatorMode}|{(profile.ComparatorEnabled ? "1" : "0")}|{profile.ForceScanMode}|{profile.DisplayUnit}|{channels}";
     }
 
-    /// <summary>把档案设置一次性写入仪表：触发源 BUS、比较器模式、扫描模式及通道开关（上下限由软件判定，不下发）。</summary>
+    /// <summary>
+    /// 把档案设置一次性写入仪表：触发源 BUS、比较器模式/开关、扫描模式及通道开关；
+    /// 开启比较器时把各启用通道范围串第一段的上下限写入对应通道供仪表显示（软件判定始终不依赖仪表结果）。
+    /// 通道开关命令之间预留间隔，避免仪表未及时处理上一条命令导致后开通道显示 ?chan? / 未打开。
+    /// </summary>
     public async Task ApplyProfileAsync(
         InternalResistanceProfileSection profile,
         IInstrumentCommandChannel instrument,
@@ -48,15 +63,38 @@ public sealed class InternalResistanceSubStationRunner
                 profile.ForceScanMode ? Th2518A30Commands.ScanMode : Th2518A30Commands.SequentialMode,
                 operationToken).ConfigureAwait(false);
             await instrument.SendAsync(Th2518A30Commands.ComparatorMode(profile.ComparatorMode), operationToken).ConfigureAwait(false);
+            await instrument.SendAsync(
+                profile.ComparatorEnabled ? Th2518A30Commands.ComparatorOn : Th2518A30Commands.ComparatorOff,
+                operationToken).ConfigureAwait(false);
             await instrument.SendAsync(Th2518A30Commands.TriggerSourceBus, operationToken).ConfigureAwait(false);
+
+            bool firstChannel = true;
             foreach (InternalResistanceChannelConfig channel in profile.Channels.OrderBy(c => c.ChannelId))
             {
                 operationToken.ThrowIfCancellationRequested();
+                if (!firstChannel && _channelSwitchDelay > TimeSpan.Zero)
+                {
+                    await Task.Delay(_channelSwitchDelay, operationToken).ConfigureAwait(false);
+                }
+                firstChannel = false;
+
                 await instrument.SendAsync(
                     Th2518A30Commands.ChannelState(channel.ChannelId, channel.Enabled),
                     operationToken).ConfigureAwait(false);
+
+                if (profile.ComparatorEnabled && channel.Enabled && channel.GetFirstRangeLimits() is { } limits)
+                {
+                    await instrument.SendAsync(
+                        Th2518A30Commands.ChannelLimit(channel.ChannelId, profile.ComparatorMode, upper: false, limits.Low),
+                        operationToken).ConfigureAwait(false);
+                    await instrument.SendAsync(
+                        Th2518A30Commands.ChannelLimit(channel.ChannelId, profile.ComparatorMode, upper: true, limits.High),
+                        operationToken).ConfigureAwait(false);
+                }
             }
-            AppLogger.Info($"档案「{profile.ModuleId}」已写入 TH2518A-30：比较器={profile.ComparatorMode}，扫描={profile.ForceScanMode}，通道={profile.Channels.Count}",
+
+            AppLogger.Info(
+                $"档案「{profile.ModuleId}」已写入 TH2518A-30：比较器={profile.ComparatorMode}({(profile.ComparatorEnabled ? "开" : "关")})，扫描={profile.ForceScanMode}，单位={profile.DisplayUnit}，通道={profile.Channels.Count}",
                 "InternalResistance", category: LogCategory.Device);
             return true;
         }, cancellationToken).ConfigureAwait(false);
@@ -73,6 +111,7 @@ public sealed class InternalResistanceSubStationRunner
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(instrument);
 
+        string displayUnit = InternalResistanceUnits.Normalize(profile.DisplayUnit);
         DateTimeOffset startedAt = DateTimeOffset.Now;
         List<InternalResistanceChannelConfig> channels =
         [
@@ -83,7 +122,7 @@ public sealed class InternalResistanceSubStationRunner
 
         if (channels.Count == 0)
         {
-            return Failure(subStation, startedAt, "档案没有启用的测量通道", channels, 0);
+            return Failure(subStation, startedAt, "档案没有启用的测量通道", channels, 0, displayUnit);
         }
 
         int attempts = 0;
@@ -114,7 +153,7 @@ public sealed class InternalResistanceSubStationRunner
                     AppLogger.Info($"[{subStation.Name}] *TRG 第 {attempt}/{maximumAttempts} 次原始响应：{raw}",
                         "InternalResistance", category: LogCategory.Test);
                     IReadOnlyDictionary<int, Th2518A30Reading> parsed = Th2518A30ResponseParser.Parse(raw);
-                    readings = BuildReadings(subStation.Name, channels, parsed, raw);
+                    readings = BuildReadings(subStation.Name, channels, parsed, raw, displayUnit);
                     if (readings.All(c => c.IsOk))
                     {
                         break;
@@ -122,7 +161,7 @@ public sealed class InternalResistanceSubStationRunner
                 }
 
                 InternalResistanceSubStationResult result = new(
-                    subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts);
+                    subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts, displayUnit);
                 return new InternalResistanceSubStationRunOutcome(result, null);
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -132,7 +171,7 @@ public sealed class InternalResistanceSubStationRunner
         }
         catch (Exception ex)
         {
-            return Failure(subStation, startedAt, ex.Message, channels, attempts);
+            return Failure(subStation, startedAt, ex.Message, channels, attempts, displayUnit);
         }
     }
 
@@ -140,7 +179,8 @@ public sealed class InternalResistanceSubStationRunner
         string sideName,
         IReadOnlyList<InternalResistanceChannelConfig> channels,
         IReadOnlyDictionary<int, Th2518A30Reading> parsed,
-        string rawResponse)
+        string rawResponse,
+        string displayUnit)
     {
         List<InternalResistanceChannelReading> readings = [];
         foreach (InternalResistanceChannelConfig channel in channels)
@@ -155,7 +195,8 @@ public sealed class InternalResistanceSubStationRunner
                 continue;
             }
 
-            double finalValue = Math.Abs(reading.RawValue) * channel.CorrectionK + channel.CorrectionB;
+            double converted = InternalResistanceUnits.ConvertFromBase(reading.RawValue, displayUnit);
+            double finalValue = Math.Abs(converted) * channel.CorrectionK + channel.CorrectionB;
             bool inRange = channel.IsInRange(finalValue);
             readings.Add(new(
                 channel.ChannelId,
@@ -175,7 +216,8 @@ public sealed class InternalResistanceSubStationRunner
         DateTimeOffset startedAt,
         string error,
         IReadOnlyList<InternalResistanceChannelConfig>? channels = null,
-        int attempts = 0)
+        int attempts = 0,
+        string displayUnit = InternalResistanceUnits.Default)
     {
         List<InternalResistanceChannelReading> readings =
         [
@@ -186,12 +228,10 @@ public sealed class InternalResistanceSubStationRunner
             })
         ];
         InternalResistanceSubStationResult result = new(
-            subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts);
+            subStation.Name, string.Empty, startedAt, DateTimeOffset.Now, readings, attempts, displayUnit);
         return new InternalResistanceSubStationRunOutcome(result, error);
     }
 
     private static string Label(InternalResistanceChannelConfig channel)
-        => !string.IsNullOrWhiteSpace(channel.DetectionPoint)
-            ? $"{channel.ChannelId}({channel.DetectionPoint.Trim()})"
-            : string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();
+        => string.IsNullOrWhiteSpace(channel.Label) ? $"CH{channel.ChannelId}" : channel.Label.Trim();
 }

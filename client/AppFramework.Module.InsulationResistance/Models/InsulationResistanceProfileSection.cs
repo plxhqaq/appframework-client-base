@@ -20,7 +20,8 @@ public sealed class InsulationResistanceProfileSection : IModuleProfileSection
     [ConfigRange(0, 10, DecimalPlaces = 0, Increment = 1)]
     public int NgRetryCount { get; set; } = 2;
 
-    public double Compensation { get; set; }
+    /// <summary>显示单位（Ω / kΩ / MΩ / GΩ / TΩ）；仪表返回 Ω，按此单位换算后展示/计算/保存/上传。</summary>
+    public string DisplayUnit { get; set; } = InsulationResistanceUnits.Default;
 
     public Th2690ProfileSettings Th2690 { get; set; } = new();
 }
@@ -35,7 +36,7 @@ public sealed class InsulationResistanceChannelConfig
     public double? LowerLimit { get; set; }
     public double? UpperLimit { get; set; }
 
-    /// <summary>线性校正比例系数 K：最终值 =（原始值 + 公共补偿）× K + B。</summary>
+    /// <summary>线性校正比例系数 K：最终值 = 换算后读数 × K + B。</summary>
     public double CorrectionK { get; set; } = 1;
 
     /// <summary>线性校正偏移量 B。</summary>

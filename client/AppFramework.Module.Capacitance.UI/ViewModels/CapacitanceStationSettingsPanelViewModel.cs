@@ -8,13 +8,7 @@ namespace AppFramework.Module.Capacitance.UI.ViewModels;
 
 public sealed class CapacitanceStationSettingsPanelViewModel : INotifyPropertyChanged, IStationSettingsPanel
 {
-    private const int MaxChannelCount = 16;
-    private static readonly CapacitanceProfileSection ValidationProfile = new()
-    {
-        ChannelCount = MaxChannelCount,
-        Channels = [.. Enumerable.Range(1, MaxChannelCount)
-            .Select(id => CapacitanceDefinition.Channel(id, 0, 1, true))]
-    };
+    private static readonly CapacitanceProfileSection ValidationProfile = new();
     private Action? _changed;
     private CapacitanceStationSection _section = new();
     private bool _suppressChanged;

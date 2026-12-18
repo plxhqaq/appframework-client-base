@@ -56,6 +56,7 @@ public static class Th2690Commands
 
     public const string FunctionResistance = "FUNC:FUNC RES";
     public const string MeasureModeSingle = "SYS:MEAS:MODE SING";
+    public const string MeasureModeContinuous = "SYS:MEAS:MODE CONT";
     public const string AutoReturnOn = "FUNC:AUTORETURN ON";
     public const string AutoReturnOff = "FUNC:AUTORETURN OFF";
     public const string ZeroOff = "FUNC:ZERO OFF";
@@ -77,7 +78,7 @@ public static class Th2690Commands
     /// <summary>限流电阻：HIGH（20MΩ）/ ZERO。</summary>
     public static string CurrentLimitResistor(string value) => $"SRC:RES {value}";
 
-    /// <summary>高阻量程：1=自动，2..10=固定档，11=手动。</summary>
+    /// <summary>高阻量程：1=自动，2..10=固定档（2..4 固定 200V，5..10 固定 20V），11=手动（可自定义电压）。</summary>
     public static string ResistanceRange(int range) => $"RES:RANGE {range}";
 
     /// <summary>测试速度：FAST / MID / SLOW。</summary>

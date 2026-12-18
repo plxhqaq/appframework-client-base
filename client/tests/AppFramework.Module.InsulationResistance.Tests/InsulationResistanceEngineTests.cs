@@ -8,7 +8,7 @@ namespace AppFramework.Module.InsulationResistance.Tests;
 public sealed class InsulationResistanceEngineTests
 {
     [Fact]
-    public async Task Run_WritesProfile_RunsContinuousMeasurement_AndJudgesRange()
+    public async Task Run_ChecksMetersRunsSingleMeasurement_AndJudgesRange()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
@@ -26,32 +26,43 @@ public sealed class InsulationResistanceEngineTests
         Assert.True(reading.IsOk);
         Assert.Equal(
         [
-            Th2690Commands.FunctionResistance,
-            Th2690Commands.CalculationMode("VM"),
-            Th2690Commands.GroundMode("CCOM"),
-            Th2690Commands.CurrentLimitResistor("HIGH"),
-            Th2690Commands.SourceOffState("HIGHZ"),
-            Th2690Commands.SourceRange(1),
-            Th2690Commands.SourceValue(5),
-            Th2690Commands.ResistanceRange(1),
-            Th2690Commands.ResistanceSpeed("SLOW"),
-            Th2690Commands.TriggerDelay(0),
-            Th2690Commands.SourceStartDelay(0),
-            Th2690Commands.AutoReturnOff,
             Th2690Commands.AmmeterOn,
             Th2690Commands.SourceOn,
             Th2690Commands.Run,
-            Th2690Commands.Stop,
-            Th2690Commands.SourceOff,
-            Th2690Commands.AmmeterOff
+            Th2690Commands.Stop
         ], instrument.SentCommands);
-        Assert.Equal([Th2690Commands.FetchAllWithStatusQuery], instrument.QueriedCommands);
+        Assert.Equal(
+        [
+            Th2690Commands.AmmeterFunctionQuery,
+            Th2690Commands.SourceFunctionQuery,
+            Th2690Commands.FetchAllWithStatusQuery
+        ], instrument.QueriedCommands);
         Assert.Equal(1, instrument.AutoReturnCalls);
 
         await engine.ReleaseAsync(instrument, profile, Station());
-        Assert.Equal(
-            [Th2690Commands.Stop, Th2690Commands.SourceOff, Th2690Commands.AmmeterOff],
-            instrument.SentCommands[^3..]);
+        Assert.Equal(Th2690Commands.Stop, instrument.SentCommands[^1]);
+        Assert.DoesNotContain(Th2690Commands.SourceOff, instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.AmmeterOff, instrument.SentCommands);
+    }
+
+    [Fact]
+    public async Task Run_ByDuration_UsesContinuousMeasurement_SingleRunAndRepeatedFetch()
+    {
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.AutoReturnFrames.Clear();
+        instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
+        InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        profile.Th2690.SamplingMode = Th2690SamplingMode.ByDuration;
+        profile.Th2690.SamplingDurationSeconds = 1;
+        profile.Th2690.SamplingIntervalSeconds = 1;
+
+        InsulationResistanceRunResult result = await new Th2690InsulationEngine()
+            .RunAsync(instrument, profile, Station());
+
+        Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
+        Assert.Equal(1, instrument.SentCommands.Count(c => c == Th2690Commands.Run));
+        Assert.True(instrument.AutoReturnCalls >= 2);
     }
 
     [Fact]
@@ -62,7 +73,6 @@ public sealed class InsulationResistanceEngineTests
         instrument.AutoReturnFrames.Clear();
         instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(1e9));
         instrument.AutoReturnFrames.Add(InsulationResistanceFakes.Frame(3e9));
-        instrument.AutoReturnFrameDelay = TimeSpan.FromMilliseconds(1050);
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
         profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
         profile.Th2690.SampleCount = 2;
@@ -75,22 +85,26 @@ public sealed class InsulationResistanceEngineTests
         InsulationResistanceReading reading = Assert.Single(result.Readings);
         Assert.Equal(2e9, reading.RawValue);
         Assert.Equal(2e9, reading.Value);
+        Assert.Equal(2, instrument.SentCommands.Count(c => c == Th2690Commands.Run));
     }
 
     [Fact]
-    public async Task Run_AppliesCompensationThenChannelLinearCorrection()
+    public async Task Run_ConvertsToDisplayUnit_ThenAppliesChannelLinearCorrection()
     {
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
-        profile.Compensation = 15;
+        profile.DisplayUnit = "MΩ";
         profile.Th2690.SamplingMode = Th2690SamplingMode.ByCount;
         profile.Th2690.SampleCount = 1;
+        profile.Channels[0].RangeText = "[0,10000]";
+        profile.Channels[0].LowerLimit = 0;
+        profile.Channels[0].UpperLimit = 10000;
 
         (double K, double B, double Expected)[] cases =
         [
-            (1, 0, 1e9 + 15),
-            (2, 0, 2 * (1e9 + 15)),
-            (2, 1, 2 * (1e9 + 15) + 1),
-            (0.5, -15, 0.5 * (1e9 + 15) - 15)
+            (1, 0, 1000),
+            (2, 0, 2000),
+            (2, 1, 2001),
+            (0.5, -15, 485)
         ];
         foreach ((double k, double b, double expected) in cases)
         {
@@ -104,8 +118,10 @@ public sealed class InsulationResistanceEngineTests
             InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
 
             Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-            Assert.Equal(1e9, Assert.Single(result.Readings).RawValue);
-            Assert.Equal(expected, Assert.Single(result.Readings).Value!.Value, 6);
+            Assert.Equal("MΩ", result.DisplayUnit);
+            InsulationResistanceReading reading = Assert.Single(result.Readings);
+            Assert.Equal(1e9, reading.RawValue);
+            Assert.Equal(expected, reading.Value!.Value, 6);
         }
     }
 
@@ -171,26 +187,51 @@ public sealed class InsulationResistanceEngineTests
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
         Assert.Contains("模拟查询失败", result.Error);
         Assert.Equal(
-            [Th2690Commands.Stop, Th2690Commands.SourceOff, Th2690Commands.AmmeterOff],
-            instrument.SentCommands[^3..]);
+            [Th2690Commands.AmmeterOn, Th2690Commands.SourceOn, Th2690Commands.Run, Th2690Commands.Stop],
+            instrument.SentCommands);
     }
 
     [Fact]
-    public async Task Run_DoesNotQueryOrConfirmSettings_BeforeEnergizing()
+    public async Task Run_OnlyChecksMeterState_DoesNotQuerySettings_AndTurnsOnOnlyWhenOff()
     {
         FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
         await instrument.ConnectAsync();
         instrument.QueryResponses[Th2690Commands.ResistanceSpeedQuery] = "FAST";
         InsulationResistanceProfileSection profile = InsulationResistanceFakesProfiles.ValidProfile();
+        Th2690InsulationEngine engine = new();
 
-        InsulationResistanceRunResult result = await new Th2690InsulationEngine().RunAsync(instrument, profile, Station());
+        InsulationResistanceRunResult result = await engine.RunAsync(instrument, profile, Station());
 
         Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-        Assert.Equal([Th2690Commands.FetchAllWithStatusQuery], instrument.QueriedCommands);
-        int ammeterIndex = instrument.SentCommands.IndexOf(Th2690Commands.AmmeterOn);
-        int sourceIndex = instrument.SentCommands.IndexOf(Th2690Commands.SourceOn);
-        int runIndex = instrument.SentCommands.IndexOf(Th2690Commands.Run);
-        Assert.True(ammeterIndex >= 0 && sourceIndex > ammeterIndex && runIndex > sourceIndex);
+        Assert.Equal(
+        [
+            Th2690Commands.AmmeterOn,
+            Th2690Commands.SourceOn,
+            Th2690Commands.Run,
+            Th2690Commands.Stop
+        ], instrument.SentCommands);
+        Assert.Equal(
+        [
+            Th2690Commands.AmmeterFunctionQuery,
+            Th2690Commands.SourceFunctionQuery,
+            Th2690Commands.FetchAllWithStatusQuery
+        ], instrument.QueriedCommands);
+        Assert.DoesNotContain(Th2690Commands.ResistanceSpeedQuery, instrument.QueriedCommands);
+        Assert.DoesNotContain(Th2690Commands.ResistanceRangeQuery, instrument.QueriedCommands);
+        Assert.DoesNotContain(Th2690Commands.SourceValueQuery, instrument.QueriedCommands);
+
+        instrument.SentCommands.Clear();
+        instrument.QueriedCommands.Clear();
+        InsulationResistanceRunResult second = await engine.RunAsync(instrument, profile, Station());
+
+        Assert.Equal(InsulationResistanceOutcome.Ok, second.Outcome);
+        Assert.Equal([Th2690Commands.Run, Th2690Commands.Stop], instrument.SentCommands);
+        Assert.Equal(
+        [
+            Th2690Commands.AmmeterFunctionQuery,
+            Th2690Commands.SourceFunctionQuery,
+            Th2690Commands.FetchAllWithStatusQuery
+        ], instrument.QueriedCommands);
     }
 
     [Fact]
@@ -202,11 +243,109 @@ public sealed class InsulationResistanceEngineTests
 
         await writer.ApplyProfileAsync(InsulationResistanceFakesProfiles.ValidProfile().Th2690);
 
-        Assert.Equal(11, writer.WriteCount);
+        Assert.Equal(12, writer.WriteCount);
         Assert.Equal(0, writer.SkippedCount);
-        Assert.Equal(11, instrument.SentCommands.Count);
+        Assert.Equal(12, instrument.SentCommands.Count);
         Assert.Empty(instrument.QueriedCommands);
-        Assert.Contains(Th2690Commands.ResistanceSpeed("SLOW"), instrument.SentCommands);
+        Assert.Equal(
+        [
+            Th2690Commands.FunctionResistance,
+            Th2690Commands.CalculationMode("VM"),
+            Th2690Commands.GroundMode("CCOM"),
+            Th2690Commands.CurrentLimitResistor("HIGH"),
+            Th2690Commands.SourceOffState("HIGHZ"),
+            Th2690Commands.SourceRange(1),
+            Th2690Commands.ResistanceRange(1),
+            Th2690Commands.ResistanceSpeed("SLOW"),
+            Th2690Commands.TriggerDelay(0),
+            Th2690Commands.SourceStartDelay(0),
+            Th2690Commands.MeasureModeSingle,
+            Th2690Commands.AutoReturnOff
+        ], instrument.SentCommands);
+    }
+
+    [Fact]
+    public async Task SettingWriter_ManualRange_WithDifferentVoltage_TurnsOffThenWritesThenTurnsOn()
+    {
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.QueryResponses[Th2690Commands.SourceValueQuery] = "5";
+        Th2690ProfileSettings settings = InsulationResistanceFakesProfiles.ValidProfile().Th2690;
+        settings.ResistanceRange = 11;
+        settings.SourceVoltageV = 100;
+        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
+
+        await writer.ApplyProfileAsync(settings);
+
+        Assert.Equal([Th2690Commands.SourceValueQuery], instrument.QueriedCommands);
+        Assert.Equal(17, writer.WriteCount);
+        Assert.Equal(0, writer.SkippedCount);
+        Assert.Equal(Th2690Commands.SourceOff, instrument.SentCommands[0]);
+        Assert.Equal(Th2690Commands.AmmeterOff, instrument.SentCommands[1]);
+        Assert.Equal(Th2690Commands.AmmeterOn, instrument.SentCommands[^2]);
+        Assert.Equal(Th2690Commands.SourceOn, instrument.SentCommands[^1]);
+        int rangeIndex = instrument.SentCommands.IndexOf(Th2690Commands.ResistanceRange(11));
+        int valueIndex = instrument.SentCommands.IndexOf(Th2690Commands.SourceValue(100));
+        Assert.True(rangeIndex > 1);
+        Assert.True(valueIndex > rangeIndex);
+        Assert.True(instrument.SentCommands.Count - 2 > valueIndex);
+    }
+
+    [Fact]
+    public async Task SettingWriter_ManualRange_WithSameVoltage_SkipsVoltageAndDoesNotCycleMeters()
+    {
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.QueryResponses[Th2690Commands.SourceValueQuery] = "1.000000E+02";
+        Th2690ProfileSettings settings = InsulationResistanceFakesProfiles.ValidProfile().Th2690;
+        settings.ResistanceRange = 11;
+        settings.SourceVoltageV = 100;
+        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
+
+        await writer.ApplyProfileAsync(settings);
+
+        Assert.Equal([Th2690Commands.SourceValueQuery], instrument.QueriedCommands);
+        Assert.Equal(1, writer.SkippedCount);
+        Assert.Equal(12, writer.WriteCount);
+        Assert.DoesNotContain(Th2690Commands.SourceValue(100), instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.SourceOff, instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.AmmeterOff, instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.AmmeterOn, instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.SourceOn, instrument.SentCommands);
+    }
+
+    [Fact]
+    public async Task SettingWriter_NonManualRange_DoesNotQueryOrWriteVoltage()
+    {
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        instrument.QueryResponses[Th2690Commands.SourceValueQuery] = "5";
+        Th2690ProfileSettings settings = InsulationResistanceFakesProfiles.ValidProfile().Th2690;
+        settings.ResistanceRange = 2;
+        settings.SourceVoltageV = 100;
+        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
+
+        await writer.ApplyProfileAsync(settings);
+
+        Assert.Empty(instrument.QueriedCommands);
+        Assert.Equal(12, writer.WriteCount);
+        Assert.DoesNotContain(Th2690Commands.SourceValue(100), instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.SourceOff, instrument.SentCommands);
+    }
+
+    [Fact]
+    public async Task SettingWriter_ByDuration_UsesContinuousMeasureMode()
+    {
+        FakeInstrument instrument = InsulationResistanceFakes.CreateInstrument();
+        await instrument.ConnectAsync();
+        Th2690ProfileSettings settings = InsulationResistanceFakesProfiles.ValidProfile().Th2690;
+        settings.SamplingMode = Th2690SamplingMode.ByDuration;
+        Th2690SettingWriter writer = new(new InstrumentCommandAdapter(instrument), TimeSpan.FromMilliseconds(200));
+
+        await writer.ApplyProfileAsync(settings);
+
+        Assert.Contains(Th2690Commands.MeasureModeContinuous, instrument.SentCommands);
+        Assert.DoesNotContain(Th2690Commands.MeasureModeSingle, instrument.SentCommands);
     }
 
     [Fact]

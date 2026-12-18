@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Module.Capacitance.Models;
+using AppFramework.Module.Capacitance.Testing;
 using AppFramework.Service.Persistence;
 using ReactiveUI;
 
@@ -12,6 +13,7 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
     private const int MaxRowsPerColumn = 4;
 
     public string Name { get; } = name;
+    public string Unit { get; private set; } = CapacitanceUnits.Default;
     public string Barcode { get; private set; } = "--";
     public string OverallText { get; private set; } = "--";
     public bool? IsOk { get; private set; }
@@ -25,12 +27,15 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
         Barcode = string.IsNullOrWhiteSpace(result.SerialNumber) ? "--" : result.SerialNumber;
         OverallText = result.IsOk ? "OK" : "NG";
         IsOk = result.IsOk;
+        Unit = string.IsNullOrWhiteSpace(result.DisplayUnit)
+            ? CapacitanceUnits.Default
+            : result.DisplayUnit;
         SetReadings(
         [
             .. result.Readings.Select(channel => new CapacitanceChannelReadViewModel(
                 channel.ChannelId, channel.Label, channel.Value,
                 channel.LowerLimit, channel.UpperLimit, channel.IsOk, decimalPlaces))
-        ]);
+        ], Unit);
         NotifyResult();
     }
 
@@ -39,6 +44,7 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
         Barcode = "--";
         OverallText = "--";
         IsOk = null;
+        Unit = profile is null ? CapacitanceUnits.Default : CapacitanceEngineSupport.DisplayUnit(profile);
         IEnumerable<CapacitanceChannelConfig> channels = profile is null
             ? []
             : profile.Channels
@@ -54,11 +60,11 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
                 channel.UpperLimit,
                 null,
                 decimalPlaces))
-        ]);
+        ], Unit);
         NotifyResult();
     }
 
-    private void SetReadings(IReadOnlyList<CapacitanceChannelReadViewModel> rows)
+    private void SetReadings(IReadOnlyList<CapacitanceChannelReadViewModel> rows, string unit)
     {
         Readings.Clear();
         ReadingColumns.Clear();
@@ -71,7 +77,7 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
         int perColumn = rows.Count == 0 ? 0 : (rows.Count + columns - 1) / columns;
         for (int columnIndex = 0; columnIndex < columns; columnIndex++)
         {
-            CapacitanceReadingColumnViewModel column = new();
+            CapacitanceReadingColumnViewModel column = new() { Unit = unit };
             foreach (CapacitanceChannelReadViewModel row in rows.Skip(columnIndex * perColumn).Take(perColumn))
             {
                 column.Rows.Add(row);
@@ -83,6 +89,7 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
 
     private void NotifyResult()
     {
+        this.RaisePropertyChanged(nameof(Unit));
         this.RaisePropertyChanged(nameof(Barcode));
         this.RaisePropertyChanged(nameof(OverallText));
         this.RaisePropertyChanged(nameof(IsOk));
@@ -91,6 +98,7 @@ public sealed class CapacitanceSubStationCardViewModel(string name) : ViewModelB
 
 public sealed class CapacitanceReadingColumnViewModel
 {
+    public string Unit { get; init; } = CapacitanceUnits.Default;
     public ObservableCollection<CapacitanceChannelReadViewModel> Rows { get; } = [];
 }
 

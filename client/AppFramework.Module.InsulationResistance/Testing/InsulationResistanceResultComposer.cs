@@ -13,11 +13,12 @@ public static class InsulationResistanceResultComposer
         {
             ItemName = $"{result.SubStationName}-{reading.Label}",
             Value = reading.Value,
-            Unit = definition.Unit,
+            Unit = InsulationResistanceUnits.Normalize(result.DisplayUnit),
             MinValue = reading.LowerLimit,
             MaxValue = reading.UpperLimit,
             IsOk = reading.IsOk,
             IsJudged = true,
+            ShouldPersist = true,
             IsSuccess = result.Outcome != InsulationResistanceOutcome.Invalid
                 && reading.Value is double value && double.IsFinite(value)
                 && string.IsNullOrWhiteSpace(reading.Error),

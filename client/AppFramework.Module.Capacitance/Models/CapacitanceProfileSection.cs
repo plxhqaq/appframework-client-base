@@ -8,9 +8,6 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
 {
     public string ModuleId { get; set; } = "Capacitance";
 
-    [ConfigRange(1, 16, DecimalPlaces = 0, Increment = 1)]
-    public int ChannelCount { get; set; } = 1;
-
     public List<CapacitanceChannelConfig> Channels { get; set; } = [CapacitanceDefinition.Channel(1, 1e-9, 1e-3, true)];
 
     [ConfigRange(1000, 120000, DecimalPlaces = 0, Increment = 1000)]
@@ -20,7 +17,8 @@ public sealed class CapacitanceProfileSection : IModuleProfileSection
     [ConfigRange(0, 10, DecimalPlaces = 0, Increment = 1)]
     public int NgRetryCount { get; set; } = 2;
 
-    public double Compensation { get; set; }
+    /// <summary>显示单位：仪表返回 F，内部换算到该单位后展示/计算/保存/上传。</summary>
+    public string DisplayUnit { get; set; } = CapacitanceUnits.Default;
 
     /// <summary>测试频率，手册范围 20Hz~200kHz。</summary>
     [ConfigRange(20, 200000, DecimalPlaces = 3, Increment = 10)]
@@ -84,10 +82,10 @@ public sealed class CapacitanceChannelConfig
     public double? UpperLimit { get; set; }
     public string RangeText { get; set; } = string.Empty;
 
-    /// <summary>线性校正比例系数 K：最终值 =（原始值 + 公共补偿）× K + B。</summary>
+    /// <summary>线性校正比例系数 K：最终值 = 换算后读数 × K + B。</summary>
     public double CorrectionK { get; set; } = 1;
 
-    /// <summary>线性校正偏移量 B。</summary>
+    /// <summary>线性校正偏移量 B（与显示单位一致）。</summary>
     public double CorrectionB { get; set; }
     public bool Enabled { get; set; }
 }

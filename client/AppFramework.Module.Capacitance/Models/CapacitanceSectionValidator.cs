@@ -19,18 +19,16 @@ public static class CapacitanceSectionValidator
         List<SectionValidationError> errors = [];
         if (definition is not null && profile.ModuleId != definition.ModuleId)
             errors.Add(new("RT_Err_ModuleId", nameof(profile.ModuleId)));
-        if (profile.ChannelCount is < 1 or > PhysicalChannelCount)
-            errors.Add(new("RT_Err_ChannelCount", nameof(profile.ChannelCount)));
-        if (profile.Channels.Count != profile.ChannelCount)
-            errors.Add(new("RT_Err_ChannelCountMismatch", nameof(profile.Channels)));
+        if (profile.Channels.Count != 1)
+            errors.Add(new("RT_Err_ChannelCount", nameof(profile.Channels)));
         if (!profile.Channels.Any(c => c.Enabled))
             errors.Add(new("RT_Err_NoEnabledTestItem", nameof(profile.Channels)));
         if (profile.TriggerTimeoutMs is < 1000 or > 120000)
             errors.Add(new("RT_Err_TriggerTimeout", nameof(profile.TriggerTimeoutMs)));
         if (profile.NgRetryCount is < 0 or > 10)
             errors.Add(new("RT_Err_RetryCount", nameof(profile.NgRetryCount)));
-        if (!double.IsFinite(profile.Compensation))
-            errors.Add(new("RT_Err_Compensation", nameof(profile.Compensation)));
+        if (!CapacitanceUnits.IsValid(profile.DisplayUnit))
+            errors.Add(new("RT_Err_DisplayUnit", nameof(profile.DisplayUnit)));
 
         foreach (var group in profile.Channels.GroupBy(c => c.ChannelId))
         {

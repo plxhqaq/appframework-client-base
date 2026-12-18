@@ -74,6 +74,32 @@ public sealed class Th2518A30Tests
     }
 
     [Fact]
+    public void Parse_ComparatorOnFormat_UsesThreeFields()
+    {
+        IReadOnlyDictionary<int, Th2518A30Reading> readings =
+            Th2518A30ResponseParser.Parse("+01,+9.90000E+37,+02;+02,+5.5,+01");
+
+        Assert.Equal(2, readings.Count);
+        Assert.Equal(9.9e37, readings[1].RawValue);
+        Assert.False(readings[1].StatusOk);
+        Assert.Equal(5.5, readings[2].RawValue);
+        Assert.True(readings[2].StatusOk);
+    }
+
+    [Fact]
+    public void Parse_ComparatorOffFormat_AcceptsTwoFields()
+    {
+        IReadOnlyDictionary<int, Th2518A30Reading> readings =
+            Th2518A30ResponseParser.Parse("+01,+9.90000E+37;+02,+5.5");
+
+        Assert.Equal(2, readings.Count);
+        Assert.Equal(9.9e37, readings[1].RawValue);
+        Assert.True(readings[1].StatusOk);
+        Assert.Equal(5.5, readings[2].RawValue);
+        Assert.True(readings[2].StatusOk);
+    }
+
+    [Fact]
     public void Parse_UsesInvariantCulture_ForDecimalPoint()
     {
         IReadOnlyDictionary<int, Th2518A30Reading> readings =

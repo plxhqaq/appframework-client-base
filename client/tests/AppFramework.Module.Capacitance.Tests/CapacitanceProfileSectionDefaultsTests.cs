@@ -10,7 +10,7 @@ public sealed class CapacitanceProfileSectionDefaultsTests
         CapacitanceProfileSection section = new();
 
         Assert.Equal(CapacitanceDefinition.Instance.ModuleId, section.ModuleId);
-        Assert.Equal(1, section.ChannelCount);
+        Assert.Equal("F", section.DisplayUnit);
         Assert.Equal(2, section.NgRetryCount);
         CapacitanceChannelConfig channel = Assert.Single(section.Channels);
         CapacitanceChannelConfig expected = CapacitanceDefinition.Channel(1, 1e-9, 1e-3, true);
@@ -29,9 +29,22 @@ public sealed class CapacitanceProfileSectionDefaultsTests
         CapacitanceProfileSection profile = CapacitanceDefinition.Instance.CreateProfile();
 
         Assert.Equal(fresh.ModuleId, profile.ModuleId);
-        Assert.Equal(fresh.ChannelCount, profile.ChannelCount);
+        Assert.Equal(fresh.DisplayUnit, profile.DisplayUnit);
         Assert.Equal(fresh.Channels.Count, profile.Channels.Count);
         Assert.Equal(fresh.Channels[0].RangeText, profile.Channels[0].RangeText);
+    }
+
+    [Fact]
+    public void ValidateProfile_RejectsNonSingleChannel_AndInvalidDisplayUnit()
+    {
+        CapacitanceProfileSection profile = CapacitanceDefinition.Instance.CreateProfile();
+        profile.Channels.Add(CapacitanceDefinition.Channel(2, 1e-9, 1e-3, true));
+        profile.DisplayUnit = "ohm";
+
+        var errors = CapacitanceSectionValidator.ValidateProfile(profile);
+
+        Assert.Contains(errors, e => e.Key == "RT_Err_ChannelCount");
+        Assert.Contains(errors, e => e.Key == "RT_Err_DisplayUnit");
     }
 
     [Theory]

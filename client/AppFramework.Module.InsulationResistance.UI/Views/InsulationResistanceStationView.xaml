@@ -242,7 +242,13 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="{Binding [IR_CardChannel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
                                             <TextBlock Grid.Column="1" Text="{Binding [IR_CardLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding [IR_CardValue], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
+                                                <TextBlock Text="{Binding Unit}" Margin="2,0,0,0" VerticalAlignment="Center"
+                                                           FontSize="{Binding FontSize50, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
+                                            </StackPanel>
                                             <TextBlock Grid.Column="3" Text="{Binding [IR_CardLowerLimit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
                                             <TextBlock Grid.Column="4" Text="{Binding [IR_CardUpperLimit], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>
                                             <TextBlock Grid.Column="5" Text="{Binding [IR_CardResult], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource CompactHeaderTextStyle}"/>

@@ -4,7 +4,12 @@ using AppFramework.Module.InsulationResistance.Models;
 
 namespace AppFramework.Module.InsulationResistance.Testing;
 
-/// <summary>TH2690 设置写入器：直接按档案下发配置命令，不做阻塞式查询确认。</summary>
+/// <summary>
+/// TH2690 设置写入器：按档案一次性下发配置。
+/// 高阻量程先于源电压写入，且仅手动量程（11）允许写自定义源电压；自动/预设档位固定 20V/200V 不写电压。
+/// 手动量程且现场电压与目标不同时，写电压前关闭源与电流表、写完后按顺序重新打开；电压相同则跳过写入且不切表。
+/// 测量模式随采样方式写入（时间采样=连续 CONT，次数采样=单次 SING），自动返回关闭。
+/// </summary>
 public sealed class Th2690SettingWriter(InstrumentCommandAdapter adapter, TimeSpan? queryTimeout = null)
 {
     private readonly InstrumentCommandAdapter _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
@@ -16,17 +21,67 @@ public sealed class Th2690SettingWriter(InstrumentCommandAdapter adapter, TimeSp
     public async Task ApplyProfileAsync(Th2690ProfileSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        bool manualRange = settings.ResistanceRange == 11;
+        bool writeVoltage = manualRange && !await IsSourceVoltageEqualAsync(settings.SourceVoltageV, cancellationToken).ConfigureAwait(false);
+        bool cycleMeters = writeVoltage;
+        if (manualRange && !writeVoltage)
+        {
+            SkippedCount++;
+        }
+
+        if (cycleMeters)
+        {
+            await SendAsync(Th2690Commands.SourceOff, cancellationToken).ConfigureAwait(false);
+            await SendAsync(Th2690Commands.AmmeterOff, cancellationToken).ConfigureAwait(false);
+        }
+
         await SendAsync(Th2690Commands.FunctionResistance, cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.CalculationMode(MapCalculation(settings.CalculationMode)), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.GroundMode(MapGround(settings.GroundMode)), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.CurrentLimitResistor(MapCurrentLimitResistor(settings.CurrentLimitResistor)), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.SourceOffState(MapOffState(settings.SourceOffState)), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.SourceRange(settings.SourceRange), cancellationToken).ConfigureAwait(false);
-        await SendAsync(Th2690Commands.SourceValue(settings.SourceVoltageV), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.ResistanceRange(settings.ResistanceRange), cancellationToken).ConfigureAwait(false);
+        if (writeVoltage)
+        {
+            await SendAsync(Th2690Commands.SourceValue(settings.SourceVoltageV), cancellationToken).ConfigureAwait(false);
+        }
         await SendAsync(Th2690Commands.ResistanceSpeed(MapSpeed(settings.TestSpeed)), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.TriggerDelay(settings.TriggerDelaySeconds), cancellationToken).ConfigureAwait(false);
         await SendAsync(Th2690Commands.SourceStartDelay(settings.SourceStartDelaySeconds), cancellationToken).ConfigureAwait(false);
+        await SendAsync(
+            settings.SamplingMode == Th2690SamplingMode.ByDuration
+                ? Th2690Commands.MeasureModeContinuous
+                : Th2690Commands.MeasureModeSingle,
+            cancellationToken).ConfigureAwait(false);
+        await SendAsync(Th2690Commands.AutoReturnOff, cancellationToken).ConfigureAwait(false);
+
+        if (cycleMeters)
+        {
+            await SendAsync(Th2690Commands.AmmeterOn, cancellationToken).ConfigureAwait(false);
+            await SendAsync(Th2690Commands.SourceOn, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<bool> IsSourceVoltageEqualAsync(double targetVolts, CancellationToken cancellationToken)
+    {
+        try
+        {
+            string current = await _adapter.QueryAsync(Th2690Commands.SourceValueQuery, _queryTimeout, cancellationToken)
+                .ConfigureAwait(false);
+            string expectedCommand = Th2690Commands.SourceValue(targetVolts);
+            string expected = expectedCommand[(expectedCommand.LastIndexOf(' ') + 1)..];
+            return ValuesEquivalent(expected, current);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public Task EnsureAutoReturnAsync(bool enabled, CancellationToken cancellationToken = default) =>

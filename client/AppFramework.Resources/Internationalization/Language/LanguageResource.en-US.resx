@@ -11619,6 +11619,12 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="IR_ProfileComparator" xml:space="preserve">
     <value>Comparator mode</value>
   </data>
+  <data name="IR_ProfileComparatorEnabled" xml:space="preserve">
+    <value>Instrument comparator</value>
+  </data>
+  <data name="RT_ProfileDisplayUnit" xml:space="preserve">
+    <value>Display unit</value>
+  </data>
   <data name="IR_ProfileScanMode" xml:space="preserve">
     <value>Scan mode</value>
   </data>
@@ -11973,7 +11979,19 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Th2690Voltage" xml:space="preserve"><value>DC test voltage (V)</value></data>
   <data name="RT_Th2690SourceRange" xml:space="preserve"><value>Source range (1 ≤ 20 V, 2 ≤ 1000 V)</value></data>
   <data name="RT_Th2690Speed" xml:space="preserve"><value>Test speed</value></data>
-  <data name="RT_Th2690Range" xml:space="preserve"><value>Resistance range (1-11)</value></data>
+  <data name="RT_Th2690Range" xml:space="preserve"><value>Resistance range</value></data>
+  <data name="RT_Th2690RangeAuto" xml:space="preserve"><value>Auto (fixed 20 V / 200 V)</value></data>
+  <data name="RT_Th2690Range100T" xml:space="preserve"><value>100 TΩ (fixed 200 V)</value></data>
+  <data name="RT_Th2690Range10T" xml:space="preserve"><value>10 TΩ (fixed 200 V)</value></data>
+  <data name="RT_Th2690Range1T" xml:space="preserve"><value>1 TΩ (fixed 200 V)</value></data>
+  <data name="RT_Th2690Range100G" xml:space="preserve"><value>100 GΩ (fixed 20 V)</value></data>
+  <data name="RT_Th2690Range10G" xml:space="preserve"><value>10 GΩ (fixed 20 V)</value></data>
+  <data name="RT_Th2690Range1G" xml:space="preserve"><value>1 GΩ (fixed 20 V)</value></data>
+  <data name="RT_Th2690Range100M" xml:space="preserve"><value>100 MΩ (fixed 20 V)</value></data>
+  <data name="RT_Th2690Range10M" xml:space="preserve"><value>10 MΩ (fixed 20 V)</value></data>
+  <data name="RT_Th2690Range1M" xml:space="preserve"><value>1 MΩ (fixed 20 V)</value></data>
+  <data name="RT_Th2690RangeManual" xml:space="preserve"><value>Manual (custom voltage)</value></data>
+  <data name="RT_Err_DisplayUnit" xml:space="preserve"><value>Display unit is invalid</value></data>
   <data name="RT_Th2690Mode" xml:space="preserve"><value>Resistance calculation mode</value></data>
   <data name="RT_Th2690SpeedFast" xml:space="preserve"><value>Fast</value></data>
   <data name="RT_Th2690SpeedMid" xml:space="preserve"><value>Medium</value></data>

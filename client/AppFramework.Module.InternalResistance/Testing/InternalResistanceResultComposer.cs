@@ -10,18 +10,20 @@ public static class InternalResistanceResultComposer
     {
         ArgumentNullException.ThrowIfNull(result);
 
+        string unit = InternalResistanceUnits.Normalize(result.DisplayUnit);
         List<TestItemResult> items =
         [
             .. result.Channels.Select(channel => new TestItemResult
             {
                 ItemName = $"{result.SubStationName}-{channel.Label}",
                 Value = channel.Value,
-                Unit = "Ω",
+                Unit = unit,
                 MinValue = channel.LowerLimit,
                 MaxValue = channel.UpperLimit,
                 IsOk = channel.IsOk,
                 IsJudged = true,
                 IsSuccess = true,
+                ShouldPersist = true,
                 SortNumber = channel.ChannelId,
                 NodeId = $"IR_{result.SubStationName}_CH{channel.ChannelId}"
             })

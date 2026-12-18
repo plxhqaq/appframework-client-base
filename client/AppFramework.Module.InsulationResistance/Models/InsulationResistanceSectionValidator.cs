@@ -29,8 +29,8 @@ public static class InsulationResistanceSectionValidator
             errors.Add(new("RT_Err_TriggerTimeout", nameof(profile.TriggerTimeoutMs)));
         if (profile.NgRetryCount is < 0 or > 10)
             errors.Add(new("RT_Err_RetryCount", nameof(profile.NgRetryCount)));
-        if (!double.IsFinite(profile.Compensation))
-            errors.Add(new("RT_Err_Compensation", nameof(profile.Compensation)));
+        if (!InsulationResistanceUnits.IsValid(profile.DisplayUnit))
+            errors.Add(new("RT_Err_DisplayUnit", nameof(profile.DisplayUnit)));
 
         foreach (var group in profile.Channels.GroupBy(c => c.ChannelId))
         {

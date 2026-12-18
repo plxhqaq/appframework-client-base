@@ -33,7 +33,7 @@ public sealed class InternalResistanceRunnerTests
         profile.ForceScanMode = true;
         profile.Channels[1].Enabled = false;
         InstrumentCommandCoordinator coordinator = new();
-        InternalResistanceSubStationRunner runner = new(coordinator);
+        InternalResistanceSubStationRunner runner = new(coordinator, TimeSpan.Zero);
         FakeInstrument instrument = new();
 
         await runner.ApplyProfileAsync(profile, instrument, CancellationToken.None);
@@ -43,12 +43,80 @@ public sealed class InternalResistanceRunnerTests
                 Th2518A30Commands.DisplayPageMeasure,
                 Th2518A30Commands.ScanMode,
                 Th2518A30Commands.ComparatorMode("ATOL"),
+                Th2518A30Commands.ComparatorOff,
                 Th2518A30Commands.TriggerSourceBus,
                 "CHAN1:STAT ON",
                 "CHAN2:STAT OFF"
             ],
             instrument.Sent);
         Assert.Empty(instrument.Queries);
+    }
+
+    [Fact]
+    public async Task ApplyProfileAsync_ComparatorEnabled_WritesFirstRangeLimitsForEnabledChannels()
+    {
+        InternalResistanceProfileSection profile = ProfileWith(2);
+        profile.ComparatorEnabled = true;
+        profile.ComparatorMode = "ABS";
+        profile.Channels[0].RangeText = "[1,2];[3,4]";
+        profile.Channels[1].Enabled = false;
+        InternalResistanceSubStationRunner runner = new(new InstrumentCommandCoordinator(), TimeSpan.Zero);
+        FakeInstrument instrument = new();
+
+        await runner.ApplyProfileAsync(profile, instrument, CancellationToken.None);
+
+        Assert.Contains(Th2518A30Commands.ComparatorOn, instrument.Sent);
+        Assert.Contains(Th2518A30Commands.ChannelLimit(1, "ABS", false, 1), instrument.Sent);
+        Assert.Contains(Th2518A30Commands.ChannelLimit(1, "ABS", true, 2), instrument.Sent);
+        Assert.DoesNotContain(instrument.Sent, c => c.StartsWith("CHAN2:RES:", StringComparison.OrdinalIgnoreCase));
+        Assert.True(instrument.Sent.IndexOf(Th2518A30Commands.ChannelLimit(1, "ABS", false, 1))
+            > instrument.Sent.IndexOf("CHAN1:STAT ON"));
+    }
+
+    [Fact]
+    public async Task RunAsync_ConvertsRawOhmsToDisplayUnit_BeforeCorrectionAndJudgment()
+    {
+        FakeInstrument instrument = new("+01,+1000.0,+02;+02,+2000.0,+01");
+        InternalResistanceProfileSection profile = ProfileWith(2);
+        profile.DisplayUnit = "kΩ";
+        profile.Channels[0].RangeText = "[2,2.2]";
+        profile.Channels[0].CorrectionK = 2;
+        profile.Channels[0].CorrectionB = 0.1;
+        profile.Channels[1].RangeText = "[1,3]";
+        InternalResistanceSubStationRunner runner = new(new SemaphoreSlim(1, 1));
+
+        InternalResistanceSubStationRunOutcome outcome = await runner.RunAsync(
+            Station(), profile, instrument, CancellationToken.None);
+
+        Assert.True(outcome.Result.IsOk);
+        Assert.Equal("kΩ", outcome.Result.DisplayUnit);
+        Assert.Equal(2.1, outcome.Result.Channels[0].Value.GetValueOrDefault(), 9);
+        Assert.Equal(1000.0, outcome.Result.Channels[0].RawValue);
+        Assert.True(outcome.Result.Channels[0].IsOk);
+        Assert.Equal(2.0, outcome.Result.Channels[1].Value.GetValueOrDefault(), 9);
+        Assert.True(outcome.Result.Channels[1].IsOk);
+    }
+
+    [Fact]
+    public async Task RunAsync_ParsesComparatorOnAndOffResponseFormats()
+    {
+        FakeInstrument withComparator = new("+01,+9.90000E+37,+02;+02,+2.5,+01");
+        FakeInstrument withoutComparator = new("+01,+9.90000E+37;+02,+2.5");
+        InternalResistanceProfileSection profile = ProfileWith(2);
+        profile.Channels[0].RangeText = "[0,10]";
+        profile.Channels[1].RangeText = "[0,10]";
+        InternalResistanceSubStationRunner runner = new(new InstrumentCommandCoordinator(), TimeSpan.Zero);
+
+        InternalResistanceSubStationRunOutcome on = await runner.RunAsync(Station(), profile, withComparator, CancellationToken.None);
+        InternalResistanceSubStationRunOutcome off = await runner.RunAsync(Station(), profile, withoutComparator, CancellationToken.None);
+
+        Assert.Equal(9.9e37, on.Result.Channels[0].Value.GetValueOrDefault(), 9);
+        Assert.False(on.Result.Channels[0].IsOk);
+        Assert.Equal(2.5, on.Result.Channels[1].Value.GetValueOrDefault(), 9);
+        Assert.True(on.Result.Channels[1].IsOk);
+        Assert.False(off.Result.Channels[0].IsOk);
+        Assert.Equal(2.5, off.Result.Channels[1].Value.GetValueOrDefault(), 9);
+        Assert.True(off.Result.Channels[1].IsOk);
     }
 
     [Fact]

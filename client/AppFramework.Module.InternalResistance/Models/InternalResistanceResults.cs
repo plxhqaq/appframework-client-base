@@ -18,7 +18,8 @@ public sealed record InternalResistanceSubStationResult(
     DateTimeOffset StartedAt,
     DateTimeOffset FinishedAt,
     IReadOnlyList<InternalResistanceChannelReading> Channels,
-    int Attempts = 0)
+    int Attempts = 0,
+    string DisplayUnit = InternalResistanceUnits.Default)
 {
     public bool IsOk => Channels.Count > 0 && Channels.All(c => c.IsOk);
 }

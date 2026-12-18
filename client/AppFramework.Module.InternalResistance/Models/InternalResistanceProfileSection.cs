@@ -12,6 +12,12 @@ public sealed class InternalResistanceProfileSection : IModuleProfileSection
     /// <summary>比较器模式：ATOL 绝对值 / PTOL 百分比 / ABS 绝对偏差</summary>
     public string ComparatorMode { get; set; } = "ABS";
 
+    /// <summary>仪表比较器开关（默认关闭）；仅影响仪表返回格式与是否把通道首段限值写入仪表显示，判定始终由软件执行。</summary>
+    public bool ComparatorEnabled { get; set; }
+
+    /// <summary>显示单位（固定档位：Ω / mΩ / kΩ / MΩ）；仪表返回 Ω，按此单位换算后展示/计算/保存/上传。</summary>
+    public string DisplayUnit { get; set; } = InternalResistanceUnits.Default;
+
     /// <summary>测试前切换为扫描模式（SYST:MEASMODE SCAN）</summary>
     public bool ForceScanMode { get; set; } = true;
 
@@ -55,8 +61,6 @@ public sealed class InternalResistanceChannelConfig
     /// <summary>线性校正偏移量 B。</summary>
     public double CorrectionB { get; set; }
 
-    /// <summary>检测点（旧程序 Detectionpoint；非空时通道显示标签形如 1(2)，支持分号分段由现场约定填写）。</summary>
-    public string DetectionPoint { get; set; } = string.Empty;
     public bool Enabled { get; set; }
 
     public bool IsInRange(double value)
@@ -83,5 +87,27 @@ public sealed class InternalResistanceChannelConfig
             }
         }
         return (LowerLimit, UpperLimit);
+    }
+
+    /// <summary>通道首段限值（优先范围串第一段，否则回落 legacy 上下限），用于开启比较器时写入仪表显示。</summary>
+    public (double Low, double High)? GetFirstRangeLimits()
+    {
+        if (!string.IsNullOrWhiteSpace(RangeText))
+        {
+            RangeCollection range = RangeCollection.Parse(RangeText);
+            if (!range.IsEmpty)
+            {
+                RangeSegment first = range.Segments[0];
+                if (double.IsFinite(first.Low) && double.IsFinite(first.High))
+                {
+                    return (first.Low, first.High);
+                }
+            }
+        }
+
+        return LowerLimit is { } lower && UpperLimit is { } upper
+            && double.IsFinite(lower) && double.IsFinite(upper)
+            ? (lower, upper)
+            : null;
     }
 }

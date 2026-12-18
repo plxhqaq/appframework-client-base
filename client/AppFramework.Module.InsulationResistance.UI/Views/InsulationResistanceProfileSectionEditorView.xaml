@@ -36,10 +36,9 @@
                                           Minimum="0" Maximum="10" Increment="1"
                                           Value="{Binding NgRetryCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:LabeledField>
-                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_CardCompensation], Source={x:Static lang:LanguageManager.Instance}}">
-                        <hc:NumericUpDown Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Minimum="-1000000000000" Maximum="1000000000000" DecimalPlaces="9"
-                                          Value="{Binding Compensation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_ProfileDisplayUnit], Source={x:Static lang:LanguageManager.Instance}}">
+                        <ComboBox Margin="0,5" ItemsSource="{Binding DisplayUnits}" SelectedItem="{Binding DisplayUnit, Mode=TwoWay}"
+                                  Style="{StaticResource SettingComboBoxStyle}"/>
                     </ui:LabeledField>
                 </StackPanel>
             </ui:CollapsibleSettingCard>
@@ -49,6 +48,7 @@
                     <TextBlock Text="{Binding [RT_ProfileTh2690], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingCardTitleStyle}"/>
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690Voltage], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:NumericUpDown Margin="0,5" Minimum="0.001" Maximum="1000" DecimalPlaces="3" Style="{StaticResource SettingNumberUpDownStyle}"
+                                          IsEnabled="{Binding IsSourceVoltageEditable}"
                                           Value="{Binding Th2690SourceVoltageV, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:LabeledField>
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690SourceRange], Source={x:Static lang:LanguageManager.Instance}}">
@@ -64,8 +64,8 @@
                                   SelectedValue="{Binding Th2690TestSpeed, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
                     </ui:LabeledField>
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690Range], Source={x:Static lang:LanguageManager.Instance}}">
-                        <hc:NumericUpDown Margin="0,5" Minimum="1" Maximum="11" Style="{StaticResource SettingNumberUpDownStyle}"
-                                          Value="{Binding Th2690ResistanceRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <ComboBox Margin="0,5" ItemsSource="{Binding RangeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Th2690ResistanceRange, Mode=TwoWay}" Style="{StaticResource SettingComboBoxStyle}"/>
                     </ui:LabeledField>
                     <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_Th2690Mode], Source={x:Static lang:LanguageManager.Instance}}">
                         <ComboBox Margin="0,5" ItemsSource="{Binding CalculationModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"

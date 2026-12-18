@@ -18,18 +18,16 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     private readonly CapacitanceDefinition _definition;
     private Action? _changed;
     private CapacitanceProfileSection _section;
-    private int _channelCount;
     private int _triggerTimeoutMs;
-    private double _compensation;
+    private string _displayUnit;
     private bool _disposed;
 
     public CapacitanceProfileSectionEditorViewModel()
     {
         _definition = CapacitanceDefinition.Instance;
         _section = _definition.CreateProfile();
-        _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
-        _compensation = _section.Compensation;
+        _displayUnit = CapacitanceUnits.Normalize(_section.DisplayUnit);
         MeasurementFunctionOptions = [.. LcrMeasurementFunctions.Items.Select(item =>
             new CapacitanceEditorOption<string>(item.Code, item.LabelKey))];
         ManualRangeOptions = [.. LcrCommands.ManualRangesOhm.Select(ohm =>
@@ -72,21 +70,8 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     public IReadOnlyList<CapacitanceEditorOption<LcrTriggerSource>> TriggerSourceOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<CapacitanceSamplingMode>> SamplingModeOptions { get; }
     public IReadOnlyList<CapacitanceEditorOption<CapacitanceAggregationMode>> AggregationOptions { get; }
+    public IReadOnlyList<string> DisplayUnits => CapacitanceUnits.Units;
 
-    public int ChannelCount
-    {
-        get => _channelCount;
-        set
-        {
-            int count = Math.Clamp(value, 1, 16);
-            if (count == _channelCount) return;
-            _channelCount = count;
-            _section.ChannelCount = count;
-            ResizeChannels();
-            Raise();
-            NotifyChanged();
-        }
-    }
     public int TriggerTimeoutMs
     {
         get => _triggerTimeoutMs;
@@ -97,10 +82,21 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         get => _section.NgRetryCount;
         set => SetSection(Math.Clamp(value, 0, 10), v => _section.NgRetryCount = v);
     }
-    public double Compensation
+    public string DisplayUnit
     {
-        get => _compensation;
-        set => SetSection(value, ref _compensation, v => _section.Compensation = v);
+        get => _displayUnit;
+        set
+        {
+            string unit = CapacitanceUnits.Normalize(value);
+            if (string.Equals(_displayUnit, unit, StringComparison.Ordinal)) return;
+            string from = CapacitanceUnits.Normalize(_section.DisplayUnit);
+            foreach (CapacitanceChannelRowViewModel row in Channels)
+                row.ConvertUnit(from, unit);
+            _displayUnit = unit;
+            _section.DisplayUnit = unit;
+            Raise();
+            NotifyChanged();
+        }
     }
     public double FrequencyHz
     {
@@ -176,17 +172,26 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
     {
         _changed = changed;
         _section = section as CapacitanceProfileSection ?? _definition.CreateProfile();
-        _channelCount = _section.ChannelCount;
         _triggerTimeoutMs = _section.TriggerTimeoutMs;
-        _compensation = _section.Compensation;
+        _displayUnit = CapacitanceUnits.Normalize(_section.DisplayUnit);
+        CapacitanceChannelConfig[] ordered = [.. _section.Channels.OrderBy(c => c.ChannelId)];
+        if (ordered.Length == 0)
+        {
+            _section.Channels = [CapacitanceDefinition.Channel(1, 1e-9, 1e-3, true)];
+            ordered = [.. _section.Channels];
+        }
+        else if (ordered.Length > 1)
+        {
+            _section.Channels = [ordered[0]];
+            ordered = [.. _section.Channels];
+        }
         Channels.Clear();
-        foreach (CapacitanceChannelConfig channel in _section.Channels.OrderBy(c => c.ChannelId))
+        foreach (CapacitanceChannelConfig channel in ordered)
             Channels.Add(new CapacitanceChannelRowViewModel(channel, NotifyChanged));
         Raise(nameof(Section));
-        Raise(nameof(ChannelCount));
         Raise(nameof(TriggerTimeoutMs));
         Raise(nameof(NgRetryCount));
-        Raise(nameof(Compensation));
+        Raise(nameof(DisplayUnit));
         Raise(nameof(FrequencyHz));
         Raise(nameof(AcVoltage));
         Raise(nameof(MeasurementFunction));
@@ -200,25 +205,6 @@ public class CapacitanceProfileSectionEditorViewModel : INotifyPropertyChanged, 
         Raise(nameof(SamplingDurationSeconds));
         Raise(nameof(SamplingIntervalSeconds));
         Raise(nameof(Aggregation));
-    }
-
-    private void ResizeChannels()
-    {
-        CapacitanceProfileSection defaults = _definition.CreateProfile();
-        while (Channels.Count < _channelCount)
-        {
-            int id = Channels.Count == 0 ? 1 : Channels[^1].ChannelId + 1;
-            CapacitanceChannelConfig channel = defaults.Channels.FirstOrDefault(c => c.ChannelId == id)
-                ?? CapacitanceDefinition.Channel(id, 0, 1, true);
-            _section.Channels.Add(channel);
-            Channels.Add(new CapacitanceChannelRowViewModel(channel, NotifyChanged));
-        }
-        while (Channels.Count > _channelCount)
-        {
-            int id = Channels[^1].ChannelId;
-            Channels.RemoveAt(Channels.Count - 1);
-            _section.Channels.RemoveAll(c => c.ChannelId == id);
-        }
     }
 
     private void SetSection<T>(T value, ref T field, Action<T> assign, [CallerMemberName] string? name = null)
@@ -352,6 +338,29 @@ public sealed class CapacitanceChannelRowViewModel : INotifyPropertyChanged
         set => Set(value, v => model.Enabled = v);
     }
     public ReactiveCommand<RxVoid, RxVoid> EditRangeCommand { get; }
+
+    public void ConvertUnit(string fromUnit, string toUnit)
+    {
+        if (string.Equals(fromUnit, toUnit, StringComparison.Ordinal)) return;
+        string converted = CapacitanceUnits.ConvertRangeText(model.RangeText, fromUnit, toUnit);
+        if (!string.Equals(converted, model.RangeText, StringComparison.Ordinal))
+        {
+            model.RangeText = converted;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RangeText)));
+        }
+        double ratio = CapacitanceUnits.FactorToBase(fromUnit) / CapacitanceUnits.FactorToBase(toUnit);
+        if (model.LowerLimit is { } lower && double.IsFinite(lower))
+        {
+            model.LowerLimit = lower * ratio;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LowerLimit)));
+        }
+        if (model.UpperLimit is { } upper && double.IsFinite(upper))
+        {
+            model.UpperLimit = upper * ratio;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UpperLimit)));
+        }
+        changed();
+    }
 
     private void SyncLegacyLimits(string text)
     {
