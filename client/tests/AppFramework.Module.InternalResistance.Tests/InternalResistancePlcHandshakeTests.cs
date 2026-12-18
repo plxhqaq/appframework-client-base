@@ -28,13 +28,6 @@ public sealed class InternalResistancePlcHandshakeTests
         Assert.Equal(new(311, 1), station2.TriggerReply);
         Assert.Equal(new(314, 0), station2.ResultOk);
         Assert.Equal(new(314, 1), station2.ResultNg);
-
-        Assert.Equal(3000, station1.HeartbeatReadWord);
-        Assert.Equal(3002, station1.HeartbeatWriteWord);
-        Assert.Equal(3008, station1.HeartbeatFlowWord);
-        Assert.Equal(station1.HeartbeatReadWord, station2.HeartbeatReadWord);
-        Assert.Equal(station1.HeartbeatWriteWord, station2.HeartbeatWriteWord);
-        Assert.Equal(station1.HeartbeatFlowWord, station2.HeartbeatFlowWord);
     }
 
     [Fact]
@@ -171,7 +164,7 @@ public sealed class InternalResistancePlcHandshakeTests
     }
 
     [Fact]
-    public void Publish_EmitsPointTableBitAddressesAndHeartbeatWords()
+    public void Publish_EmitsDm3PointTableAddressesWithoutModuleHeartbeat()
     {
         InternalResistancePlcAddressTables.Publish(1, 1, new InternalResistanceStationSection(),
             HardwareDeviceTypes.KeyenceMc);
@@ -184,9 +177,9 @@ public sealed class InternalResistancePlcHandshakeTests
         AssertPoint(table, "工位1.ResultOk", "DM313.0", AddressAccess.Write, AddressKind.Bool, "IR_Addr_ResultOk");
         AssertPoint(table, "工位1.ResultNg", "DM313.1", AddressAccess.Write, AddressKind.Bool, "IR_Addr_ResultNg");
         AssertPoint(table, "工位1.Barcode", "DM320", AddressAccess.Read, AddressKind.String, "IR_Addr_Barcode");
-        AssertPoint(table, "S1.HeartbeatRead", "DM3000", AddressAccess.Read, AddressKind.UInt16, "IR_Addr_HeartbeatRead");
-        AssertPoint(table, "S1.HeartbeatWrite", "DM3002", AddressAccess.ReadWrite, AddressKind.UInt16, "IR_Addr_HeartbeatWrite");
-        AssertPoint(table, "S1.HeartbeatFlow", "DM3008", AddressAccess.ReadWrite, AddressKind.UInt16, "IR_Addr_HeartbeatFlow");
+        Assert.False(table.TryResolve("S1.HeartbeatRead", out _));
+        Assert.False(table.TryResolve("S1.HeartbeatWrite", out _));
+        Assert.False(table.TryResolve("S1.HeartbeatFlow", out _));
 
         InternalResistancePlcAddressTables.Publish(1, 2, new InternalResistanceStationSection(),
             HardwareDeviceTypes.ModbusTcp);
@@ -235,9 +228,8 @@ public sealed class InternalResistancePlcHandshakeTests
         AssertPoint(points, "TriggerReply", "DM310", 1);
         AssertPoint(points, "ResultOk", "DM313", 0);
         AssertPoint(points, "ResultNg", "DM313", 1);
-        Assert.Equal("DM3000", points.Single(p => p.Key == "HeartbeatRead").Address);
-        Assert.Equal("DM3002", points.Single(p => p.Key == "HeartbeatWrite").Address);
-        Assert.Equal("DM3008", points.Single(p => p.Key == "HeartbeatFlow").Address);
+        Assert.Equal(7, points.Count);
+        Assert.DoesNotContain(points, p => p.Key.Contains("Heartbeat", StringComparison.Ordinal));
 
         static void AssertPoint(IReadOnlyList<InternalResistanceAddressEntry> entries, string key, string address, int bit)
         {
@@ -273,7 +265,7 @@ public sealed class InternalResistancePlcHandshakeTests
 
         Assert.Equal("301", points.Single(p => p.Key == "Trigger").Address);
         Assert.Equal("320", points.Single(p => p.Key == "Barcode").Address);
-        Assert.Equal("3000", points.Single(p => p.Key == "HeartbeatRead").Address);
+        Assert.DoesNotContain(points, p => p.Key.Contains("Heartbeat", StringComparison.Ordinal));
     }
 
     private sealed class FakeWordAccess : IPlcWordAccess

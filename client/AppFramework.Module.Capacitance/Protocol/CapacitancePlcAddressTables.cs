@@ -71,26 +71,6 @@ public static class CapacitancePlcAddressTables
                 AddressKind.String,
                 "RT_Addr_Barcode"));
         }
-        string stationPrefix = $"S{plcStationNumber}";
-        points.Add(new HardwareAddressPoint(
-            $"{stationPrefix}.HeartbeatRead",
-            CapacitanceAddressTable.Word(plcTypeId, config.HeartbeatReadWord),
-            AddressAccess.Read,
-            AddressKind.UInt16,
-            "RT_Addr_HeartbeatRead"));
-        points.Add(new HardwareAddressPoint(
-            $"{stationPrefix}.HeartbeatWrite",
-            CapacitanceAddressTable.Word(plcTypeId, config.HeartbeatWriteWord),
-            AddressAccess.ReadWrite,
-            AddressKind.UInt16,
-            "RT_Addr_HeartbeatWrite"));
-        points.Add(new HardwareAddressPoint(
-            $"{stationPrefix}.HeartbeatFlow",
-            CapacitanceAddressTable.Word(plcTypeId, config.HeartbeatFlowWord),
-            AddressAccess.ReadWrite,
-            AddressKind.UInt16,
-            "RT_Addr_HeartbeatFlow"));
-
         Tables[stationNumber] = new PlcAddressTable(points);
     }
 

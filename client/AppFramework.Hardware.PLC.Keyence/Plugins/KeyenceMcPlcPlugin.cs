@@ -44,7 +44,13 @@ public sealed class KeyenceMcPlcPlugin : IPlcPluginDescriptor
         {
             Key = "HeartbeatAddress",
             DisplayNameKey = "HSW_HeartbeatAddress",
-            DefaultValue = "DM0"
+            DefaultValue = "DM3000"
+        },
+        new ConnectionPropertyDescriptor
+        {
+            Key = "HeartbeatWriteAddress",
+            DisplayNameKey = "HSW_HeartbeatReplyAddress",
+            DefaultValue = "DM3002"
         },
         new ConnectionPropertyDescriptor
         {
@@ -78,6 +84,7 @@ public sealed class KeyenceMcPlcPlugin : IPlcPluginDescriptor
             IpAddress = GetString(config, "IpAddress"),
             Port = GetInt(config, "Port"),
             HeartbeatAddress = GetString(config, "HeartbeatAddress"),
+            HeartbeatWriteAddress = GetString(config, "HeartbeatWriteAddress"),
             ConnectTimeoutMs = GetInt(config, "ConnectTimeoutMs"),
             ReceiveTimeoutMs = GetInt(config, "ReceiveTimeoutMs")
         };

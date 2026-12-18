@@ -26,8 +26,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
     private readonly IHardwareRegistry? _hardwareRegistry;
     private readonly object _pendingLock = new();
-    private PlcChangeReplyHeartbeatChannel? _internalHeartbeat;
-    private string? _internalHeartbeatKey;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private readonly SemaphoreSlim _profileApplyGate = new(1, 1);
     private readonly List<string> _pendingRuns = [];
@@ -439,10 +437,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                 return;
             }
 
-            if (!await PollInternalHeartbeatAsync(plc, cancellationToken).ConfigureAwait(false))
-            {
-                return;
-            }
             await ReconcileAcknowledgementsAsync(plc, cancellationToken).ConfigureAwait(false);
             bool anyQueued = false;
             bool recovered = false;
@@ -799,51 +793,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         }
         _lastPollError = message;
         AppLogger.Warn($"[{StationName}] {message}", "InternalResistance", category: LogCategory.Device);
-    }
-
-    private async Task<bool> PollInternalHeartbeatAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
-    {
-        InternalResistancePlcStationConfig stationConfig = InternalResistancePlcStationMap.Resolve(_plcStationNumber);
-        string heartbeatReadAddress = plc.Word(stationConfig.HeartbeatReadWord, 0);
-        string heartbeatWriteAddress = plc.Word(stationConfig.HeartbeatWriteWord, 0);
-        string key = string.Join('|', stationConfig.PlcStationNumber, heartbeatReadAddress,
-            heartbeatWriteAddress, stationConfig.HeartbeatPeriodMs, stationConfig.HeartbeatTimeoutMs);
-        if (_internalHeartbeat is null || !string.Equals(_internalHeartbeatKey, key, StringComparison.Ordinal))
-        {
-            _internalHeartbeat = new PlcChangeReplyHeartbeatChannel(
-                heartbeatReadAddress,
-                heartbeatWriteAddress,
-                stationConfig.HeartbeatPeriodMs,
-                stationConfig.HeartbeatTimeoutMs,
-                _clock);
-            _internalHeartbeatKey = key;
-        }
-        if (!_internalHeartbeat.IsEnabled)
-        {
-            return true;
-        }
-        try
-        {
-            await _internalHeartbeat.PollAsync(
-                (address, ct) => BoundedAsync(() => plc.ReadWordAsync(address, ct), ct),
-                (address, value, ct) => BoundedAsync(() => plc.WriteWordAsync(address, value, ct), ct),
-                _clock(), cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            ReportPollErrorOnce($"工站内部 PLC 心跳读写失败：{ex.Message}");
-            return false;
-        }
-        if (_internalHeartbeat.IsTimedOut)
-        {
-            ReportPollErrorOnce("工站内部 PLC 心跳超时，暂停接单（收到 PLC 心跳变化并回复后自动恢复）");
-            return false;
-        }
-        return true;
     }
 
     #region 序列号处理（手动输入/扫码路由投递）

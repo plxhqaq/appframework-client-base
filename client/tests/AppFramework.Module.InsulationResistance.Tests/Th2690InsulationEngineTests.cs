@@ -159,7 +159,7 @@ public sealed class Th2690InsulationEngineTests
         context.AttachMachine(new RecordingStateMachine());
         List<InsulationResistanceRunResult> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e.Result);
-        plc.Words["DM301"] = 1;
+        plc.Words["DM801"] = 1;
         plc.Strings["DM320"] = "SN-OK";
 
         await context.PollIdleAsync();
@@ -168,8 +168,8 @@ public sealed class Th2690InsulationEngineTests
 
         InsulationResistanceRunResult result = Assert.Single(completed);
         Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
-        Assert.Equal(InsulationResistanceAddressTable.ResultOk, plc.Words["DM313"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal(InsulationResistanceAddressTable.ResultOk, plc.Words["DM813"]);
+        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class Th2690InsulationEngineTests
         context.AttachMachine(new RecordingStateMachine());
         List<InsulationResistanceRunResult> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e.Result);
-        plc.Words["DM301"] = 1;
+        plc.Words["DM801"] = 1;
         plc.Strings["DM320"] = "SN-FAULT";
 
         await context.PollIdleAsync();
@@ -194,8 +194,8 @@ public sealed class Th2690InsulationEngineTests
 
         InsulationResistanceRunResult result = Assert.Single(completed);
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
-        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM813"]);
+        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class Th2690InsulationEngineTests
         context.AttachMachine(new RecordingStateMachine());
         List<InsulationResistanceRunResult> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e.Result);
-        plc.Words["DM301"] = 1;
+        plc.Words["DM801"] = 1;
         plc.Strings["DM320"] = "SN-REJECT";
 
         await context.PollIdleAsync();
@@ -223,9 +223,9 @@ public sealed class Th2690InsulationEngineTests
         Assert.DoesNotContain(instrument.SentCommands, c =>
             c is "FUNC:AMMET ON" or "FUNC:SRC ON" or "FUNC:RUN");
         Assert.Empty(instrument.QueriedCommands);
-        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.False(plc.Words.ContainsKey("DM314"));
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM813"]);
+        Assert.False(plc.Words.ContainsKey("DM814"));
+        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public sealed class Th2690InsulationEngineTests
             InsulationResistanceFakes.CreateRegistry(plc, instrument), instrument);
         context.StationSettings.TimestampFallbackWhenBarcodeEmpty = false;
         context.AttachMachine(new RecordingStateMachine());
-        plc.Words["DM301"] = 1;
+        plc.Words["DM801"] = 1;
 
         await context.PollIdleAsync();
         await context.ReconcilePlcAcknowledgementsAsync();
@@ -247,8 +247,8 @@ public sealed class Th2690InsulationEngineTests
         Assert.DoesNotContain(instrument.SentCommands, c =>
             c is "FUNC:AMMET ON" or "FUNC:SRC ON" or "FUNC:RUN");
         Assert.Empty(instrument.QueriedCommands);
-        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM813"]);
+        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
     }
 
     [Fact]

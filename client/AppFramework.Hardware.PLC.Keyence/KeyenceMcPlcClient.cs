@@ -24,12 +24,23 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
     /// <summary>固定握手数据块宽度(DM 字)：单次字符串读取不得跨出该块，避免读到块外无关数据。</summary>
     private const int MaxStringWordCount = 32;
 
+    /// <summary>硬件共享心跳轮询周期(ms)：PLC 约 500ms 发起一次心跳，100ms 轮询可及时应答。</summary>
+    private const int SharedHeartbeatPollIntervalMs = 100;
+
+    /// <summary>硬件共享心跳超时(ms)：超过窗口未完成一次 DM3000=1 → DM3002=0→1 交互即告警。</summary>
+    private const int SharedHeartbeatTimeoutMs = 3000;
+
     private readonly KeyenceMcPlcOptions _options;
     private readonly KeyenceMcNet _client;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
-    /// <summary>设备级通讯地址（固定心跳读槽；构造期一次建好，之后只读）</summary>
+    /// <summary>设备级通讯地址（固定心跳读/写槽；构造期一次建好，之后只读）</summary>
     private readonly IHardwareAddressProvider _heartbeatAddresses;
+
+    /// <summary>硬件共享心跳生命周期保护：同一 PLC 实例只启动一条后台应答循环。</summary>
+    private readonly object _sharedHeartbeatSync = new();
+    private CancellationTokenSource? _sharedHeartbeatCts;
+    private bool _sharedHeartbeatFaultLogged;
 
     /// <summary>上次离线连接探测时刻（尽力节流提示，并发读写线程访问无需严格同步）</summary>
     private DateTime _lastOfflineProbeUtc = DateTime.MinValue;
@@ -49,11 +60,17 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
             ConnectTimeOut = options.ConnectTimeoutMs,
             ReceiveTimeOut = options.ReceiveTimeoutMs
         };
-        _heartbeatAddresses = new HardwareAddressProvider(
+        List<HardwareAddressPoint> heartbeatPoints =
         [
             new HardwareAddressPoint(HardwareLogicalAddress.HeartbeatRead, options.HeartbeatAddress,
                 AddressAccess.Read, AddressKind.Int16, "ADDR_HeartbeatRead")
-        ]);
+        ];
+        if (!string.IsNullOrWhiteSpace(options.HeartbeatWriteAddress))
+        {
+            heartbeatPoints.Add(new HardwareAddressPoint(HardwareLogicalAddress.HeartbeatWrite,
+                options.HeartbeatWriteAddress, AddressAccess.ReadWrite, AddressKind.Int16, "ADDR_HeartbeatWrite"));
+        }
+        _heartbeatAddresses = new HardwareAddressProvider(heartbeatPoints);
     }
 
     /// <inheritdoc />
@@ -70,7 +87,7 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await Task.Run(() =>
+            await Task.Run(() =>
             {
                 OperateResult<ushort> probe = _client.ReadUInt16(_options.HeartbeatAddress);
                 if (!probe.IsSuccess)
@@ -84,6 +101,8 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         {
             _lock.Release();
         }
+        EnsureSharedHeartbeatStarted();
+        return true;
     }
 
     /// <summary>断开核心逻辑：关闭连接（幂等）</summary>
@@ -345,16 +364,18 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         {
             _lock.Release();
         }
+        EnsureSharedHeartbeatStarted();
     }
 
     /// <summary>执行读取：离线快速失败；失败置 Error 并抛出，恢复由链路闸门/心跳重连闭环。</summary>
     private async Task<T> ExecuteReadAsync<T>(Func<OperateResult<T>> operation, CancellationToken cancellationToken)
     {
         await EnsureLinkReadyAsync(cancellationToken).ConfigureAwait(false);
+        T value;
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await Task.Run(() =>
+            value = await Task.Run(() =>
             {
                 OperateResult<T> result = operation();
                 if (!result.IsSuccess)
@@ -371,6 +392,8 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         {
             _lock.Release();
         }
+        EnsureSharedHeartbeatStarted();
+        return value;
     }
 
     /// <summary>执行写入：离线快速失败；失败置 Error 并抛出，下一次读写由 HSL 库内自动重连自愈。</summary>
@@ -396,6 +419,146 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
         {
             _lock.Release();
         }
+        EnsureSharedHeartbeatStarted();
+    }
+
+    /// <summary>
+    /// 启动 PLC 硬件共享心跳：整个 Keyence PLC 实例只保留一条后台循环，供绑定到同一 PLC 的
+    /// 内阻/绝缘/电容模块共用（模块不单独维护内部心跳）。PLC 在 DM3000 写 1 发起，本机在
+    /// DM3002 先写 0 再写 1 应答；等 PLC 清零 DM3000 后才允许下一轮应答。DM3008 为 PLC 内部流程地址，本机不访问。
+    /// </summary>
+    private void EnsureSharedHeartbeatStarted()
+    {
+        if (string.IsNullOrWhiteSpace(_options.HeartbeatAddress)
+            || string.IsNullOrWhiteSpace(_options.HeartbeatWriteAddress))
+        {
+            return;
+        }
+
+        lock (_sharedHeartbeatSync)
+        {
+            if (_sharedHeartbeatCts is not null)
+            {
+                return;
+            }
+            CancellationTokenSource cts = new();
+            _sharedHeartbeatCts = cts;
+            PlcChangeReplyHeartbeatChannel channel = new(
+                _options.HeartbeatAddress,
+                _options.HeartbeatWriteAddress,
+                SharedHeartbeatPollIntervalMs,
+                SharedHeartbeatTimeoutMs);
+            _ = Task.Run(() => RunSharedHeartbeatAsync(channel, cts.Token));
+        }
+    }
+
+    private async Task RunSharedHeartbeatAsync(PlcChangeReplyHeartbeatChannel channel, CancellationToken cancellationToken)
+    {
+        using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(SharedHeartbeatPollIntervalMs));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!IsConnected)
+                {
+                    continue;
+                }
+                try
+                {
+                    await channel.PollAsync(
+                        ReadSharedHeartbeatWordAsync,
+                        WriteSharedHeartbeatWordAsync,
+                        DateTimeOffset.UtcNow,
+                        cancellationToken).ConfigureAwait(false);
+                    if (channel.IsTimedOut)
+                    {
+                        ReportSharedHeartbeatFault(
+                            $"PLC 共享心跳超时：等待 PLC 在 {_options.HeartbeatAddress} 写 1 发起心跳");
+                    }
+                    else
+                    {
+                        ClearSharedHeartbeatFault("PLC 共享心跳恢复正常");
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    ReportSharedHeartbeatFault($"PLC 共享心跳读写失败：{ex.Message}");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 释放时取消
+        }
+    }
+
+    private async Task<ushort> ReadSharedHeartbeatWordAsync(string address, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                OperateResult<ushort> result = _client.ReadUInt16(address);
+                if (!result.IsSuccess)
+                {
+                    SetState(HardwareConnectionState.Error);
+                    throw new InvalidOperationException(
+                        string.Format(LanguageManager.Instance["EXC_PlcReadFail"], result.ErrorCode, result.Message));
+                }
+                return result.Content;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task WriteSharedHeartbeatWordAsync(string address, ushort value, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await Task.Run(() =>
+            {
+                OperateResult result = _client.Write(address, value);
+                if (!result.IsSuccess)
+                {
+                    SetState(HardwareConnectionState.Error);
+                    throw new InvalidOperationException(
+                        string.Format(LanguageManager.Instance["EXC_PlcWriteFail"], result.ErrorCode, result.Message));
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private void ReportSharedHeartbeatFault(string message)
+    {
+        if (_sharedHeartbeatFaultLogged)
+        {
+            return;
+        }
+        _sharedHeartbeatFaultLogged = true;
+        AppendLog(HardwareLogLevel.Warn, message);
+    }
+
+    private void ClearSharedHeartbeatFault(string message)
+    {
+        if (!_sharedHeartbeatFaultLogged)
+        {
+            return;
+        }
+        _sharedHeartbeatFaultLogged = false;
+        AppendLog(HardwareLogLevel.Info, message);
     }
 
     /// <inheritdoc />
@@ -403,6 +566,21 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
     {
         if (disposing)
         {
+            CancellationTokenSource? cts;
+            lock (_sharedHeartbeatSync)
+            {
+                cts = _sharedHeartbeatCts;
+                _sharedHeartbeatCts = null;
+            }
+            try
+            {
+                cts?.Cancel();
+            }
+            catch
+            {
+                // 释放时忽略异常
+            }
+            cts?.Dispose();
             try
             {
                 _client.ConnectClose();

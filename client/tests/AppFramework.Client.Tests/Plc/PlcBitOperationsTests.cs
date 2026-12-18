@@ -177,63 +177,86 @@ public sealed class PlcBitOperationsTests
     }
 
     [Fact]
-    public async Task ChangeReplyHeartbeat_RepliesAlternatingOnChangeAndRecoversFromTimeout()
+    public async Task ChangeReplyHeartbeat_WritesZeroThenOnePerPulseAndWaitsForPlcClear()
     {
         DateTimeOffset start = new(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
         Dictionary<string, ushort> words = new(StringComparer.OrdinalIgnoreCase);
         List<ushort> replies = [];
-        PlcChangeReplyHeartbeatChannel channel = new("DM3000", "DM3002", 500, 3000, () => start);
+        PlcChangeReplyHeartbeatChannel channel = new("DM3000", "DM3002", 100, 3000, () => start);
         Assert.True(channel.IsEnabled);
 
         Task Poll(DateTimeOffset now) => channel.PollAsync(
             (address, ct) => Task.FromResult(words.GetValueOrDefault(address, (ushort)0)),
             (address, value, ct) => { words[address] = value; replies.Add(value); return Task.CompletedTask; }, now);
 
-        words["DM3000"] = 10;
         await Poll(start);
         Assert.Empty(replies);
         Assert.False(channel.IsTimedOut);
 
-        await Poll(start.AddMilliseconds(500));
-        Assert.Empty(replies);
-        Assert.False(channel.IsTimedOut);
-
-        words["DM3000"] = 11;
-        await Poll(start.AddMilliseconds(1000));
-        Assert.Equal<ushort>([1], replies);
+        // PLC 写 DM3000=1：本机 DM3002 先写 0 再写 1
+        words["DM3000"] = 1;
+        await Poll(start.AddMilliseconds(100));
+        Assert.Equal<ushort>([0, 1], replies);
         Assert.Equal((ushort)1, words["DM3002"]);
         Assert.False(channel.IsTimedOut);
 
-        words["DM3000"] = 12;
-        await Poll(start.AddMilliseconds(1500));
-        Assert.Equal<ushort>([1, 2], replies);
+        // PLC 尚未清零 DM3000：同一轮心跳不重复应答
+        await Poll(start.AddMilliseconds(200));
+        Assert.Equal<ushort>([0, 1], replies);
 
-        words["DM3000"] = 13;
-        await Poll(start.AddMilliseconds(2000));
-        Assert.Equal<ushort>([1, 2, 1], replies);
+        // PLC 清零 DM3000 后，下一次 1 才能触发新的 0→1 应答
+        words["DM3000"] = 0;
+        await Poll(start.AddMilliseconds(300));
+        words["DM3000"] = 1;
+        await Poll(start.AddMilliseconds(400));
+        Assert.Equal<ushort>([0, 1, 0, 1], replies);
+        Assert.Equal((ushort)1, words["DM3002"]);
 
-        await Poll(start.AddSeconds(5.1));
+        // PLC 迟迟不清零 DM3000：不重复应答，超过超时窗口置超时
+        await Poll(start.AddSeconds(4));
         Assert.True(channel.IsTimedOut);
+        Assert.Equal<ushort>([0, 1, 0, 1], replies);
 
-        words["DM3000"] = 14;
-        await Poll(start.AddSeconds(5.6));
-        Assert.False(channel.IsTimedOut);
-        Assert.Equal<ushort>([1, 2, 1, 2], replies);
-
-        words["DM3000"] = 15;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => channel.PollAsync(
-            (address, ct) => Task.FromResult(words.GetValueOrDefault(address, (ushort)0)),
-            (_, _, _) => throw new InvalidOperationException("写失败"),
-            start.AddSeconds(6.1)));
-        await Poll(start.AddSeconds(6.6));
-        Assert.Equal<ushort>([1, 2, 1, 2, 1], replies);
+        // 清零后新一轮心跳到来：再次完成 0→1 应答并自动恢复
+        words["DM3000"] = 0;
+        await Poll(start.AddSeconds(4.1));
+        words["DM3000"] = 1;
+        await Poll(start.AddSeconds(4.2));
+        Assert.Equal<ushort>([0, 1, 0, 1, 0, 1], replies);
         Assert.False(channel.IsTimedOut);
 
-        PlcChangeReplyHeartbeatChannel disabled = new("DM3000", "", 500, 3000, () => start);
+        PlcChangeReplyHeartbeatChannel disabled = new("DM3000", "", 100, 3000, () => start);
         Assert.False(disabled.IsEnabled);
         await disabled.PollAsync(
             (_, _) => throw new InvalidOperationException("不应读写"),
             (_, _, _) => throw new InvalidOperationException("不应读写"), start);
+    }
+
+    [Fact]
+    public async Task ChangeReplyHeartbeat_WriteFailureCanRetrySamePulse()
+    {
+        DateTimeOffset start = new(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
+        Dictionary<string, ushort> words = new(StringComparer.OrdinalIgnoreCase) { ["DM3000"] = 1 };
+        PlcChangeReplyHeartbeatChannel channel = new("DM3000", "DM3002", 100, 3000, () => start);
+
+        // 写 0 成功、写 1 失败：应保持未应答状态，下一轮同一次请求可重试
+        await Assert.ThrowsAsync<InvalidOperationException>(() => channel.PollAsync(
+            (address, ct) => Task.FromResult(words.GetValueOrDefault(address, (ushort)0)),
+            (address, value, ct) =>
+            {
+                if (value == 1) throw new InvalidOperationException("写失败");
+                words[address] = value;
+                return Task.CompletedTask;
+            }, start));
+        Assert.Equal((ushort)0, words["DM3002"]);
+
+        List<ushort> replies = [];
+        await channel.PollAsync(
+            (address, ct) => Task.FromResult(words.GetValueOrDefault(address, (ushort)0)),
+            (address, value, ct) => { words[address] = value; replies.Add(value); return Task.CompletedTask; },
+            start.AddMilliseconds(100));
+        Assert.Equal<ushort>([0, 1], replies);
+        Assert.False(channel.IsTimedOut);
     }
 
     private sealed class FakePlcClient : IPlcClient

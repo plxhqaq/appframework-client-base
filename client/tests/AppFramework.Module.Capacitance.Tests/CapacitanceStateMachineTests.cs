@@ -51,7 +51,7 @@ public sealed class CapacitanceStateMachineTests
         context.AttachMachine(machine);
         List<CapacitanceSubStationCompletedEventArgs> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e);
-        plc.Words["DM301"] = 1;
+        plc.Words["DM901"] = 1;
         plc.Strings["DM320"] = "SN-START-NG";
 
         await context.PollIdleAsync();
@@ -60,9 +60,9 @@ public sealed class CapacitanceStateMachineTests
         Assert.Empty(completed);
         Assert.Equal(0, instrument.QueryCount);
         Assert.Empty(instrument.SentCommands);
-        Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.False(plc.Words.ContainsKey("DM314"));
-        Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM913"]);
+        Assert.False(plc.Words.ContainsKey("DM914"));
+        Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM910"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);
         Assert.Contains("工装未就绪", context.ErrorMessage);
@@ -117,7 +117,7 @@ public sealed class CapacitanceStateMachineTests
         context.AttachMachine(new RecordingStateMachine());
         List<CapacitanceSubStationCompletedEventArgs> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e);
-        plc.Words["DM301"] = 1;
+        plc.Words["DM901"] = 1;
         plc.Strings["DM320"] = "SN-START-OK";
 
         await context.PollIdleAsync();
@@ -125,7 +125,7 @@ public sealed class CapacitanceStateMachineTests
 
         Assert.True(Assert.Single(completed).Result.IsOk);
         Assert.Equal(1, instrument.QueriedCommands.Count(command => command == "FETC?"));
-        Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM313"]);
+        Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM913"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
         Assert.Equal(
         [
@@ -152,15 +152,15 @@ public sealed class CapacitanceStateMachineTests
         context.AttachMachine(machine);
         bool threw = false;
         context.SubStationCompleted += (_, _) => { threw = true; throw new InvalidOperationException("订阅者异常"); };
-        plc.Words["DM301"] = 1;
+        plc.Words["DM901"] = 1;
         plc.Strings["DM320"] = "SN-SUBSCRIBER";
 
         await context.PollIdleAsync();
         await new CapacitanceTestingState(context).ExecuteAsync(new TestStateContext(), CancellationToken.None);
 
         Assert.True(threw);
-        Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM313"]);
-        Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM913"]);
+        Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM910"]);
         Assert.Contains(CapacitanceEvents.Reset, machine.Events);
         Assert.Contains("订阅者异常", context.ErrorMessage);
     }
@@ -183,7 +183,7 @@ public sealed class CapacitanceStateMachineTests
         context.AttachMachine(machine);
         List<CapacitanceSubStationCompletedEventArgs> completed = [];
         context.SubStationCompleted += (_, e) => completed.Add(e);
-        plc.Words["DM301"] = 1;
+        plc.Words["DM901"] = 1;
 
         await context.PollIdleAsync();
 
@@ -202,7 +202,7 @@ public sealed class CapacitanceStateMachineTests
             Assert.DoesNotContain(CapacitanceEvents.Start, machine.Events);
             Assert.Empty(instrument.SentCommands);
             Assert.Equal(0, instrument.QueryCount);
-            Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM313"]);
+            Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM913"]);
             Assert.Contains("条码为空", context.ErrorMessage);
         }
     }

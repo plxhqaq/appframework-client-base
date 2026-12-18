@@ -32,10 +32,7 @@ public static class InsulationResistanceAddressTable
         Bit("TestComplete", "RT_Addr_TestComplete", config.TestComplete, plcTypeId),
         Bit("TriggerReply", "RT_Addr_TriggerReply", config.TriggerReply, plcTypeId),
         Bit("ResultOk", "RT_Addr_ResultOk", config.ResultOk, plcTypeId),
-        Bit("ResultNg", "RT_Addr_ResultNg", config.ResultNg, plcTypeId),
-        new("HeartbeatRead", "RT_Addr_HeartbeatRead", Word(plcTypeId, config.HeartbeatReadWord), "ushort"),
-        new("HeartbeatWrite", "RT_Addr_HeartbeatWrite", Word(plcTypeId, config.HeartbeatWriteWord), "ushort"),
-        new("HeartbeatFlow", "RT_Addr_HeartbeatFlow", Word(plcTypeId, config.HeartbeatFlowWord), "ushort")
+        Bit("ResultNg", "RT_Addr_ResultNg", config.ResultNg, plcTypeId)
     ];
 
     private static InsulationResistanceAddressEntry Bit(

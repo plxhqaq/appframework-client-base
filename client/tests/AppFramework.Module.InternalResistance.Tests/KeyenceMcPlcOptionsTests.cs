@@ -18,7 +18,8 @@ public sealed class KeyenceMcPlcOptionsTests
         KeyenceMcPlcOptions options = new() { Name = "K1" };
         Assert.Equal("192.168.0.10", options.IpAddress);
         Assert.Equal(5000, options.Port);
-        Assert.Equal("DM0", options.HeartbeatAddress);
+        Assert.Equal("DM3000", options.HeartbeatAddress);
+        Assert.Equal("DM3002", options.HeartbeatWriteAddress);
         Assert.Equal(1000, options.ConnectTimeoutMs);
     }
 }

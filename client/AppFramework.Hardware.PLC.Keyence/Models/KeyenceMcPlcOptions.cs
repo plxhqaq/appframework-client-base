@@ -12,8 +12,17 @@ public sealed class KeyenceMcPlcOptions
     /// <summary>MC 协议端口（基恩士默认 5000）</summary>
     public int Port { get; set; } = 5000;
 
-    /// <summary>心跳读地址（连接验链路与探活寄存器）</summary>
-    public string HeartbeatAddress { get; set; } = "DM0";
+    /// <summary>
+    /// PLC→上位机心跳请求字（点位表 DM3000）：连接验链路、探活与共享心跳轮询均读取该地址，
+    /// PLC 写入 1 发起一次心跳交互。
+    /// </summary>
+    public string HeartbeatAddress { get; set; } = "DM3000";
+
+    /// <summary>
+    /// 上位机→PLC 心跳应答字（点位表 DM3002）：收到请求后由硬件层依次写 0、1 完成应答；
+    /// 同一 PLC 实例内的所有电阻/电容模块共享这一份心跳，模块不单独维护内部心跳。
+    /// </summary>
+    public string HeartbeatWriteAddress { get; set; } = "DM3002";
 
     /// <summary>连接超时(ms)</summary>
     public int ConnectTimeoutMs { get; set; } = 1000;

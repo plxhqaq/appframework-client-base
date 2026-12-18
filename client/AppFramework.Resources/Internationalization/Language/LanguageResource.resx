@@ -3398,6 +3398,10 @@
     <value>心跳地址</value>
     <comment>Modbus RTU PLC settings - heartbeat probe register address</comment>
   </data>
+  <data name="HSW_HeartbeatReplyAddress" xml:space="preserve">
+    <value>心跳应答地址</value>
+    <comment>Keyence PLC settings - host reply heartbeat word address</comment>
+  </data>
   <data name="HSW_PlcStringLength" xml:space="preserve">
     <value>字符串长度（字符数）</value>
     <comment>Modbus PLC settings - fixed string length in characters</comment>

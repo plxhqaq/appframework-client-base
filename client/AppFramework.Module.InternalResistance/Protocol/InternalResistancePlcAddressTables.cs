@@ -71,26 +71,6 @@ public static class InternalResistancePlcAddressTables
                 AddressKind.String,
                 "IR_Addr_Barcode"));
         }
-        string stationPrefix = $"S{plcStationNumber}";
-        points.Add(new HardwareAddressPoint(
-            $"{stationPrefix}.HeartbeatRead",
-            InternalResistanceAddressTable.Word(plcTypeId, config.HeartbeatReadWord),
-            AddressAccess.Read,
-            AddressKind.UInt16,
-            "IR_Addr_HeartbeatRead"));
-        points.Add(new HardwareAddressPoint(
-            $"{stationPrefix}.HeartbeatWrite",
-            InternalResistanceAddressTable.Word(plcTypeId, config.HeartbeatWriteWord),
-            AddressAccess.ReadWrite,
-            AddressKind.UInt16,
-            "IR_Addr_HeartbeatWrite"));
-        points.Add(new HardwareAddressPoint(
-            $"{stationPrefix}.HeartbeatFlow",
-            InternalResistanceAddressTable.Word(plcTypeId, config.HeartbeatFlowWord),
-            AddressAccess.ReadWrite,
-            AddressKind.UInt16,
-            "IR_Addr_HeartbeatFlow"));
-
         Tables[stationNumber] = new PlcAddressTable(points);
     }
 

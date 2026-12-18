@@ -9,79 +9,71 @@ namespace AppFramework.Module.InsulationResistance.Tests;
 public sealed class InsulationResistancePlcPointTableTests
 {
     [Fact]
-    public void StationMap_UsesElectronicTestPointTablePlaceholders()
+    public void StationMap_UsesConfirmedDm8PointTableAddresses()
     {
         InsulationResistancePlcStationConfig station1 = InsulationResistancePlcStationMap.Resolve(1);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(301, 0), station1.Trigger);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(301, 1), station1.ResultReceived);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(801, 0), station1.Trigger);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(801, 1), station1.ResultReceived);
         Assert.Equal(320, station1.BarcodeWord);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(310, 0), station1.TestComplete);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(310, 1), station1.TriggerReply);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(313, 0), station1.ResultOk);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(313, 1), station1.ResultNg);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(810, 0), station1.TestComplete);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(810, 1), station1.TriggerReply);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(813, 0), station1.ResultOk);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(813, 1), station1.ResultNg);
         Assert.Equal((ushort)0x0001, station1.Trigger.Mask);
         Assert.Equal((ushort)0x0002, station1.ResultReceived.Mask);
 
         InsulationResistancePlcStationConfig station2 = InsulationResistancePlcStationMap.Resolve(2);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(302, 0), station2.Trigger);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(302, 1), station2.ResultReceived);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(802, 0), station2.Trigger);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(802, 1), station2.ResultReceived);
         Assert.Equal(340, station2.BarcodeWord);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(311, 0), station2.TestComplete);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(311, 1), station2.TriggerReply);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(314, 0), station2.ResultOk);
-        Assert.Equal(new InsulationResistancePlcSignalAddress(314, 1), station2.ResultNg);
-
-        Assert.Equal(3000, station1.HeartbeatReadWord);
-        Assert.Equal(3002, station1.HeartbeatWriteWord);
-        Assert.Equal(3008, station1.HeartbeatFlowWord);
-        Assert.Equal(station1.HeartbeatReadWord, station2.HeartbeatReadWord);
-        Assert.Equal(station1.HeartbeatWriteWord, station2.HeartbeatWriteWord);
-        Assert.Equal(station1.HeartbeatFlowWord, station2.HeartbeatFlowWord);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(811, 0), station2.TestComplete);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(811, 1), station2.TriggerReply);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(814, 0), station2.ResultOk);
+        Assert.Equal(new InsulationResistancePlcSignalAddress(814, 1), station2.ResultNg);
     }
 
     [Fact]
-    public void AddressTable_ForStationTwo_UsesPointTableBits()
+    public void AddressTable_ForStationTwo_UsesDm8PointTableBitsWithoutHeartbeat()
     {
         IReadOnlyList<InsulationResistanceAddressEntry> points =
             InsulationResistanceAddressTable.ForStation(2, HardwareDeviceTypes.KeyenceMc);
 
-        AssertBit(points, "Trigger", "DM302", 0);
-        AssertBit(points, "ResultReceived", "DM302", 1);
+        AssertBit(points, "Trigger", "DM802", 0);
+        AssertBit(points, "ResultReceived", "DM802", 1);
         Assert.Equal(new InsulationResistanceAddressEntry("Barcode", "RT_Addr_Barcode", "DM340", "string24"),
             points.Single(p => p.Key == "Barcode"));
-        AssertBit(points, "TestComplete", "DM311", 0);
-        AssertBit(points, "TriggerReply", "DM311", 1);
-        AssertBit(points, "ResultOk", "DM314", 0);
-        AssertBit(points, "ResultNg", "DM314", 1);
-        Assert.Equal("DM3000", points.Single(p => p.Key == "HeartbeatRead").Address);
-        Assert.Equal("DM3002", points.Single(p => p.Key == "HeartbeatWrite").Address);
-        Assert.Equal("DM3008", points.Single(p => p.Key == "HeartbeatFlow").Address);
+        AssertBit(points, "TestComplete", "DM811", 0);
+        AssertBit(points, "TriggerReply", "DM811", 1);
+        AssertBit(points, "ResultOk", "DM814", 0);
+        AssertBit(points, "ResultNg", "DM814", 1);
+        Assert.Equal(7, points.Count);
+        Assert.DoesNotContain(points, p => p.Key.Contains("Heartbeat", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void Publish_EmitsPointTableBitAddressesAndHeartbeatWords()
+    public void Publish_EmitsDm8PointTableAddressesWithoutModuleHeartbeat()
     {
         InsulationResistancePlcAddressTables.Publish(1, 1, new InsulationResistanceStationSection(),
             HardwareDeviceTypes.KeyenceMc);
         IPlcAddressTable table = InsulationResistancePlcAddressTables.Create(1);
 
-        AssertPoint(table, "工位1.Trigger", "DM301.0", AddressAccess.Read, AddressKind.Bool, "RT_Addr_Trigger");
-        AssertPoint(table, "工位1.ResultReceived", "DM301.1", AddressAccess.Read, AddressKind.Bool, "RT_Addr_ResultReceived");
-        AssertPoint(table, "工位1.TestComplete", "DM310.0", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TestComplete");
-        AssertPoint(table, "工位1.TriggerReply", "DM310.1", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TriggerReply");
-        AssertPoint(table, "工位1.ResultOk", "DM313.0", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultOk");
-        AssertPoint(table, "工位1.ResultNg", "DM313.1", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultNg");
+        AssertPoint(table, "工位1.Trigger", "DM801.0", AddressAccess.Read, AddressKind.Bool, "RT_Addr_Trigger");
+        AssertPoint(table, "工位1.ResultReceived", "DM801.1", AddressAccess.Read, AddressKind.Bool, "RT_Addr_ResultReceived");
+        AssertPoint(table, "工位1.TestComplete", "DM810.0", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TestComplete");
+        AssertPoint(table, "工位1.TriggerReply", "DM810.1", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TriggerReply");
+        AssertPoint(table, "工位1.ResultOk", "DM813.0", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultOk");
+        AssertPoint(table, "工位1.ResultNg", "DM813.1", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultNg");
         AssertPoint(table, "工位1.Barcode", "DM320", AddressAccess.Read, AddressKind.String, "RT_Addr_Barcode");
-        AssertPoint(table, "S1.HeartbeatRead", "DM3000", AddressAccess.Read, AddressKind.UInt16, "RT_Addr_HeartbeatRead");
-        AssertPoint(table, "S1.HeartbeatWrite", "DM3002", AddressAccess.ReadWrite, AddressKind.UInt16, "RT_Addr_HeartbeatWrite");
-        AssertPoint(table, "S1.HeartbeatFlow", "DM3008", AddressAccess.ReadWrite, AddressKind.UInt16, "RT_Addr_HeartbeatFlow");
+        Assert.False(table.TryResolve("S1.HeartbeatRead", out _));
+        Assert.False(table.TryResolve("S1.HeartbeatWrite", out _));
+        Assert.False(table.TryResolve("S1.HeartbeatFlow", out _));
 
         InsulationResistancePlcAddressTables.Publish(1, 2, new InsulationResistanceStationSection(),
             HardwareDeviceTypes.ModbusTcp);
         IPlcAddressTable modbus = InsulationResistancePlcAddressTables.Create(1);
-        AssertPoint(modbus, "工位1.Trigger", "302.0", AddressAccess.Read, AddressKind.Bool, "RT_Addr_Trigger");
-        AssertPoint(modbus, "工位1.TestComplete", "311.0", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TestComplete");
-        AssertPoint(modbus, "工位1.ResultNg", "314.1", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultNg");
+        AssertPoint(modbus, "工位1.Trigger", "802.0", AddressAccess.Read, AddressKind.Bool, "RT_Addr_Trigger");
+        AssertPoint(modbus, "工位1.TestComplete", "811.0", AddressAccess.ReadWrite, AddressKind.Bool, "RT_Addr_TestComplete");
+        AssertPoint(modbus, "工位1.ResultNg", "814.1", AddressAccess.Write, AddressKind.Bool, "RT_Addr_ResultNg");
     }
 
     private static void AssertPoint(IPlcAddressTable table, string key, string address,

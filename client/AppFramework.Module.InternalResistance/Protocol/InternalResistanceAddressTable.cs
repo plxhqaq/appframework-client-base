@@ -33,10 +33,7 @@ public static class InternalResistanceAddressTable
         Bit("TestComplete", "IR_Addr_TestComplete", config.TestComplete, plcTypeId),
         Bit("TriggerReply", "IR_Addr_TriggerReply", config.TriggerReply, plcTypeId),
         Bit("ResultOk", "IR_Addr_ResultOk", config.ResultOk, plcTypeId),
-        Bit("ResultNg", "IR_Addr_ResultNg", config.ResultNg, plcTypeId),
-        new("HeartbeatRead", "IR_Addr_HeartbeatRead", Word(plcTypeId, config.HeartbeatReadWord), "ushort"),
-        new("HeartbeatWrite", "IR_Addr_HeartbeatWrite", Word(plcTypeId, config.HeartbeatWriteWord), "ushort"),
-        new("HeartbeatFlow", "IR_Addr_HeartbeatFlow", Word(plcTypeId, config.HeartbeatFlowWord), "ushort")
+        Bit("ResultNg", "IR_Addr_ResultNg", config.ResultNg, plcTypeId)
     ];
 
     private static InternalResistanceAddressEntry Bit(
