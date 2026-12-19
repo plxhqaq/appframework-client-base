@@ -30,15 +30,25 @@
 
         <!-- 设备卡片网格：滚动容器 + 自适应换行卡片（宽 380，间距 12） -->
         <Grid Grid.Row="1" Margin="20">
-            <ScrollViewer x:Name="CardScrollViewer" VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="CardsItemsControl">
+            <ScrollViewer x:Name="CardScrollViewer" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                <ItemsControl x:Name="CardsItemsControl"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel/>
+                            <VirtualizingStackPanel/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
+                        <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
                             <!-- 卡片皮肤对齐全局：ElevatedBrush 浮层底 + EffectShadow 主题阴影（与侧栏弹层/数据链输出管理面板同口径）；
                                  原“无阴影 + RegionBrush”会卡到同页背景上，卡与卡之间缺少升隔。 -->
                             <Border Width="400" Margin="10" CornerRadius="8" BorderThickness="1"
@@ -204,6 +214,9 @@
 
                                 </Grid>
                             </Border>
+                        </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

@@ -18,10 +18,14 @@ namespace AppFramework.Service.Persistence
     /// 模块自定义存盘内容生成器：返回 null 表示使用框架默认存盘模板；
     /// 返回集合（可为空）则替代默认模板写入本次测试目录。
     /// </param>
+    /// <param name="SummaryFileGenerator">
+    /// 模块分层汇总生成器：实时存盘追加本次记录，Zip 导出按批次全量生成汇总文件。
+    /// </param>
     public sealed record ModulePersistenceInfo(
         PersistenceContentKind ContentKinds,
         IReadOnlyList<(PersistenceContentKind Kind, Func<ModuleContentGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>> GenerateContent)> FileContentProviders,
         Func<ModuleExportGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? ExportFileGenerator = null,
-        Func<ModuleSaveGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>?>? SaveFileGenerator = null
+        Func<ModuleSaveGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>?>? SaveFileGenerator = null,
+        Func<ModuleSummaryGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? SummaryFileGenerator = null
     );
 }

@@ -52,6 +52,9 @@ namespace AppFramework.Service.Persistence
                     ? new HashSet<Guid>(idsResult.Data)
                     : new HashSet<Guid>();
 
+                Dictionary<string, (ModulePersistenceInfo? Info, List<ModuleSummaryRecord> Records)> summaryGroups =
+                    new(StringComparer.OrdinalIgnoreCase);
+
                 foreach (HistoryRecord record in records
                     .Where(r => idsWithData.Contains(r.HistoryRecordId))
                     .OrderBy(r => r.RecordTime))
@@ -66,9 +69,10 @@ namespace AppFramework.Service.Persistence
 
                     // 单条读取 + 后台写入：大 payload/截图不阻塞 UI，内存峰值单条
                     HistoryRecordData data = dataResult.Data;
+                    PersistencePayload payload = new();
                     await Task.Run(() =>
                     {
-                        PersistencePayload payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
+                        payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
                         string moduleId = record.ModuleId ?? string.Empty;
                         ModulePersistenceInfo? moduleInfo = modulePersistenceResolver?.Invoke(moduleId);
                         ModuleRecordFileExporter.WriteRecord(
@@ -80,6 +84,36 @@ namespace AppFramework.Service.Persistence
                             HistoryFileStorage.ResolveChartPng(data),
                             HistoryFileStorage.ResolvePanelPng(data));
                     }, cancellationToken).ConfigureAwait(false);
+
+                    string groupModuleId = record.ModuleId ?? string.Empty;
+                    if (!summaryGroups.TryGetValue(groupModuleId, out var summaryGroup))
+                    {
+                        summaryGroup = (modulePersistenceResolver?.Invoke(groupModuleId), []);
+                        summaryGroups[groupModuleId] = summaryGroup;
+                    }
+                    summaryGroup.Records.Add(new ModuleSummaryRecord(
+                        record.ArchiveName,
+                        record.SerialNumber,
+                        record.WorkStationNumber ?? string.Empty,
+                        record.RecordTime,
+                        payload,
+                        payload.OverallOk));
+                }
+
+                foreach ((ModulePersistenceInfo? info, List<ModuleSummaryRecord> summaryRecords) in summaryGroups.Values)
+                {
+                    if (info?.SummaryFileGenerator is null || summaryRecords.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    ModuleSummaryGenerationContext summaryCtx = new(tempRoot, summaryRecords, AppendExisting: false);
+                    IReadOnlyList<(string RelativePath, byte[] Content)> summaryFiles =
+                        info.SummaryFileGenerator(summaryCtx);
+                    if (summaryFiles.Count > 0)
+                    {
+                        TestDataFileWriter.WriteModuleContent(tempRoot, summaryFiles);
+                    }
                 }
 
                 // 压缩（覆盖已存在的目标文件）

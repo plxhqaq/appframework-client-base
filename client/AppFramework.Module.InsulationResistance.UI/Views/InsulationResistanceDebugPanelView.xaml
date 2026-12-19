@@ -34,11 +34,9 @@
             </StackPanel>
             <ScrollViewer x:Name="PanelScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="8,0,8,0" MinHeight="{Binding ViewportHeight, ElementName=PanelScroll}">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="{Binding SafetyStatus}" Margin="0,0,0,6"
-                               Foreground="{DynamicResource SecondaryTextBrush}" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <!-- 预置命令不含触发/加压；自由命令仍需操作人员凭现场规程使用。 -->
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding PreparedCommands}" IsEnabled="{Binding CanSendCommands}">
+                    <ItemsControl Grid.Row="0" ItemsSource="{Binding PreparedCommands}" IsEnabled="{Binding CanSendCommands}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -48,7 +46,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <DockPanel Grid.Row="2" Margin="0,0,0,6" LastChildFill="True" IsEnabled="{Binding CanEditFreeCommand}">
+                    <DockPanel Grid.Row="1" Margin="0,0,0,6" LastChildFill="True" IsEnabled="{Binding CanEditFreeCommand}">
                         <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="60" Margin="4,0,0,0"
                                 Content="{Binding [IR_DebugSend], Source={x:Static lang:LanguageManager.Instance}}" Command="{Binding SendCommand}" Style="{StaticResource SettingButtonStyle}"/>
                         <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;" MinWidth="70" Margin="4,0,0,0"
@@ -57,9 +55,16 @@
                             <hc:TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SendCommand}"/></hc:TextBox.InputBindings>
                         </hc:TextBox>
                     </DockPanel>
-                    <TextBlock Grid.Row="3" Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
-                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Style="{StaticResource AntTextBlockBaseStyle}"/>
-                    <Border Grid.Row="4" MinHeight="160" Padding="6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
+                    <DockPanel Grid.Row="2" Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" MinWidth="56" Padding="10,2"
+                                Content="{Binding [DWF_Common_Clear], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding ClearResponseCommand}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    </DockPanel>
+                    <Border Grid.Row="3" MinHeight="160" MaxHeight="260" Padding="6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
                         <TextBox x:Name="ResponseBox" IsReadOnly="True" BorderThickness="0" Background="Transparent" AcceptsReturn="True"
                                  TextWrapping="Wrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MinHeight="140"
                                  TextChanged="OnResponseTextChanged" Text="{Binding ResponseText, Mode=OneWay}"/>

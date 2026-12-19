@@ -47,7 +47,31 @@ namespace AppFramework.Module
         /// 相对路径以本次测试目录为根，由框架负责安全校验与落盘。
         /// </summary>
         IReadOnlyList<FileContentItem>? CreateSaveFiles(ModuleSaveContext context) => null;
+
+        /// <summary>
+        /// 模块专属的分层汇总文件（实时存盘追加 / Zip 导出全量生成）。
+        /// 返回空 = 不生成模块汇总；相对路径以 RootPath 为根，由框架负责安全校验与落盘。
+        /// </summary>
+        IReadOnlyList<FileContentItem> CreateSummaryFiles(ModuleSummaryContext context) => [];
     }
+
+    /// <summary>模块汇总中的单次测试记录。</summary>
+    public sealed record ModuleSummaryRecord(
+        string ArchiveName,
+        string SerialNumber,
+        string StationNumber,
+        DateTime RecordTime,
+        PersistencePayload? Payload,
+        bool OverallOk);
+
+    /// <summary>
+    /// 模块汇总生成上下文：实时存盘传本次记录并追加已有汇总文件；
+    /// Zip 导出传本批次全部记录并从空文件生成。
+    /// </summary>
+    public sealed record ModuleSummaryContext(
+        string RootPath,
+        IReadOnlyList<ModuleSummaryRecord> Records,
+        bool AppendExisting);
 
     /// <summary>
     /// 模块存盘文件生成上下文（实时存盘 → 模块自定义存盘内容）。

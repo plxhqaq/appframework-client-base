@@ -35,6 +35,7 @@ public class CollapsibleSettingCard : Border
     }
 
     private Grid? _layout;
+    private Grid? _headerRow;
     private ContentPresenter? _body;
     private TextBlock? _arrow;
     private TextBlock? _headerText;
@@ -64,14 +65,20 @@ public class CollapsibleSettingCard : Border
         _layout = new Grid();
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // 透明铺满整行，标题行空白区域也能命中测试并触发展开/折叠。
+        _headerRow = new Grid
+        {
+            Background = Brushes.Transparent,
+            Cursor = Cursors.Hand
+        };
+        _headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var headerHost = new Grid
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Center,
-            Cursor = Cursors.Hand
+            VerticalAlignment = VerticalAlignment.Center
         };
         if (header != null)
             headerHost.Children.Add(header);
@@ -93,8 +100,9 @@ public class CollapsibleSettingCard : Border
         };
         Grid.SetColumn(_arrow, 1);
         Grid.SetColumn(headerHost, 0);
-        _layout.Children.Add(headerHost);
-        _layout.Children.Add(_arrow);
+        _headerRow.Children.Add(headerHost);
+        _headerRow.Children.Add(_arrow);
+        _layout.Children.Add(_headerRow);
 
         _body = new ContentPresenter { Content = original, HorizontalAlignment = HorizontalAlignment.Stretch };
         Grid.SetRow(_body, 1);
@@ -290,33 +298,25 @@ public class CollapsibleSettingCard : Border
     protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseLeftButtonDown(e);
-        if (_layout == null || e.Handled)
+        if (_headerRow == null || e.Handled)
             return;
 
         var source = e.OriginalSource as DependencyObject;
         // ComboBox 等弹出层是独立视觉树，点击选项时事件经捕获冒泡到卡片，
-        // 但来源不在卡片内；若继续按标题点击处理会把整张卡片折叠。
-        if (source is not Visual || !IsVisualDescendant(source, _layout))
+        // 但来源不在标题行内；若继续按标题点击处理会把整张卡片折叠。
+        if (source is not Visual || !IsVisualDescendant(source, _headerRow))
             return;
 
-        bool toggleExpansion = false;
-        while (source != null && source != _layout)
+        while (source != null && source != _headerRow)
         {
-            if (ReferenceEquals(source, _body))
-                return;
             // Template children such as switch tracks/thumbs must be excluded together
             // with their owning ButtonBase before handling the header click.
-            if (source is ButtonBase || source is TextBoxBase || source is Selector)
+            if (source is ButtonBase || source is TextBoxBase || source is Selector || source is PasswordBox)
                 return;
-            if (!toggleExpansion && source is UIElement element && element.IsMouseDirectlyOver)
-                toggleExpansion = true;
             source = VisualTreeHelper.GetParent(source);
         }
 
-        if (toggleExpansion)
-        {
-            IsExpanded = !IsExpanded;
-            e.Handled = true;
-        }
+        IsExpanded = !IsExpanded;
+        e.Handled = true;
     }
 }

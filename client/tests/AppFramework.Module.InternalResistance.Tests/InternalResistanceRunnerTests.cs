@@ -46,10 +46,30 @@ public sealed class InternalResistanceRunnerTests
                 Th2518A30Commands.ComparatorOff,
                 Th2518A30Commands.TriggerSourceBus,
                 "CHAN1:STAT ON",
-                "CHAN2:STAT OFF"
+                .. Enumerable.Range(2, 15).Select(id => $"CHAN{id}:STAT OFF")
             ],
             instrument.Sent);
         Assert.Empty(instrument.Queries);
+    }
+
+    [Fact]
+    public async Task ApplyProfileAsync_ShrinkChannelCount_WritesOffForRemovedChannels()
+    {
+        InternalResistanceSubStationRunner runner = new(new InstrumentCommandCoordinator(), TimeSpan.Zero);
+        FakeInstrument instrument = new();
+        await runner.ApplyProfileAsync(ProfileWith(16), instrument, CancellationToken.None);
+        instrument.Sent.Clear();
+
+        await runner.ApplyProfileAsync(ProfileWith(8), instrument, CancellationToken.None);
+
+        for (int id = 1; id <= 8; id++)
+        {
+            Assert.Contains($"CHAN{id}:STAT ON", instrument.Sent);
+        }
+        for (int id = 9; id <= 16; id++)
+        {
+            Assert.Contains($"CHAN{id}:STAT OFF", instrument.Sent);
+        }
     }
 
     [Fact]

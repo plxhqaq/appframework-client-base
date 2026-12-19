@@ -251,16 +251,24 @@
 
             <!-- 工位设置 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [HSW_StationSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-                        <!-- 工位数量 -->
-                        <customControls:LabeledField Label="{Binding [HSW_StationCount], Source={x:Static lang:LanguageManager.Instance}}">
-                            <hc:NumericUpDown x:Name="StationCountUpDown" HorizontalAlignment="Left" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Maximum}"/>
-                        </customControls:LabeledField>
+                    <!-- 工位数量 -->
+                    <customControls:LabeledField Grid.Row="0" Label="{Binding [HSW_StationCount], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown x:Name="StationCountUpDown" HorizontalAlignment="Left" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Maximum}"/>
+                    </customControls:LabeledField>
 
-                        <!-- 工位列表（每工位独立选择采集器通道与 PLC 连接） -->
-                        <ItemsControl x:Name="StationsItemsControl">
+                    <!-- 工位列表（每工位独立选择采集器通道与 PLC 连接；虚拟化列表需独立滚动视口） -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="StationsItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:StationSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding StationName}" IsCollapsible="True">
@@ -291,17 +299,25 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
+                </Grid>
             </TabItem>
 
             <!-- 数据采集器（实例 CRUD + 插件声明的连接参数与通道）；本分支未装配采集器插件（安装器裁剪）时整页隐藏 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsCollectorSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_CollectorSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
-                        <ItemsControl x:Name="CollectorsItemsControl">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="CollectorsItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:CollectorSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
@@ -366,22 +382,30 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <customControls:IconButtonControl x:Name="AddCollectorButton" IconGlyph="&#xe65a;"
-                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
-                                Content="{Binding [HSW_AddCollector], Source={x:Static lang:LanguageManager.Instance}}"
-                                Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <customControls:IconButtonControl Grid.Row="1" x:Name="AddCollectorButton" IconGlyph="&#xe65a;"
+                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            Content="{Binding [HSW_AddCollector], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </Grid>
             </TabItem>
 
             <!-- PLC 连接（实例 CRUD + 插件声明的连接参数）；本分支未装配 PLC 插件（安装器裁剪）时整页隐藏 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsPlcSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_PlcSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
-                        <ItemsControl x:Name="PlcsItemsControl">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="PlcsItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:PlcSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
@@ -420,22 +444,30 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <customControls:IconButtonControl x:Name="AddPlcButton" IconGlyph="&#xe65a;"
-                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
-                                Content="{Binding [HSW_AddPlc], Source={x:Static lang:LanguageManager.Instance}}"
-                                Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <customControls:IconButtonControl Grid.Row="1" x:Name="AddPlcButton" IconGlyph="&#xe65a;"
+                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            Content="{Binding [HSW_AddPlc], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </Grid>
             </TabItem>
 
             <!-- 扫码枪（实例 CRUD + 自启动/取码方式 + 插件声明的连接参数）；本分支未装配扫码枪插件时整页隐藏 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsScanSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_ScannerSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
-                        <ItemsControl x:Name="ScannersItemsControl">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="ScannersItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ScanSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
@@ -523,22 +555,30 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <customControls:IconButtonControl x:Name="AddScannerButton" IconGlyph="&#xe65a;"
-                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
-                                Content="{Binding [HSW_AddScanner], Source={x:Static lang:LanguageManager.Instance}}"
-                                Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <customControls:IconButtonControl Grid.Row="1" x:Name="AddScannerButton" IconGlyph="&#xe65a;"
+                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            Content="{Binding [HSW_AddScanner], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </Grid>
             </TabItem>
 
             <!-- 仪器（实例 CRUD + 插件声明的连接参数；工位行按模块能力绑定仪器实例，测试时按绑定解析）；本分支未装配仪器插件时整页隐藏 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsInstrumentSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_InstrumentSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
-                        <ItemsControl x:Name="InstrumentsItemsControl">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="InstrumentsItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:InstrumentSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
@@ -577,21 +617,29 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <customControls:IconButtonControl x:Name="AddInstrumentButton" IconGlyph="&#xe65a;"
-                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
-                                Content="{Binding [HSW_AddInstrument], Source={x:Static lang:LanguageManager.Instance}}"
-                                Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <customControls:IconButtonControl Grid.Row="1" x:Name="AddInstrumentButton" IconGlyph="&#xe65a;"
+                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            Content="{Binding [HSW_AddInstrument], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </Grid>
             </TabItem>
 
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsAndroidDeviceSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_AndroidDeviceSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
-                        <ItemsControl x:Name="AndroidDevicesItemsControl">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="AndroidDevicesItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:AndroidDeviceSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
@@ -627,12 +675,13 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <customControls:IconButtonControl x:Name="AddAndroidDeviceButton" IconGlyph="&#xe65a;"
-                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
-                                Content="{Binding [HSW_AddAndroid], Source={x:Static lang:LanguageManager.Instance}}"
-                                Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
+
+                    <customControls:IconButtonControl Grid.Row="1" x:Name="AddAndroidDeviceButton" IconGlyph="&#xe65a;"
+                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            Content="{Binding [HSW_AddAndroid], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </Grid>
             </TabItem>
 
             <!-- 伺服压机（需求4：作为独立硬件接入，不复用 PLC 设置页）：
@@ -642,9 +691,17 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsServoPressSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_ServoPressSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
-                        <ItemsControl x:Name="ServoPressesItemsControl">
+                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                        <ItemsControl x:Name="ServoPressesItemsControl"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ServoPressSettingItemViewModel}">
                                     <customControls:SettingsCard Title="{Binding Name}" IsCollapsible="True">
@@ -688,13 +745,13 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <customControls:IconButtonControl x:Name="AddServoPressButton" IconGlyph="&#xe65a;"
-                                HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
-                                Content="{Binding [HSW_AddServoPress], Source={x:Static lang:LanguageManager.Instance}}"
-                                Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    <customControls:IconButtonControl Grid.Row="1" x:Name="AddServoPressButton" IconGlyph="&#xe65a;"
+                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            Content="{Binding [HSW_AddServoPress], Source={x:Static lang:LanguageManager.Instance}}"
+                            Style="{StaticResource SettingButtonStyle}"/>
+                </Grid>
             </TabItem>
         </TabControl>
 

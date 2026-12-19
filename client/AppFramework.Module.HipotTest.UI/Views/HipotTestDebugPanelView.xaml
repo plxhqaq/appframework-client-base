@@ -94,8 +94,12 @@
             <!-- 响应回显区（命令 "> "、响应 "< "、错误 "! " 前缀） -->
             <Border Grid.Row="4" Padding="6" CornerRadius="4" BorderThickness="1"
                     BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
-                <ScrollViewer x:Name="ResponseScroll" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding ResponseLines}">
+                <ScrollViewer x:Name="ResponseScroll" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                    <ItemsControl ItemsSource="{Binding ResponseLines}"
+                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding}" FontFamily="Consolas" TextWrapping="Wrap"

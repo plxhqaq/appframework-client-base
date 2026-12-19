@@ -108,8 +108,9 @@ namespace AppFramework.Service.Station
                     StateMachine.Context.SetParameter(pair.Key, pair.Value);
                 }
 
-                // 连接运动控制卡（失败降级：不阻断状态机启动）
-                if (MotionControlCard is not null && MotionControlCard.State != HardwareConnectionState.Connected)
+                // 连接运动控制卡（仅自启动设备；AutoStart=false 的在设备主页手动连接；失败降级）
+                if (MotionControlCard is not null && MotionControlCard.AutoStart &&
+                    MotionControlCard.State != HardwareConnectionState.Connected)
                 {
                     await TryConnectHardwareAsync(MotionControlCard.Name, MotionControlCard.ConnectAsync, cancellationToken).ConfigureAwait(false);
                 }

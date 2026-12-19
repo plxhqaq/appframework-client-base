@@ -987,7 +987,22 @@ namespace AppFramework
                     return files?.Select(i => (i.RelativePath, i.Content)).ToList();
                 };
 
-                return new ModulePersistenceInfo(kinds, adaptedProviders, exportGenerator, saveGenerator);
+                Func<ModuleSummaryGenerationContext, IReadOnlyList<(string, byte[])>> summaryGenerator = ctx =>
+                {
+                    ModuleSummaryContext moduleCtx = new(
+                        ctx.RootPath,
+                        [.. ctx.Records.Select(r => new AppFramework.Module.ModuleSummaryRecord(
+                            r.ArchiveName,
+                            r.SerialNumber,
+                            r.StationNumber,
+                            r.RecordTime,
+                            r.Payload,
+                            r.OverallOk))],
+                        ctx.AppendExisting);
+                    return [.. contribution.CreateSummaryFiles(moduleCtx).Select(i => (i.RelativePath, i.Content))];
+                };
+
+                return new ModulePersistenceInfo(kinds, adaptedProviders, exportGenerator, saveGenerator, summaryGenerator);
             };
         }
 

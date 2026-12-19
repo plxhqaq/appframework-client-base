@@ -3199,7 +3199,7 @@
     <comment>Hardware Settings View - Station count</comment>
   </data>
   <data name="HSW_StationCountTip" xml:space="preserve">
-    <value>1-8 个工位，每个工位可独立选择采集器与 PLC 连接</value>
+    <value>1-64 个工位，每个工位可独立选择采集器与 PLC 连接</value>
     <comment>Hardware Settings View - Station count tip</comment>
   </data>
   <data name="HSW_StationName" xml:space="preserve">
@@ -7606,7 +7606,7 @@
     <comment>Connection Setting View - mqtt topic placeholder</comment>
   </data>
   <data name="HSW_StationCountPlaceholder" xml:space="preserve">
-    <value>1~8，默认 1</value>
+    <value>1~64，默认 1</value>
     <comment>Hardware Settings View - station count placeholder, range and default</comment>
   </data>
   <data name="HSW_StationNamePlaceholder" xml:space="preserve">

@@ -539,7 +539,7 @@ public sealed class InternalResistanceStateMachineTests
             hardwareRegistry: registry)
         {
             Profile = Profile(EnabledProfile()),
-            Runner = new InternalResistanceSubStationRunner(new SemaphoreSlim(1, 1)),
+            Runner = new InternalResistanceSubStationRunner(new InstrumentCommandCoordinator(), TimeSpan.Zero),
             PreTestValidation = preTestValidation
         };
 

@@ -38,6 +38,7 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
         QueryCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, true));
         PreparedCommandInvoked = ReactiveCommand.CreateFromTask(
             (InsulationResistanceDebugCommand command) => RunAsync(command.Command, command.Query));
+        ClearResponseCommand = ReactiveCommand.Create(ClearResponse);
         RefreshTexts();
     }
 
@@ -47,10 +48,8 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
     public ReactiveCommand<InsulationResistanceDebugCommand, RxVoid> PreparedCommandInvoked { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ClearResponseCommand { get; }
     public bool IsTh2690 => true;
-    public string SafetyStatus => _context.Engine is null
-        ? LanguageManager.Instance["RT_SafetyNotRequired"]
-        : LanguageManager.Instance["RT_SafetyNotRequired"];
 
     public void RefreshRealtime()
     {
@@ -78,7 +77,6 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
         _lastSignature = instrument is null ? "none" : $"{instrument.Name}|{instrument.State}";
         InstrumentNameText = instrument?.Name ?? NotConnectedText();
         IsConnected = instrument?.State == HardwareConnectionState.Connected;
-        this.RaisePropertyChanged(nameof(SafetyStatus));
     }
     public Task InitializeAsync()
     {
@@ -130,7 +128,6 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
         this.RaisePropertyChanged(nameof(PreparedCommands));
         this.RaisePropertyChanged(nameof(IsTh2690));
         this.RaisePropertyChanged(nameof(CanEditFreeCommand));
-        this.RaisePropertyChanged(nameof(SafetyStatus));
     }
 
     private async Task RunAsync(string command, bool query)
@@ -186,5 +183,11 @@ public sealed class InsulationResistanceDebugPanelViewModel : ViewModelBase, IDe
         _responseLines.Enqueue(line);
         while (_responseLines.Count > 200) _responseLines.Dequeue();
         ResponseText = string.Join(Environment.NewLine, _responseLines);
+    }
+
+    private void ClearResponse()
+    {
+        _responseLines.Clear();
+        ResponseText = string.Empty;
     }
 }

@@ -220,6 +220,44 @@ public sealed class CustomModulePersistenceTests
     }
 
     [Fact]
+    public void PersistRunFiles_SummaryGeneratorAppendsFourLevelSummaryCsvs()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            ModulePersistenceInfo moduleInfo = new(
+                PersistenceContentKind.All,
+                [],
+                ExportFileGenerator: null,
+                SaveFileGenerator: _ => [],
+                SummaryFileGenerator: CreateSummaryFiles);
+
+            Persist(root, moduleInfo, "SN-A", _ => { });
+            Persist(root, moduleInfo, "SN-B", _ => { });
+
+            string archiveRoot = Path.Combine(root, "档案甲");
+            string dailyPath = Path.Combine(archiveRoot, "汇总", "按日期", "2026-12-18", "3#工位_日汇总.csv");
+            string dailyAllPath = Path.Combine(archiveRoot, "汇总", "按日期", "2026-12-18", "2026-12-18_总汇总.csv");
+            string stationAllPath = Path.Combine(archiveRoot, "汇总", "总汇总", "3#工位_总汇总.csv");
+            string archiveAllPath = Path.Combine(archiveRoot, "汇总", "总汇总", "档案甲_总汇总.csv");
+            foreach (string path in new[] { dailyPath, dailyAllPath, stationAllPath, archiveAllPath })
+            {
+                Assert.True(File.Exists(path), $"缺少汇总文件：{path}");
+                string[] lines = File.ReadAllLines(path);
+                Assert.Equal(3, lines.Length);
+                Assert.Contains("产品序列号", lines[0]);
+                Assert.Contains("电阻_实测值", lines[0]);
+                Assert.Contains("SN-A", lines[1]);
+                Assert.Contains("SN-B", lines[2]);
+            }
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    [Fact]
     public async Task HistoryRecordPackageExporter_UsesModuleCustomExportFiles()
     {
         string root = NewTempRoot();
@@ -241,7 +279,8 @@ public sealed class CustomModulePersistenceTests
                 [],
                 ExportFileGenerator: ctx => [("测试结果.csv", SimpleResultCsv.Build(
                     ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber, ctx.RecordTime,
-                    ctx.Payload?.ItemResults, payload.OverallOk))]);
+                    ctx.Payload?.ItemResults, payload.OverallOk))],
+                SummaryFileGenerator: CreateSummaryFiles);
 
             string zipPath = Path.Combine(root, "export.zip");
             await HistoryRecordPackageExporter.ExportZipAsync(
@@ -250,6 +289,7 @@ public sealed class CustomModulePersistenceTests
 
             using ZipArchive archive = ZipFile.OpenRead(zipPath);
             Assert.Contains(archive.Entries, entry => entry.FullName.EndsWith("/测试结果.csv", StringComparison.Ordinal));
+            Assert.Contains(archive.Entries, entry => entry.FullName.Replace('\\', '/').EndsWith("档案甲/汇总/总汇总/档案甲_总汇总.csv", StringComparison.Ordinal));
             Assert.DoesNotContain(archive.Entries, entry => entry.FullName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
         }
         finally
@@ -317,6 +357,22 @@ public sealed class CustomModulePersistenceTests
         RecordTime = RecordTime,
         ModuleId = moduleId,
     };
+
+    private static IReadOnlyList<(string RelativePath, byte[] Content)> CreateSummaryFiles(
+        ModuleSummaryGenerationContext context)
+    {
+        ModuleSummaryContext moduleContext = new(
+            context.RootPath,
+            [.. context.Records.Select(record => new AppFramework.Module.ModuleSummaryRecord(
+                record.ArchiveName,
+                record.SerialNumber,
+                record.StationNumber,
+                record.RecordTime,
+                record.Payload,
+                record.OverallOk))],
+            context.AppendExisting);
+        return [.. SimpleSummaryCsv.CreateSummaryFiles(moduleContext).Select(file => (file.RelativePath, file.Content))];
+    }
 
     private static string NewTempRoot() => Path.Combine(
         Path.GetTempPath(), "appfw-custom-persistence", Guid.NewGuid().ToString("N"));

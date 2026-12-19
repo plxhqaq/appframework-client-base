@@ -61,7 +61,7 @@ namespace AppFramework.Hardware.PLC.Manager
             foreach (IPlcClient plc in Plcs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (plc.State is HardwareConnectionState.Disconnected or HardwareConnectionState.Error)
+                if (plc.AutoStart && plc.State is HardwareConnectionState.Disconnected or HardwareConnectionState.Error)
                 {
                     try
                     {

@@ -24,6 +24,7 @@ namespace AppFramework.ViewModels.Home
         private readonly INotificationService _notification;
         private readonly DispatcherTimer _refreshTimer;
         private bool _disposed;
+        private int _cardColumns = 1;
 
         /// <param name="registry">统一硬件注册表（全部硬件设备的数据源）</param>
         /// <param name="windowRegistry">设备功能窗口注册表（下传给卡片，替代卡片内的服务定位器解析）</param>
@@ -54,6 +55,37 @@ namespace AppFramework.ViewModels.Home
 
         /// <summary>设备卡片集合（按注册表内顺序）</summary>
         public ObservableCollection<DeviceCardViewModel> Cards { get; } = [];
+
+        /// <summary>虚拟化行集合（按当前可用宽度每行切分若干张卡片，供外层面板按行虚拟化）</summary>
+        public ObservableCollection<IReadOnlyList<object>> CardRows { get; } = [];
+
+        /// <summary>按滚动区可用宽度更新每行卡片数（每张卡片含左右外边距占 420 像素）</summary>
+        public void SetCardColumns(double availableWidth)
+        {
+            int columns = Math.Max(1, (int)(availableWidth / 420));
+            if (columns == _cardColumns && CardRows.Count > 0)
+            {
+                return;
+            }
+
+            _cardColumns = columns;
+            RebuildCardRows();
+        }
+
+        private void RebuildCardRows()
+        {
+            CardRows.Clear();
+            for (int i = 0; i < Cards.Count; i += _cardColumns)
+            {
+                int count = Math.Min(_cardColumns, Cards.Count - i);
+                object[] row = new object[count];
+                for (int j = 0; j < count; j++)
+                {
+                    row[j] = Cards[i + j];
+                }
+                CardRows.Add(row);
+            }
+        }
 
         /// <summary>无任何硬件设备（空态提示去硬件设置添加）</summary>
         public bool IsEmpty => Cards.Count == 0;
@@ -107,6 +139,7 @@ namespace AppFramework.ViewModels.Home
             }
 
             Cards.Add(new DeviceCardViewModel(device, _windowRegistry, _notification));
+            RebuildCardRows();
             this.RaisePropertyChanged(nameof(IsEmpty));
         }
 
@@ -120,6 +153,7 @@ namespace AppFramework.ViewModels.Home
 
             card.Dispose();
             Cards.Remove(card);
+            RebuildCardRows();
             this.RaisePropertyChanged(nameof(IsEmpty));
         }
 
@@ -145,6 +179,7 @@ namespace AppFramework.ViewModels.Home
             }
 
             Cards.Clear();
+            CardRows.Clear();
             GC.SuppressFinalize(this);
         }
     }

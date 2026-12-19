@@ -25,7 +25,7 @@ namespace AppFramework.Orchestration.Stations
     /// </summary>
     public sealed class StationOrchestrator : IStationOrchestrator, IStationRuntimeProvider
     {
-        private const int MaxStationCount = 8;
+        private const int MaxStationCount = 64;
 
         /// <summary>启动握手按工位并行的并发上限（C6：与 C2 工位级并发一致；各工位 PLC 客户端独立）</summary>
         private const int HandshakeParallelism = 4;

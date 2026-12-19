@@ -73,6 +73,7 @@ public sealed class InternalResistanceDebugPanelViewModel : ViewModelBase, IDevi
         ClearAdjustmentCommand = ReactiveCommand.CreateFromTask(() => RunAsync(Th2518A30Commands.ClearAdjustment, query: false));
         SendCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, query: false));
         QueryCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, query: true));
+        ClearResponseCommand = ReactiveCommand.Create(ClearResponse);
 
         // 首帧文本（后续由宿主 200ms RefreshRealtime 增量刷新）
         RefreshTexts();
@@ -225,6 +226,9 @@ public sealed class InternalResistanceDebugPanelViewModel : ViewModelBase, IDevi
     /// <summary>查询自由命令（发送并等待一条响应）</summary>
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
 
+    /// <summary>清空响应回显区</summary>
+    public ReactiveCommand<RxVoid, RxVoid> ClearResponseCommand { get; }
+
     /// <summary>
     /// 执行一条命令：经共享仪器闸串行（与自动化测试互斥），异常回显不抛出；
     /// 闸等待独立计时（被测试占闸不缩短命令自身预算），自持闸后才起命令级 CTS；
@@ -295,6 +299,13 @@ public sealed class InternalResistanceDebugPanelViewModel : ViewModelBase, IDevi
         }
 
         ResponseText = string.Join(Environment.NewLine, _responseLines);
+    }
+
+    /// <summary>清空响应回显队列与显示文本。</summary>
+    private void ClearResponse()
+    {
+        _responseLines.Clear();
+        ResponseText = string.Empty;
     }
 
     #endregion

@@ -43,6 +43,9 @@ namespace AppFramework.ViewModels.Home
         /// <summary>工位页面集合（编排服务装配完成后填充；元素为共享默认页或模块自定义主页 VM）</summary>
         public ObservableCollection<object> Stations { get; } = [];
 
+        /// <summary>扁平布局的虚拟化行集合（每行最多 <see cref="StationColumns"/> 个工位）</summary>
+        public ObservableCollection<IReadOnlyList<object>> StationRows { get; } = [];
+
         /// <summary>按测试类型分组的工位区块（仅在识别到多个测试类型时启用，区块内仍是独立工位页）</summary>
         public ObservableCollection<HomeStationGroupViewModel> StationGroups { get; } = [];
 
@@ -109,6 +112,28 @@ namespace AppFramework.ViewModels.Home
             IsStationCountMismatch = _orchestrator.ConfiguredStationCount > 0
                 && _orchestrator.ConfiguredStationCount != Stations.Count;
             StationColumns = ComputeStationColumns(Stations.Count, stationModules);
+            RebuildStationRows();
+        }
+
+        /// <summary>按当前列数把扁工位页切分为虚拟化行（每行一个轻量容器，避免一次性实例化全部工位卡片）。</summary>
+        private void RebuildStationRows()
+        {
+            StationRows.Clear();
+            if (StationColumns <= 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < Stations.Count; i += StationColumns)
+            {
+                int count = Math.Min(StationColumns, Stations.Count - i);
+                object[] row = new object[count];
+                for (int j = 0; j < count; j++)
+                {
+                    row[j] = Stations[i + j];
+                }
+                StationRows.Add(row);
+            }
         }
 
         /// <summary>

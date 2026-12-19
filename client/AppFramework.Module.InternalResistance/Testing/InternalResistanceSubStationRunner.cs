@@ -9,7 +9,8 @@ namespace AppFramework.Module.InternalResistance.Testing;
 /// <summary>子站执行器：档案选择/仪表上线时一次性写入档案设置；测试用 *TRG 查询直接取回全部通道结果，按档案 NG 重测次数在测试内自动重测。</summary>
 public sealed class InternalResistanceSubStationRunner
 {
-    private static readonly TimeSpan DefaultChannelSwitchDelay = TimeSpan.FromMilliseconds(100);
+    private const int PhysicalChannelCount = 16;
+    private static readonly TimeSpan DefaultChannelSwitchDelay = TimeSpan.FromSeconds(1);
 
     private readonly InstrumentCommandCoordinator _coordinator;
     private readonly TimeSpan _channelSwitchDelay;
@@ -44,8 +45,9 @@ public sealed class InternalResistanceSubStationRunner
 
     /// <summary>
     /// 把档案设置一次性写入仪表：触发源 BUS、比较器模式/开关、扫描模式及通道开关；
+    /// 按物理通道 1..16 全量对账，档案中已移除/未启用的通道显式下发 OFF，避免缩容后旧通道残留开启；
     /// 开启比较器时把各启用通道范围串第一段的上下限写入对应通道供仪表显示（软件判定始终不依赖仪表结果）。
-    /// 通道开关命令之间预留间隔，避免仪表未及时处理上一条命令导致后开通道显示 ?chan? / 未打开。
+    /// 通道开关命令之间预留至少 1 秒间隔，避免仪表未及时处理上一条命令导致后开通道显示 ?chan? / 未打开。
     /// </summary>
     public async Task ApplyProfileAsync(
         InternalResistanceProfileSection profile,
@@ -69,7 +71,7 @@ public sealed class InternalResistanceSubStationRunner
             await instrument.SendAsync(Th2518A30Commands.TriggerSourceBus, operationToken).ConfigureAwait(false);
 
             bool firstChannel = true;
-            foreach (InternalResistanceChannelConfig channel in profile.Channels.OrderBy(c => c.ChannelId))
+            for (int channelId = 1; channelId <= PhysicalChannelCount; channelId++)
             {
                 operationToken.ThrowIfCancellationRequested();
                 if (!firstChannel && _channelSwitchDelay > TimeSpan.Zero)
@@ -78,17 +80,20 @@ public sealed class InternalResistanceSubStationRunner
                 }
                 firstChannel = false;
 
+                InternalResistanceChannelConfig? channel = profile.Channels
+                    .FirstOrDefault(c => c.ChannelId == channelId);
+                bool enabled = channel?.Enabled == true;
                 await instrument.SendAsync(
-                    Th2518A30Commands.ChannelState(channel.ChannelId, channel.Enabled),
+                    Th2518A30Commands.ChannelState(channelId, enabled),
                     operationToken).ConfigureAwait(false);
 
-                if (profile.ComparatorEnabled && channel.Enabled && channel.GetFirstRangeLimits() is { } limits)
+                if (profile.ComparatorEnabled && channel is not null && enabled && channel.GetFirstRangeLimits() is { } limits)
                 {
                     await instrument.SendAsync(
-                        Th2518A30Commands.ChannelLimit(channel.ChannelId, profile.ComparatorMode, upper: false, limits.Low),
+                        Th2518A30Commands.ChannelLimit(channelId, profile.ComparatorMode, upper: false, limits.Low),
                         operationToken).ConfigureAwait(false);
                     await instrument.SendAsync(
-                        Th2518A30Commands.ChannelLimit(channel.ChannelId, profile.ComparatorMode, upper: true, limits.High),
+                        Th2518A30Commands.ChannelLimit(channelId, profile.ComparatorMode, upper: true, limits.High),
                         operationToken).ConfigureAwait(false);
                 }
             }

@@ -174,6 +174,23 @@ public sealed class HardwareDeviceManagerTests
     }
 
     [Fact]
+    public async Task ConnectAllAsync_SkipsAutoStartFalse()
+    {
+        var manager = new TestManager();
+        var manual = new FakeDevice("A") { AutoStart = false };
+        var auto = new FakeDevice("B");
+        manager.Register(manual);
+        manager.Register(auto);
+
+        await manager.ConnectAllAsync();
+
+        Assert.Equal(0, manual.ConnectAttempts);
+        Assert.Equal(HardwareConnectionState.Disconnected, manual.State);
+        Assert.Equal(1, auto.ConnectAttempts);
+        Assert.Equal(HardwareConnectionState.Connected, auto.State);
+    }
+
+    [Fact]
     public async Task ConnectAllAsync_ContinuesWhenOneDeviceFails()
     {
         var manager = new TestManager();

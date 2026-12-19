@@ -33,7 +33,7 @@ namespace AppFramework.Orchestration.Stations
         /// </summary>
         ITestModuleDescriptor? GetStationModule(string stationName);
 
-        /// <summary>配置的工位数量（工位段 StationSettings.StationCount 钳制 1-8，未初始化时为 0）</summary>
+        /// <summary>配置的工位数量（工位段 StationSettings.StationCount 钳制 1-64，未初始化时为 0）</summary>
         int ConfiguredStationCount { get; }
 
         /// <summary>

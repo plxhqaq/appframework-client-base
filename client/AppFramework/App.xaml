@@ -59,6 +59,21 @@
 
             <FontFamily x:Key="IconFont">pack://application:,,,/AppFramework.Resources;component/Icon/#iconfont</FontFamily>
 
+            <!-- 全局列表虚拟化：所有未显式指定 ItemsPanel 的 ItemsControl 统一使用 VirtualizingStackPanel 并复用容器；
+                 ScrollViewer 需设置 CanContentScroll=True 且具备有限高度时虚拟化才会真正生效。 -->
+            <Style TargetType="{x:Type ItemsControl}">
+                <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+                <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+                <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel/>
+                        </ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style TargetType="hc:Watermark" BasedOn="{StaticResource WatermarkBaseStyle}">
                 <Setter Property="FontSize" Value="{Binding WarkmarkFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
                 <Setter Property="MarkMargin" Value="60, 30"/>

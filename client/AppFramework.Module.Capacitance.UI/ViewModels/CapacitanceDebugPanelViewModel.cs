@@ -38,6 +38,7 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
         QueryCommand = ReactiveCommand.CreateFromTask(() => RunAsync(CommandText, true));
         PreparedCommandInvoked = ReactiveCommand.CreateFromTask(
             (CapacitanceDebugCommand command) => RunAsync(command.Command, command.Query));
+        ClearResponseCommand = ReactiveCommand.Create(ClearResponse);
         RefreshTexts();
     }
 
@@ -47,7 +48,7 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
     public ReactiveCommand<RxVoid, RxVoid> SendCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> QueryCommand { get; }
     public ReactiveCommand<CapacitanceDebugCommand, RxVoid> PreparedCommandInvoked { get; }
-    public string SafetyStatus => LanguageManager.Instance["RT_SafetyNotRequired"];
+    public ReactiveCommand<RxVoid, RxVoid> ClearResponseCommand { get; }
 
     public void RefreshRealtime()
     {
@@ -75,7 +76,6 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
         _lastSignature = instrument is null ? "none" : $"{instrument.Name}|{instrument.State}";
         InstrumentNameText = instrument?.Name ?? NotConnectedText();
         IsConnected = instrument?.State == HardwareConnectionState.Connected;
-        this.RaisePropertyChanged(nameof(SafetyStatus));
     }
     public Task InitializeAsync()
     {
@@ -126,7 +126,6 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
             PreparedCommands.Add(command);
         this.RaisePropertyChanged(nameof(PreparedCommands));
         this.RaisePropertyChanged(nameof(CanEditFreeCommand));
-        this.RaisePropertyChanged(nameof(SafetyStatus));
     }
 
     private async Task RunAsync(string command, bool query)
@@ -183,5 +182,11 @@ public sealed class CapacitanceDebugPanelViewModel : ViewModelBase, IDeviceDebug
         _responseLines.Enqueue(line);
         while (_responseLines.Count > 200) _responseLines.Dequeue();
         ResponseText = string.Join(Environment.NewLine, _responseLines);
+    }
+
+    private void ClearResponse()
+    {
+        _responseLines.Clear();
+        ResponseText = string.Empty;
     }
 }

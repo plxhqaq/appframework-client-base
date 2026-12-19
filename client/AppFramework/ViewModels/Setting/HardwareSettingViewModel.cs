@@ -77,13 +77,13 @@ namespace AppFramework.ViewModels.Setting
 
         private int _stationCount = 1;
 
-        /// <summary>工位数量（1-8，变更时同步增删工位配置行）</summary>
+        /// <summary>工位数量（1-64，变更时同步增删工位配置行）</summary>
         public int StationCount
         {
             get => _stationCount;
             set
             {
-                int clamped = Math.Clamp(value, 1, 8);
+                int clamped = Math.Clamp(value, 1, 64);
                 if (clamped == _stationCount)
                 {
                     return;
@@ -322,7 +322,7 @@ namespace AppFramework.ViewModels.Setting
                 _displayUnits = _configManager?.Get<ChannelDisplayUnitSettings>() ?? new ChannelDisplayUnitSettings();
 
                 // 工位数量：直接赋值字段避免触发集合联动，随后整体重建集合
-                _stationCount = Math.Clamp(_hardwareSettings.StationCount, 1, 8);
+                _stationCount = Math.Clamp(_hardwareSettings.StationCount, 1, 64);
                 this.RaisePropertyChanged(nameof(StationCount));
 
                 // 采集器/PLC/压机/扫码枪/仪器/工位六段由各自分区子 VM 加载（空采集器/PLC 列表补默认行）

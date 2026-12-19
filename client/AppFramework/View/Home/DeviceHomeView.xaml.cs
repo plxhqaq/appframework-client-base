@@ -23,10 +23,12 @@ namespace AppFramework.View.Home
             InitializeComponent();
             ViewModel = deviceHomeViewModel;
 
-            // G8-5：Cards 为构造期即建、引用恒定的 get-only ObservableCollection（设备热增删经 CollectionChanged 增量刷新），
+            // G8-5：CardRows 为构造期即建、引用恒定的 get-only ObservableCollection（设备热增删/宽度变化经 CollectionChanged 增量刷新），
             // 按 HomeView/DeviceDebugView 同法在 ctor 内直接赋值 ItemsSource，避免 OneWayBind 在“单例宿主 + 后台事件填充”组合下的空白回归。
             // 保留在 XAML 的：FontSize/LanguageManager 的 x:Static 动态源、卡片 ItemTemplate 与配置/日志内层模板（均为 item 作用域）。
-            CardsItemsControl.ItemsSource = deviceHomeViewModel.Cards;
+            CardsItemsControl.ItemsSource = deviceHomeViewModel.CardRows;
+            CardScrollViewer.SizeChanged += (_, e) =>
+                deviceHomeViewModel.SetCardColumns(e.NewSize.Width - SystemParameters.VerticalScrollBarWidth);
 
             this.WhenActivated(disposables =>
             {

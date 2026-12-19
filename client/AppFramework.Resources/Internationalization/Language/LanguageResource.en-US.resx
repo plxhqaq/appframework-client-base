@@ -2698,7 +2698,7 @@
     <comment>Hardware Settings View - Station count</comment>
   </data>
   <data name="HSW_StationCountTip" xml:space="preserve">
-    <value>1-8 stations, each can select its own collector and PLC connection</value>
+    <value>1-64 stations, each can select its own collector and PLC connection</value>
     <comment>Hardware Settings View - Station count tip</comment>
   </data>
   <data name="HSW_StationName" xml:space="preserve">
@@ -7087,7 +7087,7 @@ Select "Yes" to overwrite the same-name profile, or "No" to import it with a ren
     <comment>Connection Setting View - mqtt topic placeholder</comment>
   </data>
   <data name="HSW_StationCountPlaceholder" xml:space="preserve">
-    <value>1–8, default 1</value>
+    <value>1–64, default 1</value>
     <comment>Hardware Settings View - station count placeholder, range and default</comment>
   </data>
   <data name="HSW_StationNamePlaceholder" xml:space="preserve">

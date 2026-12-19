@@ -45,4 +45,7 @@ internal sealed class InsulationResistancePersistenceContribution : IModulePersi
                 context.Payload?.ItemResults,
                 context.ExecutionResult?.OverallOk ?? context.Payload?.OverallOk ?? false))
     ];
+
+    public IReadOnlyList<FileContentItem> CreateSummaryFiles(ModuleSummaryContext context) =>
+        SimpleSummaryCsv.CreateSummaryFiles(context);
 }

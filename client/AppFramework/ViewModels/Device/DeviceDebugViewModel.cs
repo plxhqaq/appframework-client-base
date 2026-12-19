@@ -64,6 +64,9 @@ namespace AppFramework.ViewModels.Device
         /// <summary>工位调试卡片集合（按站号升序，1# 工位在左上角；跨模块工位各渲染所属模块卡片）</summary>
         public ObservableCollection<IDeviceDebugStationPanel> Panels { get; } = [];
 
+        /// <summary>调试卡片虚拟化行集合（每行最多 <see cref="StationColumns"/> 张卡片）</summary>
+        public ObservableCollection<IReadOnlyList<IDeviceDebugStationPanel>> PanelRows { get; } = [];
+
         /// <summary>调试卡片网格列数（同类型工位跟该类型主页一行工位数，混合类型最多 3 个；每行不超过 3 张卡片）</summary>
         public int StationColumns
         {
@@ -135,6 +138,28 @@ namespace AppFramework.ViewModels.Device
             }
 
             StationColumns = Math.Clamp(Panels.Count, 1, columnsLimit);
+            RebuildPanelRows();
+        }
+
+        /// <summary>按当前列数把卡片切分为虚拟化行（避免一次性实例化全部工位调试卡片）。</summary>
+        private void RebuildPanelRows()
+        {
+            PanelRows.Clear();
+            if (StationColumns <= 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < Panels.Count; i += StationColumns)
+            {
+                int count = Math.Min(StationColumns, Panels.Count - i);
+                IDeviceDebugStationPanel[] row = new IDeviceDebugStationPanel[count];
+                for (int j = 0; j < count; j++)
+                {
+                    row[j] = Panels[i + j];
+                }
+                PanelRows.Add(row);
+            }
         }
 
         /// <summary>装配完成事件（后台线程触发）：切回 UI 线程重建卡片</summary>

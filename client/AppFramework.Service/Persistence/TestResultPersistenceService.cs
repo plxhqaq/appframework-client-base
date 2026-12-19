@@ -307,6 +307,27 @@ namespace AppFramework.Service.Persistence
             if (customFiles is not null)
             {
                 TestDataFileWriter.WriteModuleContent(runDirectory, customFiles);
+                if (moduleInfo.SummaryFileGenerator is not null)
+                {
+                    ModuleSummaryGenerationContext summaryCtx = new(
+                        fileContext.RootPath,
+                        [
+                            new ModuleSummaryRecord(
+                                context.ArchiveName ?? string.Empty,
+                                context.SerialNumber ?? string.Empty,
+                                context.StationNumber.ToString(),
+                                finishedAt,
+                                payload,
+                                context.ExecutionResult?.OverallOk ?? payload.OverallOk)
+                        ],
+                        AppendExisting: true);
+                    IReadOnlyList<(string RelativePath, byte[] Content)> summaryFiles =
+                        moduleInfo.SummaryFileGenerator(summaryCtx);
+                    if (summaryFiles.Count > 0)
+                    {
+                        TestDataFileWriter.WriteModuleContent(fileContext.RootPath, summaryFiles);
+                    }
+                }
                 return runDirectory;
             }
 

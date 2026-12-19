@@ -41,8 +41,9 @@ namespace AppFramework.Hardware.ControlCard.Manager
         /// <inheritdoc />
         public void Dispose() => DisposeAll(disconnectBeforeDispose: false);
 
-        /// <summary>控制卡连接判据覆盖为"非已连接"（保持改造前 <c>State != Connected</c> 的行为）。</summary>
-        protected override bool ShouldConnect(IMotionControlCard card) => card.State != HardwareConnectionState.Connected;
+        /// <summary>控制卡连接判据覆盖为"自启动且非已连接"（保持改造前 <c>State != Connected</c> 的行为，并遵守 AutoStart）。</summary>
+        protected override bool ShouldConnect(IMotionControlCard card)
+            => card.AutoStart && card.State != HardwareConnectionState.Connected;
 
         /// <summary>控制卡断开判据覆盖为"仅已连接"（保持改造前 <c>State == Connected</c> 的行为，不含 Connecting）。</summary>
         protected override bool ShouldDisconnect(IMotionControlCard card) => card.State == HardwareConnectionState.Connected;

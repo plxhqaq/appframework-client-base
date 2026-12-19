@@ -18,7 +18,7 @@ namespace AppFramework.Core.Config.Model.Configuration
     /// </summary>
     public class HardwareSettings
     {
-        /// <summary>工位数量（1-8）</summary>
+        /// <summary>工位数量（1-64）</summary>
         public int StationCount { get; set; } = 1;
 
         /// <summary>数据采集器实例列表（连接参数键由插件描述符声明，存放于 Settings 字典）</summary>

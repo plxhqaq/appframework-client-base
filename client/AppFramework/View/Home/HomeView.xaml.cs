@@ -26,7 +26,7 @@ namespace AppFramework.View.Home
             // G8-5：Stations 为构造期即定、引用恒定的 get-only ObservableCollection（内容经后台线程事件 RebuildStations 先 Clear+Add 填充），
             // 按 DeviceDebugView 同法在 ctor 内直接赋值 ItemsSource，避免 OneWayBind 在“单例宿主 + 后台事件填充”组合下的空白回归；
             // 仍无字符串绑定、编译期可查。两处 Visibility 绑定（计算属性、会整体换值）保留在 WhenActivated。
-            StationsItemsControl.ItemsSource = homeViewModel.Stations;
+            StationsItemsControl.ItemsSource = homeViewModel.StationRows;
             StationGroupsItemsControl.ItemsSource = homeViewModel.StationGroups;
 
             // 保留在 XAML 的：FontSize/LanguageManager 的 x:Static 动态源、ItemsPanelTemplate 内的 StationColumns、

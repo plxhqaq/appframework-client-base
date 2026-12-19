@@ -89,6 +89,7 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
                 : new HashSet<Guid>();
 
             ModulePersistenceInfo? moduleInfo = _modulePersistenceResolver?.Invoke(group.ModuleId);
+            List<ModuleSummaryRecord> summaryRecords = [];
 
             foreach (HistoryRecord record in group.Records
                 .Where(r => idsWithData.Contains(r.HistoryRecordId))
@@ -104,9 +105,10 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
 
                 // 单条读取 + 后台写入：大 payload/截图不阻塞 UI，内存峰值单条
                 HistoryRecordData data = dataResult.Data;
+                PersistencePayload payload = new();
                 await Task.Run(() =>
                 {
-                    PersistencePayload payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
+                    payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
                     ModuleRecordFileExporter.WriteRecord(
                         tempRoot,
                         record,
@@ -116,6 +118,24 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
                         HistoryFileStorage.ResolveChartPng(data),
                         HistoryFileStorage.ResolvePanelPng(data));
                 }, request.CancellationToken).ConfigureAwait(false);
+                summaryRecords.Add(new ModuleSummaryRecord(
+                    record.ArchiveName,
+                    record.SerialNumber,
+                    record.WorkStationNumber ?? string.Empty,
+                    record.RecordTime,
+                    payload,
+                    payload.OverallOk));
+            }
+
+            if (moduleInfo?.SummaryFileGenerator is not null && summaryRecords.Count > 0)
+            {
+                ModuleSummaryGenerationContext summaryCtx = new(tempRoot, summaryRecords, AppendExisting: false);
+                IReadOnlyList<(string RelativePath, byte[] Content)> summaryFiles =
+                    moduleInfo.SummaryFileGenerator(summaryCtx);
+                if (summaryFiles.Count > 0)
+                {
+                    TestDataFileWriter.WriteModuleContent(tempRoot, summaryFiles);
+                }
             }
 
             // 压缩（覆盖已存在的目标文件）

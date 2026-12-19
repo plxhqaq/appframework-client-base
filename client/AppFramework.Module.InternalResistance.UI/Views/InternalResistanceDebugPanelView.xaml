@@ -112,13 +112,19 @@
                     </DockPanel>
 
                     <!-- 响应标题 -->
-                    <TextBlock Grid.Row="2" Margin="0,0,0,4"
-                               Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
-                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                               Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    <DockPanel Grid.Row="2" Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" MinWidth="56" Padding="10,2"
+                                Content="{Binding [DWF_Common_Clear], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding ClearResponseCommand}"
+                                Style="{StaticResource SettingButtonStyle}"/>
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{Binding [IR_DebugResponse], Source={x:Static lang:LanguageManager.Instance}}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                   Style="{StaticResource AntTextBlockBaseStyle}"/>
+                    </DockPanel>
 
                     <!-- 响应回显（命令 "> "、响应 "< "、错误 "! " 前缀；只读，自动滚动到底部） -->
-                    <Border Grid.Row="3" MinHeight="160" Padding="6" CornerRadius="4" BorderThickness="1"
+                    <Border Grid.Row="3" MinHeight="160" MaxHeight="260" Padding="6" CornerRadius="4" BorderThickness="1"
                             BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource SecondaryRegionBrush}">
                         <TextBox x:Name="ResponseBox" IsReadOnly="True" BorderThickness="0" Background="Transparent"
                                  AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas"

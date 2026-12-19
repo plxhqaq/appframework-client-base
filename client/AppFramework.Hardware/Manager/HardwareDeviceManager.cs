@@ -26,11 +26,11 @@ public abstract class HardwareDeviceManager<TDevice> where TDevice : class, IHar
     protected bool IsDisposed => _disposed;
 
     /// <summary>
-    /// 连接判据：默认仅"未连接 / 错误"态才发起连接（采集器 / PLC 采用）。
+    /// 连接判据：仅自启动（AutoStart）且"未连接 / 错误"态才发起连接（采集器 / PLC 采用）。
     /// 控制卡覆盖为"非已连接"（<c>State != Connected</c>），与改造前逐类行为一致。
     /// </summary>
     protected virtual bool ShouldConnect(TDevice device)
-        => device.State is HardwareConnectionState.Disconnected or HardwareConnectionState.Error;
+        => device.AutoStart && device.State is HardwareConnectionState.Disconnected or HardwareConnectionState.Error;
 
     /// <summary>
     /// 断开判据：默认"已连接 / 正在连接"才发起断开（采集器 / PLC 采用）。

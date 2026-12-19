@@ -15,8 +15,8 @@ namespace AppFramework.Core.Config.Model.Configuration
         /// <summary>配置结构版本号</summary>
         public int Version { get; set; } = 1;
 
-        /// <summary>工位数量（1-8）</summary>
-        [ConfigRange(1, 8)]
+        /// <summary>工位数量（1-64）</summary>
+        [ConfigRange(1, 64)]
         public int StationCount { get; set; } = 1;
 
         /// <summary>工位硬件配置列表（长度按 StationCount 生效，列表不足自动补默认项）</summary>
