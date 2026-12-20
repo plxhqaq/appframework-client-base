@@ -6,6 +6,8 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>$(MSBuildProjectName)</AssemblyName>
+    <!-- 临时应用图标（待正式设计稿替换）：exe/任务栏/关于页共用 -->
+    <ApplicationIcon>..\AppFramework.Resources\Icon\AppIcon-temp.ico</ApplicationIcon>
     <!-- 阶段 2（性能优化 B1）：启用 Server GC + Concurrent GC。
          依据：docs/performance-optimization/direction-b-memory-efficiency.md §B1 与
          .qoder/architecture/performance-optimization-decisions.md §二 既定策略。
