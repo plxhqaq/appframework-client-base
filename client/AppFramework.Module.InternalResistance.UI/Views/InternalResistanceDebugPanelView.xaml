@@ -48,12 +48,12 @@
             </StackPanel>
 
             <ScrollViewer x:Name="PanelScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <Grid Margin="8,0,8,0" MinHeight="{Binding ViewportHeight, ElementName=PanelScroll}">
+                <Grid Margin="8,0,8,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 预置命令：按钮文字直接取 Th2518A30Commands 常量（SCPI 拼写单点维护，不在视图硬编码） -->

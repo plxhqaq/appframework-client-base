@@ -47,12 +47,18 @@ public sealed record CapacitanceAddressEntry(
     string DataType,
     int? BitIndex = null);
 
-public readonly record struct CapacitancePlcSnapshot(bool StartRequest, bool ResetRequest, ushort AckWord)
+public readonly record struct CapacitancePlcSnapshot(
+    bool StartRequest,
+    bool ResetRequest,
+    bool TriggerReply,
+    bool TestComplete)
 {
-    public bool IsValidAck => AckWord is CapacitanceAddressTable.AckIdle
-        or CapacitanceAddressTable.AckTesting or CapacitanceAddressTable.AckResultReady;
-    public bool IsBusy => AckWord == CapacitanceAddressTable.AckTesting;
-    public bool IsResultReady => AckWord == CapacitanceAddressTable.AckResultReady;
+    public ushort AckWord => (ushort)(
+        (TestComplete ? CapacitanceAddressTable.AckResultReady : 0)
+        | (TriggerReply ? CapacitanceAddressTable.AckTesting : 0));
+    public bool IsValidAck => true;
+    public bool IsBusy => TriggerReply;
+    public bool IsResultReady => TestComplete;
 }
 
 public sealed class CapacitancePlcHandshake
@@ -79,14 +85,12 @@ public sealed class CapacitancePlcHandshake
     {
         ushort request = await _plc.ReadWordAsync(StartRequestAddress, cancellationToken).ConfigureAwait(false);
         ushort ack = await _plc.ReadWordAsync(AckWordAddress, cancellationToken).ConfigureAwait(false);
-        bool resultReady = PlcBitOperations.GetBit(ack, _config.TestComplete.Bit);
+        bool testComplete = PlcBitOperations.GetBit(ack, _config.TestComplete.Bit);
         bool triggerReply = PlcBitOperations.GetBit(ack, _config.TriggerReply.Bit);
-        ushort normalizedAck = (ushort)(
-            (resultReady ? CapacitanceAddressTable.AckResultReady : 0)
-            | (triggerReply ? CapacitanceAddressTable.AckTesting : 0));
         return new(PlcBitOperations.GetBit(request, _config.Trigger.Bit),
             PlcBitOperations.GetBit(request, _config.ResultReceived.Bit),
-            normalizedAck);
+            triggerReply,
+            testComplete);
     }
 
     public Task WriteAckAsync(ushort value, CancellationToken cancellationToken = default)
@@ -95,6 +99,14 @@ public sealed class CapacitancePlcHandshake
             (_config.TestComplete.Bit, (value & CapacitanceAddressTable.AckResultReady) != 0),
             (_config.TriggerReply.Bit, (value & CapacitanceAddressTable.AckTesting) != 0)
         ], cancellationToken);
+
+    /// <summary>只写收触发完成位（PLC 触发信号 1/0 握手应答），不影响测试完成位。</summary>
+    public Task WriteTriggerReplyAsync(bool value, CancellationToken cancellationToken = default)
+        => _plc.WriteBitsAsync(AckWordAddress, [(_config.TriggerReply.Bit, value)], cancellationToken);
+
+    /// <summary>只写测试完成位（结果就绪），不影响收触发完成位。</summary>
+    public Task WriteTestCompleteAsync(bool value, CancellationToken cancellationToken = default)
+        => _plc.WriteBitsAsync(AckWordAddress, [(_config.TestComplete.Bit, value)], cancellationToken);
     public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
         => _plc.WriteBitsAsync(ResultWordAddress,
         [

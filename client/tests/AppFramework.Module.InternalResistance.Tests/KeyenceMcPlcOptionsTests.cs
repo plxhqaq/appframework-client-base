@@ -1,4 +1,5 @@
 using AppFramework.Core.Config.Model.Configuration;
+using AppFramework.Hardware.PLC.Keyence;
 using AppFramework.Hardware.PLC.Keyence.Models;
 
 namespace AppFramework.Module.InternalResistance.Tests;
@@ -10,6 +11,15 @@ public sealed class KeyenceMcPlcOptionsTests
     {
         Assert.Equal("KeyenceMc", HardwareDeviceTypes.KeyenceMc);
         Assert.Equal("TH2518A30", HardwareDeviceTypes.TH2518A30);
+    }
+
+    [Fact]
+    public void ReadStringWordOrder_RestoresHighByteFirstChars()
+    {
+        Assert.Equal("123456", KeyenceMcPlcClient.FixStringWordOrder("214365"));
+        Assert.Equal("12345", KeyenceMcPlcClient.FixStringWordOrder("21435"));
+        Assert.Equal("A", KeyenceMcPlcClient.FixStringWordOrder("A"));
+        Assert.Equal(string.Empty, KeyenceMcPlcClient.FixStringWordOrder(string.Empty));
     }
 
     [Fact]

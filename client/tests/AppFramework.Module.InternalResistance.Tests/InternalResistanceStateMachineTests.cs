@@ -69,7 +69,7 @@ public sealed class InternalResistanceStateMachineTests
         Assert.Equal(16, result.Result.Channels.Count);
         Assert.True(result.Graph.OverallOk);
         Assert.Equal(InternalResistanceAddressTable.ResultOk, plc.Words["DM313"]);
-        Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal((ushort)(InternalResistanceAddressTable.AckResultReady | InternalResistanceAddressTable.AckTesting), plc.Words["DM310"]);
         Assert.Equal(1, instrument.TriggerCount);
         Assert.Contains(InternalResistanceEvents.Reset, machine.Events);
         Assert.NotNull(context.TestStartedAt);
@@ -100,7 +100,7 @@ public sealed class InternalResistanceStateMachineTests
         Assert.All(result.Result.Channels, c => { Assert.Equal(0, c.Value); Assert.False(c.IsOk); });
         Assert.Equal(0, result.Result.Attempts);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal((ushort)(InternalResistanceAddressTable.AckResultReady | InternalResistanceAddressTable.AckTesting), plc.Words["DM310"]);
         Assert.False(string.IsNullOrWhiteSpace(context.ErrorMessage));
         Assert.Contains(InternalResistanceEvents.Reset, machine.Events);
     }
@@ -127,7 +127,7 @@ public sealed class InternalResistanceStateMachineTests
 
         Assert.Single(completed);
         Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-        Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+        Assert.Equal((ushort)(InternalResistanceAddressTable.AckResultReady | InternalResistanceAddressTable.AckTesting), plc.Words["DM310"]);
         Assert.Equal(0, instrument.TriggerCount);
         Assert.Equal(sentBefore, instrument.SentCommands.Count);
         Assert.False(string.IsNullOrWhiteSpace(context.ErrorMessage));
@@ -264,7 +264,7 @@ public sealed class InternalResistanceStateMachineTests
             await WaitUntilAsync(() => machine.CurrentState == InternalResistanceStates.Wait);
 
             Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
-            Assert.Equal(InternalResistanceAddressTable.AckResultReady, plc.Words["DM310"]);
+            Assert.Equal((ushort)(InternalResistanceAddressTable.AckResultReady | InternalResistanceAddressTable.AckTesting), plc.Words["DM310"]);
             Assert.Empty(context.TakePendingRuns());
             Assert.True(context.IsIdle);
         }
@@ -325,7 +325,7 @@ public sealed class InternalResistanceStateMachineTests
             await context.PollIdleAsync(CancellationToken.None);
 
             await WaitUntilAsync(() =>
-                plc.Words.GetValueOrDefault("DM310") == InternalResistanceAddressTable.AckResultReady
+                (plc.Words.GetValueOrDefault("DM310") & InternalResistanceAddressTable.AckResultReady) != 0
                 && machine.CurrentState == InternalResistanceStates.Wait);
 
             Assert.True(subscriberThrew);
@@ -365,8 +365,8 @@ public sealed class InternalResistanceStateMachineTests
 
         await machine.StopAsync();
 
-        Assert.Equal((ushort)0, plc.Words["DM310"]);
-        Assert.Equal((ushort)0, plc.Words["DM313"]);
+        Assert.Equal((ushort)1, plc.Words["DM310"]);
+        Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         Assert.Equal(1, instrument.TriggerCount);
     }
 
@@ -397,7 +397,8 @@ public sealed class InternalResistanceStateMachineTests
         await context.ClearSerialNumberAndResetAsync();
         await WaitUntilAsync(() => machine.CurrentState == InternalResistanceStates.Wait);
 
-        Assert.Equal((ushort)0, plc.Words["DM310"]);
+        Assert.Equal((ushort)1, plc.Words["DM310"]);
+        Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
         await machine.StopAsync();
     }
 
@@ -428,6 +429,11 @@ public sealed class InternalResistanceStateMachineTests
 
         await context.ClearSerialNumberAndResetAsync();
         await WaitUntilAsync(() => machine.CurrentState == InternalResistanceStates.Wait);
+        Assert.Equal((ushort)1, plc.Words["DM310"]);
+        Assert.Equal(InternalResistanceAddressTable.ResultNg, plc.Words["DM313"]);
+
+        plc.Words["DM301"] = 2;
+        await context.PollIdleAsync();
         Assert.Equal((ushort)0, plc.Words["DM310"]);
         Assert.Equal((ushort)0, plc.Words["DM313"]);
 
@@ -454,11 +460,11 @@ public sealed class InternalResistanceStateMachineTests
         Assert.Equal((ushort)2, plc.Words.GetValueOrDefault("DM310"));
         await context.PollIdleAsync();
         Assert.Equal((ushort)2, plc.Words["DM313"]);
-        Assert.Equal((ushort)1, plc.Words["DM310"]);
+        Assert.Equal((ushort)3, plc.Words["DM310"]);
 
-        plc.Words["DM301"] = 0;
-        plc.Words["DM310"] = 0;
+        plc.Words["DM301"] = 2;
         await context.PollIdleAsync();
+        Assert.Equal((ushort)0, plc.Words["DM310"]);
         plc.Words["DM301"] = 1;
         plc.Strings["DM320"] = "NEXT";
         await context.PollIdleAsync();

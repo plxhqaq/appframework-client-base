@@ -169,7 +169,7 @@ public sealed class Th2690InsulationEngineTests
         InsulationResistanceRunResult result = Assert.Single(completed);
         Assert.Equal(InsulationResistanceOutcome.Ok, result.Outcome);
         Assert.Equal(InsulationResistanceAddressTable.ResultOk, plc.Words["DM813"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
+        Assert.Equal((ushort)(InsulationResistanceAddressTable.AckResultReady | InsulationResistanceAddressTable.AckTesting), plc.Words["DM810"]);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class Th2690InsulationEngineTests
         InsulationResistanceRunResult result = Assert.Single(completed);
         Assert.Equal(InsulationResistanceOutcome.Invalid, result.Outcome);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM813"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
+        Assert.Equal((ushort)(InsulationResistanceAddressTable.AckResultReady | InsulationResistanceAddressTable.AckTesting), plc.Words["DM810"]);
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class Th2690InsulationEngineTests
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM813"]);
         Assert.False(plc.Words.ContainsKey("DM814"));
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
+        Assert.Equal((ushort)(InsulationResistanceAddressTable.AckResultReady | InsulationResistanceAddressTable.AckTesting), plc.Words["DM810"]);
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public sealed class Th2690InsulationEngineTests
             c is "FUNC:AMMET ON" or "FUNC:SRC ON" or "FUNC:RUN");
         Assert.Empty(instrument.QueriedCommands);
         Assert.Equal(InsulationResistanceAddressTable.ResultNg, plc.Words["DM813"]);
-        Assert.Equal(InsulationResistanceAddressTable.AckResultReady, plc.Words["DM810"]);
+        Assert.Equal((ushort)(InsulationResistanceAddressTable.AckResultReady | InsulationResistanceAddressTable.AckTesting), plc.Words["DM810"]);
     }
 
     [Fact]

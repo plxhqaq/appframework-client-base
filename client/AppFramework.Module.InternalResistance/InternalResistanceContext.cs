@@ -405,12 +405,6 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     /// </summary>
     public async Task PollIdleAsync(CancellationToken cancellationToken = default)
     {
-        if (Machine is { } machine
-            && !string.Equals(machine.CurrentState, InternalResistanceStates.Wait, StringComparison.Ordinal)
-            && !string.IsNullOrEmpty(machine.CurrentState))
-        {
-            return;
-        }
         if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
             ReportPollErrorOnce("上一轮待机轮询尚未结束，本轮跳过");
@@ -419,13 +413,22 @@ public sealed partial class InternalResistanceContext : IStationRuntime
 
         try
         {
-            await SyncProfileToInstrumentAsync(cancellationToken).ConfigureAwait(false);
             IPlcWordAccess? plc = WordAccess;
             if (plc is null)
             {
                 ReportPollErrorOnce("未解析到 PLC 客户端（检查工位 PLC 绑定）");
                 return;
             }
+            if (Machine is { } activeMachine
+                && !string.Equals(activeMachine.CurrentState, InternalResistanceStates.Wait, StringComparison.Ordinal)
+                && !string.IsNullOrEmpty(activeMachine.CurrentState))
+            {
+                // 测试执行期间仍需响应 PLC 触发握手（触发复位后清零收触发完成位），不启动新测试
+                await ReconcileTriggerRepliesAsync(plc, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            await SyncProfileToInstrumentAsync(cancellationToken).ConfigureAwait(false);
             IReadOnlyList<SectionValidationError> invalid =
             [
                 .. InternalResistanceSectionValidator.ValidateProfile(ResolveRunSettings()),
@@ -463,30 +466,17 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                         throw new InvalidOperationException($"子站「{sub.Name}」应答字非法：{snapshot.AckWord}");
                     }
 
-                    bool completed = false;
+                    await ApplyTriggerReplyAsync(handshake, snapshot, cancellationToken).ConfigureAwait(false);
                     if (snapshot.ResetRequest)
                     {
-                        await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteTestCompleteAsync(false, cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                         ForgetAcknowledgement(sub.Name);
-                        completed = true;
                     }
-                    else if (!snapshot.StartRequest)
+                    else if (!snapshot.StartRequest || snapshot.IsResultReady)
                     {
-                        if (_awaitingReset.Contains(sub.Name) || _acknowledged.ContainsKey(sub.Name))
-                        {
-                            await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
-                            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
-                            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-                            ForgetAcknowledgement(sub.Name);
-                        }
-                        completed = true;
-                    }
-                    else if (_acknowledged.ContainsKey(sub.Name) || _awaitingReset.Contains(sub.Name)
-                        || snapshot.IsBusy || snapshot.IsResultReady)
-                    {
-                        completed = true;
+                        // 触发已复位或上轮结果尚未被取走：只完成收触发完成位握手，不启动新测试
                     }
                     else
                     {
@@ -506,21 +496,18 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                         if (Machine is { } currentMachine
                             && !string.Equals(currentMachine.CurrentState, InternalResistanceStates.Wait, StringComparison.Ordinal))
                         {
-                            completed = true;
+                            // 状态机已在读条码期间离开 Wait：触发握手已完成，但不再入队
                         }
                         else if (barcode.Length == 0)
                         {
-                            await handshake.WriteAckAsync(InternalResistanceAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
                             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.ResultOwed);
                             await ReconcileSideAsync(plc, sub, cancellationToken).ConfigureAwait(false);
                             ReportError(string.Format(
                                 LanguageManager.Instance.TryGet("IR_Err_BarcodeEmpty") ?? "子站「{0}」条码为空，已回写 NG", sub.Name));
-                            completed = true;
                         }
                         else
                         {
                             await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-                            await handshake.WriteAckAsync(InternalResistanceAddressTable.AckTesting, cancellationToken).ConfigureAwait(false);
                             lock (_pendingLock)
                             {
                                 _acknowledged[sub.Name] = new(PlcAcknowledgementStage.Testing);
@@ -530,20 +517,11 @@ public sealed partial class InternalResistanceContext : IStationRuntime
                             anyQueued = true;
                             AppLogger.Info($"[{StationName}] 子站「{sub.Name}」收到启动请求：条码 {barcode}",
                                 "InternalResistance", category: LogCategory.Test);
-                            completed = true;
                         }
                     }
 
                     lock (_pendingLock) _pollBackoff.Remove(sub.Name);
                     recovered = true;
-                    if (completed && snapshot.ResetRequest)
-                    {
-                        lock (_pendingLock)
-                        {
-                            _awaitingReset.Remove(sub.Name);
-                            _barcodes.Remove(sub.Name);
-                        }
-                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -571,6 +549,51 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         {
             _pollGate.Release();
         }
+    }
+
+    /// <summary>
+    /// 执行期间只做触发握手：PLC 触发 1 → 收触发完成写 1；触发复位 0 → 收触发完成写 0。
+    /// </summary>
+    private async Task ReconcileTriggerRepliesAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
+    {
+        foreach (InternalResistanceSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
+        {
+            if (_pollBackoff.TryGetValue(sub.Name, out DateTimeOffset retryAt) && _clock() < retryAt)
+            {
+                continue;
+            }
+            try
+            {
+                InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(plc, _plcStationNumber);
+                InternalResistancePlcSnapshot snapshot = await BoundedAsync(
+                    () => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+                await ApplyTriggerReplyAsync(handshake, snapshot, cancellationToken).ConfigureAwait(false);
+                lock (_pendingLock) _pollBackoff.Remove(sub.Name);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lock (_pendingLock) _pollBackoff[sub.Name] = _clock() + PollBackoff;
+                ReportPollErrorOnce($"处理子站「{sub.Name}」触发握手失败：{ex.Message}");
+            }
+        }
+    }
+
+    private async Task ApplyTriggerReplyAsync(
+        InternalResistancePlcHandshake handshake,
+        InternalResistancePlcSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        if (snapshot.StartRequest == snapshot.TriggerReply)
+        {
+            return;
+        }
+        bool reply = snapshot.StartRequest;
+        await BoundedAsync(() => handshake.WriteTriggerReplyAsync(reply, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task ReconcileAcknowledgementsAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
@@ -608,6 +631,7 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         InternalResistancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken)
             .ConfigureAwait(false);
         if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站「{sub.Name}」应答字非法：{snapshot.AckWord}");
+        await ApplyTriggerReplyAsync(handshake, snapshot, cancellationToken).ConfigureAwait(false);
         PlcAcknowledgementStage stage = default;
         lock (_pendingLock)
         {
@@ -615,35 +639,26 @@ public sealed partial class InternalResistanceContext : IStationRuntime
             stage = acknowledgement.Stage;
         }
 
-        if (snapshot.ResetRequest
-            || (!snapshot.StartRequest && snapshot.AckWord == InternalResistanceAddressTable.AckTesting)
-            || (stage == PlcAcknowledgementStage.AwaitingReset && !snapshot.StartRequest))
+        if (snapshot.ResetRequest)
         {
-            await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteTestCompleteAsync(false, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             ForgetAcknowledgement(sub.Name);
             return;
         }
-        if ((stage == PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing)) && snapshot.StartRequest)
+        if (stage == PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing))
         {
             await BoundedAsync(() => handshake.WriteResultAsync(InternalResistanceAddressTable.ResultNg, cancellationToken), cancellationToken).ConfigureAwait(false);
-            await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteTestCompleteAsync(true, cancellationToken), cancellationToken).ConfigureAwait(false);
             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.AwaitingReset);
             return;
         }
-        if (stage == PlcAcknowledgementStage.ResultWritten && snapshot.StartRequest)
+        if (stage == PlcAcknowledgementStage.ResultWritten)
         {
-            await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteTestCompleteAsync(true, cancellationToken), cancellationToken).ConfigureAwait(false);
             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.AwaitingReset);
             return;
-        }
-        if (stage == PlcAcknowledgementStage.Testing && !snapshot.StartRequest)
-        {
-            await BoundedAsync(() => handshake.WriteAckAsync(InternalResistanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
-            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
-            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-            ForgetAcknowledgement(sub.Name);
         }
     }
 
@@ -698,6 +713,21 @@ public sealed partial class InternalResistanceContext : IStationRuntime
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException($"PLC 读操作超过 {CleanupIoTimeout.TotalSeconds:0.#}s 未完成");
+        }
+    }
+
+    private void ForgetQueuedAcknowledgements()
+    {
+        lock (_pendingLock)
+        {
+            foreach (string side in _acknowledged
+                .Where(pair => pair.Value.Stage == PlcAcknowledgementStage.Testing)
+                .Select(pair => pair.Key)
+                .ToArray())
+            {
+                _acknowledged.Remove(side);
+                _pollBackoff.Remove(side);
+            }
         }
     }
 
@@ -891,6 +921,10 @@ public sealed partial class InternalResistanceContext : IStationRuntime
     {
         TakePendingBarcode();
         ClearPendingRuns();
+        if (Machine is not { CurrentState: InternalResistanceStates.Testing })
+        {
+            ForgetQueuedAcknowledgements();
+        }
         SerialNumber = null;
         return FireEventAsync(InternalResistanceEvents.Reset);
     }

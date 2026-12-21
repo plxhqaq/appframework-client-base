@@ -197,7 +197,6 @@ public sealed class CapacitanceContext : IStationRuntime
     /// <summary>编排层约 100ms 调用；只接受 PLC 启动请求，不对手动条码直接启动。</summary>
     public async Task PollIdleAsync(CancellationToken cancellationToken = default)
     {
-        if (Machine is { } machine && !string.Equals(machine.CurrentState, CapacitanceStates.Wait, StringComparison.Ordinal)) return;
         if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
             ReportPollErrorOnce("上一轮待机轮询尚未结束，本轮跳过");
@@ -207,6 +206,13 @@ public sealed class CapacitanceContext : IStationRuntime
         {
             IPlcWordAccess? plc = ResolveWordAccess();
             if (plc is null) { ReportPollErrorOnce("未解析到 PLC，请检查工位 PLC 绑定"); return; }
+            if (Machine is { } activeMachine
+                && !string.Equals(activeMachine.CurrentState, CapacitanceStates.Wait, StringComparison.Ordinal))
+            {
+                // 测试执行期间仍需响应 PLC 触发握手（触发复位后清零收触发完成位），不启动新测试
+                await ReconcileTriggerRepliesAsync(plc, cancellationToken).ConfigureAwait(false);
+                return;
+            }
             IReadOnlyList<SectionValidationError> addressErrors = [.. CapacitanceSectionValidator
                 .ValidateStation(StationSettings, ResolveRunSettings())
                 .Where(e => e.Key is "RT_Err_AddressRange" or "RT_Err_AddressOverlap" or "RT_Err_BarcodeLength")];
@@ -230,26 +236,17 @@ public sealed class CapacitanceContext : IStationRuntime
                 {
                     CapacitancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                     if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站 {sub.Name} 应答字非法：{snapshot.AckWord}");
+                    await ApplyTriggerReplyAsync(handshake, snapshot, cancellationToken).ConfigureAwait(false);
                     bool hasAck;
                     lock (_pendingLock) hasAck = _acknowledged.ContainsKey(sub.Name);
                     if (snapshot.ResetRequest)
                     {
-                        await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        await BoundedAsync(() => handshake.WriteTestCompleteAsync(false, cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
                         await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                         ForgetAcknowledgement(sub.Name);
                     }
-                    else if (!snapshot.StartRequest)
-                    {
-                        if (hasAck)
-                        {
-                            await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
-                            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
-                            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-                            ForgetAcknowledgement(sub.Name);
-                        }
-                    }
-                    else if (!hasAck && !snapshot.IsBusy && !snapshot.IsResultReady
+                    else if (!hasAck && snapshot.StartRequest && !snapshot.IsResultReady
                              && string.Equals(Machine?.CurrentState, CapacitanceStates.Wait, StringComparison.Ordinal))
                     {
                         string barcode = await BoundedAsync(() => handshake.ReadBarcodeAsync(StationSettings.BarcodeLength, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -258,7 +255,6 @@ public sealed class CapacitanceContext : IStationRuntime
                             barcode = _clock().ToString("yyyyMMddHHmmssfff");
                         if (barcode.Length > 0)
                             await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-                        await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckTesting, cancellationToken), cancellationToken).ConfigureAwait(false);
                         lock (_pendingLock)
                         {
                             _acknowledged[sub.Name] = new(barcode.Length == 0 ? PlcAcknowledgementStage.ResultOwed : PlcAcknowledgementStage.Testing);
@@ -289,6 +285,39 @@ public sealed class CapacitanceContext : IStationRuntime
         finally { _pollGate.Release(); }
     }
 
+    private async Task ReconcileTriggerRepliesAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
+    {
+        foreach (CapacitanceSubStation sub in StationSettings.SubStations.Where(s => s.Enabled))
+        {
+            if (_pollBackoff.TryGetValue(sub.Name, out DateTimeOffset retryAt) && _clock() < retryAt) continue;
+            try
+            {
+                CapacitancePlcHandshake handshake = CapacitancePlcHandshake.CreateForStation(plc, _plcStationNumber);
+                CapacitancePlcSnapshot snapshot = await BoundedAsync(
+                    () => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+                await ApplyTriggerReplyAsync(handshake, snapshot, cancellationToken).ConfigureAwait(false);
+                lock (_pendingLock) _pollBackoff.Remove(sub.Name);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                lock (_pendingLock) _pollBackoff[sub.Name] = _clock() + PollBackoff;
+                ReportPollErrorOnce($"子站 {sub.Name} 触发握手失败：{ex.Message}");
+            }
+        }
+    }
+
+    private async Task ApplyTriggerReplyAsync(
+        CapacitancePlcHandshake handshake,
+        CapacitancePlcSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        if (snapshot.StartRequest == snapshot.TriggerReply) return;
+        bool reply = snapshot.StartRequest;
+        await BoundedAsync(() => handshake.WriteTriggerReplyAsync(reply, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     private async Task ReconcileAcknowledgementsAsync(IPlcWordAccess plc, CancellationToken cancellationToken)
     {
         string[] names;
@@ -313,40 +342,33 @@ public sealed class CapacitanceContext : IStationRuntime
         CapacitancePlcHandshake handshake = CapacitancePlcHandshake.CreateForStation(plc, _plcStationNumber);
         CapacitancePlcSnapshot snapshot = await BoundedAsync(() => handshake.ReadAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
         if (!snapshot.IsValidAck) throw new InvalidOperationException($"子站 {sub.Name} 应答字非法：{snapshot.AckWord}");
+        await ApplyTriggerReplyAsync(handshake, snapshot, cancellationToken).ConfigureAwait(false);
         PlcAcknowledgementStage stage;
         lock (_pendingLock)
         {
             if (!_acknowledged.TryGetValue(sub.Name, out PlcAcknowledgement? ack)) return;
             stage = ack.Stage;
         }
-        if (snapshot.ResetRequest || (!snapshot.StartRequest && snapshot.AckWord == CapacitanceAddressTable.AckTesting)
-            || (stage == PlcAcknowledgementStage.AwaitingReset && !snapshot.StartRequest))
+        if (snapshot.ResetRequest)
         {
-            await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteTestCompleteAsync(false, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
             await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             ForgetAcknowledgement(sub.Name);
             return;
         }
-        if ((stage is PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing)) && snapshot.StartRequest)
+        if (stage is PlcAcknowledgementStage.ResultOwed || (abort && stage == PlcAcknowledgementStage.Testing))
         {
             await BoundedAsync(() => handshake.WriteResultAsync(CapacitanceAddressTable.ResultNg, cancellationToken), cancellationToken).ConfigureAwait(false);
-            await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckResultReady, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteTestCompleteAsync(true, cancellationToken), cancellationToken).ConfigureAwait(false);
             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.AwaitingReset);
             return;
         }
-        if (stage == PlcAcknowledgementStage.ResultWritten && snapshot.StartRequest)
+        if (stage == PlcAcknowledgementStage.ResultWritten)
         {
-            await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckResultReady, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await BoundedAsync(() => handshake.WriteTestCompleteAsync(true, cancellationToken), cancellationToken).ConfigureAwait(false);
             lock (_pendingLock) _acknowledged[sub.Name] = new(PlcAcknowledgementStage.AwaitingReset);
             return;
-        }
-        if (stage == PlcAcknowledgementStage.Testing && !snapshot.StartRequest)
-        {
-            await BoundedAsync(() => handshake.WriteAckAsync(CapacitanceAddressTable.AckIdle, cancellationToken), cancellationToken).ConfigureAwait(false);
-            await BoundedAsync(() => handshake.WriteResultAsync(0, cancellationToken), cancellationToken).ConfigureAwait(false);
-            await BoundedAsync(() => handshake.ClearValidationFailAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-            ForgetAcknowledgement(sub.Name);
         }
     }
 

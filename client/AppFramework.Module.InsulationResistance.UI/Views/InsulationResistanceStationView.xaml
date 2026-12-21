@@ -63,12 +63,12 @@
         </Style>
     </UserControl.Resources>
     <!-- 卡片背景 RegionBrush 随明暗主题切换；Margin 与共享主页一致（间隙由 HomeView 外边距控制） -->
-    <controls:StationCard Margin="2">
+    <controls:StationCard Margin="2" VerticalAlignment="Top">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <!-- 下方子站结果卡片：填满剩余高度 -->
-            <RowDefinition Height="*"/>
+            <!-- 下方子站结果卡片：随内容自适应高度 -->
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- 顶栏：左列=工位名（上）+ 状态徽标（下），右列两行=档案选择（上）+ 手动条码/手动启动（下）；
@@ -158,11 +158,11 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- 信息行：左=序列号卡片（与共享主页同高的 70px 重要信息块），右=总结果色块 -->
-                        <Grid Grid.Row="0" Height="70" Margin="0,0,0,6">
+                        <!-- 信息行：左=序列号卡片（60px 重要信息块），右=总结果色块 -->
+                        <Grid Grid.Row="0" Height="60" Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -183,7 +183,7 @@
                                                Style="{StaticResource AntTextBlockBaseStyle}"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Width="140" Height="70" CornerRadius="6"
+                            <Border Grid.Column="1" Width="140" Height="60" CornerRadius="6"
                                     BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
                                     ToolTip="{Binding [STV_TotalResult], Source={x:Static lang:LanguageManager.Instance}}">
                                 <Border.Style>

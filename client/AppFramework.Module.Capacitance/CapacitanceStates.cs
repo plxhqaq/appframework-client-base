@@ -194,7 +194,7 @@ public sealed class CapacitanceTestingState(CapacitanceContext context) : Capaci
                     rejectKind is not null || !result.IsOk ? CapacitanceAddressTable.ResultNg : CapacitanceAddressTable.ResultOk,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
-                await handshake.WriteAckAsync(CapacitanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
+                await handshake.WriteTestCompleteAsync(true, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }
             catch (OperationCanceledException) { throw; }

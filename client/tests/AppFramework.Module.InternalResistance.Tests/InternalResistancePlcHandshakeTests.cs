@@ -66,9 +66,9 @@ public sealed class InternalResistancePlcHandshakeTests
     [InlineData(0, false, false)]
     [InlineData(1, false, true)]
     [InlineData(2, true, false)]
-    [InlineData(3, false, false)]
+    [InlineData(3, true, true)]
     [InlineData(4, false, false)]
-    [InlineData(65535, false, false)]
+    [InlineData(65535, true, true)]
     public async Task ReadAsync_AckReadsConfiguredBitsAndIgnoresOtherBits(ushort ack, bool busy, bool ready)
     {
         FakeWordAccess plc = new();
@@ -77,7 +77,24 @@ public sealed class InternalResistancePlcHandshakeTests
         Assert.Equal((ushort)(ack & 0b11), snapshot.AckWord);
         Assert.Equal(busy, snapshot.IsBusy);
         Assert.Equal(ready, snapshot.IsResultReady);
-        Assert.Equal((ack & 0b11) != 0b11, snapshot.IsValidAck);
+        Assert.True(snapshot.IsValidAck);
+    }
+
+    [Fact]
+    public async Task WriteTriggerReplyAndTestComplete_OnlyTouchTheirOwnBits()
+    {
+        FakeWordAccess plc = new();
+        plc.Words["DM310"] = 0b1010_0000;
+        InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(plc, 1);
+
+        await handshake.WriteTriggerReplyAsync(true);
+        Assert.Equal((ushort)0b1010_0010, plc.Words["DM310"]);
+
+        await handshake.WriteTestCompleteAsync(true);
+        Assert.Equal((ushort)0b1010_0011, plc.Words["DM310"]);
+
+        await handshake.WriteTriggerReplyAsync(false);
+        Assert.Equal((ushort)0b1010_0001, plc.Words["DM310"]);
     }
 
     [Fact]

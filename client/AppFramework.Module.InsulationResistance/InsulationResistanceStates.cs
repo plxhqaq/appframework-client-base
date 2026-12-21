@@ -194,7 +194,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                     rejectKind is not null || !result.IsOk ? InsulationResistanceAddressTable.ResultNg : InsulationResistanceAddressTable.ResultOk,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
-                await handshake.WriteAckAsync(InsulationResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
+                await handshake.WriteTestCompleteAsync(true, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }
             catch (OperationCanceledException) { throw; }
