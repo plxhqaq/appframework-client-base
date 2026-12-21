@@ -27,7 +27,7 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
     /// <summary>硬件共享心跳轮询周期(ms)：PLC 约 500ms 发起一次心跳，100ms 轮询可及时应答。</summary>
     private const int SharedHeartbeatPollIntervalMs = 100;
 
-    /// <summary>硬件共享心跳超时(ms)：超过窗口未完成一次 DM3000=1 → DM3002=0→1 交互即告警。</summary>
+    /// <summary>硬件共享心跳超时(ms)：超过窗口未检测到 DM3000 状态变化并按值镜像到 DM3002 即告警。</summary>
     private const int SharedHeartbeatTimeoutMs = 3000;
 
     private readonly KeyenceMcPlcOptions _options;
@@ -220,7 +220,7 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
     #region 定长字符串读取
 
     /// <inheritdoc />
-    public Task<string> ReadStringAsync(string address, int length, CancellationToken cancellationToken = default)
+    public async Task<string> ReadStringAsync(string address, int length, CancellationToken cancellationToken = default)
     {
         // 少于 1 字符按 1 字符读取：方法自身保持健壮，正常裁剪由调用方（模块）负责
         int charCount = Math.Max(1, length);
@@ -234,7 +234,28 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
                 $"Requested string read needs {words} words, which exceeds the fixed {MaxStringWordCount}-word handshake block limit.");
         }
 
-        return ExecuteReadAsync(() => _client.ReadString(address, (ushort)words), cancellationToken);
+        string raw = await ExecuteReadAsync(
+            () => _client.ReadString(address, (ushort)words), cancellationToken).ConfigureAwait(false);
+        return FixStringWordOrder(raw);
+    }
+
+    /// <summary>
+    /// 基恩士 DM 字内字符串按高字节在前存储，而 HSL 的 ReadString 按低字节在前解码，
+    /// 导致每个字的两个字符顺序颠倒（123456 读成 214365）；此处按字内字符成对还原。
+    /// </summary>
+    internal static string FixStringWordOrder(string raw)
+    {
+        if (raw.Length < 2)
+        {
+            return raw;
+        }
+
+        char[] chars = raw.ToCharArray();
+        for (int i = 0; i + 1 < chars.Length; i += 2)
+        {
+            (chars[i], chars[i + 1]) = (chars[i + 1], chars[i]);
+        }
+        return new string(chars);
     }
 
     #endregion
@@ -424,8 +445,8 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
 
     /// <summary>
     /// 启动 PLC 硬件共享心跳：整个 Keyence PLC 实例只保留一条后台循环，供绑定到同一 PLC 的
-    /// 内阻/绝缘/电容模块共用（模块不单独维护内部心跳）。PLC 在 DM3000 写 1 发起，本机在
-    /// DM3002 先写 0 再写 1 应答；等 PLC 清零 DM3000 后才允许下一轮应答。DM3008 为 PLC 内部流程地址，本机不访问。
+    /// 内阻/绝缘/电容模块共用（模块不单独维护内部心跳）。PLC 在 DM3000 写 1/0 发起心跳，
+    /// 本机在 DM3002 同步写 1/0 应答。DM3008 为 PLC 内部流程地址，本机不访问。
     /// </summary>
     private void EnsureSharedHeartbeatStarted()
     {
@@ -473,7 +494,7 @@ public sealed class KeyenceMcPlcClient : HardwareDeviceBase, IPlcClient, IPlcStr
                     if (channel.IsTimedOut)
                     {
                         ReportSharedHeartbeatFault(
-                            $"PLC 共享心跳超时：等待 PLC 在 {_options.HeartbeatAddress} 写 1 发起心跳");
+                            $"PLC 共享心跳超时：未检测到 PLC 在 {_options.HeartbeatAddress} 的状态变化，或应答写入 {_options.HeartbeatWriteAddress} 失败");
                     }
                     else
                     {

@@ -70,7 +70,7 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task PollIdle_AwaitingReset_IgnoresStart_UntilStartDropsOrResetArrives()
+    public async Task PollIdle_AwaitingReset_IgnoresStart_UntilResetArrives()
     {
         FakeWordAccess plc = new();
         plc.Words["DM301"] = 1;
@@ -84,9 +84,18 @@ public sealed class InternalResistanceContextPollTests
         await context.PollIdleAsync(CancellationToken.None);
         Assert.Empty(context.TakePendingRuns());
 
+        // 触发握手仍应完成，但上轮结果取走前不得开新测试
         plc.Words["DM301"] = 0;
-        plc.Words["DM310"] = 0; // PLC 取走结果后清应答字
         await context.PollIdleAsync(CancellationToken.None);
+        plc.Words["DM301"] = 1;
+        await context.PollIdleAsync(CancellationToken.None);
+        Assert.Equal((ushort)2, plc.Words["DM310"]);
+        Assert.Empty(context.TakePendingRuns());
+
+        // ResultReceived 复位请求清掉上轮应答后，下一轮触发才能入队
+        plc.Words["DM301"] = 2;
+        await context.PollIdleAsync(CancellationToken.None);
+        Assert.Equal((ushort)0, plc.Words["DM310"]);
         plc.Words["DM301"] = 1;
         await context.PollIdleAsync(CancellationToken.None);
         Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
@@ -104,6 +113,11 @@ public sealed class InternalResistanceContextPollTests
 
         Assert.Empty(context.TakePendingRuns());
         Assert.Equal((ushort)2, plc.Words["DM313"]);
+        Assert.Equal((ushort)3, plc.Words["DM310"]);
+
+        // PLC 看到收触发完成写 1 后复位触发，下一轮收触发完成位随触发归零
+        plc.Words["DM301"] = 0;
+        await context.PollIdleAsync(CancellationToken.None);
         Assert.Equal((ushort)1, plc.Words["DM310"]);
     }
 
@@ -124,9 +138,9 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task PollIdle_StateLeavesWaitDuringBarcodeRead_DoesNotAckOrQueue()
+    public async Task PollIdle_StateLeavesWaitDuringBarcodeRead_DoesNotQueueOrStart()
     {
-        // 条码读完后才发现状态机已被其他启动源推出 Wait：不应答、不入队、不触发 Start
+        // 条码读完后才发现状态机已被其他启动源推出 Wait：触发握手已完成，但不再入队/触发 Start
         FakeWordAccess plc = new();
         plc.Words["DM301"] = 1;
         plc.Strings["DM320"] = "SN-LEFT";
@@ -138,7 +152,7 @@ public sealed class InternalResistanceContextPollTests
         await context.PollIdleAsync(CancellationToken.None);
 
         Assert.Empty(context.TakePendingRuns());
-        Assert.False(plc.Words.ContainsKey("DM310"));
+        Assert.Equal((ushort)2, plc.Words["DM310"]);
         Assert.Empty(machine.Events);
     }
 
@@ -231,7 +245,7 @@ public sealed class InternalResistanceContextPollTests
         {
             Assert.Empty(context.TakePendingRuns());
             Assert.Equal((ushort)2, plc.Words["DM313"]);
-            Assert.Equal((ushort)1, plc.Words["DM310"]);
+            Assert.Equal((ushort)3, plc.Words["DM310"]);
         }
         else
         {
@@ -241,16 +255,16 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
-    public async Task Poll_InvalidAckAndIoFailure_BackOffAndSuccessClearsError()
+    public async Task Poll_IoFailure_BackOffAndSuccessClearsError()
     {
         FakeWordAccess plc = new();
         plc.Words["DM301"] = 1;
-        plc.Words["DM310"] = 3;
         plc.Strings["DM320"] = "L";
         DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         InternalResistanceContext context = Create(plc, clock: () => now);
         int reads = 0;
         plc.BeforeReadWord = address => { if (address == "DM310") reads++; };
+        plc.ThrowOnRead.Add("DM310");
 
         await context.PollIdleAsync();
         Assert.Empty(context.TakePendingRuns());
@@ -259,21 +273,11 @@ public sealed class InternalResistanceContextPollTests
         await context.PollIdleAsync();
         Assert.Equal(1, reads);
         now = now.AddMilliseconds(1);
-        plc.Words["DM310"] = 0;
-        await context.PollIdleAsync();
-        Assert.Equal(2, reads);
-        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
-
-        plc.ThrowOnRead.Add("DM310");
-        await context.PollIdleAsync();
-        Assert.Equal(3, reads);
-        now = now.AddMilliseconds(999);
-        await context.PollIdleAsync();
-        Assert.Equal(3, reads);
-        now = now.AddMilliseconds(1);
         plc.ThrowOnRead.Clear();
         await context.PollIdleAsync();
-        Assert.Equal(4, reads);
+        Assert.Equal(2, reads);
+        Assert.Equal((ushort)2, plc.Words["DM310"]);
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
     }
 
     [Fact]

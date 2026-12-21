@@ -33,8 +33,8 @@
                 <TextBlock Text="{Binding InstrumentNameText}" Margin="10,0,0,0" Style="{StaticResource ConnectionStateTextStyle}"/>
             </StackPanel>
             <ScrollViewer x:Name="PanelScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <Grid Margin="8,0,8,0" MinHeight="{Binding ViewportHeight, ElementName=PanelScroll}">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid Margin="8,0,8,0">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <!-- 预置命令不含触发/加压；自由命令仍需操作人员凭现场规程使用。 -->
                     <ItemsControl Grid.Row="0" ItemsSource="{Binding PreparedCommands}" IsEnabled="{Binding CanSendCommands}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

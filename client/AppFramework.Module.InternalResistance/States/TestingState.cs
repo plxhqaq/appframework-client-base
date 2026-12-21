@@ -243,7 +243,7 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
                     rejectKind is not null || !result.IsOk ? InternalResistanceAddressTable.ResultNg : InternalResistanceAddressTable.ResultOk,
                     cancellationToken).ConfigureAwait(false);
                 Context.MarkPlcResultWritten(sub.Name);
-                await handshake.WriteAckAsync(InternalResistanceAddressTable.AckResultReady, cancellationToken).ConfigureAwait(false);
+                await handshake.WriteTestCompleteAsync(true, cancellationToken).ConfigureAwait(false);
                 Context.MarkResultWritten(sub.Name);
             }
             catch (OperationCanceledException)

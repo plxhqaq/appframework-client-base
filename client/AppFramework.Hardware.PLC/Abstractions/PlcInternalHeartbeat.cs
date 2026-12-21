@@ -80,20 +80,19 @@ public sealed class PlcInternalHeartbeatChannel
 
 /// <summary>
 /// 变化应答式 PLC 心跳通道（电子测试确认协议）：轮询 PLC→上位机心跳字，
-/// 收到请求值 1 后向 上位机→PLC 应答字依次写 0、1 完成一次应答；
-/// 同一轮应答在 PLC 清零请求字前不重复回复，清零后才允许下一次应答。
+/// 收到 1 即向上位机→PLC 应答字写 1，收到 0 即写 0，应答字始终跟随请求字；
+/// 写失败保持上次已同步状态，下一轮按当前请求字重试。
 /// 超过超时窗口未完成心跳交互置超时，再次成功交互后自动恢复。
 /// </summary>
 public sealed class PlcChangeReplyHeartbeatChannel
 {
-    private const ushort RequestValue = 1;
-    private const ushort ReplyIdleValue = 0;
-    private const ushort ReplyAckValue = 1;
+    private const ushort RequestLowValue = 0;
+    private const ushort RequestHighValue = 1;
 
     private readonly PlcHeartbeatMonitor _monitor;
     private readonly string _readAddress;
     private readonly string _writeAddress;
-    private bool _awaitingClear;
+    private bool _replyHigh;
 
     public PlcChangeReplyHeartbeatChannel(
         string? readAddress,
@@ -134,24 +133,31 @@ public sealed class PlcChangeReplyHeartbeatChannel
         }
 
         ushort value = await readWord(_readAddress, cancellationToken).ConfigureAwait(false);
-        if (value == RequestValue)
+        bool requestHigh;
+        if (value == RequestHighValue)
         {
-            if (_awaitingClear)
-            {
-                _monitor.EvaluateTimeout(now);
-                return;
-            }
-
-            // 先清 0 再写 1，保证 PLC 每次都能识别到新的 0→1 应答脉冲
-            await writeWord(_writeAddress, ReplyIdleValue, cancellationToken).ConfigureAwait(false);
-            await writeWord(_writeAddress, ReplyAckValue, cancellationToken).ConfigureAwait(false);
-            _awaitingClear = true;
-            _monitor.MarkWritten(now);
-            _monitor.MarkAcknowledged(now);
+            requestHigh = true;
+        }
+        else if (value == RequestLowValue)
+        {
+            requestHigh = false;
+        }
+        else
+        {
+            _monitor.EvaluateTimeout(now);
             return;
         }
 
-        _awaitingClear = false;
-        _monitor.EvaluateTimeout(now);
+        if (requestHigh == _replyHigh)
+        {
+            _monitor.EvaluateTimeout(now);
+            return;
+        }
+
+        ushort replyValue = requestHigh ? RequestHighValue : RequestLowValue;
+        await writeWord(_writeAddress, replyValue, cancellationToken).ConfigureAwait(false);
+        _replyHigh = requestHigh;
+        _monitor.MarkWritten(now);
+        _monitor.MarkAcknowledged(now);
     }
 }

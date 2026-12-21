@@ -47,12 +47,18 @@ public sealed record InsulationResistanceAddressEntry(
     string DataType,
     int? BitIndex = null);
 
-public readonly record struct InsulationResistancePlcSnapshot(bool StartRequest, bool ResetRequest, ushort AckWord)
+public readonly record struct InsulationResistancePlcSnapshot(
+    bool StartRequest,
+    bool ResetRequest,
+    bool TriggerReply,
+    bool TestComplete)
 {
-    public bool IsValidAck => AckWord is InsulationResistanceAddressTable.AckIdle
-        or InsulationResistanceAddressTable.AckTesting or InsulationResistanceAddressTable.AckResultReady;
-    public bool IsBusy => AckWord == InsulationResistanceAddressTable.AckTesting;
-    public bool IsResultReady => AckWord == InsulationResistanceAddressTable.AckResultReady;
+    public ushort AckWord => (ushort)(
+        (TestComplete ? InsulationResistanceAddressTable.AckResultReady : 0)
+        | (TriggerReply ? InsulationResistanceAddressTable.AckTesting : 0));
+    public bool IsValidAck => true;
+    public bool IsBusy => TriggerReply;
+    public bool IsResultReady => TestComplete;
 }
 
 public sealed class InsulationResistancePlcHandshake
@@ -79,14 +85,12 @@ public sealed class InsulationResistancePlcHandshake
     {
         ushort request = await _plc.ReadWordAsync(RequestAddress, cancellationToken).ConfigureAwait(false);
         ushort ack = await _plc.ReadWordAsync(AckWordAddress, cancellationToken).ConfigureAwait(false);
-        bool resultReady = PlcBitOperations.GetBit(ack, _config.TestComplete.Bit);
+        bool testComplete = PlcBitOperations.GetBit(ack, _config.TestComplete.Bit);
         bool triggerReply = PlcBitOperations.GetBit(ack, _config.TriggerReply.Bit);
-        ushort normalizedAck = (ushort)(
-            (resultReady ? InsulationResistanceAddressTable.AckResultReady : 0)
-            | (triggerReply ? InsulationResistanceAddressTable.AckTesting : 0));
         return new(PlcBitOperations.GetBit(request, _config.Trigger.Bit),
             PlcBitOperations.GetBit(request, _config.ResultReceived.Bit),
-            normalizedAck);
+            triggerReply,
+            testComplete);
     }
 
     public Task WriteAckAsync(ushort value, CancellationToken cancellationToken = default)
@@ -95,6 +99,14 @@ public sealed class InsulationResistancePlcHandshake
             (_config.TestComplete.Bit, (value & InsulationResistanceAddressTable.AckResultReady) != 0),
             (_config.TriggerReply.Bit, (value & InsulationResistanceAddressTable.AckTesting) != 0)
         ], cancellationToken);
+
+    /// <summary>只写收触发完成位（PLC 触发信号 1/0 握手应答），不影响测试完成位。</summary>
+    public Task WriteTriggerReplyAsync(bool value, CancellationToken cancellationToken = default)
+        => _plc.WriteBitsAsync(AckWordAddress, [(_config.TriggerReply.Bit, value)], cancellationToken);
+
+    /// <summary>只写测试完成位（结果就绪），不影响收触发完成位。</summary>
+    public Task WriteTestCompleteAsync(bool value, CancellationToken cancellationToken = default)
+        => _plc.WriteBitsAsync(AckWordAddress, [(_config.TestComplete.Bit, value)], cancellationToken);
     public Task WriteResultAsync(ushort value, CancellationToken cancellationToken = default)
         => _plc.WriteBitsAsync(ResultWordAddress,
         [

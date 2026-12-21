@@ -62,7 +62,7 @@ public sealed class CapacitanceStateMachineTests
         Assert.Empty(instrument.SentCommands);
         Assert.Equal(CapacitanceAddressTable.ResultNg, plc.Words["DM913"]);
         Assert.False(plc.Words.ContainsKey("DM914"));
-        Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM910"]);
+        Assert.Equal((ushort)(CapacitanceAddressTable.AckResultReady | CapacitanceAddressTable.AckTesting), plc.Words["DM910"]);
         Assert.Equal("Capacitance", validator.Request?.ModuleId);
         Assert.Equal("SN-START-NG", validator.Request?.SerialNumber);
         Assert.Contains("工装未就绪", context.ErrorMessage);
@@ -160,7 +160,7 @@ public sealed class CapacitanceStateMachineTests
 
         Assert.True(threw);
         Assert.Equal(CapacitanceAddressTable.ResultOk, plc.Words["DM913"]);
-        Assert.Equal(CapacitanceAddressTable.AckResultReady, plc.Words["DM910"]);
+        Assert.Equal((ushort)(CapacitanceAddressTable.AckResultReady | CapacitanceAddressTable.AckTesting), plc.Words["DM910"]);
         Assert.Contains(CapacitanceEvents.Reset, machine.Events);
         Assert.Contains("订阅者异常", context.ErrorMessage);
     }
