@@ -261,6 +261,9 @@
                         <Border Style="{StaticResource SideBarPopupStyle}"
                                 MaxWidth="380" MinWidth="260"
                                 TextOptions.TextFormattingMode="Display">
+                            <Border.RenderTransform>
+                                <TranslateTransform Y="0"/>
+                            </Border.RenderTransform>
                             <ContentPresenter Content="{Binding}"
                                               ContentTemplate="{DynamicResource GraphCanvasNodePopupContentTemplate}"/>
                         </Border>

@@ -9,10 +9,12 @@
          · TitleBarIconToggleButtonStyle：图标按钮（悬停浅主题色渐显 0.15s；展开态常亮层独立，避免 HoldEnd 覆盖）
          · TitleBarMenuButtonStyle：下拉菜单项（高 36 圆角 6；选中层 IsSelected 渐显渐隐）
          · ThemeCardButtonStyle：主题卡片（选中角标勾 + 名称加粗由视图模板负责）
-         · TitleBarPopupBorderStyle：弹层基座（圆角 8 + 主题阴影 + Y 位移预留）
+         · TitleBarPopupBorderStyle：弹层基座（圆角 8 + 主题阴影）
          · TitleBarPopupStyle：弹层完整样式 = 基座 + IsOpen 入场动效（淡入 0.15s + Y -4→0），
            触发器以 RelativeSource AncestorType=Popup 绑定弹层开合，供主题/语言两个 Popup 共用
-           （替代原两份内联 ElementName 触发器；若极端情况下祖先查找失败仅少一次入场动画，不影响可用性）
+           （替代原两份内联 ElementName 触发器；若极端情况下祖先查找失败仅少一次入场动画，不影响可用性）。
+           被动画的 TranslateTransform 必须由宿主 Border 内联声明：写在共享 Style Setter 里的
+           Freezable 会被冻结，资源字典重挂后触发 Storyboard 会抛“无法对不可变对象实例进行动画处理”。
          · CustomIconFont：图标字体（原在控件内注册；样式设 FontFamily 需要应用级定义，控件内容引用同步命中本键）
          · 缓动统一改用 AntMotion 共享资源 EaseOutCubic（与内联 CubicEase EaseOut 语义一致）
          ================================================================================== -->
@@ -211,11 +213,6 @@
         <Setter Property="CornerRadius" Value="8"/>
         <Setter Property="Margin" Value="12"/>
         <Setter Property="Effect" Value="{DynamicResource EffectShadow}"/>
-        <Setter Property="RenderTransform">
-            <Setter.Value>
-                <TranslateTransform Y="0"/>
-            </Setter.Value>
-        </Setter>
     </Style>
 
     <Style x:Key="TitleBarPopupStyle" TargetType="Border" BasedOn="{StaticResource TitleBarPopupBorderStyle}">

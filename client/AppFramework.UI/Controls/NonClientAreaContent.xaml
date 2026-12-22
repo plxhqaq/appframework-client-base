@@ -39,6 +39,9 @@
                PlacementTarget="{Binding ElementName=ThemeSwitchBtn}"
                VerticalOffset="-6" Opened="ThemePopup_Opened" Closed="ThemePopup_Closed">
             <Border Padding="8" Style="{StaticResource TitleBarPopupStyle}">
+                <Border.RenderTransform>
+                    <TranslateTransform Y="0"/>
+                </Border.RenderTransform>
                 <!-- 主题选项：与语言菜单同构的 Button 列表（点击事件驱动），避免弹窗内 ListBox 选中机制不可靠的问题 -->
                 <ScrollViewer MaxHeight="560"
                               HorizontalScrollBarVisibility="Disabled"
@@ -86,6 +89,9 @@
                PlacementTarget="{Binding ElementName=LanguageSwitchBtn}"
                VerticalOffset="-6" Opened="LanguagePopup_Opened" Closed="LanguagePopup_Closed">
             <Border MinWidth="150" Padding="6" Style="{StaticResource TitleBarPopupStyle}">
+                <Border.RenderTransform>
+                    <TranslateTransform Y="0"/>
+                </Border.RenderTransform>
                 <ItemsControl x:Name="LanguageList" MaxWidth="220">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
