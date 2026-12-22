@@ -53,11 +53,14 @@
             <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
     </UserControl.Resources>
+    <!-- 整页可滚动：测试类型较多时模块统计表变高，避免把下方「近 7 天每日统计」挤出可视区 -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <Grid Grid.Row="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*" MinHeight="300"/>
+            <!-- 图表区固定高度：放进 ScrollViewer 后纵向测量无限，星号行不再有约束 -->
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -182,7 +185,7 @@
         </UniformGrid>
 
         <!-- ===== 图表区：左每日柱线混合 + 右 OK/NG 占比饼 ===== -->
-        <Grid Grid.Row="2" Margin="10,12">
+        <Grid Grid.Row="2" Margin="10,12" Height="320">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*"/>
                 <ColumnDefinition Width="2*"/>
@@ -306,7 +309,7 @@
                     </DataGrid.ColumnHeaderStyle>
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="{Binding [DSV_Col_ModuleId], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding ModuleId}" MinWidth="120" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding DisplayName}" MinWidth="120" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllOk], Source={x:Static lang:LanguageManager.Instance}}"
                                             Binding="{Binding OkCount}" Width="*" ElementStyle="{StaticResource StatsCellOkStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllNg], Source={x:Static lang:LanguageManager.Instance}}"
@@ -322,4 +325,5 @@
             </Grid>
         </hc:Card>
     </Grid>
+    </ScrollViewer>
 </UserControl>

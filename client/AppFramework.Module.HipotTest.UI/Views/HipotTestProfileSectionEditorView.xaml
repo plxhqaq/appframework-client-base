@@ -27,32 +27,22 @@
                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                Text="{Binding [HIP_Fld_GroupTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
                     <!-- 条码校验规则（正则；空 = 不校验，仅要求非空条码） -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="250"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                               Content="{Binding [HIP_Fld_SerialPattern], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <hc:TextBox Grid.Column="1" Margin="0,5" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                    <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                     Label="{Binding [HIP_Fld_SerialPattern], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox VerticalAlignment="Center" VerticalContentAlignment="Center"
                                     Style="{StaticResource SettingTextBoxStyle}"
                                     Text="{Binding SerialNumberPattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                     hc:InfoElement.Placeholder="{Binding [HIP_Fld_SerialPatternPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </Grid>
+                    </ui:LabeledField>
 
                     <!-- 单轮整体超时（秒；超时未收满两步结果按已收数据合成、缺失步骤判 NG） -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="250"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                               Content="{Binding [HIP_Fld_OverallTimeout], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <hc:NumericUpDown Grid.Column="1" Margin="0,5" Style="{StaticResource SettingNumberUpDownStyle}"
+                    <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                     Label="{Binding [HIP_Fld_OverallTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                                           Minimum="{utils:ConfigRange ConfigType={x:Type tm:HipotTestProfileSection}, Property=OverallTimeoutSeconds, Field=Minimum}"
                                           Maximum="{utils:ConfigRange ConfigType={x:Type tm:HipotTestProfileSection}, Property=OverallTimeoutSeconds, Field=Maximum}"
                                           Value="{Binding OverallTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
+                    </ui:LabeledField>
                 </StackPanel>
             </ui:CollapsibleSettingCard>
         </StackPanel>

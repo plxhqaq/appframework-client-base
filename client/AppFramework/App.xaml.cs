@@ -1507,8 +1507,8 @@ namespace AppFramework
             }
 
             // ST-14 文档自动同步：观察网关状态，每次转 Online 后台跑一次增量同步。
-            // 解析 DocumentAutoSyncService 会连带构造 DocumentSyncService——其构造要释放内置种子文档到
-            // 配置目录 ClientDocs/（磁盘 IO + 哈希），不该拦住启动线程，故整段放后台；失败只记日志。
+            // 解析 DocumentAutoSyncService 会连带构造 DocumentSyncService——其构造要检查/清理内置种子文档
+            // （当前默认未嵌入，仅处理旧版残留），不该拦住启动线程，故整段放后台；失败只记日志。
             _ = Task.Run(() =>
             {
                 try

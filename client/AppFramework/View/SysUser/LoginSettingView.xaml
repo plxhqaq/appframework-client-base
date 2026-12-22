@@ -14,7 +14,7 @@
              d:DesignHeight="700"
              d:DesignWidth="600">
     <!-- 本页版式约定：每组设置一张卡片（SettingCardStyle，定义在 App.xaml），不再用 hc:Divider 分段；
-         布尔项一律「标签 + 开关」摆放（开关在上、输入在下），卡内行标签列 SharedSizeGroup 对齐到整页。 -->
+         字段统一用 LabeledField 左上角标签、输入在下。 -->
     <UserControl.Resources>
         <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
         <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
@@ -34,102 +34,65 @@
         <!-- 设置内容区域 -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <!-- 上 12：与末卡自带的 12 下边距相加对称（均为 12），卡区到标题区与底部按钮区的间距才一致 -->
-            <StackPanel x:Name="SettingsHost" Margin="10,12,10,0" Grid.IsSharedSizeScope="True">
+            <StackPanel x:Name="SettingsHost" Margin="10,12,10,0">
 
-                <!-- 默认用户：自动登录开关在卡头，默认用户下拉在卡体 -->
+                <!-- 默认用户：自动登录开关在上，默认用户下拉在下 -->
                 <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
-                                       Text="{Binding [LSV_DefaultUserSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
-                                           Text="{Binding [LSV_AutoLoginDefaultUserContent], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <ToggleButton x:Name="AutoLoginDefaultUserCheckBox" Style="{StaticResource SettingSwitchStyle}"
-                                              IsChecked="{Binding LoginSetting.AutoLoginDefaultUser, Mode=TwoWay}"/>
-                            </StackPanel>
-                        </Grid>
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Grid.Column="0" Content="{Binding [LSV_DefaultUserLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                            <ComboBox x:Name="DefaultUserCombo" Grid.Column="1" Grid.ColumnSpan="2" SelectedItem="{Binding LoginSetting.DefaultUser}" DisplayMemberPath="UserName" Style="{StaticResource SettingComboBoxStyle}"/>
-                        </Grid>
+                        <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                   Text="{Binding [LSV_DefaultUserSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_AutoLoginDefaultUserContent], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="AutoLoginDefaultUserCheckBox" HorizontalAlignment="Left"
+                                          Style="{StaticResource SettingSwitchStyle}"
+                                          IsChecked="{Binding LoginSetting.AutoLoginDefaultUser, Mode=TwoWay}"/>
+                        </customControls:LabeledField>
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_DefaultUserLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ComboBox x:Name="DefaultUserCombo" SelectedItem="{Binding LoginSetting.DefaultUser}" DisplayMemberPath="UserName" Style="{StaticResource SettingComboBoxStyle}"/>
+                        </customControls:LabeledField>
                     </StackPanel>
                 </customControls:CollapsibleSettingCard>
 
-                <!-- 自动退出：开关在卡头，关闭时整块卡体收起（不保留变暗或可编辑的死字段） -->
+                <!-- 自动退出：开关在上，关闭时整块输入收起（不保留变暗或可编辑的死字段） -->
                 <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" Style="{StaticResource SettingCardTitleStyle}"
-                                       Text="{Binding [LSV_AutoQuitSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource SettingTextBlockStyle}"
-                                           Text="{Binding [LSV_EnableAutoQuitContent], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <ToggleButton x:Name="IsAutoQuitCheckBox" Style="{StaticResource SettingSwitchStyle}"
-                                              IsChecked="{Binding LoginSetting.IsAutoQuit, Mode=TwoWay}"/>
-                            </StackPanel>
-                        </Grid>
-                        <StackPanel Margin="0,8,0,0" Visibility="{Binding LoginSetting.IsAutoQuit, Converter={StaticResource Boolean2VisibilityConverter}}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Label Grid.Column="0" Content="{Binding [LSV_AutoQuitTimeLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                <!-- 单位已并入标签，输入框跨到最后一列：右边界与同卡下方下拉框（同样 ColumnSpan=2）一致 -->
-                                <hc:NumericUpDown Grid.Column="1" Grid.ColumnSpan="2" x:Name="AutoQuitSecondsNumeric" Minimum="60" Maximum="3600" Value="{Binding LoginSetting.AutoQuitSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingNumberUpDownStyle}"/>
-                            </Grid>
-                            <Grid Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Label Grid.Column="0" Content="{Binding [LSV_AutoQuitToUserLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                <ComboBox x:Name="QuitUserCombo" Grid.Column="1" Grid.ColumnSpan="2" SelectedItem="{Binding LoginSetting.QuitUser}" DisplayMemberPath="UserName" Style="{StaticResource SettingComboBoxStyle}"/>
-                            </Grid>
+                        <TextBlock Style="{StaticResource SettingCardTitleStyle}"
+                                   Text="{Binding [LSV_AutoQuitSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_EnableAutoQuitContent], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="IsAutoQuitCheckBox" HorizontalAlignment="Left"
+                                          Style="{StaticResource SettingSwitchStyle}"
+                                          IsChecked="{Binding LoginSetting.IsAutoQuit, Mode=TwoWay}"/>
+                        </customControls:LabeledField>
+                        <StackPanel Visibility="{Binding LoginSetting.IsAutoQuit, Converter={StaticResource Boolean2VisibilityConverter}}">
+                            <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                         Label="{Binding [LSV_AutoQuitTimeLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                <!-- 单位已并入标签 -->
+                                <hc:NumericUpDown x:Name="AutoQuitSecondsNumeric" Minimum="60" Maximum="3600" Value="{Binding LoginSetting.AutoQuitSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingNumberUpDownStyle}"/>
+                            </customControls:LabeledField>
+                            <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                         Label="{Binding [LSV_AutoQuitToUserLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                <ComboBox x:Name="QuitUserCombo" SelectedItem="{Binding LoginSetting.QuitUser}" DisplayMemberPath="UserName" Style="{StaticResource SettingComboBoxStyle}"/>
+                            </customControls:LabeledField>
                         </StackPanel>
                     </StackPanel>
                 </customControls:CollapsibleSettingCard>
 
-                <!-- 用户记忆：记忆天数在上，当前记忆用户为只读回显（卡内子面板）在下 -->
+                <!-- 用户记忆：记忆天数在上，当前记忆用户为只读回显在下 -->
                 <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [LSV_UserMemorySectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Grid.Column="0" Content="{Binding [LSV_RememberDaysLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                            <!-- 单位已并入标签，输入框跨到最后一列：右边界与同卡下方只读回显（ColumnSpan=2）一致 -->
-                            <hc:NumericUpDown x:Name="RememberUserDaysNumeric" Grid.Column="1" Grid.ColumnSpan="2" Minimum="1" Maximum="365" Value="{Binding LoginSetting.RememberUserDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingNumberUpDownStyle}"/>
-                        </Grid>
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Grid.Column="0" Content="{Binding [LSV_CurrentRememberedUserLabel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Margin="8 0 8 0" Text="{Binding LoginSetting.RememberUser.UserName}" VerticalAlignment="Center" HorizontalAlignment="Left" FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                        </Grid>
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_RememberDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <!-- 单位已并入标签 -->
+                            <hc:NumericUpDown x:Name="RememberUserDaysNumeric" Minimum="1" Maximum="365" Value="{Binding LoginSetting.RememberUserDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingNumberUpDownStyle}"/>
+                        </customControls:LabeledField>
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_CurrentRememberedUserLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <TextBlock Text="{Binding LoginSetting.RememberUser.UserName}" VerticalAlignment="Center" HorizontalAlignment="Left" FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        </customControls:LabeledField>
                     </StackPanel>
                 </customControls:CollapsibleSettingCard>
 
@@ -139,26 +102,16 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [LSV_LoginOptionsSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Grid.Column="0" Content="{Binding [LSV_AllowEmptyUserNameContent], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                            <ToggleButton x:Name="IsAllowEmptyUserNameCheckBox" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_AllowEmptyUserNameContent], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="IsAllowEmptyUserNameCheckBox" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                                           IsChecked="{Binding LoginSetting.IsAllowEmptyUserName, Mode=TwoWay}"/>
-                        </Grid>
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="LSV_Label"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Grid.Column="0" Content="{Binding [LSV_AllowEmptyPasswordContent], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                            <ToggleButton x:Name="IsAllowEmptyPasswordCheckBox" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"
+                        </customControls:LabeledField>
+                        <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [LSV_AllowEmptyPasswordContent], Source={x:Static lang:LanguageManager.Instance}}">
+                            <ToggleButton x:Name="IsAllowEmptyPasswordCheckBox" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                                           IsChecked="{Binding LoginSetting.IsAllowEmptyPassword, Mode=TwoWay}"/>
-                        </Grid>
+                        </customControls:LabeledField>
                     </StackPanel>
                 </customControls:CollapsibleSettingCard>
             </StackPanel>

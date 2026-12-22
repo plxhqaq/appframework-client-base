@@ -35,66 +35,31 @@
             <!-- 测试类型列：ModuleId → 模块本地化显示名（字典由 VM 筛选加载时整体替换触发重算） -->
             <appconv:ModuleIdToDisplayNameConverter x:Key="ModuleIdToDisplayNameConverter"/>
 
-            <Style x:Key="LabelText" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
-                <Setter Property="Margin" Value="15 10 0 10" />
-                <Setter Property="Padding" Value="5" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="HorizontalAlignment" Value="Right" />
-                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
-            </Style>
-            <Style x:Key="LabelTextHidden" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
-                <Setter Property="Margin" Value="15 10 0 10" />
-                <Setter Property="Padding" Value="5" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="HorizontalAlignment" Value="Right" />
-                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
-                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-            </Style>
             <!-- 输入类样式不得覆写 Padding 的左值：光标起点 = Padding.Left - 2，写 5 会让本行文本从 3 开始，
                  而同列不自绘内距的 DataTimePicker / ComboBox 仍按默认 11 从 9 开始，看上去就是日期框文字靠后 6px -->
             <Style x:Key="InputTextBox" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxPlusBaseStyle}">
-                <Setter Property="Margin" Value="5 10" />
+                <Setter Property="Margin" Value="0" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="hc:InfoElement.ShowClearButton" Value="True"/>
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
             </Style>
-            <Style x:Key="InputTextBoxHidden" TargetType="hc:TextBox" BasedOn="{StaticResource InputTextBox}">
-                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-            </Style>
-            <!--<Style x:Key="InputAutoCompleteTextBox" TargetType="hc:TextBox" BasedOn="{StaticResource TextBoxBaseStyle}">
-                <Setter Property="Margin" Value="5 10" />
-                <Setter Property="Padding" Value="5" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                <Setter Property="hc:InfoElement.ShowClearButton" Value="True"/>
-                <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
-            </Style>
-            <Style x:Key="InputAutoCompleteTextBoxHidden" TargetType="hc:TextBox" BasedOn="{StaticResource InputAutoCompleteTextBox}">
-                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-            </Style>-->
             <Style x:Key="InputComboBox" TargetType="hc:ComboBox" BasedOn="{StaticResource ComboBoxPlusBaseStyle}">
-                <Setter Property="Margin" Value="5 10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="hc:InfoElement.ShowClearButton" Value="True"/>
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
                 <Setter Property="IsTextSearchEnabled" Value="True"/>
             </Style>
-            <Style x:Key="InputComboBoxHidden" TargetType="hc:ComboBox" BasedOn="{StaticResource InputComboBox}">
-                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-            </Style>
             <!-- 输入类控件竖向一律 Center：标签样式自带 Padding 与上下 Margin，会把 Auto 行顶到比 32 更高（默认正文 20 号字下行高 54.7），
                  这里写 Stretch 会让日期框跟着长到行高（34.67）而同排输入框仍停在 32 -->
-            <Style x:Key="InputCustomDataTimePickerHidden" TargetType="customControls:DataTimePicker">
-                <Setter Property="Margin" Value="5 10" />
+            <Style x:Key="InputDataTimePicker" TargetType="customControls:DataTimePicker">
+                <Setter Property="Margin" Value="0" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="IsShowClearButton" Value="True"/>
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
-                <Setter Property="Visibility" Value="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             </Style>
 
             <!-- ===== 记录预览资源 ===== -->
@@ -290,66 +255,87 @@
                 </ToggleButton>
             </Grid>
             <hc:Card Grid.Column="2" VerticalAlignment="Center">
-                <Grid>
+                <Grid Margin="4,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
                     <!-- 序列号-->
-                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource LabelText}" Text="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}" />
-                    <hc:TextBox x:Name="SerialNumberTextBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource InputTextBox}"/>
+                    <customControls:LabeledField Grid.Row="0" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Label="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox x:Name="SerialNumberTextBox" Style="{StaticResource InputTextBox}"/>
+                    </customControls:LabeledField>
                     <!-- 测试结果 -->
-                    <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource LabelText}" Text="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <hc:ComboBox Grid.Row="0" Grid.Column="3" Style="{StaticResource InputComboBox}" 
-                                 ItemsSource="{x:Static entityHistory:ResultTypeValues.All}" SelectedItem="{Binding Result}"
-                                 Text="{Binding [RQW_AllTestResultsText], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}">
-                        <hc:ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Path=., Converter={StaticResource ResultTypeConverter}}"/>
-                            </DataTemplate>
-                        </hc:ComboBox.ItemTemplate>
-                    </hc:ComboBox>
+                    <customControls:LabeledField Grid.Row="0" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Label="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox Style="{StaticResource InputComboBox}"
+                                     ItemsSource="{x:Static entityHistory:ResultTypeValues.All}" SelectedItem="{Binding Result}"
+                                     Text="{Binding [RQW_AllTestResultsText], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}">
+                            <hc:ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Path=., Converter={StaticResource ResultTypeConverter}}"/>
+                                </DataTemplate>
+                            </hc:ComboBox.ItemTemplate>
+                        </hc:ComboBox>
+                    </customControls:LabeledField>
                     <!-- 测试类型（收起筛选时隐藏）-->
-                    <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource LabelTextHidden}" Text="{Binding [TFW_TestType], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [TFW_TestType], Source={x:Static lang:LanguageManager.Instance}}" />
-                    <hc:ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource InputComboBoxHidden}"
-                                 ItemsSource="{Binding ModuleFilterItems}"
-                                 SelectedValue="{Binding SelectedModuleId}"
-                                 SelectedValuePath="ModuleId"
-                                 DisplayMemberPath="DisplayName"/>
+                    <customControls:LabeledField Grid.Row="1" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Label="{Binding [TFW_TestType], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox Style="{StaticResource InputComboBox}"
+                                     ItemsSource="{Binding ModuleFilterItems}"
+                                     SelectedValue="{Binding SelectedModuleId}"
+                                     SelectedValuePath="ModuleId"
+                                     DisplayMemberPath="DisplayName"/>
+                    </customControls:LabeledField>
                     <!-- 测试用户（收起筛选时隐藏） -->
-                    <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource LabelTextHidden}" Text="{Binding [TFW_TestUser], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [TFW_TestUser], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <hc:ComboBox Grid.Row="1" Grid.Column="3" Style="{StaticResource InputComboBoxHidden}"
-                                 ItemsSource="{Binding OperatorNameFilterItems}"
-                                 SelectedItem="{Binding SelectedOperatorName}"/>
+                    <customControls:LabeledField Grid.Row="1" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Label="{Binding [TFW_TestUser], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox Style="{StaticResource InputComboBox}"
+                                     ItemsSource="{Binding OperatorNameFilterItems}"
+                                     SelectedItem="{Binding SelectedOperatorName}"/>
+                    </customControls:LabeledField>
                     <!--工位号-->
-                    <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_WorkStationNumberLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_WorkStationNumberLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <hc:TextBox x:Name="WorkStationNumberTextBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource InputTextBoxHidden}"/>
+                    <customControls:LabeledField Grid.Row="2" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Label="{Binding [RQW_WorkStationNumberLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox x:Name="WorkStationNumberTextBox" Style="{StaticResource InputTextBox}"/>
+                    </customControls:LabeledField>
                     <!-- 档案名称 -->
-                    <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_ArchiveNameLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_ArchiveNameLabel], Source={x:Static lang:LanguageManager.Instance}}" />
-                    <hc:TextBox x:Name="ArchiveNameTextBox" Grid.Row="2" Grid.Column="3" Style="{StaticResource InputTextBoxHidden}"/>
+                    <customControls:LabeledField Grid.Row="2" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Label="{Binding [RQW_ArchiveNameLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox x:Name="ArchiveNameTextBox" Style="{StaticResource InputTextBox}"/>
+                    </customControls:LabeledField>
                     <!-- 等级-->
-                    <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_ResultLevelLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_ResultLevelLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <hc:TextBox x:Name="ResultLevelTextBox" Grid.Row="3" Grid.Column="1" Style="{StaticResource InputTextBoxHidden}"/>
+                    <customControls:LabeledField Grid.Row="3" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Label="{Binding [RQW_ResultLevelLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox x:Name="ResultLevelTextBox" Style="{StaticResource InputTextBox}"/>
+                    </customControls:LabeledField>
                     <!-- 时间筛选 -->
-                    <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource LabelTextHidden}" Text="{Binding [RQW_TimeFilterLabel], Source={x:Static lang:LanguageManager.Instance}}" ToolTip="{Binding [RQW_TimeFilterLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <Grid Grid.Row="3" Grid.Column="3" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <customControls:DataTimePicker x:Name="StartTimePicker" Grid.Column="0" Style="{StaticResource InputCustomDataTimePickerHidden}"/>
-                        <TextBlock Grid.Column="1" Text="~" Margin="5 0" VerticalAlignment="Center" Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                        <customControls:DataTimePicker x:Name="EndTimePicker" Grid.Column="2" Style="{StaticResource InputCustomDataTimePickerHidden}"/>
-                    </Grid>
+                    <customControls:LabeledField Grid.Row="3" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                                                 Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Label="{Binding [RQW_TimeFilterLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <customControls:DataTimePicker x:Name="StartTimePicker" Grid.Column="0" Style="{StaticResource InputDataTimePicker}"/>
+                            <TextBlock Grid.Column="1" Text="~" Margin="5,0" VerticalAlignment="Center"/>
+                            <customControls:DataTimePicker x:Name="EndTimePicker" Grid.Column="2" Style="{StaticResource InputDataTimePicker}"/>
+                        </Grid>
+                    </customControls:LabeledField>
                 </Grid>
             </hc:Card>
         </Grid>

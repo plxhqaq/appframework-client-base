@@ -175,16 +175,15 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
-                                Visibility="{Binding ShowArchiveSelector, Converter={StaticResource Boolean2VisibilityConverter}}">
-                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center"
-                                   Style="{StaticResource SettingTextBlockStyle}"
-                                   Text="{Binding [GCW_ArchiveSelect], Source={x:Static lang:LanguageManager.Instance}}"/>
-                        <hc:ComboBox MinWidth="240" MinHeight="32" VerticalAlignment="Center"
+                    <controls:LabeledField Grid.Column="0" LabelPlacement="Top" Margin="0"
+                                           VerticalAlignment="Center"
+                                           Visibility="{Binding ShowArchiveSelector, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                           Label="{Binding [GCW_ArchiveSelect], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox MinWidth="240" MinHeight="32" HorizontalAlignment="Left"
                                      Style="{StaticResource SettingComboBoxStyle}"
                                      ItemsSource="{Binding Archives}" SelectedItem="{Binding SelectedArchive}"
                                      DisplayMemberPath="DisplayName"/>
-                    </StackPanel>
+                    </controls:LabeledField>
 
                     <!-- 滤波摘要徽标：档案级滤波在新 app 里只能落成数据链节点，这行把「会不会生成、生成什么」说清；
                          手工模式显示为「不生成滤波节点」，与导入后的描述共用同一个 VM 属性 -->

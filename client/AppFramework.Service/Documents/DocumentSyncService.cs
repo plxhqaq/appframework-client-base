@@ -19,8 +19,10 @@ namespace AppFramework.Service.Documents;
 /// 写入纪律（§7 风险项）：下载先落 <c>staging/</c> 暂存并经 sha256 校验，正式文件用
 /// “旧件挪备份 → 新件改名顶上 → 删备份”的原子替换序；任一步失败旧副本原样可回滚，
 /// 绝不存在半写文件。清单获取失败（区别于空清单）时不做任何陈旧清理，防误删本地副本。
-/// 内置种子：首启把 <c>AppFramework.Resources</c> 嵌入的入门文档释放到本地（离线可读的底）；
+/// 内置种子：若 <c>AppFramework.Resources</c> 仍嵌入文档资源，首启释放到本地（离线可读的底）；
 /// 服务端出现同内容文档后种子条目并入正式条目，之后按服务端清单管理生命周期。
+/// 当前默认不嵌入「客户端快速上手」（文档仍在完善，移出框架源码树放到仓库 docs/），
+/// 升级机器上历史遗留下的种子条目与文件会在启动时清掉。
 /// 同步/在线浏览都在本层，UI（<c>DocumentsViewModel</c>）只做翻译与刷新；整服务单例。
 /// </summary>
 public sealed class DocumentSyncService : IDisposable
@@ -28,7 +30,7 @@ public sealed class DocumentSyncService : IDisposable
     private const string Source = "DocumentSync";
 
     /// <summary>
-    /// 内置文档资源前缀（AppFramework.Resources 嵌入，随安装包走，首启释放）。
+    /// 内置文档资源前缀（若 AppFramework.Resources 嵌入文档资源，首启释放到本地；当前默认不嵌入任何种子）。
     /// csproj 里用 <c>LogicalName</c> 把名字钉成“前缀 + 相对路径”，因此这底下的 Markdown 与图片都能保持目录结构释放。
     /// </summary>
     private const string SeedResourcePrefix = "AppFramework.Resources.Documents/";
@@ -447,12 +449,14 @@ public sealed class DocumentSyncService : IDisposable
     /// 落到本地副本目录，相对子路径原样保留——文档里的 <c>![说明](images/x.png)</c> 就靠这个目录结构解析。
     /// 只在“缺失或内容变了”时写：装了新版自动刷新，用户手工删了会补回，其余不动磁盘。
     /// Markdown 同时进索引成一行可列表的本地副本；失败不抖响，在线后可由同步补齐。
+    /// 当前资源工程未嵌入任何种子文档；本方法同时清掉旧版本释放过、现已不再嵌入的种子条目与文件。
     /// </summary>
     private void SeedIfMissing()
     {
         try
         {
             System.Reflection.Assembly assembly = typeof(AppFramework.Resources.Internationalization.Language.LanguageResource).Assembly;
+            HashSet<string> activeSeedPaths = new(StringComparer.OrdinalIgnoreCase);
             foreach (string resourceName in assembly.GetManifestResourceNames())
             {
                 if (!resourceName.StartsWith(SeedResourcePrefix, StringComparison.Ordinal))
@@ -460,13 +464,15 @@ public sealed class DocumentSyncService : IDisposable
                     continue;
                 }
 
+                string relativePath = resourceName[SeedResourcePrefix.Length..].Replace('\\', Path.DirectorySeparatorChar);
+                activeSeedPaths.Add(relativePath);
+
                 byte[]? bytes = ReadResourceBytes(assembly, resourceName);
                 if (bytes is null || bytes.Length == 0)
                 {
                     continue;
                 }
 
-                string relativePath = resourceName[SeedResourcePrefix.Length..].Replace('\\', Path.DirectorySeparatorChar);
                 string targetPath = Path.Combine(LocalDirectory, relativePath);
                 string sourceHash = HashBytes(bytes);
                 if (File.Exists(targetPath) && string.Equals(ComputeSha256(targetPath), sourceHash, StringComparison.OrdinalIgnoreCase))
@@ -489,10 +495,48 @@ public sealed class DocumentSyncService : IDisposable
                     IndexSeed(relativePath, sourceHash);
                 }
             }
+
+            PruneObsoleteSeeds(activeSeedPaths);
         }
         catch (Exception ex)
         {
             AppLogger.Error($"释放内置种子文档失败：{ex.Message}", ex, Source, category: LogCategory.Data);
+        }
+    }
+
+    /// <summary>清除旧版本释放过、当前已不再嵌入的内置种子条目与磁盘文件（只动 IsBuiltInSeed 行，不碰服务端副本）。</summary>
+    private void PruneObsoleteSeeds(HashSet<string> activeSeedPaths)
+    {
+        List<LocalDocEntry> obsolete;
+        lock (_indexGate)
+        {
+            obsolete = [.. _index.Values.Where(e => e.IsBuiltInSeed && !activeSeedPaths.Contains(e.FileName))];
+            if (obsolete.Count == 0)
+            {
+                return;
+            }
+
+            foreach (LocalDocEntry entry in obsolete)
+            {
+                _index.Remove(entry.DocumentId);
+            }
+            WriteIndex();
+        }
+
+        foreach (LocalDocEntry entry in obsolete)
+        {
+            try
+            {
+                string path = Path.Combine(LocalDirectory, entry.FileName);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn($"清理已下线内置文档失败（{entry.FileName}）：{ex.Message}", Source, category: LogCategory.Data);
+            }
         }
     }
 

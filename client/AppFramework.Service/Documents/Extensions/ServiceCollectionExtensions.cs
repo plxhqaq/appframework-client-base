@@ -13,7 +13,7 @@ namespace AppFramework.Service.Documents.Extensions
         /// 依赖 <see cref="Communication.Server.DocumentClient"/> 与 <see cref="Communication.Server.IServerGateway"/>
         /// （由服务器连接层的 AddServerGateway 先行注册）及配置管理
         /// （<see cref="AppFramework.Core.Config.Service.IConfigManager"/>，用于定位配置目录下的 ClientDocs/）。
-        /// 注意：DocumentSyncService 构造即把内置种子文档释放到配置目录（磁盘 IO + 哈希），
+        /// 注意：DocumentSyncService 构造即检查/清理内置种子文档（当前默认未嵌入任何种子；有旧版残留时做目录清理与索引写入），
         /// 组合根宜在后台解析它，别放在启动主线程上。
         /// </summary>
         /// <param name="services">服务集合</param>

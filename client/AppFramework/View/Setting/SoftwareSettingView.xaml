@@ -40,7 +40,7 @@
             <!-- 常用设置：常用设置（启动 / 提示方式 / 关闭动作同卡）/ 操作解锁 / 文件与存储（保存路径与数据库位置随存盘设置归入本页） -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [SSV_CommonTab], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                         <!-- 常用设置（原「启动与退出」+「提示方式」合并为同一张卡）：开关/单选集中在上（开机自启 → 提示方式 → 关闭动作），
                              卡名取本页签同名键，页内不再多一张零碎的同级卡。
@@ -50,38 +50,23 @@
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CommonTab], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="IsAutoStartSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_AutoStart], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="IsAutoStartSwitch" Style="{StaticResource SettingSwitchStyle}"/>
+                                </customControls:LabeledField>
                                 <!-- 提示方式（应用内提示走哪个通道） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_MessageChannelLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_MessageChannelLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="MessageChannelGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_MessageChannelToast], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding MessageChannel, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=1}"/>
                                         <RadioButton GroupName="MessageChannelGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_MessageChannelGrowl], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding MessageChannel, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=0}"/>
                                     </StackPanel>
-                                </Grid>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_CloseOptionsLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                </customControls:LabeledField>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_CloseOptionsLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="CloseEventGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_CloseOption_ShowConfirmation], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding CloseEvent, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=0}"/>
                                         <RadioButton GroupName="CloseEventGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_CloseOption_MinimizeToTray], Source={x:Static lang:LanguageManager.Instance}}"
@@ -89,7 +74,7 @@
                                         <RadioButton GroupName="CloseEventGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_CloseOption_Exit], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding CloseEvent, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=2}"/>
                                     </StackPanel>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
@@ -99,40 +84,25 @@
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardUnlock], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 <!-- 启用报警权限解锁弹窗：开启后状态机居中报警弹窗需“解锁报警弹窗”权限账号才能关闭 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableUnlockDialogOnAlarmLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="EnableUnlockDialogOnAlarmSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_EnableUnlockDialogOnAlarmLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="EnableUnlockDialogOnAlarmSwitch" Style="{StaticResource SettingSwitchStyle}"/>
+                                </customControls:LabeledField>
                                 <!-- 启用调试操作权限解锁弹窗：开启后设备调试页危险操作（点动/轴复位/报警复位/屏蔽切换/零点设置）下发前需解锁；
                                      本开关统管全部调试解锁弹窗（在 NotificationManager.OperationUnlock 入口处实时读取），关掉即直接放行 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableUnlockDialogOnOperationLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="EnableUnlockDialogOnOperationSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_EnableUnlockDialogOnOperationLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="EnableUnlockDialogOnOperationSwitch" Style="{StaticResource SettingSwitchStyle}"/>
+                                </customControls:LabeledField>
                                 <!-- 操作解锁免弹宽限秒数：解锁成功后该时间窗内同工位同类操作不再弹窗（0 = 每次都弹） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_OperationUnlockGraceSecondsLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="OperationUnlockGraceSecondsUpDown" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_OperationUnlockGraceSecondsLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="OperationUnlockGraceSecondsUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=OperationUnlockGraceSeconds, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=OperationUnlockGraceSeconds, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_OperationUnlockGraceSecondsTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
@@ -142,44 +112,41 @@
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardStorage], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 <!-- 测试数据实时存盘 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableRealtimeSave], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="EnableRealtimeSaveSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_EnableRealtimeSave], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="EnableRealtimeSaveSwitch" Style="{StaticResource SettingSwitchStyle}"/>
+                                </customControls:LabeledField>
                                 <!-- 保存文件路径 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_SaveFolderPathLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <TextBox x:Name="SaveFilePathTextBox" Grid.Column="1" IsReadOnly="True"
-                                             Style="{StaticResource SettingTextBoxStyle}"/>
-                                    <customControls:IconButtonControl x:Name="SelectFolderButton" Grid.Column="2" IconGlyph="&#xe792;" Margin="10 0 0 0"
-                                            Content="{Binding [SSV_SelectFolderButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource SettingButtonStyle}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_SaveFolderPathLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="SaveFilePathTextBox" Grid.Column="0" IsReadOnly="True"
+                                                 Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <customControls:IconButtonControl x:Name="SelectFolderButton" Grid.Column="1" IconGlyph="&#xe792;" Margin="10 0 0 0"
+                                                Content="{Binding [SSV_SelectFolderButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}"/>
+                                    </Grid>
+                                </customControls:LabeledField>
                                 <!-- 历史记录数据库保存位置（SQLite，默认 {app}\Data\Database；改后需重启完全生效） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_DatabasePathLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <TextBox x:Name="HistoryDatabasePathTextBox" Grid.Column="1" IsReadOnly="True"
-                                             ToolTip="{Binding [SSV_DatabasePathTip], Source={x:Static lang:LanguageManager.Instance}}"
-                                             Style="{StaticResource SettingTextBoxStyle}"/>
-                                    <customControls:IconButtonControl x:Name="SelectDatabaseFolderButton" Grid.Column="2" IconGlyph="&#xe792;" Margin="10 0 0 0"
-                                            Content="{Binding [SSV_SelectFolderButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource SettingButtonStyle}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_DatabasePathLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="HistoryDatabasePathTextBox" Grid.Column="0" IsReadOnly="True"
+                                                 ToolTip="{Binding [SSV_DatabasePathTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                 Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <customControls:IconButtonControl x:Name="SelectDatabaseFolderButton" Grid.Column="1" IconGlyph="&#xe792;" Margin="10 0 0 0"
+                                                Content="{Binding [SSV_SelectFolderButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}"/>
+                                    </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
                     </StackPanel>
@@ -189,7 +156,7 @@
             <!-- 界面外观：主题 / 界面语言 / 字体与动效 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [SSV_AppearanceTab], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                         <!-- 主题：卡片标题即行标签，下面直接给下拉与可视化选择区 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
@@ -278,25 +245,14 @@
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardFontMotion], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableAnimations], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="EnableAnimationsSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"/>
-                                </Grid>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_FontSizeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <!-- 单位（%）写在标签里：滑块行右端不再挂单位文本，否则该行输入区比其他行右凸一截；
-                                         滑块本身保留 10px 右内缩，与 NumericUpDown 的 Margin=10 同一条边 -->
-                                    <Grid Grid.Column="1" Grid.ColumnSpan="2">
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_EnableAnimations], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="EnableAnimationsSwitch" Style="{StaticResource SettingSwitchStyle}"/>
+                                </customControls:LabeledField>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_FontSizeLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <!-- 单位（%）写在标签里：滑块行右端不再挂单位文本，否则该行输入区比其他行右凸一截 -->
+                                    <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -310,7 +266,7 @@
                                                 Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=FontSizePercentage, Field=Maximum}"
                                                 VerticalAlignment="Center" Margin="10,0"/>
                                     </Grid>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
                     </StackPanel>
@@ -320,62 +276,52 @@
             <!-- 高级设置：工程参数 / 日志与磁盘 / 数据保留与清理 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [SSV_AdvancedTab], Source={x:Static lang:LanguageManager.Instance}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Style="{StaticResource SettingsPageContentStyle}" Grid.IsSharedSizeScope="True">
+                    <StackPanel Style="{StaticResource SettingsPageContentStyle}">
 
                         <!-- 工程参数：Python 解释器路径（拐点阈值分离 GMM 算子；为空走 Otsu）/ 校正有效期 / 待机轮询间隔 -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_EngineeringTab], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_PythonPath], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <TextBox x:Name="PythonPathTextBox" Grid.Column="1" IsReadOnly="True"
-                                             ToolTip="{Binding [SSV_PythonPathTip], Source={x:Static lang:LanguageManager.Instance}}"
-                                             Style="{StaticResource SettingTextBoxStyle}"/>
-                                    <customControls:IconButtonControl x:Name="SelectPythonPathButton" Grid.Column="2" IconGlyph="&#xe792;" Margin="10 0 0 0"
-                                            Content="{Binding [SSV_PythonSelect], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource SettingButtonStyle}"/>
-                                    <!-- 自动检测：异步执行，检测中显示加载圈（同历史记录导出按钮模式）；
-                                         右侧不留内缩：本行输入框 Margin=0，右边界就是网格右缘，按钮必须同缘对齐 -->
-                                    <customControls:SaveButtonControl x:Name="AutoDetectPythonButton" Grid.Column="3" Margin="10 0 0 0"
-                                            Content="{Binding [SSV_PythonDetect], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource SettingButtonStyle}"
-                                            CompletedShowTime="0"
-                                            ToolTip="{Binding [SSV_PythonDetect], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_PythonPath], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="PythonPathTextBox" Grid.Column="0" IsReadOnly="True"
+                                                 ToolTip="{Binding [SSV_PythonPathTip], Source={x:Static lang:LanguageManager.Instance}}"
+                                                 Style="{StaticResource SettingTextBoxStyle}"/>
+                                        <customControls:IconButtonControl x:Name="SelectPythonPathButton" Grid.Column="1" IconGlyph="&#xe792;" Margin="10 0 0 0"
+                                                Content="{Binding [SSV_PythonSelect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}"/>
+                                        <!-- 自动检测：异步执行，检测中显示加载圈（同历史记录导出按钮模式） -->
+                                        <customControls:SaveButtonControl x:Name="AutoDetectPythonButton" Grid.Column="2" Margin="10 0 0 0"
+                                                Content="{Binding [SSV_PythonDetect], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}"
+                                                CompletedShowTime="0"
+                                                ToolTip="{Binding [SSV_PythonDetect], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                    </Grid>
+                                </customControls:LabeledField>
                                 <!-- 校正有效期天数 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_CorrectionValidDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="CorrectionValidDaysUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_CorrectionValidDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="CorrectionValidDaysUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=CorrectionValidDays, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=CorrectionValidDays, Field=Maximum}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 待机轮询间隔（毫秒）：后台轮询各工位空闲状态的间隔；范围 20~5000 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_StandbyPollIntervalLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="StandbyPollIntervalUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_StandbyPollIntervalLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="StandbyPollIntervalUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=StandbyPollIntervalMs, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=StandbyPollIntervalMs, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_StandbyPollIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
@@ -384,31 +330,21 @@
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_CardLogDisk], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_MaxLogEntriesLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="MaxLogEntriesUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_MaxLogEntriesLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="MaxLogEntriesUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=MaxLogEntries, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=MaxLogEntries, Field=Maximum}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_DiskWarningThresholdLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="DiskWarningThresholdUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                </customControls:LabeledField>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_DiskWarningThresholdLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="DiskWarningThresholdUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=DiskWarningThresholdMB, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=DiskWarningThresholdMB, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_DiskWarningThresholdTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
@@ -418,59 +354,39 @@
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_RetentionTab], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 <!-- 启用后台自动清理（默认关；关即不自动删除任何数据） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableAutoCleanupLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="EnableAutoCleanupSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_EnableAutoCleanupLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="EnableAutoCleanupSwitch" Style="{StaticResource SettingSwitchStyle}"
                                                   ToolTip="{Binding [SSV_EnableAutoCleanupTip], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 自动清理模式：Suggest=0（建议+待确认）、Auto=1（低峰期自动执行）；ConverterParameter 为枚举整型值 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_AutoCleanupModeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_AutoCleanupModeLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="AutoCleanupModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_AutoCleanupModeSuggest], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding AutoCleanupMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=0}"/>
                                         <RadioButton GroupName="AutoCleanupModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_AutoCleanupModeAuto], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding AutoCleanupMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=1}"/>
                                     </StackPanel>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 历史数据保留天数 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_HistoryRetentionDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="HistoryRetentionDaysUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_HistoryRetentionDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="HistoryRetentionDaysUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=HistoryRetentionDays, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=HistoryRetentionDays, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_HistoryRetentionDaysTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 操作日志保留天数 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_OperationLogRetentionDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="OperationLogRetentionDaysUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_OperationLogRetentionDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="OperationLogRetentionDaysUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=OperationLogRetentionDays, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=OperationLogRetentionDays, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_OperationLogRetentionDaysTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
 
@@ -480,53 +396,33 @@
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                            Text="{Binding [SSV_RetestLimitCard], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 <!-- 启用重测限制（默认关） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_EnableRetestLimitLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <ToggleButton x:Name="EnableRetestLimitSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_EnableRetestLimitLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <ToggleButton x:Name="EnableRetestLimitSwitch" Style="{StaticResource SettingSwitchStyle}"
                                                   ToolTip="{Binding [SSV_EnableRetestLimitTip], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 限制次数：含等于号（达到即拒绝） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_RetestLimitCountLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="RetestLimitCountUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_RetestLimitCountLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="RetestLimitCountUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitCount, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitCount, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_RetestLimitCountTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 限制时间（小时，1~8760，默认 24） -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_RetestLimitHoursLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <hc:NumericUpDown x:Name="RetestLimitHoursUpDown" Grid.Column="1" Grid.ColumnSpan="2"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_RetestLimitHoursLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <hc:NumericUpDown x:Name="RetestLimitHoursUpDown"
                                                       Minimum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitHours, Field=Minimum}"
                                                       Maximum="{utils:ConfigRange ConfigType={x:Type cfg:SoftwareSettings}, Property=RetestLimitHours, Field=Maximum}"
                                                       ToolTip="{Binding [SSV_RetestLimitHoursTip], Source={x:Static lang:LanguageManager.Instance}}"
                                                       Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 限制模式：All=0 / QualifiedOnly=1 / UnqualifiedOnly=2 / LatestUnqualified=3 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="SSV_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}" Content="{Binding [SSV_RetestLimitModeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <WrapPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [SSV_RetestLimitModeLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <WrapPanel>
                                         <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeAll], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding RetestLimitMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=0}"/>
                                         <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeQualifiedOnly], Source={x:Static lang:LanguageManager.Instance}}"
@@ -536,7 +432,7 @@
                                         <RadioButton GroupName="RetestLimitModeGroup" Style="{StaticResource SettingRadioButtonStyle}" Content="{Binding [SSV_RetestLimitModeLatestUnqualified], Source={x:Static lang:LanguageManager.Instance}}"
                                                      IsChecked="{Binding RetestLimitMode, Mode=TwoWay, Converter={StaticResource EnumEqualsToBooleanConverter}, ConverterParameter=3}"/>
                                     </WrapPanel>
-                                </Grid>
+                                </customControls:LabeledField>
                             </StackPanel>
                         </customControls:CollapsibleSettingCard>
                     </StackPanel>

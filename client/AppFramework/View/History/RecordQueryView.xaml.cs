@@ -71,7 +71,7 @@ namespace AppFramework.View.History
             //   hc:Pagination.PageIndex（与 Pagination_PageUpdated 事件→GoToPageCommand 链路耦合，保留镜像写入）、
             //   Pagination.IsEnabled=CanQuery（权限 OAPH）；
             //   HistoryRecords.Count → Visibility × 多处（IntToVisibility(Reverse)Converter 共享资源、不在本轮 named 风险面）；
-            //   ElementName=FilterToggleButton 的样式内 Visibility（非根作用域）；全部 x:Static。
+            //   ElementName=FilterToggleButton 的 LabeledField Visibility 绑定（非根作用域）；全部 x:Static。
             this.WhenActivated(disposables =>
             {
                 this.OneWayBind(ViewModel, vm => vm.HistoryRecords, view => view.SearchDataGrid.ItemsSource).DisposeWith(disposables);

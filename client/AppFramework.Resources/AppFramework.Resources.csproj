@@ -9,19 +9,6 @@
     <EmbeddedResource Include="Templates\envelope_points_template.csv" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- ST-14 built-in client documents: Markdown plus the images it references. Released to
-         Config/ClientDocs on first launch, keeping the relative path below Documents
-         (see DocumentSyncService.SeedIfMissing). LogicalName pins that relative path, so a document
-         can display an image with ![note](images/x.png). -->
-    <EmbeddedResource Include="Documents\*.*">
-      <LogicalName>AppFramework.Resources.Documents/%(Filename)%(Extension)</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Documents\images\*.*">
-      <LogicalName>AppFramework.Resources.Documents/images/%(Filename)%(Extension)</LogicalName>
-    </EmbeddedResource>
-  </ItemGroup>
-
   <!--
     G2-4 / G2-5 资源工程清理：
     - 国旗只需 svg 一套（LanguageManager.FlagPath 走 pack://.../Internationalization/Flags/svg/{code}.svg）。

@@ -211,71 +211,49 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
                              卡片区域到上下分界线的间距才一致（旧版上 5 / 下 5+12，下面明显更空） -->
-                        <StackPanel Margin="10,12,10,0" Grid.IsSharedSizeScope="True">
+                        <StackPanel Margin="10,12,10,0">
                             <!-- 卡片一：基本信息（名称 / 浮点精度 / 码规则 / 描述） -->
                             <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                                Text="{Binding [ARC_TabBasic], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBox x:Name="ProfileNameTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="ProfileNameTextBox" Style="{StaticResource SettingTextBoxStyle}"
                                                  hc:InfoElement.Placeholder="{Binding [ARC_ProfileNamePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    </Grid>
+                                    </customControls:LabeledField>
                                     <!-- 浮点数精度：开关打开时，落库/落盘/上传的浮点按设定小数位 Math.Round（默认 5 位）。
-                                         小数位数输入铺满该行剩余宽度；文案与启用态均由代码后置绑定（不新增 XAML 字符串绑定） -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label x:Name="SavedValueRoundingTitleLabel" Grid.Column="0" Style="{StaticResource SettingLabelStyle}"/>
-                                        <ToggleButton x:Name="SavedValueRoundingSwitch" Grid.Column="1" Style="{StaticResource SettingSwitchStyle}" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="SavedValueDecimalPlacesLabelBlock" Grid.Column="2" Margin="16,0,8,0" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
-                                        <!-- 整数位数输入：Value 为 double?，与 VM 的 int 在代码后置带转换绑定 -->
-                                        <hc:NumericUpDown x:Name="SavedValueDecimalPlacesUpDown" Grid.Column="3" Margin="0,5"
+                                         文案与启用态均由代码后置绑定（不新增 XAML 字符串绑定） -->
+                                    <customControls:LabeledField x:Name="SavedValueRoundingTitleLabel" LabelPlacement="Top" Margin="0,8,0,0">
+                                        <ToggleButton x:Name="SavedValueRoundingSwitch" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}" VerticalAlignment="Center"/>
+                                    </customControls:LabeledField>
+                                    <!-- 整数位数输入：Value 为 double?，与 VM 的 int 在代码后置带转换绑定 -->
+                                    <customControls:LabeledField x:Name="SavedValueDecimalPlacesField" LabelPlacement="Top" Margin="0,8,0,0">
+                                        <hc:NumericUpDown x:Name="SavedValueDecimalPlacesUpDown"
                                                           VerticalAlignment="Center" Minimum="0" Maximum="20"
                                                           DecimalPlaces="0" Increment="1"
                                                           Style="{StaticResource SettingNumberUpDownStyle}"/>
-                                    </Grid>
+                                    </customControls:LabeledField>
                                     <!-- 序列号规则：所有使用档案的测试模块通用；空规则不校验，模式由下方开关切换 -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_SerialRule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBox x:Name="SerialNumberRuleTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_SerialRule], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="SerialNumberRuleTextBox" Style="{StaticResource SettingTextBoxStyle}"
                                                  hc:InfoElement.Placeholder="{Binding [ARC_SerialRulePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    </Grid>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_SerialRuleMode], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    </customControls:LabeledField>
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_SerialRuleMode], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <ToggleButton x:Name="SerialNumberRuleRegexSwitch" Style="{StaticResource SettingSwitchStyle}" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="SerialNumberRuleModeTextBlock" Margin="10,0,0,0" Style="{StaticResource SettingTextBlockStyle}"
                                                        VerticalAlignment="Center" Opacity="0.7"/>
                                         </StackPanel>
-                                    </Grid>
+                                    </customControls:LabeledField>
                                     <!-- 描述为多行文本框，放在码规则设置之后，避免把单行字段挤在右侧留白旁 -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBox x:Name="DescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox x:Name="DescriptionTextBox" Style="{StaticResource SettingMultilineTextBoxStyle}"
                                                  hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    </Grid>
+                                    </customControls:LabeledField>
                                 </StackPanel>
                             </customControls:CollapsibleSettingCard>
 
@@ -284,28 +262,20 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                                Text="{Binding [ARC_ReadOnlyInfo], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                    <!-- 只读时间戳：无输入控件，保留「标签 + 文本」两控件写法 -->
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_CreatedAt], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBlock x:Name="CreatedAtTextBlock" Grid.Column="1" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
-                                        <Label Grid.Column="2" Content="{Binding [ARC_ModifiedAt], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBlock x:Name="ModifiedAtTextBlock" Grid.Column="3" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
-                                    </Grid>
+                                    <!-- 只读时间戳与测试模块：无输入控件，仍按统一标签在上的字段样式展示 -->
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_CreatedAt], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBlock x:Name="CreatedAtTextBlock" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                    </customControls:LabeledField>
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_ModifiedAt], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBlock x:Name="ModifiedAtTextBlock" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                    </customControls:LabeledField>
                                     <!-- 测试模块：创建期确定，编辑页只读回显不可改（无下拉、不反向绑定） -->
-                                    <Grid Margin="0,5">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ARC_Label"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Label Grid.Column="0" Content="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                                        <TextBlock x:Name="ModuleDisplayNameTextBlock" Grid.Column="1" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
-                                    </Grid>
+                                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                 Label="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBlock x:Name="ModuleDisplayNameTextBlock" Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Opacity="0.7"/>
+                                    </customControls:LabeledField>
                                 </StackPanel>
                             </customControls:CollapsibleSettingCard>
                         </StackPanel>
@@ -372,36 +342,24 @@
                     HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="520" MaxWidth="720">
                 <StackPanel>
                     <TextBlock Text="{Binding [ARC_NewProfileTitle], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingTitleTextBlockStyle}" Margin="0,0,0,16"/>
-                    <Grid Margin="0,5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="150"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Content="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox x:Name="NewProfileNameTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingTextBoxStyle}"
+                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                 Label="{Binding [ARC_ProfileName], Source={x:Static lang:LanguageManager.Instance}}">
+                        <TextBox x:Name="NewProfileNameTextBox" Style="{StaticResource SettingTextBoxStyle}"
                                  hc:InfoElement.Placeholder="{Binding [ARC_ProfileNamePlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </Grid>
-                    <Grid Margin="0,5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="150"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Content="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <hc:ComboBox Grid.Column="1" Margin="0,5" Style="{StaticResource SettingComboBoxStyle}"
+                    </customControls:LabeledField>
+                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                 Label="{Binding [ARC_TestModule], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}"
                                      ItemsSource="{Binding ModuleOptions}"
                                      SelectedValuePath="TypeId"
                                      DisplayMemberPath="DisplayName"
                                      SelectedValue="{Binding NewProfileModuleId, Mode=TwoWay}"/>
-                    </Grid>
-                    <Grid Margin="0,5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="150"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Label Grid.Column="0" Content="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingLabelStyle}"/>
-                        <TextBox x:Name="NewProfileDescriptionTextBox" Grid.Column="1" Margin="0,5" Style="{StaticResource SettingMultilineTextBoxStyle}"
+                    </customControls:LabeledField>
+                    <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                 Label="{Binding [ARC_Description], Source={x:Static lang:LanguageManager.Instance}}">
+                        <TextBox x:Name="NewProfileDescriptionTextBox" Style="{StaticResource SettingMultilineTextBoxStyle}"
                                  hc:InfoElement.Placeholder="{Binding [ARC_DescriptionPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </Grid>
+                    </customControls:LabeledField>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
                         <Button x:Name="CancelCreateButton" Content="{Binding [ARC_BtnCancel], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingButtonStyle}" Margin="0,0,12,0" MinWidth="96"/>
                         <Button x:Name="ConfirmCreateButton" Content="{Binding [ARC_BtnConfirmCreate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SettingPrimaryButtonStyle}" MinWidth="96"/>

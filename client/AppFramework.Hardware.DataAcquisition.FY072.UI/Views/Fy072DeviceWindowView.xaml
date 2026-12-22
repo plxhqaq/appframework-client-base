@@ -122,23 +122,21 @@
                                 Content="{Binding [DWF_Fy072_WriteLimits], Source={x:Static lang:LanguageManager.Instance}}"
                                 Command="{Binding WriteLimitsCommand}" Style="{StaticResource SettingPrimaryButtonStyle}"/>
                         <!-- 上限：标签在输入框左上方（与参数读写一致） -->
-                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                            <TextBlock Text="{Binding [DWF_Fy072_UpperLimit], Source={x:Static lang:LanguageManager.Instance}}" Margin="2,0,0,3" Opacity="0.75"
-                                       FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <controls:LabeledField Grid.Column="1" LabelPlacement="Top" Margin="0,0,12,0"
+                                               Label="{Binding [DWF_Fy072_UpperLimit], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown Width="110" Height="30" HorizontalAlignment="Left" Margin="0"
                                               FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                               Minimum="-2147483648" Maximum="2147483647" DecimalPlaces="0" Increment="1"
                                               Value="{Binding UpperLimit, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
+                        </controls:LabeledField>
                         <!-- 下限：标签在输入框左上方（与参数读写一致） -->
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="{Binding [DWF_Fy072_LowerLimit], Source={x:Static lang:LanguageManager.Instance}}" Margin="2,0,0,3" Opacity="0.75"
-                                       FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        <controls:LabeledField Grid.Column="2" LabelPlacement="Top"
+                                               Label="{Binding [DWF_Fy072_LowerLimit], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown Width="110" Height="30" HorizontalAlignment="Left" Margin="0"
                                               FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                               Minimum="-2147483648" Maximum="2147483647" DecimalPlaces="0" Increment="1"
                                               Value="{Binding LowerLimit, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
+                        </controls:LabeledField>
                     </Grid>
                 </Grid>
             </Border>
@@ -146,15 +144,17 @@
             <!-- 网口原始发送 + 通讯日志 -->
             <Border Grid.Row="4" Margin="0,8,0,0" Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="{Binding [DWF_Fy072_RawSend], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource SectionTitle}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <TextBox Width="260" VerticalAlignment="Center" FontFamily="Consolas" hc:InfoElement.Placeholder="AA 55 FF ..."
-                                 Text="{Binding RawHex, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Button Margin="8,0,0,0" MinWidth="64" Content="{Binding [DWF_Fy072_Send], Source={x:Static lang:LanguageManager.Instance}}"
-                                Command="{Binding SendRawCommand}" Style="{StaticResource SettingButtonStyle}"/>
-                        <Button Margin="8,0,0,0" MinWidth="64" Content="{Binding [DWF_Common_Clear], Source={x:Static lang:LanguageManager.Instance}}"
-                                Command="{Binding ClearUdpLogCommand}" Style="{StaticResource SettingButtonStyle}"/>
-                    </StackPanel>
+                    <controls:LabeledField DockPanel.Dock="Top" LabelPlacement="Top" Margin="0,0,0,6"
+                                           Label="{Binding [DWF_Fy072_RawSend], Source={x:Static lang:LanguageManager.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Width="260" VerticalAlignment="Center" FontFamily="Consolas" hc:InfoElement.Placeholder="AA 55 FF ..."
+                                     Text="{Binding RawHex, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button Margin="8,0,0,0" MinWidth="64" Content="{Binding [DWF_Fy072_Send], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Command="{Binding SendRawCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                            <Button Margin="8,0,0,0" MinWidth="64" Content="{Binding [DWF_Common_Clear], Source={x:Static lang:LanguageManager.Instance}}"
+                                    Command="{Binding ClearUdpLogCommand}" Style="{StaticResource SettingButtonStyle}"/>
+                        </StackPanel>
+                    </controls:LabeledField>
                     <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
                         <!-- 阶段 1（性能优化 A4）：UdpLog 上限 300 条，默认 StackPanel 不虚拟化；
                              接 VirtualizingStackPanel 后仅渲染可见行，高频 Append 时 UI 开销不随列表变长而升。 -->
@@ -180,28 +180,31 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding [DWF_Fy072_Port], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}"/>
-                    <hc:ComboBox Grid.Row="0" Grid.Column="1" MinWidth="120" VerticalAlignment="Center" IsEditable="True"
-                                 ItemsSource="{Binding Ports}" Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding [DWF_Fy072_BaudRate], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}" Margin="10,0,6,0"/>
-                    <hc:ComboBox Grid.Row="0" Grid.Column="3" VerticalAlignment="Center"
-                                 ItemsSource="{Binding BaudRates}" SelectedItem="{Binding BaudRate}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="4" Text="{Binding [DWF_Fy072_SlaveId], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}" Margin="10,0,6,0"/>
-                    <hc:NumericUpDown Grid.Row="0" Grid.Column="5" VerticalAlignment="Center"
-                                      Minimum="1" Maximum="247" DecimalPlaces="0" Increment="1"
-                                      Value="{Binding SlaveId, UpdateSourceTrigger=PropertyChanged}"/>
+                    <controls:LabeledField Grid.Row="0" Grid.Column="0" LabelPlacement="Top" Margin="0"
+                                           Label="{Binding [DWF_Fy072_Port], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox MinWidth="120" HorizontalAlignment="Left" VerticalAlignment="Center" IsEditable="True"
+                                     ItemsSource="{Binding Ports}" Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"/>
+                    </controls:LabeledField>
+                    <controls:LabeledField Grid.Row="0" Grid.Column="1" LabelPlacement="Top" Margin="10,0,0,0"
+                                           Label="{Binding [DWF_Fy072_BaudRate], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:ComboBox HorizontalAlignment="Left" VerticalAlignment="Center"
+                                     ItemsSource="{Binding BaudRates}" SelectedItem="{Binding BaudRate}"/>
+                    </controls:LabeledField>
+                    <controls:LabeledField Grid.Row="0" Grid.Column="2" LabelPlacement="Top" Margin="10,0,0,0"
+                                           Label="{Binding [DWF_Fy072_SlaveId], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:NumericUpDown HorizontalAlignment="Left" VerticalAlignment="Center"
+                                          Minimum="1" Maximum="247" DecimalPlaces="0" Increment="1"
+                                          Value="{Binding SlaveId, UpdateSourceTrigger=PropertyChanged}"/>
+                    </controls:LabeledField>
 
-                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="6" Orientation="Horizontal" Margin="0,8,0,0">
+                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Margin="0,0,8,0" MinWidth="64" Content="{Binding [DWF_Fy072_RefreshPorts], Source={x:Static lang:LanguageManager.Instance}}"
                                 Command="{Binding RefreshPortsCommand}" Style="{StaticResource SettingButtonStyle}"/>
                         <Button Margin="0,0,8,0" MinWidth="64" Content="{Binding [DWF_Fy072_Connect], Source={x:Static lang:LanguageManager.Instance}}"
@@ -367,29 +370,29 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <!-- 标签在输入框左上方（StackPanel 垂直排列，标签左贴），编辑器统一 Height+拉伸，两列对齐 -->
-                                            <StackPanel Margin="8,5">
-                                                <TextBlock Text="{Binding Label}" Margin="2,0,0,3" Opacity="0.75" TextTrimming="CharacterEllipsis"
-                                                           FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                                                <!-- 数值输入（Int16/Int32） -->
-                                                <hc:NumericUpDown Height="30" HorizontalAlignment="Stretch" Margin="0"
-                                                                  Visibility="{Binding IsNumeric, Converter={StaticResource Boolean2VisibilityConverter}}"
-                                                                  FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-                                                                  Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
-                                                                  DecimalPlaces="0" Increment="1"
-                                                                  Value="{Binding NumericValue, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <!-- 下拉选择（单位/采样速率） -->
-                                                <hc:ComboBox Height="30" HorizontalAlignment="Stretch" Margin="0"
-                                                             Visibility="{Binding IsChoice, Converter={StaticResource Boolean2VisibilityConverter}}"
-                                                             FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-                                                             ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"/>
-                                                <!-- 只读显示（软件版本/序列号/毛重） -->
-                                                <hc:TextBox Height="30" HorizontalAlignment="Stretch" Margin="0" IsReadOnly="True"
-                                                            VerticalContentAlignment="Center"
-                                                            Visibility="{Binding IsReadOnlyField, Converter={StaticResource Boolean2VisibilityConverter}}"
-                                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-                                                            Text="{Binding DisplayText, Mode=OneWay}"/>
-                                            </StackPanel>
+                                            <!-- 标签在输入框左上方，编辑器统一 Height+拉伸，两列对齐 -->
+                                            <controls:LabeledField LabelPlacement="Top" Margin="8,5" Label="{Binding Label}">
+                                                <StackPanel>
+                                                    <!-- 数值输入（Int16/Int32） -->
+                                                    <hc:NumericUpDown Height="30" HorizontalAlignment="Stretch" Margin="0"
+                                                                      Visibility="{Binding IsNumeric, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                                      FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                      Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
+                                                                      DecimalPlaces="0" Increment="1"
+                                                                      Value="{Binding NumericValue, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <!-- 下拉选择（单位/采样速率） -->
+                                                    <hc:ComboBox Height="30" HorizontalAlignment="Stretch" Margin="0"
+                                                                 Visibility="{Binding IsChoice, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                                 FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                 ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"/>
+                                                    <!-- 只读显示（软件版本/序列号/毛重） -->
+                                                    <hc:TextBox Height="30" HorizontalAlignment="Stretch" Margin="0" IsReadOnly="True"
+                                                                VerticalContentAlignment="Center"
+                                                                Visibility="{Binding IsReadOnlyField, Converter={StaticResource Boolean2VisibilityConverter}}"
+                                                                FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                                                Text="{Binding DisplayText, Mode=OneWay}"/>
+                                                </StackPanel>
+                                            </controls:LabeledField>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -410,10 +413,11 @@
                             <Border Padding="12" CornerRadius="6" Background="{DynamicResource SecondaryRegionBrush}" Margin="0,0,0,8">
                                 <StackPanel>
                                     <TextBlock Text="{Binding [DWF_Fy072_CalibSpanHint], Source={x:Static lang:LanguageManager.Instance}}" Opacity="0.8" Margin="0,0,0,8"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="{Binding [DWF_Fy072_CalibWeight], Source={x:Static lang:LanguageManager.Instance}}" Style="{StaticResource FieldLabel}"/>
-                                        <TextBox Width="120" VerticalAlignment="Center" Text="{Binding CalibWeightText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
+                                    <controls:LabeledField LabelPlacement="Top" Margin="0,0,0,8"
+                                                           Label="{Binding [DWF_Fy072_CalibWeight], Source={x:Static lang:LanguageManager.Instance}}">
+                                        <TextBox Width="120" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                 Text="{Binding CalibWeightText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </controls:LabeledField>
                                     <Button Content="{Binding [DWF_Fy072_CalibSpan], Source={x:Static lang:LanguageManager.Instance}}"
                                             Command="{Binding CalibrateSpanCommand}" Style="{StaticResource SettingButtonStyle}" HorizontalAlignment="Left" MinWidth="112"/>
                                 </StackPanel>

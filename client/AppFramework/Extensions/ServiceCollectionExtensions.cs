@@ -72,7 +72,7 @@ namespace AppFramework.Extensions
             services.AddSingleton<IBackupCoordinator, BackupCoordinator>();
 
             // ST-14 文档本地副本与增量同步（已下沉到 AppFramework.Service/Documents）：
-            // 需 DocumentClient（AddServerGateway 已先注册）；构造时会释放内置种子文档到配置目录 ClientDocs/，
+            // 需 DocumentClient（AddServerGateway 已先注册）；构造时会释放/清理内置种子文档（当前默认未嵌入，仅清理旧版残留），
             // 故只在首次用到文档页/自动同步时才解析
             services.AddClientDocuments();
 

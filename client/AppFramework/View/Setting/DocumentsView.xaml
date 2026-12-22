@@ -237,7 +237,7 @@
                                 <!-- 门禁规则当前就是“网关在线”（ServerFeatureGate.Rule），故状态直接复用 CanSync，
                                      不另开一份连接态，免得两个状态源将来走岔 -->
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                                            VerticalAlignment="Center" Margin="10,0,0,2">
+                                            VerticalAlignment="Center" Margin="10,0,0,0">
                                     <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,6,0">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
@@ -250,11 +250,11 @@
                                             </Style>
                                         </Ellipse.Style>
                                     </Ellipse>
-                                    <TextBlock VerticalAlignment="Center" FontSize="13"
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
                                                Foreground="{DynamicResource SecondaryTextBrush}"
                                                Text="{Binding [DO_ServerOnline], Source={x:Static lang:LanguageManager.Instance}}"
                                                Visibility="{Binding CanSync, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-                                    <TextBlock VerticalAlignment="Center" FontSize="13"
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
                                                Foreground="{DynamicResource SecondaryTextBrush}"
                                                Text="{Binding [DO_ServerOffline], Source={x:Static lang:LanguageManager.Instance}}"
                                                Visibility="{Binding CanSync, Converter={StaticResource Boolean2VisibilityConverter}, ConverterParameter=inverse}"/>

@@ -77,7 +77,7 @@ namespace AppFramework.ViewModels.Setting
 
         #region 列表与状态
 
-        /// <summary>本地副本（配置目录 ClientDocs/ 下、磁盘仍在的条目，含内置种子）。</summary>
+        /// <summary>本地副本（配置目录 ClientDocs/ 下、磁盘仍在的条目；含旧版遗留的内置种子条目）。</summary>
         public ObservableCollection<LocalDocItem> LocalDocs { get; } = [];
 
         /// <summary>服务端发布的客户端文档（仅在线且刷新成功后有内容）。</summary>
@@ -464,7 +464,7 @@ namespace AppFramework.ViewModels.Setting
 
         public string Title => Entry.Title;
 
-        /// <summary>内置种子标记（列表上给个小徽章，说明这份不依赖服务端）。</summary>
+        /// <summary>内置种子标记（兼容旧版遗留种子；当前默认不再内置文档，通常不显示）。</summary>
         public bool IsBuiltIn => Entry.IsBuiltInSeed;
 
         /// <summary>能否内嵌渲染（否则行内按钮文案换成“用系统程序打开”）。</summary>

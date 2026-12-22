@@ -13,7 +13,6 @@
     <UserControl.Resources>
         <!-- 转换器（图标字体与菜单样式已抽取至 Themes/Controls/SideBarStyles.xaml，键名不变，视图引用无需修改） -->
         <converter:BooleanToVisibilityConverter x:Key="SideBarBoolToVisibility"/>
-        <converter:ItemCountToHeightConverter x:Key="ItemCountToHeight"/>
     </UserControl.Resources>
 
     <!-- 侧栏主体：宽度不由本控件自己管——外层分隔条（SideBarSplitterControl）直接写本控件 Width，
@@ -131,65 +130,10 @@
                                 <!-- 组行：点击展开/收起 -->
                                 <ToggleButton Style="{StaticResource GroupHeaderToggleStyle}"
                                               IsChecked="{Binding IsExpanded, Mode=TwoWay}"/>
-                                <!-- 子菜单项容器：展开/收起高度动画；展开动画不带 To，回到绑定基值（命中项数换算高度）。
-                                     高度与内容均取 MatchedItems（非搜索态它就是 Items 本身），所以下拉动画基值随命中数同步变化 -->
+                                <!-- 子菜单项容器：显隐直接跟随 IsExpanded，不做 Height 布局动画（侧栏展开/收起高频，逐帧布局会阻塞 UI 线程）；
+                                     内容取 MatchedItems（非搜索态它就是 Items 本身），搜索命中的子集随之刷新 -->
                                 <Grid ClipToBounds="True"
-                                      Height="{Binding MatchedItems, Converter={StaticResource ItemCountToHeight}}">
-                                    <Grid.RenderTransform>
-                                        <TranslateTransform Y="0"/>
-                                    </Grid.RenderTransform>
-                                    <Grid.Style>
-                                        <Style TargetType="Grid">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
-                                                    <DataTrigger.EnterActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut"/>
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut"/>
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                                                                 To="-6" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut"/>
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </DataTrigger.EnterActions>
-                                                    <DataTrigger.ExitActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Height" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut"/>
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut"/>
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                                                                 To="0" Duration="{x:Static stylemanager:MotionManager.LocalDuration}">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut"/>
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </DataTrigger.ExitActions>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Grid.Style>
+                                      Visibility="{Binding IsExpanded, Converter={StaticResource SideBarBoolToVisibility}}">
                                     <ItemsControl ItemsSource="{Binding MatchedItems}" Margin="0,4,0,4" VerticalAlignment="Top">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type models:SideMenuNodeModel}">

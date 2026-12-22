@@ -35,7 +35,7 @@
                 <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
                     <!-- 上 12 / 下 0：末卡自带 12 下边距，两者相加与上留白相等，
                          卡片区域到上方页签分界线与下方功能栏上边框的间距才一致 -->
-                    <StackPanel Margin="20,12,20,0" Grid.IsSharedSizeScope="True">
+                    <StackPanel Margin="20,12,20,0">
 
                         <!-- 卡片一：历史数据（右上勾选决定是否纳入统一清理；卡体为容量统计 + 清理条件 + 压缩数据库） -->
                         <customControls:CollapsibleSettingCard Style="{StaticResource SettingCardStyle}">
@@ -95,22 +95,21 @@
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <Label Content="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                                   Style="{StaticResource SettingLabelStyle}"/>
-                                            <hc:NumericUpDown x:Name="RetentionDaysUpDown" Grid.Column="1" Style="{StaticResource SettingNumberUpDownStyle}"
-                                                              Width="160" Margin="0,0,20,0" Minimum="1" Maximum="36500"/>
-                                            <Label Grid.Column="2" Content="{Binding [DM_ResultFilterLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                                   Style="{StaticResource SettingLabelStyle}"/>
-                                            <ComboBox x:Name="ResultFilterComboBox" Grid.Column="3" Style="{StaticResource SettingComboBoxStyle}" Width="140">
-                                                <ComboBoxItem Content="{Binding [DM_ResultFilterAll], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                                <ComboBoxItem Content="{Binding [DM_ResultFilterOk], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                                <ComboBoxItem Content="{Binding [DM_ResultFilterNg], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                            </ComboBox>
+                                            <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                                         Label="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                                <hc:NumericUpDown x:Name="RetentionDaysUpDown" Style="{StaticResource SettingNumberUpDownStyle}"
+                                                                  Width="160" Minimum="1" Maximum="36500"/>
+                                            </customControls:LabeledField>
+                                            <customControls:LabeledField Grid.Column="1" LabelPlacement="Top" Margin="16,8,0,0"
+                                                                         Label="{Binding [DM_ResultFilterLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                                <ComboBox x:Name="ResultFilterComboBox" Style="{StaticResource SettingComboBoxStyle}" Width="140" HorizontalAlignment="Left">
+                                                    <ComboBoxItem Content="{Binding [DM_ResultFilterAll], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                    <ComboBoxItem Content="{Binding [DM_ResultFilterOk], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                    <ComboBoxItem Content="{Binding [DM_ResultFilterNg], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                                </ComboBox>
+                                            </customControls:LabeledField>
                                         </Grid>
                                         <!-- 预览结果（Danger 前景） -->
                                         <TextBlock x:Name="PreviewHistoryTextBlock" TextWrapping="Wrap" Margin="0,10,0,0"
@@ -141,46 +140,36 @@
                                               Content="{Binding [DM_IncludeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 </Grid>
                                 <!-- 目录路径 + 打开 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Content="{Binding [DM_TestDataPathLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource SettingLabelStyle}"/>
-                                    <TextBlock x:Name="TestDataPathText" Grid.Column="1" VerticalAlignment="Center"
-                                               Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
-                                    <customControls:IconButtonControl x:Name="OpenTestDataDirButton" Grid.Column="2" IconGlyph="&#xe792;"
-                                            Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [DM_TestDataPathLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="TestDataPathText" VerticalAlignment="Center"
+                                                   Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                                        <customControls:IconButtonControl x:Name="OpenTestDataDirButton" Grid.Column="1" IconGlyph="&#xe792;"
+                                                Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </customControls:LabeledField>
                                 <!-- 当前占用 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Content="{Binding [DM_UsageLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource SettingLabelStyle}"/>
-                                    <TextBlock x:Name="TestDataUsageTextBlock" Grid.Column="1" VerticalAlignment="Center"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [DM_UsageLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <TextBlock x:Name="TestDataUsageTextBlock" VerticalAlignment="Center"
                                                Style="{StaticResource SettingTextBlockStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 清理：N 天前的文件 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Content="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource SettingLabelStyle}"/>
-                                    <hc:NumericUpDown x:Name="TestFileDaysUpDown" Grid.Column="1" Style="{StaticResource SettingNumberUpDownStyle}" Width="120" HorizontalAlignment="Left"
-                                                      Minimum="1" Maximum="36500"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding [DM_DaysBeforeLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                               Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <hc:NumericUpDown x:Name="TestFileDaysUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Width="120" HorizontalAlignment="Left"
+                                                          Minimum="1" Maximum="36500"/>
+                                        <TextBlock Text="{Binding [DM_DaysBeforeLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7"/>
+                                    </StackPanel>
+                                </customControls:LabeledField>
                                 <!-- 预览结果（Danger 前景） -->
                                 <TextBlock x:Name="TestFilePreviewTextBlock" TextWrapping="Wrap" Margin="0,8,0,0"
                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
@@ -202,46 +191,36 @@
                                               Content="{Binding [DM_IncludeLabel], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 </Grid>
                                 <!-- 目录路径 + 打开 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Content="{Binding [DM_LogPathLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource SettingLabelStyle}"/>
-                                    <TextBlock x:Name="LogPathText" Grid.Column="1" VerticalAlignment="Center"
-                                               Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
-                                    <customControls:IconButtonControl x:Name="OpenLogDirButton" Grid.Column="2" IconGlyph="&#xe792;"
-                                            Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [DM_LogPathLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LogPathText" VerticalAlignment="Center"
+                                                   Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                                        <customControls:IconButtonControl x:Name="OpenLogDirButton" Grid.Column="1" IconGlyph="&#xe792;"
+                                                Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                                Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </customControls:LabeledField>
                                 <!-- 当前占用 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Content="{Binding [DM_UsageLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource SettingLabelStyle}"/>
-                                    <TextBlock x:Name="LogUsageTextBlock" Grid.Column="1" VerticalAlignment="Center"
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [DM_UsageLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <TextBlock x:Name="LogUsageTextBlock" VerticalAlignment="Center"
                                                Style="{StaticResource SettingTextBlockStyle}"/>
-                                </Grid>
+                                </customControls:LabeledField>
                                 <!-- 清理：N 天前的文件 -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DM_Label"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Label Content="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource SettingLabelStyle}"/>
-                                    <hc:NumericUpDown x:Name="LogDaysUpDown" Grid.Column="1" Style="{StaticResource SettingNumberUpDownStyle}" Width="120" HorizontalAlignment="Left"
-                                                      Minimum="1" Maximum="36500"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding [DM_DaysBeforeLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                               Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7"/>
-                                </Grid>
+                                <customControls:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                                                             Label="{Binding [DM_KeepDaysLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <hc:NumericUpDown x:Name="LogDaysUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Width="120" HorizontalAlignment="Left"
+                                                          Minimum="1" Maximum="36500"/>
+                                        <TextBlock Text="{Binding [DM_DaysBeforeLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                   Style="{StaticResource SettingTextBlockStyle}" VerticalAlignment="Center" Margin="8,0,0,0" Opacity="0.7"/>
+                                    </StackPanel>
+                                </customControls:LabeledField>
                                 <!-- 预览结果（Danger 前景） -->
                                 <TextBlock x:Name="LogPreviewTextBlock" TextWrapping="Wrap" Margin="0,8,0,0"
                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
@@ -309,20 +288,20 @@
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [DM_CardConfigFiles], Source={x:Static lang:LanguageManager.Instance}}"/>
                         <!-- 目录路径 + 打开 -->
-                        <Grid Grid.Row="1" Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Content="{Binding [DM_ConfigPathLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                   Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock x:Name="ConfigPathText" Grid.Column="1" VerticalAlignment="Center"
-                                       Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
-                            <customControls:IconButtonControl x:Name="OpenConfigDirButton" Grid.Column="2" IconGlyph="&#xe792;"
-                                    Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                    Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
-                        </Grid>
+                        <customControls:LabeledField Grid.Row="1" LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [DM_ConfigPathLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ConfigPathText" VerticalAlignment="Center"
+                                           Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                                <customControls:IconButtonControl x:Name="OpenConfigDirButton" Grid.Column="1" IconGlyph="&#xe792;"
+                                        Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                            </Grid>
+                        </customControls:LabeledField>
                         <Grid Grid.Row="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -379,20 +358,20 @@
                         <TextBlock Style="{StaticResource SettingCardTitleStyle}"
                                    Text="{Binding [DM_ProfileSectionTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
                         <!-- 档案目录路径 + 打开 -->
-                        <Grid Grid.Row="1" Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Label Content="{Binding [DM_ProfilePathLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                   Style="{StaticResource SettingLabelStyle}"/>
-                            <TextBlock x:Name="ProfilePathText" Grid.Column="1" VerticalAlignment="Center"
-                                       Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
-                            <customControls:IconButtonControl x:Name="OpenProfileDirButton" Grid.Column="2" IconGlyph="&#xe792;"
-                                    Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
-                                    Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
-                        </Grid>
+                        <customControls:LabeledField Grid.Row="1" LabelPlacement="Top" Margin="0,8,0,0"
+                                                     Label="{Binding [DM_ProfilePathLabel], Source={x:Static lang:LanguageManager.Instance}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ProfilePathText" VerticalAlignment="Center"
+                                           Style="{StaticResource SettingTextBlockStyle}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
+                                <customControls:IconButtonControl x:Name="OpenProfileDirButton" Grid.Column="1" IconGlyph="&#xe792;"
+                                        Content="{Binding [DM_OpenDirButton], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Style="{StaticResource SettingButtonStyle}" Margin="8,0,0,0"/>
+                            </Grid>
+                        </customControls:LabeledField>
                         <Grid Grid.Row="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>

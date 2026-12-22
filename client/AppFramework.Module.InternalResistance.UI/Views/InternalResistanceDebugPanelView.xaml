@@ -57,38 +57,38 @@
                     </Grid.RowDefinitions>
 
                     <!-- 预置命令：按钮文字直接取 Th2518A30Commands 常量（SCPI 拼写单点维护，不在视图硬编码） -->
-                    <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,6" IsEnabled="{Binding CanSendCommands}">
+                    <UniformGrid Grid.Row="0" Columns="2" Margin="0,0,0,6" IsEnabled="{Binding CanSendCommands}">
                         <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.Identity}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding IdentityCommand}"/>
                         <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.Trigger}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding TriggerCommand}"/>
-                        <Button Margin="0,0,0,4" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.DisplayPageQuery}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding DisplayPageCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.ComparatorStateQuery}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorStateCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.ComparatorOn}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorOnCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.ComparatorOff}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding ComparatorOffCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.MeasureModeQuery}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding MeasureModeCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.DisplayPageMeasure}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding DisplayPageMeasureCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.Fetch}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding FetchCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.ExecuteAdjustment}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding ExecuteAdjustmentCommand}"/>
-                        <Button Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                        <Button Margin="0,0,4,4" HorizontalAlignment="Stretch"
                                 Content="{x:Static instr:Th2518A30Commands.ClearAdjustment}"
                                 Style="{StaticResource SettingButtonStyle}" Command="{Binding ClearAdjustmentCommand}"/>
                     </UniformGrid>

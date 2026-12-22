@@ -8,8 +8,7 @@
          自 AppFramework.UI/Controls/SideBarControl.xaml 的 UserControl.Resources 抽取。
          · GroupHeaderToggleStyle：组行 ToggleButton（高 40；悬停浅主题色渐显 0.15s；chevron 旋转 0↔90 0.2s）
          · LeafMenuItemButtonStyle：叶子菜单项（高 40 圆角 8；项外上下各留 2 ⇒ 项与项之间 4 视觉分界；
-           悬停/选中双图层渐显渐隐 0.15s）。注：这 4px 间隙必须计入 ItemCountToHeightConverter 的
-           每项占位（子菜单容器带 ClipToBounds，高度少算会裁掉最后一项）
+           悬停/选中双图层渐显渐隐 0.15s）。子菜单容器直接按可见性展开/收起，不做布局高度动画；
          · UserMenuItemButtonStyle：用户操作菜单项（高 36 圆角 6；悬停渐显 0.15s，供旧弹层菜单项保留）
          · UserQuickSwitchButtonStyle / UserQuickLogoutButtonStyle：头像行下方两个平铺快捷按钮（高 32、字号固定 13、
            不带圆角平铺嵌入、内容居中；中间 1px 分隔；禁用整块淡化）
@@ -107,8 +106,7 @@
     <!-- ===== 二、叶子菜单项（悬停/选中叠加层分离，选中项悬停不双叠） ===== -->
     <Style x:Key="LeafMenuItemButtonStyle" TargetType="Button">
         <Setter Property="Height" Value="40"/>
-        <!-- 项外留白 2 ⇒ 子菜单项之间 4px 间隙（与下拉选项同一手法），高亮块不再连成一片；
-             该间隙与 ItemCountToHeightConverter 的每项占位强耦合，改动需两侧同步 -->
+        <!-- 项外留白 2 ⇒ 子菜单项之间 4px 间隙（与下拉选项同一手法），高亮块不再连成一片 -->
         <Setter Property="Margin" Value="0,2"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Focusable" Value="False"/>

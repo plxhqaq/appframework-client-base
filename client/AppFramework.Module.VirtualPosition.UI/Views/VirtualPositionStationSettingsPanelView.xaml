@@ -8,6 +8,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:sec="clr-namespace:AppFramework.Module.VirtualPosition.Setting;assembly=AppFramework.Module.VirtualPosition"
              xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
              d:DesignHeight="600" d:DesignWidth="900">
@@ -23,64 +24,44 @@
                     Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
 
         <!-- 位移单位（仅影响展示与公差口径，不改变采集值） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_VirtPos_Unit], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:ComboBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingComboBoxStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_VirtPos_Unit], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}"
                          ItemsSource="{Binding Units}"
                          SelectedItem="{Binding Unit, Mode=TwoWay}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 机械原点偏移 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_VirtPos_OriginOffset], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_VirtPos_OriginOffset], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=MechanicalOriginOffset, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=MechanicalOriginOffset, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=MechanicalOriginOffset, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=MechanicalOriginOffset, Field=Increment}"
                               Value="{Binding MechanicalOriginOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 公差上限 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_VirtPos_ToleranceUpper], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_VirtPos_ToleranceUpper], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceUpper, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceUpper, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceUpper, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceUpper, Field=Increment}"
                               Value="{Binding ToleranceUpper, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 公差下限 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_VirtPos_ToleranceLower], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_VirtPos_ToleranceLower], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceLower, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceLower, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceLower, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:VirtualPositionStationSection}, Property=ToleranceLower, Field=Increment}"
                               Value="{Binding ToleranceLower, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
     </StackPanel>
 </UserControl>

@@ -88,8 +88,8 @@ namespace AppFramework.View.Archive
                 // 开关关闭时位数输入不可编辑（值仍保留，重新打开不需重填）
                 this.OneWayBind(ViewModel, vm => vm.SavedValueRoundingEnable, view => view.SavedValueDecimalPlacesUpDown.IsEnabled).DisposeWith(disposables);
                 // 标签与说明文案由 VM 提供（语言切换时重算，避免 XAML 内新增字符串绑定）
-                this.OneWayBind(ViewModel, vm => vm.SavedValueRoundingTitle, view => view.SavedValueRoundingTitleLabel.Content).DisposeWith(disposables);
-                this.OneWayBind(ViewModel, vm => vm.SavedValueDecimalPlacesLabel, view => view.SavedValueDecimalPlacesLabelBlock.Text).DisposeWith(disposables);
+                this.OneWayBind(ViewModel, vm => vm.SavedValueRoundingTitle, view => view.SavedValueRoundingTitleLabel.Label).DisposeWith(disposables);
+                this.OneWayBind(ViewModel, vm => vm.SavedValueDecimalPlacesLabel, view => view.SavedValueDecimalPlacesField.Label).DisposeWith(disposables);
 
                 // Tab2 测试参数（模块段编辑器宿主；TabItem 显隐 + Content 对象绑定）
                 this.OneWayBind(ViewModel, vm => vm.HasModuleSectionEditor, view => view.TestRunTabItem.Visibility, value => value ? Visibility.Visible : Visibility.Collapsed).DisposeWith(disposables);

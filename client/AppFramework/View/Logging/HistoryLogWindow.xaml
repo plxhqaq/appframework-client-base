@@ -148,47 +148,44 @@
                 <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0"
-                               Text="{Binding [LOG_Filter_Range], Source={x:Static lang:LanguageManager.Instance}}"
-                               Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
-                    <hc:ComboBox x:Name="RangePresetComboBox" Grid.Column="1" MinWidth="110"
-                                 VerticalAlignment="Center" DisplayMemberPath="DisplayName"
-                                 Style="{StaticResource SettingComboBoxStyle}"/>
-                    <!-- 日期框字号必须显式抬到正文号：DataTimePicker 内部的 TextBox 走 TextBoxBaseStyle，
-                         样式不设 FontSize，只会继承窗体默认号（远小于 Setting 家族控件的 BodyFontSize），
-                         不写就与本行下拉框/输入框明显小一圈。
-                         宽度给 MinWidth 270 而不是写死 Width：yyyy-MM-dd HH:mm:ss（19 字符）在正文号下约 190px
-                         文本 + 左右内距 22 + 控件内常驻的 48px 按钮列；给下限则可随字号变大继续变宽，
-                         清空后文本为空也不会坍成一个小条（纯 Auto 宽度会）。 -->
-                    <customControls:DataTimePicker x:Name="StartTimePicker" Grid.Column="2" MinWidth="200"
-                                                    Margin="10,0,0,0" VerticalAlignment="Center"
-                                                    IsShowClearButton="True"
-                                                    FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                    <TextBlock Grid.Column="3" Text="~" Margin="8,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    <customControls:DataTimePicker x:Name="EndTimePicker" Grid.Column="4" MinWidth="200"
-                                                   IsShowClearButton="True"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-
-                    <TextBlock Grid.Column="5" VerticalAlignment="Center" Margin="18,0,8,0"
-                               Text="{Binding [LOG_Filter_Keyword], Source={x:Static lang:LanguageManager.Instance}}"
-                               Style="{StaticResource SettingSubHeaderTextBlockStyle}"/>
+                    <controls:LabeledField Grid.Column="0" LabelPlacement="Top" Margin="0,0,16,0"
+                                           Label="{Binding [LOG_Filter_Range], Source={x:Static lang:LanguageManager.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <hc:ComboBox x:Name="RangePresetComboBox" MinWidth="110"
+                                         VerticalAlignment="Center" DisplayMemberPath="DisplayName"
+                                         Style="{StaticResource SettingComboBoxStyle}"/>
+                            <!-- 日期框字号必须显式抬到正文号：DataTimePicker 内部的 TextBox 走 TextBoxBaseStyle，
+                                 样式不设 FontSize，只会继承窗体默认号（远小于 Setting 家族控件的 BodyFontSize），
+                                 不写就与本行下拉框/输入框明显小一圈。
+                                 宽度给 MinWidth 270 而不是写死 Width：yyyy-MM-dd HH:mm:ss（19 字符）在正文号下约 190px
+                                 文本 + 左右内距 22 + 控件内常驻的 48px 按钮列；给下限则可随字号变大继续变宽，
+                                 清空后文本为空也不会坍成一个小条（纯 Auto 宽度会）。 -->
+                            <customControls:DataTimePicker x:Name="StartTimePicker" MinWidth="200"
+                                                            Margin="10,0,0,0" VerticalAlignment="Center"
+                                                            IsShowClearButton="True"
+                                                            FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                            <TextBlock Text="~" Margin="8,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            <customControls:DataTimePicker x:Name="EndTimePicker" MinWidth="200"
+                                                           IsShowClearButton="True"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
+                        </StackPanel>
+                    </controls:LabeledField>
                     <!-- 输入框走 App 级 SettingHcTextBoxClearableStyle（Plus 模板带清空按钮，字号跟随正文设置）；
                          InputTextBox 是 RecordQueryView 的页面私有样式，本窗取不到，不能跨文件引用。
                          ShowClearButton 必须显式打开（hc 默认 false），且该按钮为悬停显现（与档案名筛选框同口径） -->
-                    <hc:TextBox x:Name="KeywordTextBox" Grid.Column="6" MinWidth="220" MaxWidth="400" Margin="0"
-                                VerticalAlignment="Center" Style="{StaticResource SettingHcTextBoxClearableStyle}"
-                                hc:InfoElement.ShowClearButton="True"
-                                hc:InfoElement.Placeholder="{Binding [LOG_Filter_KeywordHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <controls:LabeledField Grid.Column="1" LabelPlacement="Top"
+                                           Label="{Binding [LOG_Filter_Keyword], Source={x:Static lang:LanguageManager.Instance}}">
+                        <hc:TextBox x:Name="KeywordTextBox" MinWidth="220" MaxWidth="400" Margin="0"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Style="{StaticResource SettingHcTextBoxClearableStyle}"
+                                    hc:InfoElement.ShowClearButton="True"
+                                    hc:InfoElement.Placeholder="{Binding [LOG_Filter_KeywordHint], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    </controls:LabeledField>
                 </Grid>
                 <!-- 提示从时间行移到这里：它讲的正是级别/分类不选即不限，放在胶囊行末尾既贴语义，也把时间行的宽度腾给日期框（正文号下两个日期框就必须占去 540） -->
                 <TextBlock x:Name="FilterHintTextBlock" Margin="0,0,0,6" VerticalAlignment="Center"

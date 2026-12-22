@@ -8,6 +8,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:sec="clr-namespace:AppFramework.Module.HipotTest.Setting;assembly=AppFramework.Module.HipotTest"
              xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
              d:DesignHeight="400" d:DesignWidth="900">
@@ -23,65 +24,45 @@
                     Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
 
         <!-- 测试模式（不勾选 = 直流；与仪表步骤模式语义一致） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Hipot_TestMode], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <CheckBox Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Hipot_TestMode], Source={x:Static lang:LanguageManager.Instance}}">
+            <CheckBox VerticalAlignment="Center"
                       Style="{StaticResource SettingCheckBoxStyle}"
                       Content="{Binding [HSW_Hipot_TestModeAc], Source={x:Static lang:LanguageManager.Instance}}"
                       IsChecked="{Binding IsAcMode, Mode=TwoWay}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 电压上限（kV） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Hipot_VoltageLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Hipot_VoltageLimit], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=VoltageLimitKv, Field=Increment}"
                               Value="{Binding VoltageLimitKv, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 电流上限（mA） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Hipot_CurrentLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Hipot_CurrentLimit], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=CurrentLimitMa, Field=Increment}"
                               Value="{Binding CurrentLimitMa, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 升压时间（秒） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Hipot_RampUp], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Hipot_RampUp], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:HipotStationSection}, Property=RampUpSeconds, Field=Increment}"
                               Value="{Binding RampUpSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
     </StackPanel>
 </UserControl>

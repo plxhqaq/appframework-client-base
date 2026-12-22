@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using AppFramework.Core.Internationalization;
@@ -8,6 +9,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Core.Themes;
 using AppFramework.Entity.SysUserManage.Base;
+using AppFramework.Module;
 using AppFramework.Service.Statistics;
 using AppFramework.Service.Statistics.Models;
 using AppFramework.UI.Notifications;
@@ -33,6 +35,7 @@ namespace AppFramework.ViewModels.History
         private readonly IAppLogger _logger;
         private readonly IThemeManager _themeManager;
         private readonly INotificationService _notification;
+        private readonly ITestModuleRegistry? _moduleRegistry;
 
         // 重置计数器按钮权限（响应式，随登录状态自动更新）
         private readonly ObservableAsPropertyHelper<bool> _canResetCounter;
@@ -44,12 +47,13 @@ namespace AppFramework.ViewModels.History
         /// <summary>保存班次按钮可用性</summary>
         public bool CanSaveShift => _canSaveShift.Value;
 
-        public DataStatisticsViewModel(IStatisticsService statisticsService, IAppLogger logger, IPermissionService permissionService, IThemeManager themeManager, INotificationService notification)
+        public DataStatisticsViewModel(IStatisticsService statisticsService, IAppLogger logger, IPermissionService permissionService, IThemeManager themeManager, INotificationService notification, ITestModuleRegistry? moduleRegistry = null)
         {
             _statisticsService = statisticsService ?? throw new ArgumentNullException(nameof(statisticsService));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _themeManager = themeManager;
             _notification = notification;
+            _moduleRegistry = moduleRegistry;
 
             // 按钮权限（响应式，随登录状态自动更新）
             _canResetCounter = permissionService.ObservePermission(PermissionType.ResetCounter)
@@ -64,6 +68,8 @@ namespace AppFramework.ViewModels.History
 
             // 主题切换时重算图表配色（LiveCharts 默认画刷不随 HandyControl 主题联动）
             _themeManager.ThemeChanged += OnThemeChanged;
+            // 语言切换时刷新测试类型显示名与图表图例
+            LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
 
             // 先按当前明暗主题切换 LiveCharts 全局主题（图表背景/坐标轴默认色随之翻转），再建图
             ApplyLiveChartsTheme();
@@ -123,8 +129,8 @@ namespace AppFramework.ViewModels.History
 
         #region 按测试类型统计
 
-        /// <summary>按模块（测试类型）维度的统计快照集合</summary>
-        public ObservableCollection<ModuleStatisticsSnapshot> ModuleStatistics { get; } = [];
+        /// <summary>按模块（测试类型）维度的统计集合（显示名已本地化）</summary>
+        public ObservableCollection<ModuleStatisticsRow> ModuleStatistics { get; } = [];
 
         #endregion
 
@@ -462,7 +468,9 @@ namespace AppFramework.ViewModels.History
                 IReadOnlyDictionary<string, ModuleStatisticsSnapshot> moduleStats = _statisticsService.GetModuleStatistics();
                 foreach (ModuleStatisticsSnapshot moduleSnapshot in moduleStats.Values.OrderByDescending(m => m.Total))
                 {
-                    ModuleStatistics.Add(moduleSnapshot);
+                    ModuleStatistics.Add(new ModuleStatisticsRow(
+                        moduleSnapshot,
+                        _moduleRegistry?.Get(moduleSnapshot.ModuleId)?.DisplayNameKey));
                 }
 
                 RebuildCharts();
@@ -472,6 +480,24 @@ namespace AppFramework.ViewModels.History
             {
                 _logger.Error(string.Format(LanguageManager.Instance["DSV_RefreshFailed"], ex.Message), ex, LogSource, category: LogCategory.Data);
             }
+        }
+
+        private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != "item[]")
+            {
+                return;
+            }
+
+            ExecuteOnUIThread(() =>
+            {
+                foreach (ModuleStatisticsRow row in ModuleStatistics)
+                {
+                    row.RefreshLocalization();
+                }
+
+                RebuildCharts();
+            });
         }
 
         /// <summary>用当前班次设置初始化时间编辑框</summary>
@@ -485,5 +511,50 @@ namespace AppFramework.ViewModels.History
         }
 
         #endregion
+    }
+
+    /// <summary>数据统计页的按测试类型统计行：快照计数 + 随语言切换刷新的本地化显示名</summary>
+    public sealed class ModuleStatisticsRow : INotifyPropertyChanged
+    {
+        private readonly ModuleStatisticsSnapshot _snapshot;
+        private readonly string? _displayNameKey;
+
+        public ModuleStatisticsRow(ModuleStatisticsSnapshot snapshot, string? displayNameKey)
+        {
+            _snapshot = snapshot;
+            _displayNameKey = displayNameKey;
+        }
+
+        public string ModuleId => _snapshot.ModuleId;
+
+        public string DisplayName => ResolveDisplayName();
+
+        public int OkCount => _snapshot.OkCount;
+
+        public int NgCount => _snapshot.NgCount;
+
+        public int NaCount => _snapshot.NaCount;
+
+        public int Total => _snapshot.Total;
+
+        public string YieldText => _snapshot.YieldText;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public void RefreshLocalization() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+
+        private string ResolveDisplayName()
+        {
+            if (!string.IsNullOrEmpty(_displayNameKey))
+            {
+                string? localized = LanguageManager.Instance[_displayNameKey];
+                if (!string.IsNullOrEmpty(localized))
+                {
+                    return localized;
+                }
+            }
+
+            return _snapshot.ModuleId;
+        }
     }
 }

@@ -8,6 +8,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:sec="clr-namespace:AppFramework.Module.TorqueTest.Setting;assembly=AppFramework.Module.TorqueTest"
              xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
+             xmlns:ui="clr-namespace:AppFramework.UI.Controls;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
              d:DesignHeight="600" d:DesignWidth="900">
@@ -23,61 +24,41 @@
                     Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
 
         <!-- 扭矩单位（仅影响展示与判定阈值口径，不改变采集值） -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Torque_Unit], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:ComboBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingComboBoxStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Torque_Unit], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:ComboBox Style="{StaticResource SettingComboBoxStyle}"
                          ItemsSource="{Binding Units}"
                          SelectedItem="{Binding Unit, Mode=TwoWay}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 测试前自动归零 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Torque_ZeroBeforeTest], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <CheckBox Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Torque_ZeroBeforeTest], Source={x:Static lang:LanguageManager.Instance}}">
+            <CheckBox VerticalAlignment="Center"
                       Style="{StaticResource SettingCheckBoxStyle}"
                       IsChecked="{Binding ZeroBeforeTest, Mode=TwoWay}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 判定上限 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Torque_UpperLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Torque_UpperLimit], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=UpperLimit, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=UpperLimit, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=UpperLimit, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=UpperLimit, Field=Increment}"
                               Value="{Binding UpperLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
 
         <!-- 判定下限 -->
-        <Grid Margin="0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Style="{StaticResource SettingLabelStyle}"
-                   Content="{Binding [HSW_Torque_LowerLimit], Source={x:Static lang:LanguageManager.Instance}}"/>
-            <hc:NumericUpDown Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+        <ui:LabeledField LabelPlacement="Top" Margin="0,8,0,0"
+                         Label="{Binding [HSW_Torque_LowerLimit], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                               Minimum="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=LowerLimit, Field=Minimum}"
                               Maximum="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=LowerLimit, Field=Maximum}"
                               DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=LowerLimit, Field=DecimalPlaces}"
                               Increment="{utils:ConfigRange ConfigType={x:Type sec:TorqueStationSection}, Property=LowerLimit, Field=Increment}"
                               Value="{Binding LowerLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+        </ui:LabeledField>
     </StackPanel>
 </UserControl>
