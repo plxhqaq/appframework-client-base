@@ -19,6 +19,9 @@
                    共同决定，任一关闭即档位时长归零（故事板当帧落到终态），代码动画处判
                    MotionManager.ShouldAnimate 直接呈现静态终态（低配机型由此不再有任何过渡开销）。
          故事板使用约定：
+           · 被动画的 TranslateTransform / ScaleTransform 必须写在元素自身或模板内联，
+             不能放进共享 Style 的 Setter：样式资源里的 Freezable 会被冻结，
+             资源字典重挂后对 (0).(1) 等子属性做动画会直接抛 InvalidOperationException；
            · 使用 DropDownOpenStoryboard 的元素须自带 TranslateTransform（Y 初始 0）；
            · 使用 DialogOpenStoryboard 的元素须设置 RenderTransformOrigin="0.5,0.5" 并自带 ScaleTransform；
            · TabInkBarStoryboard 为模板：取出后设置目标 To 值再 Begin（x:Shared=false 保证实例独立）。

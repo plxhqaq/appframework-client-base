@@ -35,7 +35,8 @@
          ================================================================================== -->
     <UserControl.Resources>
         <!-- 卡片皮肤：继承弹层基座（ElevatedBrush 底色 + 圆角 + 主题阴影），
-             阴影口径与侧栏弹出菜单完全一致，不新造阴影令牌；基座自带 RenderTransform 供动画使用 -->
+             阴影口径与侧栏弹出菜单完全一致，不新造阴影令牌；入场/退场动画所需的
+             TranslateTransform 由 CardBorder 内联声明（共享 Style Setter 里的会被冻结） -->
         <Style x:Key="ToastCardStyle" TargetType="Border" BasedOn="{StaticResource SideBarPopupBorderStyle}">
             <Setter Property="Margin" Value="0,4" />
             <Setter Property="Padding" Value="16,10" />
@@ -73,6 +74,9 @@
             <DataTemplate>
                 <Border x:Name="CardBorder" Style="{StaticResource ToastCardStyle}" MaxWidth="720"
                         MouseEnter="OnCardMouseEnter" MouseLeave="OnCardMouseLeave">
+                    <Border.RenderTransform>
+                        <TranslateTransform Y="0"/>
+                    </Border.RenderTransform>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>

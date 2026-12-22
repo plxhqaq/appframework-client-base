@@ -139,6 +139,9 @@
                  若把 Padding 放在 Border 上，1px 线会在两侧各缩进 12px，看起来像没画到边。 -->
             <Border Style="{StaticResource SideBarPopupStyle}" MinWidth="260"
                     TextOptions.TextFormattingMode="Display">
+                <Border.RenderTransform>
+                    <TranslateTransform Y="0"/>
+                </Border.RenderTransform>
                 <StackPanel>
                     <!-- 头部：状态灯 + 设备名 + 类型 -->
                     <DockPanel Margin="12,8,12,8">
@@ -191,6 +194,9 @@
             <!-- 与设备连接卡同构：Padding 下沉到头部/正文，头部下边框贯通整宽 -->
             <Border Style="{StaticResource SideBarPopupStyle}" MinWidth="260"
                     TextOptions.TextFormattingMode="Display">
+                <Border.RenderTransform>
+                    <TranslateTransform Y="0"/>
+                </Border.RenderTransform>
                 <StackPanel>
                     <!-- 头部：产品名 + 右侧版本徽章 -->
                     <DockPanel Margin="12,8,12,8">

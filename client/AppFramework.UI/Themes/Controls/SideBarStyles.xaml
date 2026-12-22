@@ -14,10 +14,12 @@
          · UserQuickSwitchButtonStyle / UserQuickLogoutButtonStyle：头像行下方两个平铺快捷按钮（高 32、字号固定 13、
            不带圆角平铺嵌入、内容居中；中间 1px 分隔；禁用整块淡化）
          · UserRowButtonStyle：用户行按钮（高 80 整行悬停渐显 0.15s）
-         · SideBarPopupBorderStyle：弹层基座（圆角 8 + 主题阴影 + Y 位移预留）
+         · SideBarPopupBorderStyle：弹层基座（圆角 8 + 主题阴影）
          · SideBarPopupStyle：弹层完整样式 = 基座 + IsOpen 入场动效（淡入 0.15s + Y -4→0），
            触发器以 RelativeSource AncestorType=Popup 绑定弹层开合（替代原内联 ElementName 触发器）；
-           若极端情况下祖先查找失败仅少一次入场动画，不影响可用性
+           若极端情况下祖先查找失败仅少一次入场动画，不影响可用性。
+           被动画的 TranslateTransform 必须由宿主 Border 内联声明：写在共享 Style Setter 里的
+           Freezable 会被冻结，资源字典重挂后触发 Storyboard 会抛“无法对不可变对象实例进行动画处理”。
          · SideBarIconFont：图标字体（原在控件内注册；样式/视图均以 StaticResource 引用）
          · 缓动统一改用 AntMotion 共享资源 EaseOutCubic（与内联 CubicEase EaseOut 语义一致）
          ================================================================================== -->
@@ -351,11 +353,6 @@
         <Setter Property="CornerRadius" Value="8"/>
         <Setter Property="Margin" Value="12"/>
         <Setter Property="Effect" Value="{DynamicResource EffectShadow}"/>
-        <Setter Property="RenderTransform">
-            <Setter.Value>
-                <TranslateTransform Y="0"/>
-            </Setter.Value>
-        </Setter>
     </Style>
 
     <Style x:Key="SideBarPopupStyle" TargetType="Border" BasedOn="{StaticResource SideBarPopupBorderStyle}">

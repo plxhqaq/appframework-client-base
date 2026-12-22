@@ -37,7 +37,7 @@
          ================================================================================== -->
     <UserControl.Resources>
         <!-- 卡片皮肤：继承弹层基座（ElevatedBrush 底色 + 圆角 + 主题阴影），与侧栏/顶部提示同口径，不新造阴影令牌；
-             基座自带 RenderTransform（TranslateTransform）供入场/退场动画使用。
+             入场/退场动画所需的 TranslateTransform 由 CardBorder 内联声明（共享 Style Setter 里的会被冻结）。
              尺寸定宽 + 最矮高，保证多条报警宽度一致、短文本也有大卡片观感 -->
         <Style x:Key="AlarmCardStyle" TargetType="Border" BasedOn="{StaticResource SideBarPopupBorderStyle}">
             <Setter Property="Margin" Value="0,6" />
@@ -86,6 +86,9 @@
             <DataTemplate>
                 <Border x:Name="CardBorder" Style="{StaticResource AlarmCardStyle}"
                         MouseLeftButtonUp="OnCardCopyClick">
+                    <Border.RenderTransform>
+                        <TranslateTransform X="0"/>
+                    </Border.RenderTransform>
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
