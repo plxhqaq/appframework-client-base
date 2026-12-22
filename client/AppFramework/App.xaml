@@ -270,25 +270,26 @@
             </Style>
             <Style x:Key="SettingCheckBoxStyle" TargetType="CheckBox" BasedOn="{StaticResource CheckBoxBaseStyle}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Left"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
             </Style>
             <!-- 开关（Setting 家族）：实时生效的布尔项用它，不再用 CheckBox。
                  外观与动效一律复用 AppFramework.UI 的 AntSwitchStyle（33×18 轨道 + 圆滑块，切换动画已挂 MotionManager，
-                 关动画时位移时长归零），这里只补 Setting 家族统一的行内间隙与对齐；控件不渲染文字，故不设 FontSize。
-                 文案由本行左列的 Label 承载（与本页其他设置行同一范式）。
+                 关动画时位移时长归零），这里只补 Setting 家族与输入框一致的对齐（零外边距，左缘贴齐 LabeledField 标签左缘）；
+                 控件不渲染文字，故不设 FontSize。文案由本行左列的 Label 承载（与本页其他设置行同一范式）。
                  说明：HandyControl 无带 OnContent/OffContent 的开关控件（hc:ToggleBlock 是“状态块”，基类是 Control
                  而非 ToggleButton，套不上本样式），所以这里用原生 ToggleButton + AntSwitchStyle。 -->
             <Style x:Key="SettingSwitchStyle" TargetType="ToggleButton" BasedOn="{StaticResource AntSwitchStyle}">
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0"/>
                 <Setter Property="HorizontalAlignment" Value="Left"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
             </Style>
+            <!-- 单选（Setting 家族）：左缘零外边距与标签对齐，右侧留 16 作同行选项间距，上下 4 供 WrapPanel 换行时留行距 -->
             <Style x:Key="SettingRadioButtonStyle" TargetType="RadioButton" BasedOn="{StaticResource RadioButtonBaseStyle}">
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
-                <Setter Property="Margin" Value="10"/>
+                <Setter Property="Margin" Value="0,4,16,4"/>
                 <Setter Property="Height" Value="Auto"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalAlignment" Value="Stretch"/>

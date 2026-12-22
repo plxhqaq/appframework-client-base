@@ -96,7 +96,7 @@
                 <CheckBox Grid.Row="1" Grid.Column="0" Style="{StaticResource SettingCheckBoxStyle}"
                           Content="{Binding [HSW_AutoStart], Source={x:Static lang:LanguageManager.Instance}}"
                           IsChecked="{Binding AutoStart, Mode=TwoWay}"/>
-                <CheckBox Grid.Row="1" Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}"
+                <CheckBox Grid.Row="1" Grid.Column="1" Margin="20,0,0,0" Style="{StaticResource SettingCheckBoxStyle}"
                           ToolTip="{Binding [HSW_AutoReconnectIntervalTip], Source={x:Static lang:LanguageManager.Instance}}"
                           Content="{Binding [HSW_AutoReconnect], Source={x:Static lang:LanguageManager.Instance}}"
                           IsChecked="{Binding AutoReconnect, Mode=TwoWay}"/>

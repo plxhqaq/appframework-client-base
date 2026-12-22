@@ -432,7 +432,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <!-- 勾选项说明合并进 CheckBox 自身的 Content -->
-                    <CheckBox Grid.Column="1" Margin="0,0,10,0" Style="{StaticResource SettingCheckBoxStyle}"
+                    <CheckBox Grid.Column="1" Margin="0,0,20,0" Style="{StaticResource SettingCheckBoxStyle}"
                               Content="{Binding [ARC_GraphMarkerVisible], Source={x:Static lang:LanguageManager.Instance}}"
                               IsChecked="{Binding MarkerVisible, Mode=TwoWay}" VerticalAlignment="Center"/>
                     <CheckBox Grid.Column="2" Style="{StaticResource SettingCheckBoxStyle}"

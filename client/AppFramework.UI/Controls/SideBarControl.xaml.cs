@@ -18,7 +18,7 @@ namespace AppFramework.UI.Controls
     ///   该不变式靠“宿主先过滤、再往节点上挂正文索引键”这条链路成立（见 <see cref="SideMenuNodeModel.PageTextKeys"/>），
     ///   不要把匹配改成绕过节点集合去反查全部页面类型 —— 那等于给无权限页面开了“能搜到就能跳”的后门；
     /// · 过滤不改 <see cref="SideMenuGroupModel.Items"/>，只重排 MatchedItems / IsMatched 等标志位，
-    ///   所以选中态、导航命令参数、展开态均不受影响（用 CollectionView.Filter 会破坏 Items 同一实例与搜索态重排语义，已否决）；
+    ///   所以选中态、导航命令参数、展开动画均不受影响（用 CollectionView.Filter 会破坏定高展开动画，已否决）；
     /// · 匹配范围 = 菜单标题 + 该页面的正文文案键（<see cref="SideMenuNodeModel.PageTextKeys"/>，由宿主扫各 View 的
     ///   BAML 得出并携带在模型上）；控件只看键列表取词比对，不自己建全局索引（索引属数据层职责，
     ///   且本控件拿不到页面类型与导航表）；拼音/多词/模糊匹配仍不做；

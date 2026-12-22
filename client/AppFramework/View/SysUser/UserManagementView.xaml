@@ -202,7 +202,7 @@
                             <TextBox Grid.Row="5" Grid.Column="1" x:Name="PasswordConfirmTextBox" Visibility="Collapsed" Text="{Binding UnsafePassword, ElementName=PasswordConfirm}" TextChanged="PasswordConfirmTextBox_TextChanged"/>
                             <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding PasswordComfirmErrorMessage}" Style="{StaticResource SettingTextBlockStyle}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasPasswordComfirmError, Converter={StaticResource Boolean2VisibilityConverter}}"/>
 
-                            <CheckBox Grid.Row="7" Grid.Column="1" Style="{StaticResource SettingCheckBoxStyle}" 
+                            <CheckBox Grid.Row="7" Grid.Column="1" Margin="10" Style="{StaticResource SettingCheckBoxStyle}"
                                       IsChecked="{Binding EditUser.IsEnable, Mode=TwoWay}" Content="{Binding [UMV_CheckBox_IsEnable], Source={x:Static lang:LanguageManager.Instance}}"
                                       IsEnabled="{Binding IsNotUserEnableReadOnly, Mode=OneWay}"/>
 

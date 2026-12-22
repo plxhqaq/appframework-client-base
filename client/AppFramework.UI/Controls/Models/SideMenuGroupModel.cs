@@ -75,7 +75,8 @@ namespace AppFramework.UI.Controls.Models
 
         /// <summary>
         /// 子菜单项的显示集合：非搜索态 = <see cref="Items"/> 同一实例，搜索态 = 命中项列表（顺序沿用 Items）。
-        /// 使用物化集合而非延迟序列，避免绑定/重排过程中重复枚举重新计算。
+        /// 【必须是 ICollection】子菜单容器的展开高度由 ItemCountToHeightConverter 按 Count 换算，
+        /// 该转换器只认 ICollection —— 赋 LINQ 的 Where 结果（延迟序列、非 ICollection）会被算成 0 项、整组高度归零。
         /// </summary>
         public IEnumerable<SideMenuNodeModel> MatchedItems
         {
