@@ -5,6 +5,7 @@ using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Share.ViewModels;
+using AppFramework.Module;
 using AppFramework.Server.Shared.Contracts;
 using AppFramework.Server.Shared.Enums;
 using AppFramework.Server.Shared.Identity;
@@ -33,6 +34,7 @@ namespace AppFramework.ViewModels.Setting
 
         private readonly IBackupCoordinator _coordinator;
         private readonly IProfileManager _profileManager;
+        private readonly ITestModuleRegistry? _moduleRegistry;
         private readonly ServerFeatureGate _featureGate;
         private readonly INotificationService _notification;
 
@@ -50,10 +52,12 @@ namespace AppFramework.ViewModels.Setting
             IBackupCoordinator coordinator,
             IProfileManager profileManager,
             ServerFeatureGate featureGate,
-            INotificationService notification)
+            INotificationService notification,
+            ITestModuleRegistry? moduleRegistry = null)
         {
             _coordinator = coordinator;
             _profileManager = profileManager;
+            _moduleRegistry = moduleRegistry;
             _featureGate = featureGate;
             _notification = notification;
 
@@ -101,13 +105,24 @@ namespace AppFramework.ViewModels.Setting
         /// <summary>本机档案清单（DataGrid 多选上传，行内含档案信息）。</summary>
         public ObservableCollection<ProfileItemViewModel> ProfileItems { get; } = [];
 
+        private string ResolveModuleText(string? moduleId)
+        {
+            if (string.IsNullOrEmpty(moduleId))
+            {
+                return LanguageManager.Instance["ARC_ModuleUncategorized"];
+            }
+
+            ITestModuleDescriptor? module = _moduleRegistry?.Get(moduleId);
+            return module is not null ? LanguageManager.Instance[module.DisplayNameKey] : moduleId;
+        }
+
         private void RebuildProfiles()
         {
             ProfileItems.Clear();
             foreach (string name in _profileManager.GetAllProfileNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
             {
                 TestProfile? profile = _profileManager.GetProfile(name);
-                var item = ProfileItemViewModel.FromProfile(profile, name);
+                var item = ProfileItemViewModel.FromProfile(profile, name, ResolveModuleText(profile?.ModuleId));
                 item.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(ProfileItemViewModel.IsSelected))
@@ -403,7 +418,7 @@ namespace AppFramework.ViewModels.Setting
     public class ProfileItemViewModel : ViewModelBase
     {
         /// <summary>由档案实例构建展示行；<paramref name="profile"/> 为 null（列表名无对应实体）时退化为仅名称。</summary>
-        public static ProfileItemViewModel FromProfile(TestProfile? profile, string fallbackName)
+        public static ProfileItemViewModel FromProfile(TestProfile? profile, string fallbackName, string moduleText = "")
         {
             if (profile is null)
             {
@@ -413,7 +428,7 @@ namespace AppFramework.ViewModels.Setting
             return new ProfileItemViewModel
             {
                 Name = profile.ProfileName,
-                ModuleText = profile.ModuleId ?? string.Empty,
+                ModuleText = moduleText,
                 ModifiedAtText = profile.ModifiedAt.ToString("yyyy-MM-dd HH:mm:ss"),
                 VersionText = $"v{profile.Version}",
                 Description = profile.Description ?? string.Empty

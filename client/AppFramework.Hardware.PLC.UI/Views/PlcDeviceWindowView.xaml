@@ -92,22 +92,19 @@
         <controls:DeviceFunctionShell.Body>
             <Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Blocks}">
+            <ItemsControl ItemsSource="{Binding Blocks}" Margin="0,0,12,0">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Margin="0,0,0,12" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="6">
+                        <controls:CollapsibleSettingCard Margin="0,0,0,12" Style="{StaticResource SettingCardStyle}" Header="{Binding Header}">
                             <!-- 本块表头 Grid 与各行 Grid 是各自独立的 Grid，Auto 列按自身内容分别取宽会错位；
                                  用 IsSharedSizeScope + 列 SharedSizeGroup 让同名列在块内共享最大desired宽度对齐。 -->
                             <DockPanel Grid.IsSharedSizeScope="True">
-                                <Border DockPanel.Dock="Top" Background="{DynamicResource SecondaryRegionBrush}" Padding="12,8" CornerRadius="5,5,0,0">
-                                    <TextBlock Text="{Binding Header}" FontWeight="Bold"/>
-                                </Border>
                                 <!-- 无声明地址提示 -->
-                                <TextBlock DockPanel.Dock="Top" Margin="12" Opacity="0.6"
+                                <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" Opacity="0.6"
                                            Visibility="{Binding NoDeclaredAddresses, Converter={StaticResource Boolean2VisibilityConverter}}"
                                            Text="{Binding [DWF_Plc_NoDeclared], Source={x:Static lang:LanguageManager.Instance}}"/>
                                 <!-- 表头 -->
-                                <Grid DockPanel.Dock="Top" Margin="12,6" MinHeight="26">
+                                <Grid DockPanel.Dock="Top" Margin="0,6" MinHeight="26">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" MinWidth="160"/>
                                         <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="PAddr"/>
@@ -126,7 +123,7 @@
                                 <ItemsControl ItemsSource="{Binding Rows}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="12,5" MinHeight="34">
+                                            <Grid Margin="0,5" MinHeight="34">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" MinWidth="160"/>
                                                     <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="PAddr"/>
@@ -161,7 +158,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </DockPanel>
-                        </Border>
+                        </controls:CollapsibleSettingCard>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

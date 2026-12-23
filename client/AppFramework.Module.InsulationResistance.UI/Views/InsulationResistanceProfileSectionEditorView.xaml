@@ -156,12 +156,24 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [RT_ProfileCorrectionK], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding CorrectionK, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Width="*" MinWidth="72"
-                                                Header="{Binding [RT_ProfileCorrectionB], Source={x:Static lang:LanguageManager.Instance}}"
-                                                Binding="{Binding CorrectionB, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTemplateColumn Width="*" MinWidth="90"
+                                                    Header="{Binding [RT_ProfileCorrectionK], Source={x:Static lang:LanguageManager.Instance}}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <hc:NumericUpDown Margin="0,3,8,3" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                                          Value="{Binding CorrectionK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="*" MinWidth="90"
+                                                    Header="{Binding [RT_ProfileCorrectionB], Source={x:Static lang:LanguageManager.Instance}}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <hc:NumericUpDown Margin="0,3,8,3" Style="{StaticResource SettingDecimalNumberUpDownStyle}"
+                                                          Value="{Binding CorrectionB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTemplateColumn Width="Auto" MinWidth="52"
                                                     Header="{Binding [CSV_Enable], Source={x:Static lang:LanguageManager.Instance}}">
                                 <DataGridTemplateColumn.CellTemplate>

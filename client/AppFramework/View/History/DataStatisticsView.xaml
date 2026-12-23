@@ -245,7 +245,7 @@
                           AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                           HeadersVisibility="All" GridLinesVisibility="None"
                           LoadingRow="DailyGrid_LoadingRow"
-                          VerticalScrollBarVisibility="Auto">
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <DataGrid.ColumnHeaderStyle>
                         <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
                             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -256,31 +256,31 @@
                                             Binding="{Binding DateText}" MinWidth="100" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <!-- 白班 -->
                         <DataGridTextColumn Header="{Binding [DSV_Col_WhiteOutput], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding White.Total}" Width="*" ElementStyle="{StaticResource StatsCellStyle}"/>
+                                            Binding="{Binding White.Total}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_WhiteOk], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding White.OkCount}" Width="*" ElementStyle="{StaticResource StatsCellOkStyle}"/>
+                                            Binding="{Binding White.OkCount}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellOkStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_WhiteNg], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding White.NgCount}" Width="*" ElementStyle="{StaticResource StatsCellNgStyle}"/>
+                                            Binding="{Binding White.NgCount}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellNgStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_WhiteYield], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding White.YieldText}" Width="*" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding White.YieldText}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <!-- 夜班 -->
                         <DataGridTextColumn Header="{Binding [DSV_Col_NightOutput], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding Night.Total}" Width="*" ElementStyle="{StaticResource StatsCellStyle}"/>
+                                            Binding="{Binding Night.Total}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_NightOk], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding Night.OkCount}" Width="*" ElementStyle="{StaticResource StatsCellOkStyle}"/>
+                                            Binding="{Binding Night.OkCount}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellOkStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_NightNg], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding Night.NgCount}" Width="*" ElementStyle="{StaticResource StatsCellNgStyle}"/>
+                                            Binding="{Binding Night.NgCount}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellNgStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_NightYield], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding Night.YieldText}" Width="*" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding Night.YieldText}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <!-- 合计 -->
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllOutput], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding All.Total}" Width="*" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding All.Total}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllOk], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding All.OkCount}" Width="*" ElementStyle="{StaticResource StatsCellOkStyle}"/>
+                                            Binding="{Binding All.OkCount}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellOkStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllNg], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding All.NgCount}" Width="*" ElementStyle="{StaticResource StatsCellNgStyle}"/>
+                                            Binding="{Binding All.NgCount}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellNgStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllYield], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding All.YieldText}" Width="*" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding All.YieldText}" Width="*" MinWidth="84" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>
@@ -301,7 +301,7 @@
                           ItemsSource="{Binding ModuleStatistics}"
                           AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                           HeadersVisibility="All" GridLinesVisibility="None"
-                          VerticalScrollBarVisibility="Auto">
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <DataGrid.ColumnHeaderStyle>
                         <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
                             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -311,15 +311,15 @@
                         <DataGridTextColumn Header="{Binding [DSV_Col_ModuleId], Source={x:Static lang:LanguageManager.Instance}}"
                                             Binding="{Binding DisplayName}" MinWidth="120" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllOk], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding OkCount}" Width="*" ElementStyle="{StaticResource StatsCellOkStyle}"/>
+                                            Binding="{Binding OkCount}" Width="*" MinWidth="80" ElementStyle="{StaticResource StatsCellOkStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllNg], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding NgCount}" Width="*" ElementStyle="{StaticResource StatsCellNgStyle}"/>
+                                            Binding="{Binding NgCount}" Width="*" MinWidth="80" ElementStyle="{StaticResource StatsCellNgStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllNa], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding NaCount}" Width="*" ElementStyle="{StaticResource StatsCellStyle}"/>
+                                            Binding="{Binding NaCount}" Width="*" MinWidth="80" ElementStyle="{StaticResource StatsCellStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_AllOutput], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding Total}" Width="*" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding Total}" Width="*" MinWidth="80" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                         <DataGridTextColumn Header="{Binding [DSV_Col_Yield], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Binding="{Binding YieldText}" Width="*" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
+                                            Binding="{Binding YieldText}" Width="*" MinWidth="80" ElementStyle="{StaticResource StatsCellStrongStyle}"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>

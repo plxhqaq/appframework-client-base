@@ -10,7 +10,8 @@ namespace AppFramework.Service.Persistence
         string StationNumber,
         DateTime RecordTime,
         PersistencePayload? Payload,
-        bool OverallOk);
+        bool OverallOk,
+        double RunTimeSeconds = 0);
 
     /// <summary>
     /// 模块分层汇总文件生成的运行时上下文（实时存盘追加 / Zip 导出全量生成），

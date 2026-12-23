@@ -62,48 +62,6 @@
             <Setter Property="Margin" Value="6,0,0,0"/>
         </Style>
 
-        <Style x:Key="CatalogToggleButtonStyle" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="12,10">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Path x:Name="Chevron" Grid.Column="0" Data="M 0 0 L 4 5 L 0 10"
-                                      Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.6"
-                                      VerticalAlignment="Center" Margin="0,0,10,0" RenderTransformOrigin="0.5,0.5">
-                                    <Path.RenderTransform>
-                                        <RotateTransform Angle="0"/>
-                                    </Path.RenderTransform>
-                                </Path>
-                                <ContentPresenter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Chevron" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <RotateTransform Angle="90"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimaryBgBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="CatalogExpanderStyle" TargetType="ToggleButton">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Width" Value="18"/>
@@ -268,7 +226,7 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                    <ScrollViewer Margin="0,0,10,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                   MaxHeight="260">
                         <ContentPresenter Content="{Binding DeviceContent, RelativeSource={RelativeSource AncestorType={x:Type ui:InstrumentFunctionPage}}}"/>
                     </ScrollViewer>
@@ -377,92 +335,78 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="5" Margin="0,10,0,0" CornerRadius="8" BorderThickness="1"
-                        BorderBrush="{DynamicResource BorderBrush}"
-                        Background="{DynamicResource SecondaryRegionBrush}">
-                    <StackPanel>
-                        <ToggleButton IsChecked="{Binding IsCatalogExpanded, Mode=TwoWay}"
-                                      Style="{StaticResource CatalogToggleButtonStyle}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock FontWeight="Bold"
-                                               Text="{Binding [DWF_Instrument_CatalogTitle], Source={x:Static lang:LanguageManager.Instance}}"
-                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource SecondaryTextBrush}"
-                                               Text="{Binding CatalogSummary}"
-                                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                                </StackPanel>
-                                <TextBlock Grid.Column="1" Margin="12,0,0,0" Foreground="{DynamicResource SuccessBrush}"
-                                           FontWeight="SemiBold" Text="{Binding CopyFeedbackText}"
+                <ui:CollapsibleSettingCard Grid.Row="5" Margin="0,10,0,0"
+                                           Style="{StaticResource SettingCardStyle}"
+                                           IsExpanded="{Binding IsCatalogExpanded, Mode=TwoWay}">
+                    <ui:CollapsibleSettingCard.Header>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding [DWF_Instrument_CatalogTitle], Source={x:Static lang:LanguageManager.Instance}}"
+                                           Style="{StaticResource SettingCardTitleStyle}"/>
+                                <TextBlock Margin="10,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           Text="{Binding CatalogSummary}"
                                            Style="{StaticResource AntTextBlockBaseStyle}"/>
-                            </Grid>
-                        </ToggleButton>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SuccessBrush}"
+                                       FontWeight="SemiBold" Text="{Binding CopyFeedbackText}"
+                                       Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        </Grid>
+                    </ui:CollapsibleSettingCard.Header>
+                    <Grid Margin="0,10,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="230"/>
+                        </Grid.RowDefinitions>
 
-                        <Grid Margin="12,0,12,12">
-                            <Grid.Style>
-                                <Style TargetType="Grid">
+                        <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Command="{Binding ExpandAllCommand}"
+                                        Content="{Binding [DWF_Instrument_ExpandAll], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Style="{StaticResource CatalogExpandAllButtonStyle}"/>
+                                <Button Command="{Binding CollapseAllCommand}"
+                                        Content="{Binding [DWF_Instrument_CollapseAll], Source={x:Static lang:LanguageManager.Instance}}"
+                                        Style="{StaticResource CatalogExpandAllButtonStyle}"/>
+                            </StackPanel>
+                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="{Binding [DWF_Instrument_CatalogHint], Source={x:Static lang:LanguageManager.Instance}}"
+                                       Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        </DockPanel>
+
+                        <TreeView Grid.Row="1" ItemsSource="{Binding CommandCatalog}"
+                                  Background="Transparent" BorderThickness="0"
+                                  Padding="4" ItemContainerStyle="{StaticResource CatalogTreeItemStyle}"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
+                            <TreeView.Resources>
+                                <Style TargetType="TreeViewItem" BasedOn="{StaticResource CatalogTreeItemStyle}"/>
+                            </TreeView.Resources>
+                        </TreeView>
+
+                        <Border Grid.Row="0" Grid.RowSpan="2" Padding="12" CornerRadius="6"
+                                Background="{DynamicResource BackgroundBrush}" BorderThickness="1"
+                                BorderBrush="{DynamicResource BorderBrush}">
+                            <Border.Style>
+                                <Style TargetType="Border">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsCatalogExpanded}" Value="True">
+                                        <DataTrigger Binding="{Binding IsCatalogAvailable}" Value="False">
                                             <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </Grid.Style>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="230"/>
-                            </Grid.RowDefinitions>
-
-                            <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="True">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Command="{Binding ExpandAllCommand}"
-                                            Content="{Binding [DWF_Instrument_ExpandAll], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource CatalogExpandAllButtonStyle}"/>
-                                    <Button Command="{Binding CollapseAllCommand}"
-                                            Content="{Binding [DWF_Instrument_CollapseAll], Source={x:Static lang:LanguageManager.Instance}}"
-                                            Style="{StaticResource CatalogExpandAllButtonStyle}"/>
-                                </StackPanel>
-                                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
-                                           Text="{Binding [DWF_Instrument_CatalogHint], Source={x:Static lang:LanguageManager.Instance}}"
-                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
-                            </DockPanel>
-
-                            <TreeView Grid.Row="1" ItemsSource="{Binding CommandCatalog}"
-                                      Background="Transparent" BorderThickness="0"
-                                      Padding="4" ItemContainerStyle="{StaticResource CatalogTreeItemStyle}"
-                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                      ScrollViewer.VerticalScrollBarVisibility="Auto">
-                                <TreeView.Resources>
-                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource CatalogTreeItemStyle}"/>
-                                </TreeView.Resources>
-                            </TreeView>
-
-                            <Border Grid.Row="0" Grid.RowSpan="2" Padding="12" CornerRadius="6"
-                                    Background="{DynamicResource BackgroundBrush}" BorderThickness="1"
-                                    BorderBrush="{DynamicResource BorderBrush}">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsCatalogAvailable}" Value="False">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <TextBlock Text="{Binding CatalogUnavailableText}" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Style="{StaticResource AntTextBlockBaseStyle}"/>
-                            </Border>
-                        </Grid>
-                    </StackPanel>
-                </Border>
+                            </Border.Style>
+                            <TextBlock Text="{Binding CatalogUnavailableText}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Style="{StaticResource AntTextBlockBaseStyle}"/>
+                        </Border>
+                    </Grid>
+                </ui:CollapsibleSettingCard>
             </Grid>
         </ui:DeviceFunctionShell.Body>
     </ui:DeviceFunctionShell>

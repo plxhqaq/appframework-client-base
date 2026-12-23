@@ -255,6 +255,10 @@ public sealed class CapacitanceStationViewModel : ViewModelBase, IDisposable
 
     private void OnStateChanged(object? sender, string e) => ExecuteOnUIThread(() =>
     {
+        if (_context.IsTesting)
+        {
+            RefreshPlaceholders();
+        }
         this.RaisePropertyChanged(nameof(StateText));
         this.RaisePropertyChanged(nameof(IsTesting));
     });

@@ -62,6 +62,8 @@ public class CollapsibleSettingCard : Border
                     Style = TryFindResource("SettingCardTitleStyle") as Style
                 }
                 : ExtractHeader(original);
+        if (header is FrameworkElement headerFramework)
+            headerFramework.Margin = new Thickness(headerFramework.Margin.Left, 0, headerFramework.Margin.Right, 0);
         _layout = new Grid();
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

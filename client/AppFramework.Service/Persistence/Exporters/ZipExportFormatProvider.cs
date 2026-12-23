@@ -14,9 +14,9 @@ using AppFramework.Service.Persistence;
 namespace AppFramework.Service.Persistence.Exporters;
 
 /// <summary>
-/// Zip 打包导出格式提供者：按测试类型分组，每类记录打一个 Zip。
-/// 组内记录的目录结构由模块声明（<see cref="ModulePersistenceInfo.ExportFileGenerator"/>）决定；
-/// 模块未声明时回退框架默认的持久化载荷镜像。
+/// Zip 打包导出格式提供者：单个 Zip 包内按测试类型分总目录，通用信息 CSV 位于各类型根目录；
+/// 各类型详细目录结构由模块声明（<see cref="ModulePersistenceInfo.RunDirectoryResolver"/> /
+/// <see cref="ModulePersistenceInfo.ExportFileGenerator"/>）决定，与实时存盘保持一致。
 /// </summary>
 public sealed class ZipExportFormatProvider : IExportFormatProvider
 {
@@ -52,99 +52,29 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
             return [];
         }
 
-        List<string> outputs = new(groups.Count);
-        bool split = groups.Count > 1;
-        string outputDirectory = Path.GetDirectoryName(Path.GetFullPath(request.OutputPath))
-            ?? AppPathPlaceholder.CreateTempSubdirectory("ZipExportOut");
-        string stem = Path.GetFileNameWithoutExtension(request.OutputPath);
-
-        foreach (ModuleGroup group in groups)
-        {
-            request.CancellationToken.ThrowIfCancellationRequested();
-            string path = split
-                ? UniquePath(Path.Combine(outputDirectory, $"{stem}_{SanitizeSegment(ResolveDisplayName(group.ModuleId), "Module")}.zip"))
-                : request.OutputPath;
-            await ExportGroupAsync(request, group, path).ConfigureAwait(false);
-            outputs.Add(path);
-        }
-
-        return outputs;
-    }
-
-    private async Task ExportGroupAsync(ExportRequest request, ModuleGroup group, string outputPath)
-    {
         // 中间产物统一放 {app}\Temp（系统临时目录仅在 Temp 不可写时回退）
         string tempRoot = AppPathPlaceholder.CreateTempSubdirectory("ZipExport");
         try
         {
-            // 根目录：通用信息 CSV（列表导出同等 9 列）
-            string infoFileName = LanguageManager.Instance["RQW_Export_ZipInfoFileName"];
-            HistoryInfoColumnProvider.WriteCsv(group.Records, Path.Combine(tempRoot, $"{infoFileName}.csv"));
-
-            // 有持久化数据（payload 行）的记录：读 payload + 截图，按模块声明或默认镜像写入
-            List<Guid> ids = group.Records.Select(r => r.HistoryRecordId).ToList();
-            var idsResult = await request.HistoryRecordService.GetHistoryRecordDataIdsAsync(ids).ConfigureAwait(false);
-            IReadOnlySet<Guid> idsWithData = idsResult.IsSuccess && idsResult.Data is not null
-                ? new HashSet<Guid>(idsResult.Data)
-                : new HashSet<Guid>();
-
-            ModulePersistenceInfo? moduleInfo = _modulePersistenceResolver?.Invoke(group.ModuleId);
-            List<ModuleSummaryRecord> summaryRecords = [];
-
-            foreach (HistoryRecord record in group.Records
-                .Where(r => idsWithData.Contains(r.HistoryRecordId))
-                .OrderBy(r => r.RecordTime))
+            HashSet<string> usedFolders = new(StringComparer.OrdinalIgnoreCase);
+            foreach (ModuleGroup group in groups)
             {
                 request.CancellationToken.ThrowIfCancellationRequested();
-
-                var dataResult = await request.HistoryRecordService.GetHistoryRecordDataAsync(record.HistoryRecordId).ConfigureAwait(false);
-                if (!dataResult.IsSuccess || dataResult.Data is null)
-                {
-                    continue;
-                }
-
-                // 单条读取 + 后台写入：大 payload/截图不阻塞 UI，内存峰值单条
-                HistoryRecordData data = dataResult.Data;
-                PersistencePayload payload = new();
-                await Task.Run(() =>
-                {
-                    payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
-                    ModuleRecordFileExporter.WriteRecord(
-                        tempRoot,
-                        record,
-                        group.ModuleId,
-                        moduleInfo,
-                        payload,
-                        HistoryFileStorage.ResolveChartPng(data),
-                        HistoryFileStorage.ResolvePanelPng(data));
-                }, request.CancellationToken).ConfigureAwait(false);
-                summaryRecords.Add(new ModuleSummaryRecord(
-                    record.ArchiveName,
-                    record.SerialNumber,
-                    record.WorkStationNumber ?? string.Empty,
-                    record.RecordTime,
-                    payload,
-                    payload.OverallOk));
+                string folderName = UniqueFolderName(
+                    SanitizeSegment(ResolveDisplayName(group.ModuleId), "Module"), usedFolders);
+                string typeRoot = Path.Combine(tempRoot, folderName);
+                Directory.CreateDirectory(typeRoot);
+                await WriteGroupAsync(request, group, typeRoot).ConfigureAwait(false);
             }
 
-            if (moduleInfo?.SummaryFileGenerator is not null && summaryRecords.Count > 0)
-            {
-                ModuleSummaryGenerationContext summaryCtx = new(tempRoot, summaryRecords, AppendExisting: false);
-                IReadOnlyList<(string RelativePath, byte[] Content)> summaryFiles =
-                    moduleInfo.SummaryFileGenerator(summaryCtx);
-                if (summaryFiles.Count > 0)
-                {
-                    TestDataFileWriter.WriteModuleContent(tempRoot, summaryFiles);
-                }
-            }
-
-            // 压缩（覆盖已存在的目标文件）
+            string outputPath = request.OutputPath;
             if (File.Exists(outputPath))
             {
                 File.Delete(outputPath);
             }
 
             System.IO.Compression.ZipFile.CreateFromDirectory(tempRoot, outputPath, System.IO.Compression.CompressionLevel.Optimal, includeBaseDirectory: false);
+            return [outputPath];
         }
         finally
         {
@@ -158,6 +88,71 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
             catch (Exception ex)
             {
                 AppLogger.Warn($"Zip 导出临时目录清理失败{LanguageManager.Instance["SY_Colon"]}{ex.Message}", category: LogCategory.Data);
+            }
+        }
+    }
+
+    private async Task WriteGroupAsync(ExportRequest request, ModuleGroup group, string typeRoot)
+    {
+        // 类型总目录根：通用信息 CSV（应用 DataGrid 同列）
+        string infoFileName = LanguageManager.Instance["RQW_Export_ZipInfoFileName"];
+        HistoryInfoColumnProvider.WriteCsv(group.Records, Path.Combine(typeRoot, $"{infoFileName}.csv"));
+
+        // 有持久化数据（payload 行）的记录：读 payload + 截图，按模块声明或默认镜像写入
+        List<Guid> ids = group.Records.Select(r => r.HistoryRecordId).ToList();
+        var idsResult = await request.HistoryRecordService.GetHistoryRecordDataIdsAsync(ids).ConfigureAwait(false);
+        IReadOnlySet<Guid> idsWithData = idsResult.IsSuccess && idsResult.Data is not null
+            ? new HashSet<Guid>(idsResult.Data)
+            : new HashSet<Guid>();
+
+        ModulePersistenceInfo? moduleInfo = _modulePersistenceResolver?.Invoke(group.ModuleId);
+        List<ModuleSummaryRecord> summaryRecords = [];
+
+        foreach (HistoryRecord record in group.Records
+            .Where(r => idsWithData.Contains(r.HistoryRecordId))
+            .OrderBy(r => r.RecordTime))
+        {
+            request.CancellationToken.ThrowIfCancellationRequested();
+
+            var dataResult = await request.HistoryRecordService.GetHistoryRecordDataAsync(record.HistoryRecordId).ConfigureAwait(false);
+            if (!dataResult.IsSuccess || dataResult.Data is null)
+            {
+                continue;
+            }
+
+            // 单条读取 + 后台写入：大 payload/截图不阻塞 UI，内存峰值单条
+            HistoryRecordData data = dataResult.Data;
+            PersistencePayload payload = new();
+            await Task.Run(() =>
+            {
+                payload = DeserializePayload(record, HistoryFileStorage.ResolvePayloadJson(data) ?? string.Empty, data.PayloadVersion) ?? new PersistencePayload();
+                ModuleRecordFileExporter.WriteRecord(
+                    typeRoot,
+                    record,
+                    group.ModuleId,
+                    moduleInfo,
+                    payload,
+                    HistoryFileStorage.ResolveChartPng(data),
+                    HistoryFileStorage.ResolvePanelPng(data));
+            }, request.CancellationToken).ConfigureAwait(false);
+            summaryRecords.Add(new ModuleSummaryRecord(
+                record.ArchiveName,
+                record.SerialNumber,
+                record.WorkStationNumber ?? string.Empty,
+                record.RecordTime,
+                payload,
+                payload.OverallOk,
+                record.RunTimeSeconds));
+        }
+
+        if (moduleInfo?.SummaryFileGenerator is not null && summaryRecords.Count > 0)
+        {
+            ModuleSummaryGenerationContext summaryCtx = new(typeRoot, summaryRecords, AppendExisting: false);
+            IReadOnlyList<(string RelativePath, byte[] Content)> summaryFiles =
+                moduleInfo.SummaryFileGenerator(summaryCtx);
+            if (summaryFiles.Count > 0)
+            {
+                TestDataFileWriter.WriteModuleContent(typeRoot, summaryFiles);
             }
         }
     }
@@ -206,24 +201,14 @@ public sealed class ZipExportFormatProvider : IExportFormatProvider
         }
     }
 
-    private static string UniquePath(string path)
+    private static string UniqueFolderName(string name, HashSet<string> used)
     {
-        if (!File.Exists(path))
+        string candidate = name;
+        for (int index = 2; !used.Add(candidate); index++)
         {
-            return path;
+            candidate = $"{name}_{index}";
         }
-
-        string directory = Path.GetDirectoryName(path)!;
-        string stem = Path.GetFileNameWithoutExtension(path);
-        string extension = Path.GetExtension(path);
-        for (int index = 1; ; index++)
-        {
-            string candidate = Path.Combine(directory, $"{stem}({index}){extension}");
-            if (!File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
+        return candidate;
     }
 
     private static string SanitizeSegment(string value, string fallback)

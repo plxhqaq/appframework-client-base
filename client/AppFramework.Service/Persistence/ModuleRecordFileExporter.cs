@@ -43,7 +43,7 @@ internal static class ModuleRecordFileExporter
 
         if (custom.Count > 0)
         {
-            WriteModuleFiles(tempRoot, record, custom);
+            WriteModuleFiles(tempRoot, record, moduleInfo, custom);
             return;
         }
 
@@ -63,11 +63,30 @@ internal static class ModuleRecordFileExporter
     private static void WriteModuleFiles(
         string tempRoot,
         HistoryRecord record,
+        ModulePersistenceInfo? moduleInfo,
         IReadOnlyList<(string RelativePath, byte[] Content)> files)
     {
-        string recordDirectory = Path.GetFullPath(Path.Combine(
+        string root = Path.GetFullPath(tempRoot);
+        string rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string? relativeRunDirectory = moduleInfo?.RunDirectoryResolver?.Invoke(new ModuleRunLayoutGenerationContext(
             tempRoot,
-            SanitizeSegment($"{record.RecordTime:yyyy-MM-dd_HHmmss}_{record.SerialNumber}_{record.HistoryRecordId.ToString("N")[..8]}", "Record")));
+            record.ArchiveName,
+            record.SerialNumber,
+            record.WorkStationNumber ?? string.Empty,
+            record.RecordTime));
+        string recordDirectory = string.IsNullOrWhiteSpace(relativeRunDirectory)
+            ? Path.GetFullPath(Path.Combine(
+                root,
+                SanitizeSegment($"{record.RecordTime:yyyy-MM-dd_HHmmss}_{record.SerialNumber}_{record.HistoryRecordId.ToString("N")[..8]}", "Record")))
+            : Path.GetFullPath(Path.Combine(root, relativeRunDirectory));
+        if (recordDirectory.Equals(root, StringComparison.OrdinalIgnoreCase)
+            || !recordDirectory.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            AppLogger.Warn($"模块导出目录路径越界，已跳过{LanguageManager.Instance["SY_Colon"]}{relativeRunDirectory}", category: LogCategory.Data);
+            return;
+        }
+
+        Directory.CreateDirectory(recordDirectory);
         string prefix = recordDirectory.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
         foreach ((string relativePath, byte[] content) in files)

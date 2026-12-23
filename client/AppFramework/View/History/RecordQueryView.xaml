@@ -176,7 +176,17 @@
              推导：Margin 上 5 + MinHeight 65 + 下 5 = 75（页内 Y），1px 线占 [75,76)，
              与窗口 [80,81) 的侧栏头像行下边框逐像素重合（同设置页 76px 页签基线）。
              展开态内容远超 65，MinHeight 不生效。 -->
-        <Grid Grid.Row="0" Margin="10 5" MinHeight="65">
+        <Grid Grid.Row="0" Margin="10 5">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="MinHeight" Value="65"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsChecked, ElementName=FilterToggleButton}" Value="False">
+                            <Setter Property="Height" Value="65"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="auto"/>
                 <ColumnDefinition Width="auto"/>
@@ -255,7 +265,7 @@
                 </ToggleButton>
             </Grid>
             <hc:Card Grid.Column="2" VerticalAlignment="Center">
-                <Grid Margin="4,2">
+                <Grid Margin="4,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="16"/>

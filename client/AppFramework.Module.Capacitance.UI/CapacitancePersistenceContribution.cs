@@ -23,7 +23,7 @@ internal sealed class CapacitancePersistenceContribution : IModulePersistenceCon
     public IReadOnlyList<FileContentItem> CreateExportFiles(ModuleExportContext context) =>
     [
         new FileContentItem(
-            SimpleResultCsv.DefaultRelativePath,
+            SimpleModuleStorageLayout.ResolveResultRelativePath(context.SerialNumber, context.RecordTime),
             SimpleResultCsv.Build(
                 context.ArchiveName,
                 context.SerialNumber,
@@ -36,7 +36,7 @@ internal sealed class CapacitancePersistenceContribution : IModulePersistenceCon
     public IReadOnlyList<FileContentItem>? CreateSaveFiles(ModuleSaveContext context) =>
     [
         new FileContentItem(
-            SimpleResultCsv.DefaultRelativePath,
+            SimpleModuleStorageLayout.ResolveResultRelativePath(context.SerialNumber, context.RecordTime),
             SimpleResultCsv.Build(
                 context.ArchiveName,
                 context.SerialNumber,
@@ -48,4 +48,7 @@ internal sealed class CapacitancePersistenceContribution : IModulePersistenceCon
 
     public IReadOnlyList<FileContentItem> CreateSummaryFiles(ModuleSummaryContext context) =>
         SimpleSummaryCsv.CreateSummaryFiles(context);
+
+    public string? ResolveRunDirectory(ModuleRunLayoutContext context) =>
+        SimpleModuleStorageLayout.ResolveRunDirectory(context);
 }

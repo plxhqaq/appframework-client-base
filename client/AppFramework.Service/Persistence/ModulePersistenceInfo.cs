@@ -26,6 +26,7 @@ namespace AppFramework.Service.Persistence
         IReadOnlyList<(PersistenceContentKind Kind, Func<ModuleContentGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>> GenerateContent)> FileContentProviders,
         Func<ModuleExportGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? ExportFileGenerator = null,
         Func<ModuleSaveGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>?>? SaveFileGenerator = null,
-        Func<ModuleSummaryGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? SummaryFileGenerator = null
+        Func<ModuleSummaryGenerationContext, IReadOnlyList<(string RelativePath, byte[] Content)>>? SummaryFileGenerator = null,
+        Func<ModuleRunLayoutGenerationContext, string?>? RunDirectoryResolver = null
     );
 }

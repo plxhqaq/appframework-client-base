@@ -5,15 +5,18 @@ using AppFramework.Data.Processing.Models;
 namespace AppFramework.Module
 {
     /// <summary>
-    /// 简单测试项分层汇总 CSV：一次测试一行，按日期/总汇总与工位/档案组合生成四层汇总表。
-    /// 供单值判定类模块在自定义存盘与历史导出中共用；实时存盘时按根目录追加并合并新增列。
+    /// 简单测试项汇总 CSV：
+    /// 1) 每日汇总：{档案}/{yyyy}/{MM}/{dd}/{yyyy-MM-dd}_日汇总.csv，含通用信息与每个测试项信息；
+    ///    表头变化时旧文件加时间后缀改名保留，新建当前表头的汇总文件。
+    /// 2) 档案简略汇总：{档案}/{档案}_总汇总.csv，仅含通用信息一行一次测试。
+    /// 供单值判定类模块在自定义存盘与历史导出中共用。
     /// </summary>
     public static class SimpleSummaryCsv
     {
         private static readonly object SummaryLock = new();
         private static readonly string[] BaseHeaders =
         [
-            "完成时间", "产品序列号", "测试工位", "档案", "测试总结果"
+            "完成时间", "测试时长(秒)", "产品序列号", "测试工位", "档案", "测试总结果"
         ];
 
         public static IReadOnlyList<FileContentItem> CreateSummaryFiles(ModuleSummaryContext context)
@@ -29,86 +32,66 @@ namespace AppFramework.Module
                 List<ModuleSummaryRecord> records = [.. context.Records.OrderBy(r => r.RecordTime)];
                 List<FileContentItem> files = [];
 
-                // 1) 按日期 + 工位：{档案}/汇总/按日期/{yyyy-MM-dd}/{N}#工位_日汇总.csv
-                foreach (IGrouping<(string Archive, DateTime Date, string Station), ModuleSummaryRecord> group in records
-                    .GroupBy(r => (NormalizeArchive(r.ArchiveName), r.RecordTime.Date, NormalizeStation(r.StationNumber))))
-                {
-                    string relativePath = Path.Combine(
-                        SanitizeSegment(group.Key.Archive, "无档案"),
-                        "汇总", "按日期",
-                        group.Key.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                        $"{SanitizeSegment(group.Key.Station, "0#工位")}_日汇总.csv");
-                    files.Add(BuildSummaryFile(context, relativePath, group));
-                }
-
-                // 2) 按日期总汇总：{档案}/汇总/按日期/{yyyy-MM-dd}/{yyyy-MM-dd}_总汇总.csv
+                // 1) 每日汇总：{档案}/{yyyy}/{MM}/{dd}/{yyyy-MM-dd}_日汇总.csv
                 foreach (IGrouping<(string Archive, DateTime Date), ModuleSummaryRecord> group in records
                     .GroupBy(r => (NormalizeArchive(r.ArchiveName), r.RecordTime.Date)))
                 {
+                    string archive = SanitizeSegment(group.Key.Archive, "无档案");
                     string date = group.Key.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     string relativePath = Path.Combine(
-                        SanitizeSegment(group.Key.Archive, "无档案"),
-                        "汇总", "按日期", date,
-                        $"{date}_总汇总.csv");
-                    files.Add(BuildSummaryFile(context, relativePath, group));
+                        archive,
+                        group.Key.Date.ToString("yyyy", CultureInfo.InvariantCulture),
+                        group.Key.Date.ToString("MM", CultureInfo.InvariantCulture),
+                        group.Key.Date.ToString("dd", CultureInfo.InvariantCulture),
+                        $"{date}_日汇总.csv");
+                    files.Add(BuildDailySummaryFile(context, relativePath, group));
                 }
 
-                // 3) 按工位总汇总：{档案}/汇总/总汇总/{N}#工位_总汇总.csv
-                foreach (IGrouping<(string Archive, string Station), ModuleSummaryRecord> group in records
-                    .GroupBy(r => (NormalizeArchive(r.ArchiveName), NormalizeStation(r.StationNumber))))
-                {
-                    string relativePath = Path.Combine(
-                        SanitizeSegment(group.Key.Archive, "无档案"),
-                        "汇总", "总汇总",
-                        $"{SanitizeSegment(group.Key.Station, "0#工位")}_总汇总.csv");
-                    files.Add(BuildSummaryFile(context, relativePath, group));
-                }
-
-                // 4) 档案总汇总：{档案}/汇总/总汇总/{档案}_总汇总.csv
+                // 2) 档案简略汇总：{档案}/{档案}_总汇总.csv
                 foreach (IGrouping<string, ModuleSummaryRecord> group in records
                     .GroupBy(r => NormalizeArchive(r.ArchiveName)))
                 {
                     string archive = SanitizeSegment(group.Key, "无档案");
-                    string relativePath = Path.Combine(
-                        archive,
-                        "汇总", "总汇总",
-                        $"{archive}_总汇总.csv");
-                    files.Add(BuildSummaryFile(context, relativePath, group));
+                    string relativePath = Path.Combine(archive, $"{archive}_总汇总.csv");
+                    files.Add(BuildSummaryFile(context, relativePath, group, includeItems: false));
                 }
 
                 return files;
             }
         }
 
+        private static FileContentItem BuildDailySummaryFile(
+            ModuleSummaryContext context,
+            string relativePath,
+            IEnumerable<ModuleSummaryRecord> records) =>
+            BuildSummaryFile(context, relativePath, records, includeItems: true);
+
         private static FileContentItem BuildSummaryFile(
             ModuleSummaryContext context,
             string relativePath,
-            IEnumerable<ModuleSummaryRecord> records)
+            IEnumerable<ModuleSummaryRecord> records,
+            bool includeItems)
         {
             List<(List<string> Headers, Dictionary<string, string> Values)> newRows =
-                [.. records.Select(BuildRow)];
+                [.. records.Select(record => BuildRow(record, includeItems))];
 
-            List<string> newColumns = [];
+            List<string> newHeaders = [.. BaseHeaders];
             foreach ((List<string> headers, _) in newRows)
             {
                 foreach (string header in headers)
                 {
-                    if (!newColumns.Contains(header))
+                    if (!newHeaders.Contains(header))
                     {
-                        newColumns.Add(header);
+                        newHeaders.Add(header);
                     }
                 }
             }
 
+            List<List<string>> newSerialized = BuildRows(newHeaders, newRows);
             string fullPath = Path.Combine(context.RootPath, relativePath);
             if (!context.AppendExisting || !File.Exists(fullPath))
             {
-                List<string> headers = MergeHeaders(newColumns, []);
-                List<List<string>> rows =
-                [
-                    .. newRows.Select(row => headers.Select(header => row.Values.GetValueOrDefault(header, string.Empty)).ToList())
-                ];
-                return new FileContentItem(relativePath, Serialize(headers, rows));
+                return new FileContentItem(relativePath, Serialize(newHeaders, newSerialized));
             }
 
             List<string> existingHeaders = [];
@@ -133,56 +116,64 @@ namespace AppFramework.Module
 
             if (!headerRead || existingHeaders.Count == 0)
             {
-                List<string> headers = MergeHeaders(newColumns, []);
-                List<List<string>> rows =
-                [
-                    .. newRows.Select(row => headers.Select(header => row.Values.GetValueOrDefault(header, string.Empty)).ToList())
-                ];
-                return new FileContentItem(relativePath, Serialize(headers, rows));
+                return new FileContentItem(relativePath, Serialize(newHeaders, newSerialized));
             }
 
-            List<string> mergedHeaders = MergeHeaders(existingHeaders, newColumns);
-            List<List<string>> mergedRows = [];
-            foreach (List<string> row in existingRows)
+            if (!existingHeaders.SequenceEqual(newHeaders, StringComparer.Ordinal))
             {
-                mergedRows.Add(mergedHeaders.Select(header =>
-                {
-                    int index = existingHeaders.IndexOf(header);
-                    if (index >= 0 && index < row.Count)
-                    {
-                        return row[index];
-                    }
-                    return string.Empty;
-                }).ToList());
-            }
-            foreach ((_, Dictionary<string, string> values) in newRows)
-            {
-                mergedRows.Add(mergedHeaders.Select(header => values.GetValueOrDefault(header, string.Empty)).ToList());
+                ArchiveExistingSummary(fullPath);
+                return new FileContentItem(relativePath, Serialize(newHeaders, newSerialized));
             }
 
-            return new FileContentItem(relativePath, Serialize(mergedHeaders, mergedRows));
+            List<List<string>> rows = [.. existingRows, .. newSerialized];
+            return new FileContentItem(relativePath, Serialize(newHeaders, rows));
         }
 
-        private static (List<string> Headers, Dictionary<string, string> Values) BuildRow(ModuleSummaryRecord record)
+        private static void ArchiveExistingSummary(string fullPath)
+        {
+            string directory = Path.GetDirectoryName(fullPath) ?? string.Empty;
+            string stem = Path.GetFileNameWithoutExtension(fullPath);
+            string extension = Path.GetExtension(fullPath);
+            string timestamp = DateTime.Now.ToString("HHmmssfff", CultureInfo.InvariantCulture);
+            string archived = Path.Combine(directory, $"{stem}_{timestamp}{extension}");
+            for (int index = 1; File.Exists(archived); index++)
+            {
+                archived = Path.Combine(directory, $"{stem}_{timestamp}({index}){extension}");
+            }
+            File.Move(fullPath, archived);
+        }
+
+        private static List<List<string>> BuildRows(
+            List<string> headers,
+            List<(List<string> Headers, Dictionary<string, string> Values)> rows) =>
+            [.. rows.Select(row => headers.Select(header => row.Values.GetValueOrDefault(header, string.Empty)).ToList())];
+
+        private static (List<string> Headers, Dictionary<string, string> Values) BuildRow(
+            ModuleSummaryRecord record,
+            bool includeItems)
         {
             List<string> headers = [.. BaseHeaders];
             Dictionary<string, string> values = new(StringComparer.Ordinal)
             {
                 ["完成时间"] = record.RecordTime.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
+                ["测试时长(秒)"] = record.RunTimeSeconds.ToString("0.###", CultureInfo.InvariantCulture),
                 ["产品序列号"] = record.SerialNumber ?? string.Empty,
                 ["测试工位"] = NormalizeStation(record.StationNumber),
                 ["档案"] = record.ArchiveName ?? string.Empty,
                 ["测试总结果"] = record.OverallOk ? "OK" : "NG",
             };
 
-            foreach (TestItemResult item in record.Payload?.ItemResults ?? [])
+            if (includeItems)
             {
-                string name = string.IsNullOrWhiteSpace(item.ItemName) ? "项目" : item.ItemName;
-                AddColumn(headers, values, $"{name}_实测值", Number(item.Value));
-                AddColumn(headers, values, $"{name}_单位", item.Unit ?? string.Empty);
-                AddColumn(headers, values, $"{name}_下限", Number(item.MinValue));
-                AddColumn(headers, values, $"{name}_上限", Number(item.MaxValue));
-                AddColumn(headers, values, $"{name}_结果", DescribeResult(item));
+                foreach (TestItemResult item in record.Payload?.ItemResults ?? [])
+                {
+                    string name = string.IsNullOrWhiteSpace(item.ItemName) ? "项目" : item.ItemName;
+                    AddColumn(headers, values, $"{name}_测量值", Number(item.Value));
+                    AddColumn(headers, values, $"{name}_单位", item.Unit ?? string.Empty);
+                    AddColumn(headers, values, $"{name}_下限", Number(item.MinValue));
+                    AddColumn(headers, values, $"{name}_上限", Number(item.MaxValue));
+                    AddColumn(headers, values, $"{name}_结果", DescribeResult(item));
+                }
             }
 
             return (headers, values);
@@ -199,19 +190,6 @@ namespace AppFramework.Module
                 headers.Add(header);
             }
             values[header] = value;
-        }
-
-        private static List<string> MergeHeaders(List<string> existing, List<string> added)
-        {
-            List<string> merged = [.. existing];
-            foreach (string header in added)
-            {
-                if (!merged.Contains(header))
-                {
-                    merged.Add(header);
-                }
-            }
-            return merged;
         }
 
         private static byte[] Serialize(List<string> headers, List<List<string>> rows)

@@ -15,7 +15,7 @@ public interface IExportFormatProvider
     /// <summary>本地化显示名键</summary>
     string DisplayNameKey { get; }
 
-    /// <summary>执行导出，返回实际产出的文件路径（Zip 可能按测试类型拆成多个）。</summary>
+    /// <summary>执行导出，返回实际产出的文件路径。</summary>
     Task<IReadOnlyList<string>> ExportAsync(ExportRequest request);
 }
 

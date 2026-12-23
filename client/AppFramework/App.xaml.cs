@@ -997,12 +997,30 @@ namespace AppFramework
                             r.StationNumber,
                             r.RecordTime,
                             r.Payload,
-                            r.OverallOk))],
+                            r.OverallOk,
+                            r.RunTimeSeconds))],
                         ctx.AppendExisting);
                     return [.. contribution.CreateSummaryFiles(moduleCtx).Select(i => (i.RelativePath, i.Content))];
                 };
 
-                return new ModulePersistenceInfo(kinds, adaptedProviders, exportGenerator, saveGenerator, summaryGenerator);
+                Func<ModuleRunLayoutGenerationContext, string?> runDirectoryResolver = ctx =>
+                {
+                    ModuleRunLayoutContext moduleCtx = new(
+                        ctx.RootPath,
+                        ctx.ArchiveName,
+                        ctx.SerialNumber,
+                        ctx.StationNumber,
+                        ctx.RecordTime);
+                    return contribution.ResolveRunDirectory(moduleCtx);
+                };
+
+                return new ModulePersistenceInfo(
+                    kinds,
+                    adaptedProviders,
+                    exportGenerator,
+                    saveGenerator,
+                    summaryGenerator,
+                    runDirectoryResolver);
             };
         }
 

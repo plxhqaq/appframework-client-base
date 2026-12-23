@@ -199,7 +199,10 @@ public sealed class WizardViewModel : ObservableObject
         {
             string exe = System.IO.Path.Combine(InstallDirectory, InstallerConstants.AppExeName);
             if (System.IO.File.Exists(exe))
+            {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+                Application.Current?.Shutdown();
+            }
         }
         catch (System.Exception ex) { _runner.Logger.Warn("启动应用失败：" + ex.Message); }
     }

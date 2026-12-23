@@ -9,6 +9,7 @@ using AppFramework.Entity.History.Base;
 using AppFramework.Module;
 using AppFramework.Service;
 using AppFramework.Service.Persistence;
+using AppFramework.Service.Persistence.Exporters;
 using AppFramework.Service.Persistence.Models;
 using AppFramework.Service.Persistence.Writers;
 
@@ -220,7 +221,38 @@ public sealed class CustomModulePersistenceTests
     }
 
     [Fact]
-    public void PersistRunFiles_SummaryGeneratorAppendsFourLevelSummaryCsvs()
+    public void PersistRunFiles_ModuleLayoutUsesArchiveDateSerialAndOmitsEmptySerialDirectory()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            ModulePersistenceInfo moduleInfo = CreateCustomModuleInfo();
+
+            string first = Persist(root, moduleInfo, "SN-A", _ => { });
+            string second = Persist(root, moduleInfo, "SN-A", _ => { });
+            string noSerial = Persist(root, moduleInfo, string.Empty, _ => { });
+
+            Assert.Equal(
+                ["档案甲", "2026", "12", "18", "测试结果", "SN-A", "测试结果.csv"],
+                PathSegments(root, Path.Combine(first, "测试结果.csv")));
+            Assert.Equal(
+                ["档案甲", "2026", "12", "18", "测试结果", "SN-A(1)", "测试结果.csv"],
+                PathSegments(root, Path.Combine(second, "测试结果.csv")));
+            Assert.Equal(
+                ["档案甲", "2026", "12", "18", "测试结果"],
+                PathSegments(root, noSerial));
+            string noSerialFile = Assert.Single(Directory.GetFiles(noSerial));
+            Assert.StartsWith("测试结果_", Path.GetFileName(noSerialFile), StringComparison.Ordinal);
+            Assert.EndsWith(".csv", noSerialFile, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    [Fact]
+    public void PersistRunFiles_SummaryGeneratorAppendsDailyAndArchiveSummaryCsvs()
     {
         string root = NewTempRoot();
         try
@@ -236,20 +268,87 @@ public sealed class CustomModulePersistenceTests
             Persist(root, moduleInfo, "SN-B", _ => { });
 
             string archiveRoot = Path.Combine(root, "档案甲");
-            string dailyPath = Path.Combine(archiveRoot, "汇总", "按日期", "2026-12-18", "3#工位_日汇总.csv");
-            string dailyAllPath = Path.Combine(archiveRoot, "汇总", "按日期", "2026-12-18", "2026-12-18_总汇总.csv");
-            string stationAllPath = Path.Combine(archiveRoot, "汇总", "总汇总", "3#工位_总汇总.csv");
-            string archiveAllPath = Path.Combine(archiveRoot, "汇总", "总汇总", "档案甲_总汇总.csv");
-            foreach (string path in new[] { dailyPath, dailyAllPath, stationAllPath, archiveAllPath })
+            string dailyPath = Path.Combine(archiveRoot, "2026", "12", "18", "2026-12-18_日汇总.csv");
+            string archiveSummaryPath = Path.Combine(archiveRoot, "档案甲_总汇总.csv");
+
+            Assert.True(File.Exists(dailyPath), $"缺少每日汇总文件：{dailyPath}");
+            string[] dailyLines = File.ReadAllLines(dailyPath);
+            Assert.Equal(3, dailyLines.Length);
+            Assert.Contains("产品序列号", dailyLines[0]);
+            Assert.Contains("测试时长(秒)", dailyLines[0]);
+            Assert.Contains("电阻_测量值", dailyLines[0]);
+            Assert.Contains("电阻_单位", dailyLines[0]);
+            Assert.Contains("电阻_下限", dailyLines[0]);
+            Assert.Contains("电阻_上限", dailyLines[0]);
+            Assert.Contains("电阻_结果", dailyLines[0]);
+            Assert.Contains("SN-A", dailyLines[1]);
+            Assert.Contains("2.5", dailyLines[1]);
+            Assert.Contains("SN-B", dailyLines[2]);
+
+            Assert.True(File.Exists(archiveSummaryPath), $"缺少档案汇总文件：{archiveSummaryPath}");
+            string[] archiveLines = File.ReadAllLines(archiveSummaryPath);
+            Assert.Equal(3, archiveLines.Length);
+            Assert.Contains("产品序列号", archiveLines[0]);
+            Assert.Contains("测试时长(秒)", archiveLines[0]);
+            Assert.DoesNotContain("电阻_测量值", archiveLines[0]);
+            Assert.Contains("SN-A", archiveLines[1]);
+            Assert.Contains("SN-B", archiveLines[2]);
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    [Fact]
+    public void PersistRunFiles_DailySummaryArchivesOldFileWhenHeaderChanges()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            ModulePersistenceInfo moduleInfo = new(
+                PersistenceContentKind.All,
+                [],
+                ExportFileGenerator: null,
+                SaveFileGenerator: _ => [],
+                SummaryFileGenerator: CreateSummaryFiles);
+
+            Persist(root, moduleInfo, "SN-A", _ => { });
+            Persist(root, moduleInfo, "SN-B", payload =>
             {
-                Assert.True(File.Exists(path), $"缺少汇总文件：{path}");
-                string[] lines = File.ReadAllLines(path);
-                Assert.Equal(3, lines.Length);
-                Assert.Contains("产品序列号", lines[0]);
-                Assert.Contains("电阻_实测值", lines[0]);
-                Assert.Contains("SN-A", lines[1]);
-                Assert.Contains("SN-B", lines[2]);
-            }
+                payload.ItemResults =
+                [
+                    new TestItemResult
+                    {
+                        ItemName = "电容",
+                        Value = 2.5,
+                        Unit = "pF",
+                        IsOk = true,
+                        IsJudged = true,
+                        ShouldPersist = true,
+                    },
+                ];
+            });
+
+            string dayDirectory = Path.Combine(root, "档案甲", "2026", "12", "18");
+            string dailyPath = Path.Combine(dayDirectory, "2026-12-18_日汇总.csv");
+            string[] dailyLines = File.ReadAllLines(dailyPath);
+            Assert.Equal(2, dailyLines.Length);
+            Assert.Contains("电容_测量值", dailyLines[0]);
+            Assert.DoesNotContain("电阻_测量值", dailyLines[0]);
+            Assert.Contains("SN-B", dailyLines[1]);
+            Assert.DoesNotContain("SN-A", dailyLines[1]);
+
+            string archived = Assert.Single(Directory.GetFiles(dayDirectory, "2026-12-18_日汇总_*.csv"));
+            string[] archivedLines = File.ReadAllLines(archived);
+            Assert.Equal(2, archivedLines.Length);
+            Assert.Contains("电阻_测量值", archivedLines[0]);
+            Assert.Contains("SN-A", archivedLines[1]);
+
+            string[] archiveLines = File.ReadAllLines(Path.Combine(root, "档案甲", "档案甲_总汇总.csv"));
+            Assert.Equal(3, archiveLines.Length);
+            Assert.Contains("SN-A", archiveLines[1]);
+            Assert.Contains("SN-B", archiveLines[2]);
         }
         finally
         {
@@ -274,13 +373,7 @@ public sealed class CustomModulePersistenceTests
                 PayloadVersion = version,
             });
 
-            ModulePersistenceInfo moduleInfo = new(
-                PersistenceContentKind.All,
-                [],
-                ExportFileGenerator: ctx => [("测试结果.csv", SimpleResultCsv.Build(
-                    ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber, ctx.RecordTime,
-                    ctx.Payload?.ItemResults, payload.OverallOk))],
-                SummaryFileGenerator: CreateSummaryFiles);
+            ModulePersistenceInfo moduleInfo = CreateCustomModuleInfo();
 
             string zipPath = Path.Combine(root, "export.zip");
             await HistoryRecordPackageExporter.ExportZipAsync(
@@ -288,15 +381,83 @@ public sealed class CustomModulePersistenceTests
                     string.Equals(moduleId, record.ModuleId, StringComparison.OrdinalIgnoreCase) ? moduleInfo : null);
 
             using ZipArchive archive = ZipFile.OpenRead(zipPath);
-            Assert.Contains(archive.Entries, entry => entry.FullName.EndsWith("/测试结果.csv", StringComparison.Ordinal));
-            Assert.Contains(archive.Entries, entry => entry.FullName.Replace('\\', '/').EndsWith("档案甲/汇总/总汇总/档案甲_总汇总.csv", StringComparison.Ordinal));
-            Assert.DoesNotContain(archive.Entries, entry => entry.FullName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
+            string[] entries = [.. archive.Entries.Select(entry => entry.FullName.Replace('\\', '/'))];
+            Assert.Contains("档案甲/2026/12/18/测试结果/SN-ZIP/测试结果.csv", entries);
+            Assert.Contains("档案甲/档案甲_总汇总.csv", entries);
+            Assert.Contains("档案甲/2026/12/18/2026-12-18_日汇总.csv", entries);
+            Assert.DoesNotContain(entries, name => name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
         }
         finally
         {
             DeleteQuietly(root);
         }
     }
+
+    [Fact]
+    public async Task ZipExportFormatProvider_PackagesSingleZipWithTypeFoldersAndCommonInfo()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            Directory.CreateDirectory(root);
+            HistoryRecord first = NewRecord("ModuleA");
+            HistoryRecord second = NewRecord("ModuleB");
+            first.SerialNumber = "SN-A";
+            second.SerialNumber = "SN-B";
+            second.RecordTime = RecordTime.AddMinutes(1);
+            PersistencePayload payload = NewPayload();
+            (string json, int version) = PersistencePayloadCodec.Serialize(payload);
+            FakeHistoryRecordService service = new(
+                (first, new HistoryRecordData { HistoryRecordId = first.HistoryRecordId, PayloadJson = json, PayloadVersion = version }),
+                (second, new HistoryRecordData { HistoryRecordId = second.HistoryRecordId, PayloadJson = json, PayloadVersion = version }));
+            ModulePersistenceInfo moduleInfo = CreateCustomModuleInfo();
+            ZipExportFormatProvider provider = new(
+                moduleId => moduleInfo,
+                moduleId => moduleId == "ModuleA" ? "内阻" : "电容");
+
+            string zipPath = Path.Combine(root, "export.zip");
+            IReadOnlyList<string> outputs = await provider.ExportAsync(new ExportRequest(zipPath, [first, second], service));
+
+            Assert.Equal([zipPath], outputs);
+            using ZipArchive archive = ZipFile.OpenRead(zipPath);
+            string[] entries = [.. archive.Entries.Select(entry => entry.FullName.Replace('\\', '/'))];
+            Assert.Contains("内阻/通用信息.csv", entries);
+            Assert.Contains("内阻/档案甲/2026/12/18/测试结果/SN-A/测试结果.csv", entries);
+            Assert.Contains("内阻/档案甲/档案甲_总汇总.csv", entries);
+            Assert.Contains("内阻/档案甲/2026/12/18/2026-12-18_日汇总.csv", entries);
+            Assert.Contains("电容/通用信息.csv", entries);
+            Assert.Contains("电容/档案甲/2026/12/18/测试结果/SN-B/测试结果.csv", entries);
+            Assert.DoesNotContain(entries, name => name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    private static ModulePersistenceInfo CreateCustomModuleInfo() => new(
+        PersistenceContentKind.All,
+        [],
+        ExportFileGenerator: ctx =>
+        [
+            (SimpleModuleStorageLayout.ResolveResultRelativePath(ctx.SerialNumber, ctx.RecordTime),
+                SimpleResultCsv.Build(
+                    ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber, ctx.RecordTime,
+                    ctx.Payload?.ItemResults, ctx.Payload?.OverallOk ?? ctx.ExecutionResult?.OverallOk ?? false))
+        ],
+        SaveFileGenerator: ctx =>
+        [
+            (SimpleModuleStorageLayout.ResolveResultRelativePath(ctx.SerialNumber, ctx.RecordTime),
+                SimpleResultCsv.Build(
+                    ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber, ctx.RecordTime,
+                    ctx.Payload?.ItemResults, ctx.ExecutionResult?.OverallOk ?? ctx.Payload?.OverallOk ?? false))
+        ],
+        SummaryFileGenerator: CreateSummaryFiles,
+        RunDirectoryResolver: ctx => SimpleModuleStorageLayout.ResolveRunDirectory(new ModuleRunLayoutContext(
+            ctx.RootPath, ctx.ArchiveName, ctx.SerialNumber, ctx.StationNumber, ctx.RecordTime)));
+
+    private static string[] PathSegments(string root, string path) =>
+        Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
 
     private static string Persist(
         string root,
@@ -311,6 +472,7 @@ public sealed class CustomModulePersistenceTests
             StationNumber = 3,
             SerialNumber = serial,
             ArchiveName = "档案甲",
+            StartedAt = RecordTime.AddSeconds(-2.5),
             FinishedAt = RecordTime,
             ModuleId = "InternalResistance",
             ExecutionResult = new GraphExecutionResult { OverallOk = payload.OverallOk, ItemResults = payload.ItemResults },
@@ -356,6 +518,7 @@ public sealed class CustomModulePersistenceTests
         WorkStationNumber = "3#工位",
         RecordTime = RecordTime,
         ModuleId = moduleId,
+        RunTimeSeconds = 2.5,
     };
 
     private static IReadOnlyList<(string RelativePath, byte[] Content)> CreateSummaryFiles(
@@ -369,7 +532,8 @@ public sealed class CustomModulePersistenceTests
                 record.StationNumber,
                 record.RecordTime,
                 record.Payload,
-                record.OverallOk))],
+                record.OverallOk,
+                record.RunTimeSeconds))],
             context.AppendExisting);
         return [.. SimpleSummaryCsv.CreateSummaryFiles(moduleContext).Select(file => (file.RelativePath, file.Content))];
     }
@@ -391,14 +555,26 @@ public sealed class CustomModulePersistenceTests
         }
     }
 
-    private sealed class FakeHistoryRecordService(HistoryRecord record, HistoryRecordData data) : IHistoryRecordService
+    private sealed class FakeHistoryRecordService : IHistoryRecordService
     {
+        private readonly Dictionary<Guid, HistoryRecordData> _data;
+
+        public FakeHistoryRecordService(HistoryRecord record, HistoryRecordData data)
+            : this((record, data))
+        {
+        }
+
+        public FakeHistoryRecordService(params (HistoryRecord Record, HistoryRecordData Data)[] items)
+        {
+            _data = items.ToDictionary(item => item.Record.HistoryRecordId, item => item.Data);
+        }
+
         public Task<ServiceOperateResult<List<Guid>>> GetHistoryRecordDataIdsAsync(IReadOnlyCollection<Guid> ids) =>
-            Task.FromResult(ServiceOperateResult<List<Guid>>.Success([.. ids.Where(id => id == record.HistoryRecordId)]));
+            Task.FromResult(ServiceOperateResult<List<Guid>>.Success([.. ids.Where(_data.ContainsKey)]));
 
         public Task<ServiceOperateResult<HistoryRecordData?>> GetHistoryRecordDataAsync(Guid historyRecordId) =>
             Task.FromResult(ServiceOperateResult<HistoryRecordData?>.Success(
-                historyRecordId == record.HistoryRecordId ? data : null));
+                _data.TryGetValue(historyRecordId, out HistoryRecordData? data) ? data : null));
 
         public Task<ServiceOperateResult<PaginatedList<HistoryRecord>>> QueryPagedHistoryRecordsAsync(int current, int pageSize, string? serialNumber, ResultType? result, string? workStationNumber, string? archiveName, string? resultLevel, DateTime? startTime, DateTime? endTime, string? moduleId = null, string? operatorName = null) => throw new NotImplementedException();
         public Task<ServiceOperateResult<List<HistoryRecord>>> QueryHistoryRecordsAsync(string? serialNumber, ResultType? result, string? workStationNumber, string? archiveName, string? resultLevel, DateTime? startTime, DateTime? endTime, string? moduleId = null, string? operatorName = null) => throw new NotImplementedException();

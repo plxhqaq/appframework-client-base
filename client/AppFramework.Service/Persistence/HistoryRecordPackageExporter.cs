@@ -97,7 +97,8 @@ namespace AppFramework.Service.Persistence
                         record.WorkStationNumber ?? string.Empty,
                         record.RecordTime,
                         payload,
-                        payload.OverallOk));
+                        payload.OverallOk,
+                        record.RunTimeSeconds));
                 }
 
                 foreach ((ModulePersistenceInfo? info, List<ModuleSummaryRecord> summaryRecords) in summaryGroups.Values)

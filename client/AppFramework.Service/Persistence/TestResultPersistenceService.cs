@@ -273,8 +273,8 @@ namespace AppFramework.Service.Persistence
             DateTime finishedAt,
             ModulePersistenceInfo moduleInfo)
         {
-            // 先按框架统一目录口径分配运行目录
-            string runDirectory = TestDataFileWriter.CreateRunDirectory(fileContext);
+            // 模块声明自定义目录布局时按其相对路径落盘，否则使用框架默认目录
+            string runDirectory = ResolveRunDirectory(fileContext, context, moduleInfo);
 
             // 从 payload 提取曲线字典供模块内容生成使用
             Dictionary<string, CurveData> curves = new(StringComparer.Ordinal);
@@ -309,6 +309,9 @@ namespace AppFramework.Service.Persistence
                 TestDataFileWriter.WriteModuleContent(runDirectory, customFiles);
                 if (moduleInfo.SummaryFileGenerator is not null)
                 {
+                    double runTimeSeconds = context.StartedAt.HasValue
+                        ? (finishedAt - context.StartedAt.Value).TotalSeconds
+                        : 0;
                     ModuleSummaryGenerationContext summaryCtx = new(
                         fileContext.RootPath,
                         [
@@ -318,7 +321,8 @@ namespace AppFramework.Service.Persistence
                                 context.StationNumber.ToString(),
                                 finishedAt,
                                 payload,
-                                context.ExecutionResult?.OverallOk ?? payload.OverallOk)
+                                context.ExecutionResult?.OverallOk ?? payload.OverallOk,
+                                runTimeSeconds)
                         ],
                         AppendExisting: true);
                     IReadOnlyList<(string RelativePath, byte[] Content)> summaryFiles =
@@ -364,6 +368,34 @@ namespace AppFramework.Service.Persistence
             }
 
             return runDirectory;
+        }
+
+        private static string ResolveRunDirectory(
+            TestRunFileContext fileContext,
+            TestResultPersistenceContext context,
+            ModulePersistenceInfo moduleInfo)
+        {
+            string? relative = moduleInfo.RunDirectoryResolver?.Invoke(new ModuleRunLayoutGenerationContext(
+                fileContext.RootPath,
+                context.ArchiveName ?? string.Empty,
+                context.SerialNumber ?? string.Empty,
+                context.StationNumber.ToString(),
+                fileContext.RecordTime));
+            if (string.IsNullOrWhiteSpace(relative))
+            {
+                return TestDataFileWriter.CreateRunDirectory(fileContext);
+            }
+
+            string root = Path.GetFullPath(fileContext.RootPath);
+            string prefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string fullPath = Path.GetFullPath(Path.Combine(root, relative));
+            if (!fullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"模块运行目录路径越界：{relative}");
+            }
+
+            Directory.CreateDirectory(fullPath);
+            return fullPath;
         }
     }
 }

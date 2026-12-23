@@ -53,7 +53,21 @@ namespace AppFramework.Module
         /// 返回空 = 不生成模块汇总；相对路径以 RootPath 为根，由框架负责安全校验与落盘。
         /// </summary>
         IReadOnlyList<FileContentItem> CreateSummaryFiles(ModuleSummaryContext context) => [];
+
+        /// <summary>
+        /// 模块自定义本次测试目录的相对路径（相对保存根目录）；返回 null = 使用框架默认目录
+        /// （{档案}/{yyyy}/{MM}/{dd}/{N}#工位/测试结果/{SN}）。
+        /// </summary>
+        string? ResolveRunDirectory(ModuleRunLayoutContext context) => null;
     }
+
+    /// <summary>模块自定义运行目录布局上下文。</summary>
+    public sealed record ModuleRunLayoutContext(
+        string RootPath,
+        string ArchiveName,
+        string SerialNumber,
+        string StationNumber,
+        DateTime RecordTime);
 
     /// <summary>模块汇总中的单次测试记录。</summary>
     public sealed record ModuleSummaryRecord(
@@ -62,7 +76,8 @@ namespace AppFramework.Module
         string StationNumber,
         DateTime RecordTime,
         PersistencePayload? Payload,
-        bool OverallOk);
+        bool OverallOk,
+        double RunTimeSeconds = 0);
 
     /// <summary>
     /// 模块汇总生成上下文：实时存盘传本次记录并追加已有汇总文件；

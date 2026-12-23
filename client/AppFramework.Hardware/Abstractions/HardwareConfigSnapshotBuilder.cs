@@ -25,18 +25,45 @@ namespace AppFramework.Hardware.Abstractions
         {
             ArgumentNullException.ThrowIfNull(properties);
 
-            return
-            [
-                .. properties.Select(p => new HardwareConfigItem
+            var descriptors = properties.ToList();
+            var defaults = descriptors
+                .GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().DefaultValue, StringComparer.OrdinalIgnoreCase);
+
+            string EffectiveValue(string key)
+            {
+                if (settings is not null
+                    && settings.TryGetValue(key, out string? configured)
+                    && !string.IsNullOrWhiteSpace(configured))
                 {
-                    Label = Localizer(p.DisplayNameKey),
-                    Value = settings is not null
-                        && settings.TryGetValue(p.Key, out string? value)
-                        && !string.IsNullOrWhiteSpace(value)
-                        ? value
-                        : p.DefaultValue
-                })
-            ];
+                    return configured;
+                }
+
+                return defaults.TryGetValue(key, out string? fallback) ? fallback : string.Empty;
+            }
+
+            var items = new List<HardwareConfigItem>();
+            foreach (ConnectionPropertyDescriptor property in descriptors)
+            {
+                if (property.VisibleWhenKey is not null)
+                {
+                    string dependencyValue = EffectiveValue(property.VisibleWhenKey);
+                    if (string.IsNullOrWhiteSpace(dependencyValue)
+                        || property.VisibleWhenValues is null
+                        || !property.VisibleWhenValues.Contains(dependencyValue))
+                    {
+                        continue;
+                    }
+                }
+
+                items.Add(new HardwareConfigItem
+                {
+                    Label = Localizer(property.DisplayNameKey),
+                    Value = EffectiveValue(property.Key),
+                });
+            }
+
+            return items;
         }
     }
 }

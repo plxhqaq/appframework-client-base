@@ -251,20 +251,20 @@
 
             <!-- 工位设置 -->
             <TabItem Style="{StaticResource SettingsTabItemStyle}" Header="{Binding [HSW_StationSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
                     <!-- 工位数量 -->
-                    <customControls:LabeledField Grid.Row="0" Label="{Binding [HSW_StationCount], Source={x:Static lang:LanguageManager.Instance}}">
+                    <customControls:LabeledField Grid.Row="0" Margin="30,12,30,0" Label="{Binding [HSW_StationCount], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:NumericUpDown x:Name="StationCountUpDown" HorizontalAlignment="Left" MinWidth="160" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type cfg:StationSettings}, Property=StationCount, Field=Maximum}"/>
                     </customControls:LabeledField>
 
                     <!-- 工位列表（每工位独立选择采集器通道与 PLC 连接；虚拟化列表需独立滚动视口） -->
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="StationsItemsControl"
+                        <ItemsControl x:Name="StationsItemsControl" Margin="30,0,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -307,13 +307,13 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsCollectorSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_CollectorSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="CollectorsItemsControl"
+                        <ItemsControl x:Name="CollectorsItemsControl" Margin="30,12,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -385,7 +385,7 @@
                     </ScrollViewer>
 
                     <customControls:IconButtonControl Grid.Row="1" x:Name="AddCollectorButton" IconGlyph="&#xe65a;"
-                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            HorizontalAlignment="Left" Margin="30,10" MinWidth="160"
                             Content="{Binding [HSW_AddCollector], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource SettingButtonStyle}"/>
                 </Grid>
@@ -395,13 +395,13 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsPlcSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_PlcSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="PlcsItemsControl"
+                        <ItemsControl x:Name="PlcsItemsControl" Margin="30,12,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -447,7 +447,7 @@
                     </ScrollViewer>
 
                     <customControls:IconButtonControl Grid.Row="1" x:Name="AddPlcButton" IconGlyph="&#xe65a;"
-                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            HorizontalAlignment="Left" Margin="30,10" MinWidth="160"
                             Content="{Binding [HSW_AddPlc], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource SettingButtonStyle}"/>
                 </Grid>
@@ -457,13 +457,13 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsScanSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_ScannerSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="ScannersItemsControl"
+                        <ItemsControl x:Name="ScannersItemsControl" Margin="30,12,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -558,7 +558,7 @@
                     </ScrollViewer>
 
                     <customControls:IconButtonControl Grid.Row="1" x:Name="AddScannerButton" IconGlyph="&#xe65a;"
-                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            HorizontalAlignment="Left" Margin="30,10" MinWidth="160"
                             Content="{Binding [HSW_AddScanner], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource SettingButtonStyle}"/>
                 </Grid>
@@ -568,13 +568,13 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsInstrumentSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_InstrumentSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="InstrumentsItemsControl"
+                        <ItemsControl x:Name="InstrumentsItemsControl" Margin="30,12,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -620,7 +620,7 @@
                     </ScrollViewer>
 
                     <customControls:IconButtonControl Grid.Row="1" x:Name="AddInstrumentButton" IconGlyph="&#xe65a;"
-                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            HorizontalAlignment="Left" Margin="30,10" MinWidth="160"
                             Content="{Binding [HSW_AddInstrument], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource SettingButtonStyle}"/>
                 </Grid>
@@ -629,13 +629,13 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsAndroidDeviceSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_AndroidDeviceSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="AndroidDevicesItemsControl"
+                        <ItemsControl x:Name="AndroidDevicesItemsControl" Margin="30,12,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -678,7 +678,7 @@
                     </ScrollViewer>
 
                     <customControls:IconButtonControl Grid.Row="1" x:Name="AddAndroidDeviceButton" IconGlyph="&#xe65a;"
-                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            HorizontalAlignment="Left" Margin="30,10" MinWidth="160"
                             Content="{Binding [HSW_AddAndroid], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource SettingButtonStyle}"/>
                 </Grid>
@@ -691,13 +691,13 @@
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      Visibility="{Binding ShowsServoPressSettings, Converter={StaticResource Boolean2VisibilityConverter}}"
                      Header="{Binding [HSW_ServoPressSettings], Source={x:Static lang:LanguageManager.Instance}}">
-                <Grid Margin="30,12,30,0" Grid.IsSharedSizeScope="True">
+                <Grid Grid.IsSharedSizeScope="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <ItemsControl x:Name="ServoPressesItemsControl"
+                        <ItemsControl x:Name="ServoPressesItemsControl" Margin="30,12,30,0"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
@@ -748,7 +748,7 @@
                     </ScrollViewer>
 
                     <customControls:IconButtonControl Grid.Row="1" x:Name="AddServoPressButton" IconGlyph="&#xe65a;"
-                            HorizontalAlignment="Left" Margin="0,10" MinWidth="160"
+                            HorizontalAlignment="Left" Margin="30,10" MinWidth="160"
                             Content="{Binding [HSW_AddServoPress], Source={x:Static lang:LanguageManager.Instance}}"
                             Style="{StaticResource SettingButtonStyle}"/>
                 </Grid>

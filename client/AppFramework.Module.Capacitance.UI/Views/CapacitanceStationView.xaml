@@ -125,9 +125,10 @@
                         Content="{Binding [IR_Start], Source={x:Static lang:LanguageManager.Instance}}"
                         Style="{StaticResource SettingPrimaryButtonStyle}"/>
                 <!-- 手动条码：PLC 条码为空时的兜底，也用于无 PLC 手动启动；测试中禁用 -->
-                <hc:TextBox VerticalAlignment="Stretch"
+                <hc:TextBox Style="{StaticResource SettingHcTextBoxClearableStyle}"
                             IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanConverter}}"
                             Text="{Binding ManualBarcode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            hc:InfoElement.ShowClearButton="True"
                             hc:InfoElement.Placeholder="{Binding [IR_ManualBarcode], Source={x:Static lang:LanguageManager.Instance}}"/>
             </DockPanel>
         </Grid>
