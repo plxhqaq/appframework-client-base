@@ -28,7 +28,7 @@
                        Text="{Binding [MW_DeviceHomePage], Source={x:Static lang:LanguageManager.Instance}}"/>
         </Border>
 
-        <!-- 设备卡片网格：滚动容器 + 自适应换行卡片（宽 380，间距 12） -->
+        <!-- 设备卡片网格：滚动容器 + 自适应换行卡片（卡宽随后可用宽度在 420–560 间调整，左右外边距各 10） -->
         <Grid Grid.Row="1" Margin="20">
             <ScrollViewer x:Name="CardScrollViewer" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
@@ -51,7 +51,7 @@
                     <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
                             <!-- 卡片皮肤对齐全局：ElevatedBrush 浮层底 + EffectShadow 主题阴影（与侧栏弹层/数据链输出管理面板同口径）；
                                  原“无阴影 + RegionBrush”会卡到同页背景上，卡与卡之间缺少升隔。 -->
-                            <Border Width="400" Margin="10" CornerRadius="8" BorderThickness="1"
+                            <Border Width="{Binding DataContext.CardWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="10" CornerRadius="8" BorderThickness="1"
                                     BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource ElevatedBrush}"
                                     Effect="{DynamicResource EffectShadow}">
                                 <Grid>

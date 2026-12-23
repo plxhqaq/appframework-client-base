@@ -19,11 +19,18 @@ namespace AppFramework.ViewModels.Home
     /// </summary>
     public class DeviceHomeViewModel : ViewModelBase, IDisposable
     {
+        private const double CardHorizontalMargin = 10;
+        private const double MinCardWidth = 420;
+        private const double MaxCardWidth = 560;
+        private const double MinCardFootprint = MinCardWidth + CardHorizontalMargin * 2;
+
         private readonly IHardwareRegistry _registry;
         private readonly IDeviceFunctionWindowRegistry _windowRegistry;
         private readonly INotificationService _notification;
         private readonly DispatcherTimer _refreshTimer;
         private bool _disposed;
+        private double _availableWidth;
+        private double _cardWidth = MinCardWidth;
         private int _cardColumns = 1;
 
         /// <param name="registry">统一硬件注册表（全部硬件设备的数据源）</param>
@@ -59,11 +66,30 @@ namespace AppFramework.ViewModels.Home
         /// <summary>虚拟化行集合（按当前可用宽度每行切分若干张卡片，供外层面板按行虚拟化）</summary>
         public ObservableCollection<IReadOnlyList<object>> CardRows { get; } = [];
 
-        /// <summary>按滚动区可用宽度更新每行卡片数（每张卡片含左右外边距占 420 像素）</summary>
+        /// <summary>设备卡片宽度（随滚动区可用宽度与卡片数量在 420–560 间自适应）</summary>
+        public double CardWidth
+        {
+            get => _cardWidth;
+            private set => this.RaiseAndSetIfChanged(ref _cardWidth, value, nameof(CardWidth));
+        }
+
+        /// <summary>按滚动区可用宽度与当前卡片数更新每行卡片数与卡片宽度</summary>
         public void SetCardColumns(double availableWidth)
         {
-            int columns = Math.Max(1, (int)(availableWidth / 420));
-            if (columns == _cardColumns && CardRows.Count > 0)
+            _availableWidth = Math.Max(0, availableWidth);
+            UpdateCardLayout(rebuildRows: false);
+        }
+
+        private void UpdateCardLayout(bool rebuildRows)
+        {
+            int maxColumns = _availableWidth > 0
+                ? Math.Max(1, (int)(_availableWidth / MinCardFootprint))
+                : 1;
+            int columns = Math.Clamp(Cards.Count, 1, maxColumns);
+            CardWidth = _availableWidth > 0
+                ? Math.Clamp(_availableWidth / columns - CardHorizontalMargin * 2, MinCardWidth, MaxCardWidth)
+                : MinCardWidth;
+            if (!rebuildRows && columns == _cardColumns)
             {
                 return;
             }
@@ -139,7 +165,7 @@ namespace AppFramework.ViewModels.Home
             }
 
             Cards.Add(new DeviceCardViewModel(device, _windowRegistry, _notification));
-            RebuildCardRows();
+            UpdateCardLayout(rebuildRows: true);
             this.RaisePropertyChanged(nameof(IsEmpty));
         }
 
@@ -153,7 +179,7 @@ namespace AppFramework.ViewModels.Home
 
             card.Dispose();
             Cards.Remove(card);
-            RebuildCardRows();
+            UpdateCardLayout(rebuildRows: true);
             this.RaisePropertyChanged(nameof(IsEmpty));
         }
 

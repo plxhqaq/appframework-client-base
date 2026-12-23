@@ -175,7 +175,10 @@
         <!-- 查询条件区域：折叠态下靠 MinHeight 兜底，使底部表格上边框与侧栏「用户/菜单」分界水平贯通。
              推导：Margin 上 5 + MinHeight 65 + 下 5 = 75（页内 Y），1px 线占 [75,76)，
              与窗口 [80,81) 的侧栏头像行下边框逐像素重合（同设置页 76px 页签基线）。
-             展开态内容远超 65，MinHeight 不生效。 -->
+             展开态内容远超 65，MinHeight 不生效。
+             卡片内边距统一由内容 Grid 的上下 2 承担，首行不再叠加顶边距，
+             折叠态（标签 + 输入框约 58 + 边框 2 + 上下各 2）可完整落入 65 高槽位，
+             展开态末行底部同样保留 2px，与顶部间距一致。 -->
         <Grid Grid.Row="0" Margin="10 5">
             <Grid.Style>
                 <Style TargetType="Grid">
@@ -265,7 +268,7 @@
                 </ToggleButton>
             </Grid>
             <hc:Card Grid.Column="2" VerticalAlignment="Center">
-                <Grid Margin="4,0">
+                <Grid Margin="4,2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="16"/>
@@ -278,12 +281,12 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <!-- 序列号-->
-                    <customControls:LabeledField Grid.Row="0" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="0" Grid.Column="0" LabelPlacement="Top"
                                                  Label="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:TextBox x:Name="SerialNumberTextBox" Style="{StaticResource InputTextBox}"/>
                     </customControls:LabeledField>
                     <!-- 测试结果 -->
-                    <customControls:LabeledField Grid.Row="0" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="0" Grid.Column="2" LabelPlacement="Top"
                                                  Label="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:ComboBox Style="{StaticResource InputComboBox}"
                                      ItemsSource="{x:Static entityHistory:ResultTypeValues.All}" SelectedItem="{Binding Result}"
