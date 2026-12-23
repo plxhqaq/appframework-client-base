@@ -62,6 +62,14 @@
                 <Setter Property="FontSize" Value="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
             </Style>
 
+            <!-- 查询条件区专用：标签回到输入框左侧，LabelWidth=Auto + 共享尺寸组让两列标签取最宽者同宽、
+                 输入框左缘对齐；折叠态仅一行高（约 32），可稳稳落入 65px 槽位而不裁切 -->
+            <Style x:Key="FilterLabeledField" TargetType="{x:Type customControls:LabeledField}" BasedOn="{StaticResource {x:Type customControls:LabeledField}}">
+                <Setter Property="LabelPlacement" Value="Left"/>
+                <Setter Property="LabelWidth" Value="Auto"/>
+                <Setter Property="LabelSharedSizeGroup" Value="FilterLabel"/>
+            </Style>
+
             <!-- ===== 记录预览资源 ===== -->
             <!-- 数据页签（曲线/点/数值/测试项）统一为只读文本框：曲线数据可达十万行级，
                  列表控件即使启用虚拟化仍有容器/绑定开销；文本在后台线程一次性构建（超限截断），UI 仅做一次赋值 -->
@@ -176,9 +184,9 @@
              推导：Margin 上 5 + MinHeight 65 + 下 5 = 75（页内 Y），1px 线占 [75,76)，
              与窗口 [80,81) 的侧栏头像行下边框逐像素重合（同设置页 76px 页签基线）。
              展开态内容远超 65，MinHeight 不生效。
-             卡片内边距统一由内容 Grid 的上下 2 承担，首行不再叠加顶边距，
-             折叠态（标签 + 输入框约 58 + 边框 2 + 上下各 2）可完整落入 65 高槽位，
-             展开态末行底部同样保留 2px，与顶部间距一致。 -->
+             筛选字段标签放在输入框左侧（FilterLabeledField），折叠态首行只有输入框一行高（约 32），
+             加卡片边框与内容上下各 2 仍低于 65 槽位，不再出现序列号输入框被裁切；
+             卡片内边距统一由内容 Grid 的上下 2 承担。 -->
         <Grid Grid.Row="0" Margin="10 5">
             <Grid.Style>
                 <Style TargetType="Grid">
@@ -268,7 +276,7 @@
                 </ToggleButton>
             </Grid>
             <hc:Card Grid.Column="2" VerticalAlignment="Center">
-                <Grid Margin="4,2">
+                <Grid Margin="4,2" Grid.IsSharedSizeScope="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="16"/>
@@ -281,12 +289,12 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <!-- 序列号-->
-                    <customControls:LabeledField Grid.Row="0" Grid.Column="0" LabelPlacement="Top"
+                    <customControls:LabeledField Grid.Row="0" Grid.Column="0" Style="{StaticResource FilterLabeledField}"
                                                  Label="{Binding [RQW_SerialNumberLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:TextBox x:Name="SerialNumberTextBox" Style="{StaticResource InputTextBox}"/>
                     </customControls:LabeledField>
                     <!-- 测试结果 -->
-                    <customControls:LabeledField Grid.Row="0" Grid.Column="2" LabelPlacement="Top"
+                    <customControls:LabeledField Grid.Row="0" Grid.Column="2" Style="{StaticResource FilterLabeledField}"
                                                  Label="{Binding [RQW_TestResultLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:ComboBox Style="{StaticResource InputComboBox}"
                                      ItemsSource="{x:Static entityHistory:ResultTypeValues.All}" SelectedItem="{Binding Result}"
@@ -299,7 +307,7 @@
                         </hc:ComboBox>
                     </customControls:LabeledField>
                     <!-- 测试类型（收起筛选时隐藏）-->
-                    <customControls:LabeledField Grid.Row="1" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="1" Grid.Column="0" Style="{StaticResource FilterLabeledField}"
                                                  Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Label="{Binding [TFW_TestType], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:ComboBox Style="{StaticResource InputComboBox}"
@@ -309,7 +317,7 @@
                                      DisplayMemberPath="DisplayName"/>
                     </customControls:LabeledField>
                     <!-- 测试用户（收起筛选时隐藏） -->
-                    <customControls:LabeledField Grid.Row="1" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="1" Grid.Column="2" Style="{StaticResource FilterLabeledField}"
                                                  Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Label="{Binding [TFW_TestUser], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:ComboBox Style="{StaticResource InputComboBox}"
@@ -317,25 +325,25 @@
                                      SelectedItem="{Binding SelectedOperatorName}"/>
                     </customControls:LabeledField>
                     <!--工位号-->
-                    <customControls:LabeledField Grid.Row="2" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="2" Grid.Column="0" Style="{StaticResource FilterLabeledField}"
                                                  Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Label="{Binding [RQW_WorkStationNumberLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:TextBox x:Name="WorkStationNumberTextBox" Style="{StaticResource InputTextBox}"/>
                     </customControls:LabeledField>
                     <!-- 档案名称 -->
-                    <customControls:LabeledField Grid.Row="2" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="2" Grid.Column="2" Style="{StaticResource FilterLabeledField}"
                                                  Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Label="{Binding [RQW_ArchiveNameLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:TextBox x:Name="ArchiveNameTextBox" Style="{StaticResource InputTextBox}"/>
                     </customControls:LabeledField>
                     <!-- 等级-->
-                    <customControls:LabeledField Grid.Row="3" Grid.Column="0" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="3" Grid.Column="0" Style="{StaticResource FilterLabeledField}"
                                                  Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Label="{Binding [RQW_ResultLevelLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <hc:TextBox x:Name="ResultLevelTextBox" Style="{StaticResource InputTextBox}"/>
                     </customControls:LabeledField>
                     <!-- 时间筛选 -->
-                    <customControls:LabeledField Grid.Row="3" Grid.Column="2" LabelPlacement="Top" Margin="0,6,0,0"
+                    <customControls:LabeledField Grid.Row="3" Grid.Column="2" Style="{StaticResource FilterLabeledField}"
                                                  Visibility="{Binding ElementName=FilterToggleButton, Path=IsChecked, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Label="{Binding [RQW_TimeFilterLabel], Source={x:Static lang:LanguageManager.Instance}}">
                         <Grid>
