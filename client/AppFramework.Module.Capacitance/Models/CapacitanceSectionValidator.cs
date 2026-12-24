@@ -1,4 +1,5 @@
 using AppFramework.Data.Processing.Models;
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.Capacitance.Protocol;
 using AppFramework.Module.Capacitance.Testing;
 
@@ -61,8 +62,13 @@ public static class CapacitanceSectionValidator
         CapacitanceStationSection station, CapacitanceProfileSection profile)
     {
         List<SectionValidationError> errors = [];
+        if (!string.IsNullOrWhiteSpace(station.SerialNumberStartAddress)
+            && !PlcAddressFormat.TryParseWordAddress(station.SerialNumberStartAddress, out _))
+            errors.Add(new("RT_Err_SerialNumberStartAddress", nameof(station.SerialNumberStartAddress)));
         if (station.BarcodeLength is < 1 or > CapacitanceAddressTable.BarcodeCharCount)
             errors.Add(new("RT_Err_BarcodeLength", nameof(station.BarcodeLength)));
+        if (station.ResultReceivedTimeoutMs is < 100 or > 60000)
+            errors.Add(new("RT_Err_ResultReceivedTimeout", nameof(station.ResultReceivedTimeoutMs)));
         List<CapacitanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0) errors.Add(new("RT_Err_NoEnabledSubStation", nameof(station.SubStations)));
         foreach (CapacitanceSubStation sub in enabled)

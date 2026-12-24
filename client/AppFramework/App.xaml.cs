@@ -15,6 +15,7 @@ using AppFramework.Core.Config.Model;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 using AppFramework.Core.Licensing;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Extensions;
@@ -720,6 +721,9 @@ namespace AppFramework
                     sp.GetService<ISpoolWriter>(),
                     BuildModulePersistenceResolver(sp.GetService<ITestModuleRegistry>()));
             });
+            // 应用级串行文件 IO（进程内队列 + 共享冲突重试）
+            services.AddSingleton<IFileIo>(_ => FileIo.Shared);
+
             // C4: Spool 落库兜底与重试服务
             services.AddSingleton<ISpoolWriter, FileSpoolWriter>();
             services.AddSingleton<SpoolRetryService>();

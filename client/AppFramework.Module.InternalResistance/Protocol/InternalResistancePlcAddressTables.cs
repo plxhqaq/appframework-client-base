@@ -23,6 +23,9 @@ public static class InternalResistancePlcAddressTables
     {
         ArgumentNullException.ThrowIfNull(settings);
         InternalResistancePlcStationConfig config = InternalResistancePlcStationMap.Resolve(plcStationNumber);
+        int barcodeWord = PlcAddressFormat.TryParseWordAddress(settings.SerialNumberStartAddress, out int custom)
+            ? custom
+            : config.BarcodeWord;
 
         List<HardwareAddressPoint> points = [];
         foreach (InternalResistanceSubStation sub in settings.SubStations.Where(s => s.Enabled))
@@ -66,7 +69,7 @@ public static class InternalResistancePlcAddressTables
                 "IR_Addr_ResultNg"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
-                InternalResistanceAddressTable.Word(plcTypeId, config.BarcodeWord),
+                InternalResistanceAddressTable.Word(plcTypeId, barcodeWord),
                 AddressAccess.Read,
                 AddressKind.String,
                 "IR_Addr_Barcode"));

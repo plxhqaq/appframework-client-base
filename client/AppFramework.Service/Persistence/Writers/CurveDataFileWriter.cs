@@ -1,3 +1,4 @@
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Models;
 
@@ -33,13 +34,15 @@ namespace AppFramework.Service.Persistence.Writers
         /// </summary>
         private static void WriteCurveCsv(string folder, string fileName, CurveData curve)
         {
-            Directory.CreateDirectory(folder);
-            using StreamWriter writer = new(Path.Combine(folder, $"{fileName}.csv"), false, WriterHelpers.Utf8NoBom);
-            writer.WriteLine(WriterHelpers.BuildCsvLine(["Time", "X", "Y"]));
-            for (int i = 0; i < curve.Count; i++)
+            FileIo.WriteStream(Path.Combine(folder, $"{fileName}.csv"), stream =>
             {
-                writer.WriteLine(WriterHelpers.BuildCsvLine([string.Empty, WriterHelpers.FormatDouble(curve.X[i]), WriterHelpers.FormatDouble(curve.Y[i])]));
-            }
+                using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                writer.WriteLine(WriterHelpers.BuildCsvLine(["Time", "X", "Y"]));
+                for (int i = 0; i < curve.Count; i++)
+                {
+                    writer.WriteLine(WriterHelpers.BuildCsvLine([string.Empty, WriterHelpers.FormatDouble(curve.X[i]), WriterHelpers.FormatDouble(curve.Y[i])]));
+                }
+            });
         }
     }
 }

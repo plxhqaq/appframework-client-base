@@ -1,3 +1,5 @@
+using AppFramework.Core.IO;
+
 namespace AppFramework.Service.Persistence.Writers
 {
     /// <summary>
@@ -17,14 +19,14 @@ namespace AppFramework.Service.Persistence.Writers
             }
 
             string folder = Path.Combine(runDirectory, WriterHelpers.ImagesFolderName);
-            Directory.CreateDirectory(folder);
+            FileIo.CreateDirectory(folder);
             if (chartPng is not null)
             {
-                File.WriteAllBytes(Path.Combine(folder, WriterHelpers.ChartImageName), chartPng);
+                FileIo.WriteAllBytes(Path.Combine(folder, WriterHelpers.ChartImageName), chartPng);
             }
             if (panelPng is not null)
             {
-                File.WriteAllBytes(Path.Combine(folder, WriterHelpers.PanelImageName), panelPng);
+                FileIo.WriteAllBytes(Path.Combine(folder, WriterHelpers.PanelImageName), panelPng);
             }
         }
     }

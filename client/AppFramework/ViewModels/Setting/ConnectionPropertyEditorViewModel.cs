@@ -16,6 +16,7 @@ namespace AppFramework.ViewModels.Setting
     public class ConnectionPropertyEditorViewModel : ViewModelBase
     {
         private readonly string _displayNameKey;
+        private readonly string? _tooltipKey;
         private readonly string? _visibleWhenKey;
         private readonly IReadOnlySet<string>? _visibleWhenValues;
         private readonly Func<IReadOnlyList<ChoiceOption>>? _choicesProvider;
@@ -29,6 +30,7 @@ namespace AppFramework.ViewModels.Setting
         {
             Key = descriptor.Key;
             _displayNameKey = descriptor.DisplayNameKey;
+            _tooltipKey = descriptor.TooltipKey;
             Kind = descriptor.Kind;
             Min = descriptor.Min;
             Max = descriptor.Max;
@@ -55,6 +57,9 @@ namespace AppFramework.ViewModels.Setting
 
         /// <summary>本地化显示名</summary>
         public string DisplayName => LanguageManager.Instance[_displayNameKey];
+
+        /// <summary>本地化悬浮提示（未声明 TooltipKey 时为 null，不显示提示）</summary>
+        public string? Tooltip => _tooltipKey is null ? null : LanguageManager.Instance.TryGet(_tooltipKey);
 
         /// <summary>编辑器类型</summary>
         public PropertyEditorKind Kind { get; }
@@ -92,6 +97,7 @@ namespace AppFramework.ViewModels.Setting
         private void OnLanguageChanged()
         {
             this.RaisePropertyChanged(nameof(DisplayName));
+            this.RaisePropertyChanged(nameof(Tooltip));
             if (_choicesProvider is null)
             {
                 return;

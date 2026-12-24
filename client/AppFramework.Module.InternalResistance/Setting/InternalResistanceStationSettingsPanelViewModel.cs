@@ -58,6 +58,42 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
 
     private InternalResistanceSubStation Sub => EnsureSingleSubStation(Section);
 
+    /// <summary>序列号首地址（留空按 PLC 工位号默认条码地址）</summary>
+    public string SerialNumberStartAddress
+    {
+        get => Section.SerialNumberStartAddress;
+        set
+        {
+            string address = value?.Trim() ?? string.Empty;
+            if (address == Section.SerialNumberStartAddress)
+            {
+                return;
+            }
+
+            Section.SerialNumberStartAddress = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
+    /// <summary>等待 PLC 收结果完成信号超时（毫秒）</summary>
+    public int ResultReceivedTimeoutMs
+    {
+        get => Section.ResultReceivedTimeoutMs;
+        set
+        {
+            int timeoutMs = Math.Clamp(value, 100, 60000);
+            if (timeoutMs == Section.ResultReceivedTimeoutMs)
+            {
+                return;
+            }
+
+            Section.ResultReceivedTimeoutMs = timeoutMs;
+            Raise();
+            NotifyChanged();
+        }
+    }
+
     /// <summary>条码有效长度</summary>
     public int BarcodeLength
     {
@@ -115,8 +151,10 @@ public sealed class InternalResistanceStationSettingsPanelViewModel : INotifyPro
         }
 
         Raise(nameof(Hardware));
+        Raise(nameof(SerialNumberStartAddress));
         Raise(nameof(BarcodeLength));
         Raise(nameof(TimestampFallbackWhenBarcodeEmpty));
+        Raise(nameof(ResultReceivedTimeoutMs));
     }
 
     /// <inheritdoc />

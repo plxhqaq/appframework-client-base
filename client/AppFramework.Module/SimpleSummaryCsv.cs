@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 
 namespace AppFramework.Module
@@ -13,7 +14,6 @@ namespace AppFramework.Module
     /// </summary>
     public static class SimpleSummaryCsv
     {
-        private static readonly object SummaryLock = new();
         private static readonly string[] BaseHeaders =
         [
             "完成时间", "测试时长(秒)", "产品序列号", "测试工位", "档案", "测试总结果"
@@ -27,7 +27,7 @@ namespace AppFramework.Module
                 return [];
             }
 
-            lock (SummaryLock)
+            return FileIo.Execute(() =>
             {
                 List<ModuleSummaryRecord> records = [.. context.Records.OrderBy(r => r.RecordTime)];
                 List<FileContentItem> files = [];
@@ -57,7 +57,7 @@ namespace AppFramework.Module
                 }
 
                 return files;
-            }
+            });
         }
 
         private static FileContentItem BuildDailySummaryFile(
@@ -89,7 +89,7 @@ namespace AppFramework.Module
 
             List<List<string>> newSerialized = BuildRows(newHeaders, newRows);
             string fullPath = Path.Combine(context.RootPath, relativePath);
-            if (!context.AppendExisting || !File.Exists(fullPath))
+            if (!context.AppendExisting || !FileIo.Exists(fullPath))
             {
                 return new FileContentItem(relativePath, Serialize(newHeaders, newSerialized));
             }
@@ -97,7 +97,7 @@ namespace AppFramework.Module
             List<string> existingHeaders = [];
             List<List<string>> existingRows = [];
             bool headerRead = false;
-            foreach (string line in File.ReadLines(fullPath))
+            foreach (string line in FileIo.ReadAllLines(fullPath))
             {
                 if (string.IsNullOrWhiteSpace(line))
                 {
@@ -136,11 +136,11 @@ namespace AppFramework.Module
             string extension = Path.GetExtension(fullPath);
             string timestamp = DateTime.Now.ToString("HHmmssfff", CultureInfo.InvariantCulture);
             string archived = Path.Combine(directory, $"{stem}_{timestamp}{extension}");
-            for (int index = 1; File.Exists(archived); index++)
+            for (int index = 1; FileIo.Exists(archived); index++)
             {
                 archived = Path.Combine(directory, $"{stem}_{timestamp}({index}){extension}");
             }
-            File.Move(fullPath, archived);
+            FileIo.Move(fullPath, archived);
         }
 
         private static List<List<string>> BuildRows(

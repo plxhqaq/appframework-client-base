@@ -2901,6 +2901,10 @@
     <value>Heartbeat Reply Address</value>
     <comment>Keyence PLC settings - host reply heartbeat word address</comment>
   </data>
+  <data name="HSW_HeartbeatAddressTip" xml:space="preserve">
+    <value>Default heartbeat address for Keyence PLC: DM3000</value>
+    <comment>Keyence PLC settings - default heartbeat address tooltip</comment>
+  </data>
   <data name="HSW_PlcStringLength" xml:space="preserve">
     <value>String Length (characters)</value>
     <comment>Modbus PLC settings - fixed string length in characters</comment>
@@ -11946,6 +11950,12 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Err_BarcodeLength" xml:space="preserve">
     <value>Barcode length must be between 1 and 24</value>
   </data>
+  <data name="RT_Err_SerialNumberStartAddress" xml:space="preserve">
+    <value>Invalid serial number start address; use DM+number or a plain number (0-65535)</value>
+  </data>
+  <data name="RT_Err_ResultReceivedTimeout" xml:space="preserve">
+    <value>Result receipt timeout must be between 100 and 60000 ms</value>
+  </data>
   <data name="RT_Err_RetryCount" xml:space="preserve">
     <value>NG retry count must be between 0 and 10</value>
   </data>
@@ -12044,6 +12054,9 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RT_Err_Th2690CorrectionMode" xml:space="preserve"><value>TH2690 correction mode is invalid</value></data>
   <data name="RT_Err_Th2690Correction" xml:space="preserve"><value>TH2690 correction K and offset B must be finite numbers</value></data>
   <data name="RT_StationTimestampFallback" xml:space="preserve"><value>Use timestamp when barcode is empty</value></data>
+  <data name="RT_StationSerialStartAddress" xml:space="preserve"><value>Serial number start address</value></data>
+  <data name="RT_StationSerialStartAddressPlaceholder" xml:space="preserve"><value>Leave blank for station default; DM400 or 400</value></data>
+  <data name="RT_StationResultReceivedTimeout" xml:space="preserve"><value>Result receipt timeout (ms)</value></data>
   <data name="RT_StationAdd" xml:space="preserve"><value>Add substation</value></data>
   <data name="RT_StationRemove" xml:space="preserve"><value>Remove substation</value></data>
   <data name="RT_SafetyNotRequired" xml:space="preserve"><value>This test type does not require an insulation safety fixture</value></data>

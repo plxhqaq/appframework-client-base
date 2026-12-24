@@ -30,6 +30,29 @@ public static class PlcAddressFormat
             : (addressStart + offset).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// 解析字地址输入（基恩士 <c>DM{字}</c> 或纯数字），用于自定义条码起始字等场景；解析为 0–65535 的字地址。
+    /// </summary>
+    public static bool TryParseWordAddress(string? text, out int word)
+    {
+        word = 0;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        string trimmed = text.Trim();
+        if (trimmed.StartsWith("DM", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed[2..].Trim();
+        }
+
+        return trimmed.Length > 0
+            && trimmed.All(char.IsAsciiDigit)
+            && int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out word)
+            && word is >= 0 and <= 65535;
+    }
+
+    /// <summary>
     /// 解析 Modbus 风格的字内位地址串（<c>{字}.{位}</c>，位号 0–15）；
     /// 仅匹配纯数字字号，不匹配基恩士 <c>DM{字}.{位}</c>。
     /// </summary>

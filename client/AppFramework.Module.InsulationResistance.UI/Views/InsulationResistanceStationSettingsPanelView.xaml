@@ -30,6 +30,14 @@
         <hc:Divider Style="{StaticResource SettingDividingStyle}"
                     Content="{Binding [HSW_ModulePanelTitle], Source={x:Static lang:LanguageManager.Instance}}"/>
 
+        <!-- 序列号首地址（自定义 PLC 条码起始字；留空按 PLC 工位号默认地址） -->
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_StationSerialStartAddress], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:TextBox Margin="0,5" Style="{StaticResource SettingHcTextBoxClearableStyle}"
+                        hc:InfoElement.ShowClearButton="True"
+                        hc:InfoElement.Placeholder="{Binding [RT_StationSerialStartAddressPlaceholder], Source={x:Static lang:LanguageManager.Instance}}"
+                        Text="{Binding SerialNumberStartAddress, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+        </ui:LabeledField>
+
         <!-- 条码有效长度（与 PLC 条码区字数一致，不符按无效码处理） -->
         <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [IR_StationBarcodeLength], Source={x:Static lang:LanguageManager.Instance}}">
             <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
@@ -44,6 +52,16 @@
         <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_StationTimestampFallback], Source={x:Static lang:LanguageManager.Instance}}">
             <ToggleButton Margin="0,5" HorizontalAlignment="Left" Style="{StaticResource SettingSwitchStyle}"
                           IsChecked="{Binding TimestampFallbackWhenBarcodeEmpty, Mode=TwoWay}"/>
+        </ui:LabeledField>
+
+        <!-- 等待收结果完成信号超时（超时未收到只记录日志并继续后续流程） -->
+        <ui:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RT_StationResultReceivedTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+            <hc:NumericUpDown Margin="0,0,10,0" Style="{StaticResource SettingNumberUpDownStyle}"
+                              Minimum="{utils:ConfigRange ConfigType={x:Type sec:InsulationResistanceStationSection}, Property=ResultReceivedTimeoutMs, Field=Minimum}"
+                              Maximum="{utils:ConfigRange ConfigType={x:Type sec:InsulationResistanceStationSection}, Property=ResultReceivedTimeoutMs, Field=Maximum}"
+                              DecimalPlaces="{utils:ConfigRange ConfigType={x:Type sec:InsulationResistanceStationSection}, Property=ResultReceivedTimeoutMs, Field=DecimalPlaces}"
+                              Increment="{utils:ConfigRange ConfigType={x:Type sec:InsulationResistanceStationSection}, Property=ResultReceivedTimeoutMs, Field=Increment}"
+                              Value="{Binding ResultReceivedTimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         </ui:LabeledField>
 
     </StackPanel>

@@ -39,6 +39,28 @@ public sealed class PlcAddressFormatTests
     }
 
     [Theory]
+    [InlineData("DM400", true, 400)]
+    [InlineData("dm400", true, 400)]
+    [InlineData("400", true, 400)]
+    [InlineData(" DM 400 ", true, 400)]
+    [InlineData("0", true, 0)]
+    [InlineData("65535", true, 65535)]
+    [InlineData("65536", false, 0)]
+    [InlineData("", false, 0)]
+    [InlineData("   ", false, 0)]
+    [InlineData("DM", false, 0)]
+    [InlineData("400.0", false, 0)]
+    [InlineData("-1", false, 0)]
+    public void TryParseWordAddress_AcceptsDmPrefixOrPlainDigits(string address, bool expected, int word)
+    {
+        Assert.Equal(expected, PlcAddressFormat.TryParseWordAddress(address, out int parsed));
+        if (expected)
+        {
+            Assert.Equal(word, parsed);
+        }
+    }
+
+    [Theory]
     [InlineData("301.0", true, "301", 0)]
     [InlineData("313.15", true, "313", 15)]
     [InlineData("DM301.0", false, null, 0)]

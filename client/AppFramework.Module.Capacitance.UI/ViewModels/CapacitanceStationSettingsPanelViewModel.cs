@@ -21,6 +21,30 @@ public sealed class CapacitanceStationSettingsPanelViewModel : INotifyPropertyCh
         private set { _section = value; Raise(nameof(Section)); }
     }
     private CapacitanceSubStation Sub => EnsureSingleSubStation(Section);
+    public string SerialNumberStartAddress
+    {
+        get => Section.SerialNumberStartAddress;
+        set
+        {
+            string address = value?.Trim() ?? string.Empty;
+            if (address == Section.SerialNumberStartAddress) return;
+            Section.SerialNumberStartAddress = address;
+            Raise();
+            NotifyChanged();
+        }
+    }
+    public int ResultReceivedTimeoutMs
+    {
+        get => Section.ResultReceivedTimeoutMs;
+        set
+        {
+            int timeoutMs = Math.Clamp(value, 100, 60000);
+            if (timeoutMs == Section.ResultReceivedTimeoutMs) return;
+            Section.ResultReceivedTimeoutMs = timeoutMs;
+            Raise();
+            NotifyChanged();
+        }
+    }
     public int BarcodeLength
     {
         get => Section.BarcodeLength;
@@ -57,8 +81,10 @@ public sealed class CapacitanceStationSettingsPanelViewModel : INotifyPropertyCh
         }
         finally { _suppressChanged = false; }
         Raise(nameof(Hardware));
+        Raise(nameof(SerialNumberStartAddress));
         Raise(nameof(BarcodeLength));
         Raise(nameof(TimestampFallbackWhenBarcodeEmpty));
+        Raise(nameof(ResultReceivedTimeoutMs));
     }
 
     public StationHardwareConfig WriteTo(StationHardwareConfig target)

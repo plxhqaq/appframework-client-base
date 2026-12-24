@@ -1,4 +1,5 @@
 using AppFramework.Data.Processing.Models;
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.InsulationResistance.Protocol;
 using AppFramework.Module.InsulationResistance.Testing;
 
@@ -63,8 +64,13 @@ public static class InsulationResistanceSectionValidator
         InsulationResistanceStationSection station, InsulationResistanceProfileSection profile)
     {
         List<SectionValidationError> errors = [];
+        if (!string.IsNullOrWhiteSpace(station.SerialNumberStartAddress)
+            && !PlcAddressFormat.TryParseWordAddress(station.SerialNumberStartAddress, out _))
+            errors.Add(new("RT_Err_SerialNumberStartAddress", nameof(station.SerialNumberStartAddress)));
         if (station.BarcodeLength is < 1 or > InsulationResistanceAddressTable.BarcodeCharCount)
             errors.Add(new("RT_Err_BarcodeLength", nameof(station.BarcodeLength)));
+        if (station.ResultReceivedTimeoutMs is < 100 or > 60000)
+            errors.Add(new("RT_Err_ResultReceivedTimeout", nameof(station.ResultReceivedTimeoutMs)));
         List<InsulationResistanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];
         if (enabled.Count == 0) errors.Add(new("RT_Err_NoEnabledSubStation", nameof(station.SubStations)));
         foreach (InsulationResistanceSubStation sub in enabled)

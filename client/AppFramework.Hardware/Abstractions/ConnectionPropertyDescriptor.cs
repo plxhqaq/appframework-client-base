@@ -48,6 +48,9 @@ namespace AppFramework.Hardware.Abstractions
         /// <summary>本地化显示名资源键（如 HSW_LocalIp）</summary>
         public required string DisplayNameKey { get; init; }
 
+        /// <summary>本地化悬浮提示资源键（可选，null 时不显示提示）</summary>
+        public string? TooltipKey { get; init; }
+
         /// <summary>编辑器类型（缺省 Text）</summary>
         public PropertyEditorKind Kind { get; init; } = PropertyEditorKind.Text;
 

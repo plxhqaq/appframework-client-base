@@ -1,5 +1,6 @@
 using System.Globalization;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 using AppFramework.Entity.History;
 using AppFramework.Entity.History.Base;
 
@@ -132,16 +133,18 @@ public static class HistoryInfoColumnProvider
     public static void WriteCsv(IReadOnlyList<HistoryRecord> records, string filePath, IEnumerable<ExportColumnInfo>? extraColumns)
     {
         string[] headers = GetHeaders(extraColumns);
-        using FileStream stream = File.Create(filePath);
-        using StreamWriter writer = new(stream, System.Text.Encoding.UTF8);
-        // 写入表头
-        writer.WriteLine(string.Join(",", headers.Select(h => $"\"{h}\"")));
-
-        // 写入数据行
-        foreach (HistoryRecord record in records)
+        FileIo.WriteStream(filePath, stream =>
         {
-            string[] values = GetValues(record, null, extraColumns);
-            writer.WriteLine(string.Join(",", values.Select(v => $"\"{v.Replace("\"", "\"\"")}\"")));
-        }
+            using StreamWriter writer = new(stream, System.Text.Encoding.UTF8);
+            // 写入表头
+            writer.WriteLine(string.Join(",", headers.Select(h => $"\"{h}\"")));
+
+            // 写入数据行
+            foreach (HistoryRecord record in records)
+            {
+                string[] values = GetValues(record, null, extraColumns);
+                writer.WriteLine(string.Join(",", values.Select(v => $"\"{v.Replace("\"", "\"\"")}\"")));
+            }
+        });
     }
 }

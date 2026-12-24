@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
+using AppFramework.Core.IO;
 using AppFramework.Core.Utils;
 using AppFramework.Entity.History;
 
@@ -49,7 +50,7 @@ namespace AppFramework.Service.Persistence
 
             try
             {
-                Directory.CreateDirectory(dir);
+                FileIo.CreateDirectory(dir);
 
                 // 写 payload（GZip 压缩，曲线 JSON 压缩比通常 5–12×）
                 string payloadFile = Path.Combine(dir, PayloadFileName);
@@ -59,14 +60,14 @@ namespace AppFramework.Service.Persistence
                 // 写 chart
                 if (chartPng is not null && chartPng.Length > 0)
                 {
-                    File.WriteAllBytes(Path.Combine(dir, ChartFileName), chartPng);
+                    FileIo.WriteAllBytes(Path.Combine(dir, ChartFileName), chartPng);
                     chartRel = $"{historyRecordId:N}/{ChartFileName}";
                 }
 
                 // 写 panel
                 if (panelPng is not null && panelPng.Length > 0)
                 {
-                    File.WriteAllBytes(Path.Combine(dir, PanelFileName), panelPng);
+                    FileIo.WriteAllBytes(Path.Combine(dir, PanelFileName), panelPng);
                     panelRel = $"{historyRecordId:N}/{PanelFileName}";
                 }
             }
@@ -91,12 +92,12 @@ namespace AppFramework.Service.Persistence
             try
             {
                 string fullPath = Path.Combine(HistoryDataRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(fullPath))
+                if (!FileIo.Exists(fullPath))
                     return null;
                 // 按扩展名自适应：.gz 解压（新版）；其余按纯文本读（历史存量 payload.json，向后兼容）
                 return fullPath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)
                     ? ReadGzippedText(fullPath)
-                    : File.ReadAllText(fullPath);
+                    : FileIo.ReadAllText(fullPath);
             }
             catch (Exception ex)
             {
@@ -117,7 +118,7 @@ namespace AppFramework.Service.Persistence
             try
             {
                 string fullPath = Path.Combine(HistoryDataRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
-                return File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+                return FileIo.Exists(fullPath) ? FileIo.ReadAllBytes(fullPath) : null;
             }
             catch (Exception ex)
             {
@@ -180,16 +181,19 @@ namespace AppFramework.Service.Persistence
         private static void WriteGzippedText(string path, string text)
         {
             byte[] bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text);
-            using FileStream fs = File.Create(path);
-            using GZipStream gz = new(fs, CompressionLevel.Optimal);
-            gz.Write(bytes, 0, bytes.Length);
+            FileIo.WriteStream(path, stream =>
+            {
+                using GZipStream gz = new(stream, CompressionLevel.Optimal, leaveOpen: true);
+                gz.Write(bytes, 0, bytes.Length);
+            });
         }
 
         /// <summary>从 GZip 文件读回 UTF-8 文本。</summary>
         private static string ReadGzippedText(string path)
         {
-            using FileStream fs = File.OpenRead(path);
-            using GZipStream gz = new(fs, CompressionMode.Decompress);
+            byte[] compressed = FileIo.ReadAllBytes(path);
+            using MemoryStream input = new(compressed);
+            using GZipStream gz = new(input, CompressionMode.Decompress);
             using StreamReader sr = new(gz, Encoding.UTF8);
             return sr.ReadToEnd();
         }

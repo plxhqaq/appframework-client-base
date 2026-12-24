@@ -59,6 +59,7 @@
         <DataTemplate x:Key="ConnectionEditorTemplate" DataType="{x:Type vm:ConnectionPropertyEditorViewModel}">
             <customControls:LabeledField Label="{Binding DisplayName}"
                                           Detail="{Binding AdbDetectStatus}"
+                                          ToolTip="{Binding Tooltip}"
                                           Visibility="{Binding IsVisible, Converter={StaticResource Boolean2VisibilityConverter}}">
                 <ContentControl Content="{Binding}">
                     <ContentControl.Style>

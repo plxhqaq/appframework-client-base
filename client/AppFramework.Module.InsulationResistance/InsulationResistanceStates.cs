@@ -187,7 +187,7 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
-            InsulationResistancePlcHandshake handshake = InsulationResistancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
+            InsulationResistancePlcHandshake handshake = Context.CreateHandshake(words);
             try
             {
                 await handshake.WriteResultAsync(

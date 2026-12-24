@@ -1,4 +1,5 @@
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Data.Processing.Models;
@@ -109,7 +110,7 @@ internal static class ModuleRecordFileExporter
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllBytes(target, content);
+            FileIo.WriteAllBytes(target, content);
         }
     }
 

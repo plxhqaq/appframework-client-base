@@ -1,4 +1,5 @@
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 
 namespace AppFramework.Service.Persistence.Writers
 {
@@ -21,13 +22,15 @@ namespace AppFramework.Service.Persistence.Writers
             }
 
             string folder = Path.Combine(runDirectory, WriterHelpers.ValuesFolderName);
-            Directory.CreateDirectory(folder);
-            using StreamWriter writer = new(Path.Combine(folder, WriterHelpers.ValuesFolderName + ".csv"), false, WriterHelpers.Utf8NoBom);
-            writer.WriteLine(WriterHelpers.BuildCsvLine(["条目名", "类型", "值"]));
-            foreach ((string name, string type, string value) in valueRows)
+            FileIo.WriteStream(Path.Combine(folder, WriterHelpers.ValuesFolderName + ".csv"), stream =>
             {
-                writer.WriteLine(WriterHelpers.BuildCsvLine([name, type, value]));
-            }
+                using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                writer.WriteLine(WriterHelpers.BuildCsvLine(["条目名", "类型", "值"]));
+                foreach ((string name, string type, string value) in valueRows)
+                {
+                    writer.WriteLine(WriterHelpers.BuildCsvLine([name, type, value]));
+                }
+            });
         }
 
         /// <summary>

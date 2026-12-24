@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Models;
 using NPOI.SS.UserModel;
@@ -108,14 +109,7 @@ namespace AppFramework.Service.Persistence.Writers
                 drawing.CreatePicture(anchor, pictureIndex);
             }
 
-            string? folderPath = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(folderPath))
-            {
-                Directory.CreateDirectory(folderPath);
-            }
-
-            using FileStream stream = new(filePath, FileMode.Create, FileAccess.Write);
-            workbook.Write(stream);
+            FileIo.WriteStream(filePath, stream => workbook.Write(stream));
         }
 
         /// <summary>

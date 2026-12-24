@@ -236,7 +236,7 @@ public sealed class TestingState(InternalResistanceContext context) : InternalRe
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
-            InternalResistancePlcHandshake handshake = InternalResistancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
+            InternalResistancePlcHandshake handshake = Context.CreateHandshake(words);
             try
             {
                 await handshake.WriteResultAsync(

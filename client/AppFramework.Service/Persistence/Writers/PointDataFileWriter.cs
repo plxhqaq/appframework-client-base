@@ -1,3 +1,4 @@
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Models;
 
@@ -33,13 +34,15 @@ namespace AppFramework.Service.Persistence.Writers
         /// </summary>
         private static void WritePointsCsv(string folder, string fileName, IReadOnlyList<CurvePoint> points)
         {
-            Directory.CreateDirectory(folder);
-            using StreamWriter writer = new(Path.Combine(folder, $"{fileName}.csv"), false, WriterHelpers.Utf8NoBom);
-            writer.WriteLine(WriterHelpers.BuildCsvLine(["Time", "X", "Y"]));
-            foreach (CurvePoint point in points)
+            FileIo.WriteStream(Path.Combine(folder, $"{fileName}.csv"), stream =>
             {
-                writer.WriteLine(WriterHelpers.BuildCsvLine([WriterHelpers.FormatDouble(point.Time), WriterHelpers.FormatDouble(point.X), WriterHelpers.FormatDouble(point.Y)]));
-            }
+                using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                writer.WriteLine(WriterHelpers.BuildCsvLine(["Time", "X", "Y"]));
+                foreach (CurvePoint point in points)
+                {
+                    writer.WriteLine(WriterHelpers.BuildCsvLine([WriterHelpers.FormatDouble(point.Time), WriterHelpers.FormatDouble(point.X), WriterHelpers.FormatDouble(point.Y)]));
+                }
+            });
         }
     }
 }

@@ -44,6 +44,7 @@ public sealed class KeyenceMcPlcPlugin : IPlcPluginDescriptor
         {
             Key = "HeartbeatAddress",
             DisplayNameKey = "HSW_HeartbeatAddress",
+            TooltipKey = "HSW_HeartbeatAddressTip",
             DefaultValue = "DM3000"
         },
         new ConnectionPropertyDescriptor

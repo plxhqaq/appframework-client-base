@@ -1,5 +1,6 @@
 using System.Globalization;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Data.Processing.Tools.Shared;
 using AppFramework.Service.Persistence.Models;
@@ -114,7 +115,7 @@ namespace AppFramework.Service.Persistence.Cases
             {
                 string imageFolder = Path.Combine(runDirectory, WriterHelpers.ImagesFolderName);
                 Directory.CreateDirectory(imageFolder);
-                File.WriteAllBytes(Path.Combine(imageFolder, detailBaseName + ".png"), panelPng);
+                FileIo.WriteAllBytes(Path.Combine(imageFolder, detailBaseName + ".png"), panelPng);
             }
 
             // ── 产物 4：数据图片合成 xlsx（老程序版式：A:C 单序列一列到底 + G:L 测试项 + 嵌面板图） ──
@@ -221,17 +222,20 @@ namespace AppFramework.Service.Persistence.Cases
         /// <summary>写老结构三列曲线 CSV（时间/X/Y，数值 3 位小数）</summary>
         private static void WriteCurveCsv(string filePath, CaseCurveFileSchema schema, CurveData curve)
         {
-            using StreamWriter writer = new(filePath, false, WriterHelpers.Utf8NoBom);
-            writer.WriteLine(WriterHelpers.BuildCsvLine([schema.TimeColumnHeader, schema.XColumnHeader, schema.YColumnHeader]));
-            for (int i = 0; i < curve.Count; i++)
+            FileIo.WriteStream(filePath, stream =>
             {
-                writer.WriteLine(WriterHelpers.BuildCsvLine(
-                [
-                    FormatRound3(ResolveTimeMs(curve, i)),
-                    FormatRound3(curve.X[i]),
-                    FormatRound3(curve.Y[i])
-                ]));
-            }
+                using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                writer.WriteLine(WriterHelpers.BuildCsvLine([schema.TimeColumnHeader, schema.XColumnHeader, schema.YColumnHeader]));
+                for (int i = 0; i < curve.Count; i++)
+                {
+                    writer.WriteLine(WriterHelpers.BuildCsvLine(
+                    [
+                        FormatRound3(ResolveTimeMs(curve, i)),
+                        FormatRound3(curve.X[i]),
+                        FormatRound3(curve.Y[i])
+                    ]));
+                }
+            });
         }
 
         private static string FormatRound3(double value)

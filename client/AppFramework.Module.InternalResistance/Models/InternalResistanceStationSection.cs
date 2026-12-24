@@ -6,10 +6,17 @@ namespace AppFramework.Module.InternalResistance.Models;
 /// <summary>内腔电阻工位段（序列化进 StationHardwareConfig.ModuleSectionJson）。</summary>
 public sealed class InternalResistanceStationSection
 {
+    /// <summary>序列号首地址（DM+数字或纯数字；留空按 PLC 工位号使用默认条码地址）</summary>
+    public string SerialNumberStartAddress { get; set; } = string.Empty;
+
     [ConfigRange(1, 24, DecimalPlaces = 0, Increment = 1)]
     public int BarcodeLength { get; set; } = 19;
 
     public bool TimestampFallbackWhenBarcodeEmpty { get; set; } = true;
+
+    /// <summary>等待 PLC 收结果完成信号超时（毫秒）；超时只记日志并继续后续流程</summary>
+    [ConfigRange(100, 60000, DecimalPlaces = 0, Increment = 100)]
+    public int ResultReceivedTimeoutMs { get; set; } = 1000;
 
     public List<InternalResistanceSubStation> SubStations { get; set; } = InternalResistanceSubStation.CreateDefaults();
 }

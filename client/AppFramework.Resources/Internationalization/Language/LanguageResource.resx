@@ -3402,6 +3402,10 @@
     <value>心跳应答地址</value>
     <comment>Keyence PLC settings - host reply heartbeat word address</comment>
   </data>
+  <data name="HSW_HeartbeatAddressTip" xml:space="preserve">
+    <value>基恩士 PLC 默认心跳地址：DM3000</value>
+    <comment>Keyence PLC settings - default heartbeat address tooltip</comment>
+  </data>
   <data name="HSW_PlcStringLength" xml:space="preserve">
     <value>字符串长度（字符数）</value>
     <comment>Modbus PLC settings - fixed string length in characters</comment>
@@ -12467,6 +12471,12 @@
   <data name="RT_Err_BarcodeLength" xml:space="preserve">
     <value>条码长度必须在 1 到 24 之间</value>
   </data>
+  <data name="RT_Err_SerialNumberStartAddress" xml:space="preserve">
+    <value>序列号首地址无效，请填写 DM+数字或纯数字（0-65535）</value>
+  </data>
+  <data name="RT_Err_ResultReceivedTimeout" xml:space="preserve">
+    <value>结果回执超时必须在 100 到 60000 毫秒之间</value>
+  </data>
   <data name="RT_Err_RetryCount" xml:space="preserve">
     <value>NG 重测次数必须在 0 到 10 之间</value>
   </data>
@@ -12565,6 +12575,9 @@
   <data name="RT_Err_Th2690CorrectionMode" xml:space="preserve"><value>TH2690 校正模式无效</value></data>
   <data name="RT_Err_Th2690Correction" xml:space="preserve"><value>TH2690 校正系数 K 与偏移 B 必须为有限数值</value></data>
   <data name="RT_StationTimestampFallback" xml:space="preserve"><value>条码为空时使用时间戳兜底</value></data>
+  <data name="RT_StationSerialStartAddress" xml:space="preserve"><value>序列号首地址</value></data>
+  <data name="RT_StationSerialStartAddressPlaceholder" xml:space="preserve"><value>留空使用工位默认地址，支持 DM400 或 400</value></data>
+  <data name="RT_StationResultReceivedTimeout" xml:space="preserve"><value>结果回执超时(毫秒)</value></data>
   <data name="RT_StationAdd" xml:space="preserve"><value>添加子站</value></data>
   <data name="RT_StationRemove" xml:space="preserve"><value>移除子站</value></data>
   <data name="RT_SafetyNotRequired" xml:space="preserve"><value>本测试类型不需要绝缘加压安全夹具</value></data>

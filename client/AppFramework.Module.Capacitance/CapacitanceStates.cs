@@ -187,7 +187,7 @@ public sealed class CapacitanceTestingState(CapacitanceContext context) : Capaci
         IPlcWordAccess? words = Context.ResolveWordAccess();
         if (words is not null && Context.HasPlcAcknowledgement(sub.Name))
         {
-            CapacitancePlcHandshake handshake = CapacitancePlcHandshake.CreateForStation(words, Context.PlcStationNumber);
+            CapacitancePlcHandshake handshake = Context.CreateHandshake(words);
             try
             {
                 await handshake.WriteResultAsync(

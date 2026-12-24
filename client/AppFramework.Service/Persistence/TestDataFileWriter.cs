@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Models;
 using AppFramework.Service.Persistence.Writers;
@@ -320,7 +321,7 @@ namespace AppFramework.Service.Persistence
                 {
                     Directory.CreateDirectory(dir);
                 }
-                File.WriteAllBytes(fullPath, item.Content);
+                FileIo.WriteAllBytes(fullPath, item.Content);
             }
         }
 

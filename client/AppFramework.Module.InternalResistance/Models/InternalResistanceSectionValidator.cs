@@ -1,4 +1,5 @@
 using AppFramework.Data.Processing.Models;
+using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.InternalResistance.Protocol;
 
 namespace AppFramework.Module.InternalResistance.Models;
@@ -95,9 +96,18 @@ public static class InternalResistanceSectionValidator
         InternalResistanceProfileSection profile)
     {
         List<SectionValidationError> errors = [];
+        if (!string.IsNullOrWhiteSpace(station.SerialNumberStartAddress)
+            && !PlcAddressFormat.TryParseWordAddress(station.SerialNumberStartAddress, out _))
+        {
+            errors.Add(new("RT_Err_SerialNumberStartAddress", nameof(station.SerialNumberStartAddress)));
+        }
         if (station.BarcodeLength is < 1 or > InternalResistanceAddressTable.BarcodeCharCount)
         {
             errors.Add(new("IR_Err_BarcodeLength", nameof(station.BarcodeLength)));
+        }
+        if (station.ResultReceivedTimeoutMs is < 100 or > 60000)
+        {
+            errors.Add(new("RT_Err_ResultReceivedTimeout", nameof(station.ResultReceivedTimeoutMs)));
         }
 
         List<InternalResistanceSubStation> enabled = [.. station.SubStations.Where(s => s.Enabled)];

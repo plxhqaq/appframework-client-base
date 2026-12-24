@@ -1,5 +1,6 @@
 using System.Globalization;
 using AppFramework.Core.Internationalization;
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Models;
 
@@ -11,11 +12,6 @@ namespace AppFramework.Service.Persistence.Writers
     /// </summary>
     internal static class SummaryCsvWriter
     {
-        /// <summary>
-        /// 滚动汇总写锁（多工位/多次导出并发追加同一天文件时串行化）
-        /// </summary>
-        private static readonly object RollingSummaryLock = new();
-
         /// <summary>
         /// 向 {目录名}_汇总数据.csv 追加一行。
         /// <para>新结构（默认）：[完成时间,产品序列号,测试总等级,测试总结果, {各项}_数值|{各项}_X,{各项}_Y,{各项}_等级,{各项}_结果…]。</para>
@@ -45,69 +41,75 @@ namespace AppFramework.Service.Persistence.Writers
 
             string filePath = Path.Combine(runDirectory, $"{directoryName}{WriterHelpers.SummarySuffix}");
 
-            List<string> existingHeaders = [];
-            List<List<string>> existingRows = [];
-            if (File.Exists(filePath))
+            FileIo.Execute(() =>
             {
-                foreach (string line in File.ReadLines(filePath))
+                List<string> existingHeaders = [];
+                List<List<string>> existingRows = [];
+                if (FileIo.Exists(filePath))
                 {
-                    if (string.IsNullOrWhiteSpace(line))
+                    foreach (string line in FileIo.ReadAllLines(filePath))
                     {
-                        continue;
-                    }
-                    List<string> fields = WriterHelpers.ParseCsvLine(line);
-                    if (existingHeaders.Count == 0)
-                    {
-                        existingHeaders = fields;
-                    }
-                    else
-                    {
-                        existingRows.Add(fields);
-                    }
-                }
-            }
-
-            if (existingHeaders.Count == 0)
-            {
-                // 新文件：写表头与首行
-                using StreamWriter writer = new(filePath, false, WriterHelpers.Utf8NoBom);
-                writer.WriteLine(WriterHelpers.BuildCsvLine(newHeaders));
-                writer.WriteLine(WriterHelpers.BuildCsvLine(newHeaders.Select(header => values.GetValueOrDefault(header, string.Empty))));
-                return;
-            }
-
-            bool hasNewColumn = newHeaders.Any(header => !existingHeaders.Contains(header));
-            if (hasNewColumn)
-            {
-                // 列集变化：按并集重写，旧行缺失的列补空
-                List<string> mergedHeaders = [.. existingHeaders];
-                foreach (string header in newHeaders)
-                {
-                    if (!mergedHeaders.Contains(header))
-                    {
-                        mergedHeaders.Add(header);
+                        if (string.IsNullOrWhiteSpace(line))
+                        {
+                            continue;
+                        }
+                        List<string> fields = WriterHelpers.ParseCsvLine(line);
+                        if (existingHeaders.Count == 0)
+                        {
+                            existingHeaders = fields;
+                        }
+                        else
+                        {
+                            existingRows.Add(fields);
+                        }
                     }
                 }
 
-                using StreamWriter writer = new(filePath, false, WriterHelpers.Utf8NoBom);
-                writer.WriteLine(WriterHelpers.BuildCsvLine(mergedHeaders));
-                foreach (List<string> row in existingRows)
+                if (existingHeaders.Count == 0)
                 {
-                    writer.WriteLine(WriterHelpers.BuildCsvLine(mergedHeaders.Select(header =>
+                    // 新文件：写表头与首行
+                    FileIo.WriteStream(filePath, stream =>
                     {
-                        int index = existingHeaders.IndexOf(header);
-                        return index >= 0 && index < row.Count ? row[index] : string.Empty;
-                    })));
+                        using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                        writer.WriteLine(WriterHelpers.BuildCsvLine(newHeaders));
+                        writer.WriteLine(WriterHelpers.BuildCsvLine(newHeaders.Select(header => values.GetValueOrDefault(header, string.Empty))));
+                    });
+                    return;
                 }
-                writer.WriteLine(WriterHelpers.BuildCsvLine(mergedHeaders.Select(header => values.GetValueOrDefault(header, string.Empty))));
-                return;
-            }
 
-            // 同列集：直接追加
-            using (StreamWriter writer = new(filePath, true, WriterHelpers.Utf8NoBom))
-            {
-                writer.WriteLine(WriterHelpers.BuildCsvLine(existingHeaders.Select(header => values.GetValueOrDefault(header, string.Empty))));
-            }
+                bool hasNewColumn = newHeaders.Any(header => !existingHeaders.Contains(header));
+                if (hasNewColumn)
+                {
+                    // 列集变化：按并集重写，旧行缺失的列补空
+                    List<string> mergedHeaders = [.. existingHeaders];
+                    foreach (string header in newHeaders)
+                    {
+                        if (!mergedHeaders.Contains(header))
+                        {
+                            mergedHeaders.Add(header);
+                        }
+                    }
+
+                    FileIo.WriteStream(filePath, stream =>
+                    {
+                        using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                        writer.WriteLine(WriterHelpers.BuildCsvLine(mergedHeaders));
+                        foreach (List<string> row in existingRows)
+                        {
+                            writer.WriteLine(WriterHelpers.BuildCsvLine(mergedHeaders.Select(header =>
+                            {
+                                int index = existingHeaders.IndexOf(header);
+                                return index >= 0 && index < row.Count ? row[index] : string.Empty;
+                            })));
+                        }
+                        writer.WriteLine(WriterHelpers.BuildCsvLine(mergedHeaders.Select(header => values.GetValueOrDefault(header, string.Empty))));
+                    });
+                    return;
+                }
+
+                // 同列集：直接追加
+                FileIo.AppendAllText(filePath, WriterHelpers.BuildCsvLine(existingHeaders.Select(header => values.GetValueOrDefault(header, string.Empty))) + Environment.NewLine);
+            });
         }
 
         /// <summary>
@@ -145,11 +147,11 @@ namespace AppFramework.Service.Persistence.Writers
                 ["测试工位"] = stationName
             };
 
-            lock (RollingSummaryLock)
+            FileIo.Execute(() =>
             {
                 AppendRollingSummary(stationSummaryPath, headers, values);
                 AppendRollingSummary(dailySummaryPath, dailyHeaders, dailyValues);
-            }
+            });
         }
 
         /// <summary>
@@ -254,31 +256,33 @@ namespace AppFramework.Service.Persistence.Writers
         /// </summary>
         private static void AppendRollingSummary(string filePath, List<string> headers, Dictionary<string, string> values)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            FileIo.CreateDirectory(Path.GetDirectoryName(filePath)!);
 
-            if (File.Exists(filePath))
+            if (FileIo.Exists(filePath))
             {
                 List<string>? existingHeaders = ReadCsvHeaders(filePath);
                 if (existingHeaders is not null && existingHeaders.SequenceEqual(headers))
                 {
-                    using StreamWriter appendWriter = new(filePath, true, WriterHelpers.Utf8NoBom);
-                    appendWriter.WriteLine(WriterHelpers.BuildCsvLine(headers.Select(header => values.GetValueOrDefault(header, string.Empty))));
+                    FileIo.AppendAllText(filePath, WriterHelpers.BuildCsvLine(headers.Select(header => values.GetValueOrDefault(header, string.Empty))) + Environment.NewLine);
                     return;
                 }
 
                 // 表头变更：原文件改名归档后新建（保留旧结构数据）
-                File.Move(filePath, AllocateArchivedSummaryPath(filePath));
+                FileIo.Move(filePath, AllocateArchivedSummaryPath(filePath));
             }
 
-            using StreamWriter writer = new(filePath, false, WriterHelpers.Utf8NoBom);
-            writer.WriteLine(WriterHelpers.BuildCsvLine(headers));
-            writer.WriteLine(WriterHelpers.BuildCsvLine(headers.Select(header => values.GetValueOrDefault(header, string.Empty))));
+            FileIo.WriteStream(filePath, stream =>
+            {
+                using StreamWriter writer = new(stream, WriterHelpers.Utf8NoBom);
+                writer.WriteLine(WriterHelpers.BuildCsvLine(headers));
+                writer.WriteLine(WriterHelpers.BuildCsvLine(headers.Select(header => values.GetValueOrDefault(header, string.Empty))));
+            });
         }
 
         /// <summary>读取 CSV 首个非空行表头（空文件返回 null）</summary>
         private static List<string>? ReadCsvHeaders(string filePath)
         {
-            foreach (string line in File.ReadLines(filePath))
+            foreach (string line in FileIo.ReadAllLines(filePath))
             {
                 if (!string.IsNullOrWhiteSpace(line))
                 {
@@ -300,7 +304,7 @@ namespace AppFramework.Service.Persistence.Writers
 
             string candidate = Path.Combine(directory, $"{name}_{stamp}{extension}");
             int index = 1;
-            while (File.Exists(candidate))
+            while (FileIo.Exists(candidate))
             {
                 candidate = Path.Combine(directory, $"{name}_{stamp}({index++}){extension}");
             }

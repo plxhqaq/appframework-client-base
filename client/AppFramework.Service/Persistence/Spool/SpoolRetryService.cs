@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AppFramework.Core.IO;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Data.Service.Base;
@@ -108,7 +109,7 @@ namespace AppFramework.Service.Persistence.Spool
             string[] lines;
             try
             {
-                lines = await File.ReadAllLinesAsync(filePath, token).ConfigureAwait(false);
+                lines = await Task.Run(() => FileIo.ReadAllLines(filePath), token).ConfigureAwait(false);
             }
             catch (IOException)
             {
@@ -118,7 +119,7 @@ namespace AppFramework.Service.Persistence.Spool
             if (lines.Length == 0)
             {
                 // 空文件直接删除
-                try { File.Delete(filePath); } catch { }
+                try { FileIo.Delete(filePath); } catch { }
                 return 0;
             }
 
@@ -186,13 +187,14 @@ namespace AppFramework.Service.Persistence.Spool
             // 重写 pending 文件（仅保留未成功的条目）
             if (remaining.Count == 0)
             {
-                try { File.Delete(filePath); } catch { }
+                try { FileIo.Delete(filePath); } catch { }
             }
             else
             {
                 try
                 {
-                    await File.WriteAllLinesAsync(filePath, remaining, token).ConfigureAwait(false);
+                    string content = string.Join(Environment.NewLine, remaining) + Environment.NewLine;
+                    await Task.Run(() => FileIo.WriteAllText(filePath, content), token).ConfigureAwait(false);
                 }
                 catch (IOException ex)
                 {
@@ -210,7 +212,7 @@ namespace AppFramework.Service.Persistence.Spool
                 string failedDir = FileSpoolWriter.GetFailedDirectory();
                 Directory.CreateDirectory(failedDir);
                 string failedFile = Path.Combine(failedDir, $"orphan-{DateTime.Now:yyyyMMddHHmmss}.jsonl");
-                File.AppendAllText(failedFile, line + Environment.NewLine);
+                FileIo.AppendAllText(failedFile, line + Environment.NewLine);
             }
             catch (Exception ex)
             {
@@ -225,7 +227,7 @@ namespace AppFramework.Service.Persistence.Spool
                 string failedDir = FileSpoolWriter.GetFailedDirectory();
                 Directory.CreateDirectory(failedDir);
                 string failedFile = Path.Combine(failedDir, $"dead-{DateTime.Now:yyyyMMdd}.jsonl");
-                File.AppendAllText(failedFile, JsonSerializer.Serialize(entry) + Environment.NewLine);
+                FileIo.AppendAllText(failedFile, JsonSerializer.Serialize(entry) + Environment.NewLine);
                 AppLogger.Warn($"Spool 条目超过最大重试次数({MaxRetryCount})，已归档: SN={entry.Record.SerialNumber}", LogSource, category: LogCategory.Data);
             }
             catch (Exception ex)

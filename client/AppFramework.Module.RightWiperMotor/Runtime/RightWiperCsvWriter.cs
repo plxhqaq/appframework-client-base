@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using AppFramework.Core.AppInfo;
+using AppFramework.Core.IO;
 using AppFramework.Core.Utils;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module.RightWiperMotor.Models;
@@ -13,8 +13,6 @@ public sealed record RightWiperCsvWriteResult(string SingleItemPath, string Summ
 
 public sealed class RightWiperCsvWriter
 {
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileGates = new(StringComparer.OrdinalIgnoreCase);
-
     /// <param name="decimalPlaces">
     /// 档案「浮点数精度」小数位；非空时测量值按此位数收敛（与落库/上传同口径），null = 原始精度。
     /// </param>
@@ -37,7 +35,7 @@ public sealed class RightWiperCsvWriter
         string singlePath = UniquePath(Path.Combine(
             singleDirectory,
             $"{SanitizeSegment(snapshot.SerialNumber, "NoSerial")} {finished:yyyy-MM-dd} {finished:HHmmss}.csv"));
-        WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName, decimalPlaces));
+        FileIo.WriteAllText(singlePath, BuildSingleItem(snapshot, profile, operatorName, decimalPlaces));
 
         string summaryDirectory = Path.Combine(
             AppPathPlaceholder.Resolve(profile.DriveLetter),
@@ -207,77 +205,27 @@ public sealed class RightWiperCsvWriter
     private static void AppendSummary(string path, string content)
     {
         string key = Path.GetFullPath(path);
-        FileGates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1)).Wait();
-        try
+        FileIo.Execute(() =>
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(key)!);
             string header = content[..(content.IndexOf("\r\n", StringComparison.Ordinal) + 2)];
-            if (File.Exists(key))
+            if (FileIo.Exists(key))
             {
-                // 先读完并关闭读取句柄再改名：Windows 下文件仍被本进程打开时 Move 会报“另一进程正在使用”。
-                string? firstLine;
-                using (StreamReader reader = new(key, Encoding.UTF8))
-                {
-                    firstLine = reader.ReadLine();
-                }
-
+                string? firstLine = FileIo.ReadAllLines(key).FirstOrDefault();
                 if (!string.Equals(firstLine, header.TrimEnd('\r', '\n'), StringComparison.Ordinal))
                 {
                     string rotated = Path.Combine(Path.GetDirectoryName(key)!, $"{Path.GetFileNameWithoutExtension(key)}_{DateTime.Now:yyyyMMddHHmmssfff}.csv");
-                    MoveWithRetry(key, UniquePath(rotated));
+                    FileIo.Move(key, UniquePath(rotated));
                 }
             }
 
-            using StreamWriter writer = new(key, true, new UTF8Encoding(false));
-            if (writer.BaseStream.Length == 0)
-            {
-                writer.Write(header);
-            }
-
-            writer.Write(content[(header.Length)..]);
-        }
-        finally
-        {
-            FileGates[key].Release();
-        }
-    }
-
-    private static void WriteAllText(string path, string content)
-    {
-        string key = Path.GetFullPath(path);
-        FileGates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1)).Wait();
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(key)!);
-            using StreamWriter writer = new(key, false, new UTF8Encoding(false));
-            writer.Write(content);
-        }
-        finally
-        {
-            FileGates[key].Release();
-        }
-    }
-
-    // 轮转旧汇总时文件可能被外部程序（Excel、杀毒扫描）短暂占用，重试几次再放弃。
-    private static void MoveWithRetry(string source, string destination)
-    {
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                File.Move(source, destination);
-                return;
-            }
-            catch (IOException) when (attempt < 5)
-            {
-                Thread.Sleep(100);
-            }
-        }
+            string existing = FileIo.Exists(key) ? FileIo.ReadAllText(key) : string.Empty;
+            FileIo.WriteAllText(key, existing.Length == 0 ? content : existing + content[header.Length..]);
+        });
     }
 
     private static string UniquePath(string path)
     {
-        if (!File.Exists(path))
+        if (!FileIo.Exists(path))
         {
             return path;
         }
@@ -288,7 +236,7 @@ public sealed class RightWiperCsvWriter
         for (int index = 1; ; index++)
         {
             string candidate = Path.Combine(directory, $"{stem}({index}){extension}");
-            if (!File.Exists(candidate))
+            if (!FileIo.Exists(candidate))
             {
                 return candidate;
             }

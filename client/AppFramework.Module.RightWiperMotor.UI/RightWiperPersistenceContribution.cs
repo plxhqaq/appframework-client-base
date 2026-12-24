@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
+using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module;
 
@@ -30,11 +31,11 @@ internal sealed class RightWiperPersistenceContribution : IModulePersistenceCont
         List<FileContentItem> files = [];
 
         // 固定格式上传文件：记录里保存了落盘路径，导出时按原文件附带（现场可直接拿去做上传）。
-        if (!string.IsNullOrWhiteSpace(context.TestFileSavePath) && File.Exists(context.TestFileSavePath))
+        if (!string.IsNullOrWhiteSpace(context.TestFileSavePath) && FileIo.Exists(context.TestFileSavePath))
         {
             files.Add(new FileContentItem(
                 Path.GetFileName(context.TestFileSavePath),
-                File.ReadAllBytes(context.TestFileSavePath)));
+                FileIo.ReadAllBytes(context.TestFileSavePath)));
         }
 
         // 测试项清单：只导出测试项，不含图表/曲线等数据链中间产物。

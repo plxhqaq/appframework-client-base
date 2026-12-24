@@ -23,6 +23,9 @@ public static class CapacitancePlcAddressTables
     {
         ArgumentNullException.ThrowIfNull(settings);
         CapacitancePlcStationConfig config = CapacitancePlcStationMap.Resolve(plcStationNumber);
+        int barcodeWord = PlcAddressFormat.TryParseWordAddress(settings.SerialNumberStartAddress, out int custom)
+            ? custom
+            : config.BarcodeWord;
 
         List<HardwareAddressPoint> points = [];
         foreach (CapacitanceSubStation sub in settings.SubStations.Where(s => s.Enabled))
@@ -66,7 +69,7 @@ public static class CapacitancePlcAddressTables
                 "RT_Addr_ResultNg"));
             points.Add(new HardwareAddressPoint(
                 $"{prefix}.Barcode",
-                CapacitanceAddressTable.Word(plcTypeId, config.BarcodeWord),
+                CapacitanceAddressTable.Word(plcTypeId, barcodeWord),
                 AddressAccess.Read,
                 AddressKind.String,
                 "RT_Addr_Barcode"));

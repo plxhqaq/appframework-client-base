@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AppFramework.Core.IO;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Utils;
@@ -13,7 +14,6 @@ namespace AppFramework.Service.Persistence.Spool
     public sealed class FileSpoolWriter : ISpoolWriter
     {
         private const string LogSource = "Spool";
-        private readonly SemaphoreSlim _writeGate = new(1, 1);
 
         /// <inheritdoc />
         public async Task WriteAsync(HistoryRecord record, HistoryRecordData? data, CancellationToken cancellationToken = default)
@@ -32,16 +32,8 @@ namespace AppFramework.Service.Persistence.Spool
                 string spoolDir = GetSpoolDirectory();
                 string filePath = Path.Combine(spoolDir, $"pending-{DateTime.Now:yyyyMMdd}.jsonl");
 
-                await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
-                {
-                    Directory.CreateDirectory(spoolDir);
-                    await File.AppendAllTextAsync(filePath, line + Environment.NewLine, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    _writeGate.Release();
-                }
+                await Task.Run(() => FileIo.AppendAllText(filePath, line + Environment.NewLine), cancellationToken)
+                    .ConfigureAwait(false);
 
                 AppLogger.Warn($"[Spool] 入库失败数据已暂存: {filePath}, SN={record.SerialNumber}", LogSource, category: LogCategory.Data);
             }

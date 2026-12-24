@@ -102,6 +102,46 @@ public sealed class InternalResistanceContextPollTests
     }
 
     [Fact]
+    public async Task PollIdle_AwaitingReset_ReleasesAfterTimeout_AndClearsAcknowledgement()
+    {
+        DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        FakeWordAccess plc = new();
+        plc.Words["DM301"] = 1;
+        plc.Strings["DM320"] = "SN";
+        InternalResistanceContext context = Create(plc,
+            new InternalResistanceStationSection { ResultReceivedTimeoutMs = 1000 }, () => now);
+        await context.PollIdleAsync(CancellationToken.None);
+        context.TakePendingRuns();
+        context.MarkResultWritten("工位1");
+        plc.Words["DM301"] = 0;
+
+        now += TimeSpan.FromMilliseconds(500);
+        await context.PollIdleAsync(CancellationToken.None);
+        Assert.True(context.HasPlcAcknowledgement("工位1"));
+
+        now += TimeSpan.FromMilliseconds(600);
+        await context.PollIdleAsync(CancellationToken.None);
+        Assert.False(context.HasPlcAcknowledgement("工位1"));
+        Assert.Equal((ushort)0, plc.Words["DM310"]);
+        Assert.Equal((ushort)0, plc.Words["DM313"]);
+    }
+
+    [Fact]
+    public async Task PollIdle_CustomSerialNumberStartAddress_ReadsBarcodeFromConfiguredWord()
+    {
+        FakeWordAccess plc = new();
+        plc.Words["DM301"] = 1;
+        plc.Strings["DM500"] = "SN-CUSTOM";
+        InternalResistanceContext context = Create(plc,
+            new InternalResistanceStationSection { SerialNumberStartAddress = "DM500" });
+
+        await context.PollIdleAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { "工位1" }, context.TakePendingRuns());
+        Assert.Equal("SN-CUSTOM", context.GetBarcode("工位1"));
+    }
+
+    [Fact]
     public async Task PollIdle_EmptyBarcode_WritesNgResult_AndDoesNotQueue()
     {
         FakeWordAccess plc = new();
