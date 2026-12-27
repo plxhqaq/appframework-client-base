@@ -100,6 +100,14 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 3600)]
     public double TakebackPauseSeconds { get; set; } = 2;
 
+    /// <summary>等待 PLC 就绪信号（ready=1）的单次超时（s）：PLC 侧避让等待较久时可调大。</summary>
+    [ConfigRange(1, 3600)]
+    public double PlcReadyTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>PLC 就绪握手的最大尝试次数（含首次；每次超时后重发控制值再等一轮）。</summary>
+    [ConfigRange(1, 20, DecimalPlaces = 0, Increment = 1)]
+    public int PlcReadyMaxAttempts { get; set; } = 2;
+
     public RightWiperLoadSpeedAggregation LoadSpeedAggregation { get; set; } = RightWiperLoadSpeedAggregation.Max;
 
     public ushort ExpectedRotationDirection { get; set; } = 1;
@@ -185,6 +193,16 @@ public sealed class RightWiperVisionProfileSection : IRightWiperProfileSection
         if (PlcUnloadReadSeconds < 0 || PlcLoadReadSeconds < 0)
         {
             errors.Add(LanguageManager.Instance["RW_Validation_PlcReadSeconds"]);
+        }
+
+        if (PlcReadyTimeoutSeconds <= 0)
+        {
+            errors.Add(LanguageManager.Instance["RW_Validation_PlcReadyTimeout"]);
+        }
+
+        if (PlcReadyMaxAttempts < 1)
+        {
+            errors.Add(LanguageManager.Instance["RW_Validation_PlcReadyAttempts"]);
         }
 
         if (string.IsNullOrWhiteSpace(DriveLetter))

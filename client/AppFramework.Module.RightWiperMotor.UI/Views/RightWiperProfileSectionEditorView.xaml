@@ -144,6 +144,13 @@
                         <controls:LabeledField Grid.Row="4" Style="{StaticResource ProfileField}" Label="{Binding [RW_LoadReverse], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="LoadReverseUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0" Maximum="3600"/>
                         </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_PlcReadyTimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="PlcReadyTimeoutUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="1"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=PlcReadyTimeoutSeconds, Field=Maximum}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Grid.Column="2" Style="{StaticResource ProfileField}" Label="{Binding [RW_PlcReadyMaxAttempts], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="PlcReadyAttemptsUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=PlcReadyMaxAttempts, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperProfileSection}, Property=PlcReadyMaxAttempts, Field=Maximum}"/>
+                        </controls:LabeledField>
                     </Grid>
                 </StackPanel>
             </controls:CollapsibleSettingCard>

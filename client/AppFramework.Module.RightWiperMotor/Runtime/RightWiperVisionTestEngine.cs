@@ -13,8 +13,6 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
     private const int ReadSettleMs = 500;
     private const int SpecialSettleMs = 1000;
     private const int PollIntervalMs = 100;
-    // PLC 输出/反馈握手的重发次数：超时后重发一次控制值，仍不就绪按受控失败收尾。
-    private const int PlcHandshakeAttempts = 2;
     // 触发前把触发位拉回 0 的最大尝试次数：触发边沿由软件保证，不依赖 PLC 自复位。
     private const int TriggerResetAttempts = 10;
     // 主板命令期间观察 PLC 报警（急停）的轮询间隔。
@@ -305,39 +303,42 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
         CancellationToken cancellationToken)
     {
         // 每个输出指令（含复位为 0）都要等 PLC ready=1 确认操作完成，再同步清零 ready，才允许下一步。
-        // 等待必须有界：超时重发一次控制值（电平指令可安全重发），仍不就绪按受控失败收尾，
+        // 等待必须有界：单次超时与最大尝试次数来自档案（PLC 避让等待）：
+        // 超时后重发控制值（电平指令可安全重发），达到最大尝试次数仍不就绪按受控失败收尾，
         // 避免 PLC 漏响应时工位永久卡在 Running。
+        int maxAttempts = Math.Max(1, _profile.PlcReadyMaxAttempts);
+        int readyTimeoutMs = Math.Max(1, (int)Math.Round(_profile.PlcReadyTimeoutSeconds * 1000));
         for (int attempt = 1; ; attempt++)
         {
             await WritePlcAsync(control, (ushort)(active ? 1 : 0), cancellationToken).ConfigureAwait(false);
-            if (await TryWaitUntilReadyAsync(ready, cancellationToken).ConfigureAwait(false))
+            if (await TryWaitUntilReadyAsync(ready, readyTimeoutMs, cancellationToken).ConfigureAwait(false))
             {
                 await WritePlcAsync(ready, 0, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
-            if (attempt >= PlcHandshakeAttempts)
+            if (attempt >= maxAttempts)
             {
                 throw new TimeoutException(string.Format(
                     LanguageManager.Instance["RW_Error_PlcReadyTimeout"],
-                    _station.PlcReadyTimeoutMs));
+                    readyTimeoutMs));
             }
 
             string retryMessage = string.Format(
                 LanguageManager.Instance["RW_Log_PlcReadyRetry"],
                 ready,
-                _station.PlcReadyTimeoutMs,
+                readyTimeoutMs,
                 attempt,
-                PlcHandshakeAttempts);
+                maxAttempts);
             _progress(retryMessage);
             AppLogger.Warn($"[{_stationName}] {retryMessage}", "RightWiperMotor", category: LogCategory.Device);
         }
     }
 
-    /// <summary>有界等待 ready=1：超过 <see cref="RightWiperStationSection.PlcReadyTimeoutMs"/> 返回 false。</summary>
-    private async Task<bool> TryWaitUntilReadyAsync(string readyAddress, CancellationToken cancellationToken)
+    /// <summary>有界等待 ready=1：超过档案配置的 <see cref="RightWiperVisionProfileSection.PlcReadyTimeoutSeconds"/> 返回 false。</summary>
+    private async Task<bool> TryWaitUntilReadyAsync(string readyAddress, int timeoutMs, CancellationToken cancellationToken)
     {
-        DateTime deadline = DateTime.UtcNow + TimeSpan.FromMilliseconds(_station.PlcReadyTimeoutMs);
+        DateTime deadline = DateTime.UtcNow + TimeSpan.FromMilliseconds(timeoutMs);
         while (true)
         {
             await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);

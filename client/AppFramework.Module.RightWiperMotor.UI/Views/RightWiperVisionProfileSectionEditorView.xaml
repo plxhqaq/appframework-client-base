@@ -8,6 +8,8 @@
              xmlns:lang="clr-namespace:AppFramework.Core.Internationalization;assembly=AppFramework.Core"
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
+             xmlns:tm="clr-namespace:AppFramework.Module.RightWiperMotor.Models;assembly=AppFramework.Module.RightWiperMotor"
+             xmlns:utils="clr-namespace:AppFramework.UI.MarkupExtensions;assembly=AppFramework.UI"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
              d:DesignHeight="900" d:DesignWidth="1100"
@@ -97,7 +99,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <controls:LabeledField Style="{StaticResource ProfileField}" Label="{Binding [RW_FirstSpeed], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="FirstSpeedUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="0" Maximum="100000"/>
@@ -131,6 +133,13 @@
                         </controls:LabeledField>
                         <controls:LabeledField Grid.Row="3" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_SpeedCoefficient], Source={x:Static lang:LanguageManager.Instance}}">
                             <hc:NumericUpDown x:Name="SpeedCoefficientUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="0.000001" Maximum="100000" Increment="0.000001"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Style="{StaticResource ProfileField}" Label="{Binding [RW_PlcReadyTimeoutSeconds], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="PlcReadyTimeoutUpDown" Style="{StaticResource SettingDecimalNumberUpDownStyle}" Minimum="1"
+                                              Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperVisionProfileSection}, Property=PlcReadyTimeoutSeconds, Field=Maximum}"/>
+                        </controls:LabeledField>
+                        <controls:LabeledField Grid.Row="4" Grid.Column="1" Style="{StaticResource ProfileField}" Label="{Binding [RW_PlcReadyMaxAttempts], Source={x:Static lang:LanguageManager.Instance}}">
+                            <hc:NumericUpDown x:Name="PlcReadyAttemptsUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperVisionProfileSection}, Property=PlcReadyMaxAttempts, Field=Minimum}" Maximum="{utils:ConfigRange ConfigType={x:Type tm:RightWiperVisionProfileSection}, Property=PlcReadyMaxAttempts, Field=Maximum}"/>
                         </controls:LabeledField>
                     </Grid>
                 </StackPanel>

@@ -45,9 +45,6 @@ public partial class RightWiperStationSettingsPanelView : System.Windows.Control
             this.Bind(ViewModel, vm => vm.PlcCommandTimeoutMs, v => v.CommandTimeoutUpDown.Value,
                     value => (double)value, value => (int)value)
                 .DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.PlcReadyTimeoutMs, v => v.ReadyTimeoutUpDown.Value,
-                    value => (double)value, value => (int)value)
-                .DisposeWith(disposables);
         });
     }
 }

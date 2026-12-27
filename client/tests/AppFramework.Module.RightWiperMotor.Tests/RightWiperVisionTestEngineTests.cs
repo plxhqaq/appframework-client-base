@@ -87,6 +87,31 @@ public sealed class RightWiperVisionTestEngineTests
             result.Error);
     }
 
+    [Fact]
+    public async Task RunAsync_PlcReadyAttemptsAndTimeout_ComeFromProfile()
+    {
+        FakePlcTransport plc = CreatePlc();
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        Func<string, object?> inner = plc.ReadOverride!;
+        plc.ReadOverride = address => address == addresses.CylinderReady ? (object)(ushort)0 : inner(address);
+        RightWiperVisionProfileSection profile = CreateProfile();
+        profile.PlcReadyTimeoutSeconds = 0.05;
+        profile.PlcReadyMaxAttempts = 3;
+        List<string> progress = [];
+        RightWiperVisionTestEngine engine = CreateEngine(plc, CreateBoard(), profile, progress: progress.Add);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-VISION-ATTEMPTS").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(result.Completed);
+        Assert.Equal(
+            string.Format(LanguageManager.Instance["RW_Error_PlcReadyTimeout"], 50),
+            result.Error);
+        Assert.Equal(3, plc.Writes.Count(write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 1));
+        Assert.Contains(
+            string.Format(LanguageManager.Instance["RW_Log_PlcReadyRetry"], addresses.CylinderReady, 50, 1, 3),
+            progress);
+    }
+
     private static RightWiperVisionProfileSection CreateProfile() => new()
     {
         ClosedLoopReadTimes = 3,
@@ -143,7 +168,8 @@ public sealed class RightWiperVisionTestEngineTests
         FakePlcTransport plc,
         FakeBoardClient board,
         RightWiperVisionProfileSection profile,
-        TimeSpan? boardCommandWatchdog = null)
+        TimeSpan? boardCommandWatchdog = null,
+        Action<string>? progress = null)
         => new(
             plc,
             board,
@@ -151,7 +177,6 @@ public sealed class RightWiperVisionTestEngineTests
             new RightWiperStationSection
             {
                 PlcCommandTimeoutMs = 1000,
-                PlcReadyTimeoutMs = 1000,
             },
             RightWiperPlcAddresses.CreateForStation(1),
             1,
@@ -159,5 +184,6 @@ public sealed class RightWiperVisionTestEngineTests
             "测试档案",
             delay: static (_, _) => Task.CompletedTask,
             clock: static () => new DateTime(2026, 11, 27, 8, 0, 0),
+            progress: progress,
             boardCommandWatchdog: boardCommandWatchdog);
 }

@@ -17,7 +17,6 @@ public sealed class RightWiperStationSettingsPanelViewModel : INotifyPropertyCha
     public IStationHardwareBinding Hardware { get; private set; } = null!;
 
     public int PlcCommandTimeoutMs { get => _section.PlcCommandTimeoutMs; set => Set(value, _section.PlcCommandTimeoutMs, value => _section.PlcCommandTimeoutMs = value); }
-    public int PlcReadyTimeoutMs { get => _section.PlcReadyTimeoutMs; set => Set(value, _section.PlcReadyTimeoutMs, value => _section.PlcReadyTimeoutMs = value); }
 
     public void Load(StationHardwareConfig config, IStationHardwareBinding hardware, Action changed)
     {
@@ -26,7 +25,6 @@ public sealed class RightWiperStationSettingsPanelViewModel : INotifyPropertyCha
         _section = Parse(config?.ModuleSectionJson);
         Raise(nameof(Hardware));
         Raise(nameof(PlcCommandTimeoutMs));
-        Raise(nameof(PlcReadyTimeoutMs));
     }
 
     public StationHardwareConfig WriteTo(StationHardwareConfig target)
@@ -39,7 +37,7 @@ public sealed class RightWiperStationSettingsPanelViewModel : INotifyPropertyCha
     public IReadOnlyList<string> Validate()
     {
         List<string> errors = [];
-        if (PlcCommandTimeoutMs <= 0 || PlcReadyTimeoutMs <= 0)
+        if (PlcCommandTimeoutMs <= 0)
         {
             errors.Add(LanguageManager.Instance["RW_PlcTimeoutPositive"]);
         }

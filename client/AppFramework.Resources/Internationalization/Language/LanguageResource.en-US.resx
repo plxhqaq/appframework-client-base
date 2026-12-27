@@ -10218,6 +10218,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_HeightReverse" xml:space="preserve"><value>Height forward extend duration (s)</value></data>
   <data name="RW_LoadReverse" xml:space="preserve"><value>Load reverse retract duration (s)</value></data>
   <data name="RW_StepTimeout" xml:space="preserve"><value>Per-step timeout (s, 0 = unlimited)</value></data>
+  <data name="RW_PlcReadyTimeoutSeconds" xml:space="preserve"><value>PLC ready wait timeout (s)</value></data>
+  <data name="RW_PlcReadyMaxAttempts" xml:space="preserve"><value>PLC ready max attempts (incl. first)</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>Load Speed Aggregation</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>Expected Direction (PLC Value)</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>Fixed-Format Upload File Path</value></data>
@@ -12205,6 +12207,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Validation_ClosedLoopReadTimes" xml:space="preserve"><value>Closed-loop read count must be at least 3</value></data>
   <data name="RW_Validation_ClosedLoopReadInterval" xml:space="preserve"><value>Closed-loop read interval must be greater than 0</value></data>
   <data name="RW_Validation_PlcReadSeconds" xml:space="preserve"><value>PLC read duration cannot be negative</value></data>
+  <data name="RW_Validation_PlcReadyTimeout" xml:space="preserve"><value>PLC ready wait timeout must be greater than 0</value></data>
+  <data name="RW_Validation_PlcReadyAttempts" xml:space="preserve"><value>PLC ready attempts must be at least 1</value></data>
   <data name="RW_Error_StationRange" xml:space="preserve"><value>Right side brush test supports stations 1-4 only</value></data>
   <data name="RW_Error_TestCancelled" xml:space="preserve"><value>Test cancelled</value></data>
   <data name="RW_Error_StepTimeout" xml:space="preserve"><value>Test flow step "{0}" did not complete within {1:0.#}s; treated as stuck and aborted (see log)</value></data>

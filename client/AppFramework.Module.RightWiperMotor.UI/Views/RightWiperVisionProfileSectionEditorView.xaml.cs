@@ -63,6 +63,11 @@ public partial class RightWiperVisionProfileSectionEditorView : System.Windows.C
                 .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.TakebackPauseSeconds, v => v.TakebackPauseUpDown.Value)
                 .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.PlcReadyTimeoutSeconds, v => v.PlcReadyTimeoutUpDown.Value)
+                .DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.PlcReadyMaxAttempts, v => v.PlcReadyAttemptsUpDown.Value,
+                    value => (double)value, value => (int)value)
+                .DisposeWith(disposables);
 
             this.Bind(ViewModel, vm => vm.DriveLetter, v => v.DriveLetterBox.Text)
                 .DisposeWith(disposables);

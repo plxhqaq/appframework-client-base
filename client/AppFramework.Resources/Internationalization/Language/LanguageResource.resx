@@ -10739,6 +10739,8 @@
   <data name="RW_HeightReverse" xml:space="preserve"><value>测高正转伸出时长（s）</value></data>
   <data name="RW_LoadReverse" xml:space="preserve"><value>负载反转缩回时长（s）</value></data>
   <data name="RW_StepTimeout" xml:space="preserve"><value>单步流程超时（s，0=不限）</value></data>
+  <data name="RW_PlcReadyTimeoutSeconds" xml:space="preserve"><value>PLC 就绪等待超时（s）</value></data>
+  <data name="RW_PlcReadyMaxAttempts" xml:space="preserve"><value>PLC 就绪最大尝试次数（含首次）</value></data>
   <data name="RW_LoadAggregation" xml:space="preserve"><value>负载转速统计方式</value></data>
   <data name="RW_ExpectedDirection" xml:space="preserve"><value>期望旋向（PLC 值）</value></data>
   <data name="RW_SaveRoot" xml:space="preserve"><value>固定格式上传文件路径</value></data>
@@ -12726,6 +12728,8 @@
   <data name="RW_Validation_ClosedLoopReadTimes" xml:space="preserve"><value>闭环空载读取次数至少为 3</value></data>
   <data name="RW_Validation_ClosedLoopReadInterval" xml:space="preserve"><value>闭环空载读取间隔必须大于 0</value></data>
   <data name="RW_Validation_PlcReadSeconds" xml:space="preserve"><value>PLC 读取时间不能为负数</value></data>
+  <data name="RW_Validation_PlcReadyTimeout" xml:space="preserve"><value>PLC 就绪等待超时必须大于 0</value></data>
+  <data name="RW_Validation_PlcReadyAttempts" xml:space="preserve"><value>PLC 就绪尝试次数至少为 1</value></data>
   <data name="RW_Error_StationRange" xml:space="preserve"><value>右边刷测试仅支持 1–4 工位</value></data>
   <data name="RW_Error_TestCancelled" xml:space="preserve"><value>测试已取消</value></data>
   <data name="RW_Error_StepTimeout" xml:space="preserve"><value>测试流程步骤「{0}」超过 {1:0.#}s 未完成，判定卡死并已中止（详见日志）</value></data>

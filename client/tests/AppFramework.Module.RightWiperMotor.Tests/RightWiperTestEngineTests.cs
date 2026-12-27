@@ -204,7 +204,9 @@ public sealed class RightWiperTestEngineTests
         plc.ReadOverride = address => address == addresses.HeightReady
             ? (++heightReadyReads > 3 ? (object)(ushort)1 : (object)(ushort)0)
             : null;
-        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile(), readyTimeoutMs: 50);
+        RightWiperProfileSection slowProfile = CreateProfile();
+        slowProfile.PlcReadyTimeoutSeconds = 0.05;
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), slowProfile);
 
         RightWiperTestSnapshot result = await engine.RunAsync("SN-FEEDBACK-SLOW").WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -217,7 +219,9 @@ public sealed class RightWiperTestEngineTests
     {
         FakePlcTransport plc = CreatePlc(cylinderReady: false);
         RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
-        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), CreateProfile(), readyTimeoutMs: 50);
+        RightWiperProfileSection profile = CreateProfile();
+        profile.PlcReadyTimeoutSeconds = 0.05;
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), profile);
 
         RightWiperTestSnapshot result = await engine.RunAsync("SN-NO-CYLINDER-READY").WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -228,6 +232,29 @@ public sealed class RightWiperTestEngineTests
         // 电平输出指令超时后重发一次（可安全重发），仍无确认则按受控失败收尾，工位自动回待机。
         Assert.Equal(2, plc.Writes.Count(write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 1));
         Assert.Contains(plc.Writes, write => write.Address == addresses.Start && write.Value is ushort value && value == 0);
+    }
+
+    [Fact]
+    public async Task RunAsync_PlcReadyAttemptsAndTimeout_ComeFromProfile()
+    {
+        FakePlcTransport plc = CreatePlc(cylinderReady: false);
+        RightWiperPlcAddresses addresses = RightWiperPlcAddresses.CreateForStation(1);
+        RightWiperProfileSection profile = CreateProfile();
+        profile.PlcReadyTimeoutSeconds = 0.05;
+        profile.PlcReadyMaxAttempts = 3;
+        List<string> progress = [];
+        RightWiperTestEngine engine = CreateEngine(plc, CreateBoard(), profile, progress: progress.Add);
+
+        RightWiperTestSnapshot result = await engine.RunAsync("SN-PROFILE-ATTEMPTS").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(result.Completed);
+        Assert.Equal(
+            string.Format(LanguageManager.Instance["RW_Error_PlcReadyTimeout"], 50),
+            result.Error);
+        Assert.Equal(3, plc.Writes.Count(write => write.Address == addresses.CylinderControl && write.Value is ushort value && value == 1));
+        Assert.Contains(
+            string.Format(LanguageManager.Instance["RW_Log_PlcReadyRetry"], addresses.CylinderReady, 50, 1, 3),
+            progress);
     }
 
     [Fact]
@@ -384,7 +411,6 @@ public sealed class RightWiperTestEngineTests
             new RightWiperStationSection
             {
                 PlcCommandTimeoutMs = 1000,
-                PlcReadyTimeoutMs = 1000,
             })
         {
             Profile = new TestProfile
@@ -788,9 +814,9 @@ public sealed class RightWiperTestEngineTests
         FakeBoardClient board,
         RightWiperProfileSection profile,
         List<TimeSpan>? delays = null,
-        int readyTimeoutMs = 1000,
         TimeSpan? boardCommandWatchdog = null,
-        bool realDelay = false)
+        bool realDelay = false,
+        Action<string>? progress = null)
     {
         Func<TimeSpan, CancellationToken, Task> delay = realDelay
             ? (timeSpan, token) => Task.Delay(timeSpan, token)
@@ -807,7 +833,6 @@ public sealed class RightWiperTestEngineTests
             new RightWiperStationSection
             {
                 PlcCommandTimeoutMs = 1000,
-                PlcReadyTimeoutMs = readyTimeoutMs,
             },
             RightWiperPlcAddresses.CreateForStation(1),
             1,
@@ -815,6 +840,7 @@ public sealed class RightWiperTestEngineTests
             "测试档案",
             delay: delay,
             clock: () => new DateTime(2026, 11, 27, 8, 0, 0),
+            progress: progress,
             boardCommandWatchdog: boardCommandWatchdog);
     }
 

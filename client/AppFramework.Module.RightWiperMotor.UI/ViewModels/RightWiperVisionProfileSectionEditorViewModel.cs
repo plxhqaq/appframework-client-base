@@ -61,6 +61,8 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
         this.RaisePropertyChanged(nameof(PlcLoadReadSeconds));
         this.RaisePropertyChanged(nameof(LayoutPauseSeconds));
         this.RaisePropertyChanged(nameof(TakebackPauseSeconds));
+        this.RaisePropertyChanged(nameof(PlcReadyTimeoutSeconds));
+        this.RaisePropertyChanged(nameof(PlcReadyMaxAttempts));
         this.RaisePropertyChanged(nameof(ExpectedRotationDirection));
         this.RaisePropertyChanged(nameof(DriveLetter));
         this.RaisePropertyChanged(nameof(StationId));
@@ -117,6 +119,8 @@ public sealed class RightWiperVisionProfileSectionEditorViewModel : ViewModelBas
     public double PlcLoadReadSeconds { get => _section.PlcLoadReadSeconds; set => Set(value, _section.PlcLoadReadSeconds, value => _section.PlcLoadReadSeconds = value); }
     public double LayoutPauseSeconds { get => _section.LayoutPauseSeconds; set => Set(value, _section.LayoutPauseSeconds, value => _section.LayoutPauseSeconds = value); }
     public double TakebackPauseSeconds { get => _section.TakebackPauseSeconds; set => Set(value, _section.TakebackPauseSeconds, value => _section.TakebackPauseSeconds = value); }
+    public double PlcReadyTimeoutSeconds { get => _section.PlcReadyTimeoutSeconds; set => Set(value, _section.PlcReadyTimeoutSeconds, value => _section.PlcReadyTimeoutSeconds = value); }
+    public int PlcReadyMaxAttempts { get => _section.PlcReadyMaxAttempts; set => Set(value, _section.PlcReadyMaxAttempts, value => _section.PlcReadyMaxAttempts = value); }
     public ushort ExpectedRotationDirection { get => _section.ExpectedRotationDirection; set => Set(value, _section.ExpectedRotationDirection, value => _section.ExpectedRotationDirection = value); }
     public RightWiperLoadSpeedAggregation SelectedAggregation { get => _section.LoadSpeedAggregation; set => Set(value, _section.LoadSpeedAggregation, value => _section.LoadSpeedAggregation = value); }
 

@@ -22,12 +22,9 @@
         <ContentControl x:Name="HardwareHost" ContentTemplate="{DynamicResource StationHardwareBindingTemplate}"/>
         <hc:Divider Style="{StaticResource SettingDividingStyle}" Content="{Binding [RW_PlcSettings], Source={x:Static lang:LanguageManager.Instance}}"/>
         <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <controls:LabeledField Style="{StaticResource StationField}" Label="{Binding [RW_PlcTimeout], Source={x:Static lang:LanguageManager.Instance}}">
                 <hc:NumericUpDown x:Name="CommandTimeoutUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="100" Maximum="120000"/>
-            </controls:LabeledField>
-            <controls:LabeledField Grid.Column="1" Style="{StaticResource StationField}" Label="{Binding [RW_PlcReadyTimeout], Source={x:Static lang:LanguageManager.Instance}}">
-                <hc:NumericUpDown x:Name="ReadyTimeoutUpDown" Style="{StaticResource SettingNumberUpDownStyle}" Minimum="100" Maximum="120000"/>
             </controls:LabeledField>
         </Grid>
     </StackPanel>
