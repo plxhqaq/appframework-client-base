@@ -269,15 +269,14 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
         if (start != 1)
         {
-            _startSignalHigh = false;
+            Volatile.Write(ref _startSignalHigh, false);
             return;
         }
 
         // 自动扫码只在启动信号上升沿发起一轮，避免 PLC 保持高电平时超时后反复重扫；
-        // 带码启动同样只认上升沿：校验失败退回待机后，PLC 即使仍保持高电平，
-        // 下一次扫码也必须重新按下启动按钮（Start 0→1）才能开测。
-        bool risingEdge = !_startSignalHigh;
-        _startSignalHigh = true;
+        // 校验失败向 PLC 反馈 Start=0 后会复位启动沿锁存，下一次 PLC 启动信号（Start=1）即可开始新流程。
+        bool risingEdge = !Volatile.Read(ref _startSignalHigh);
+        Volatile.Write(ref _startSignalHigh, true);
         if (!risingEdge)
         {
             return;
@@ -446,6 +445,12 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
                 $"[{StationName}] 扫码校验失败后通知 PLC 取消测试失败：{ex.Message}",
                 "RightWiperMotor",
                 category: LogCategory.Device);
+        }
+        finally
+        {
+            // 已向 PLC 反馈 Start=0 视为本次启动信号处理结束：复位启动沿锁存，
+            // 等待下一次 PLC 启动信号，避免下一次 Start=1 被旧锁存误判为非上升沿而永远无法开测。
+            Volatile.Write(ref _startSignalHigh, false);
         }
     }
 

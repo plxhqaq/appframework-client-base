@@ -2,6 +2,7 @@ using System.Reflection;
 using AppFramework.Core.Internationalization;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.RightWiperMotor.Hardware;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
@@ -648,7 +649,7 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
-    public async Task ScanCheck_RejectedCode_ReturnsToWaitBeforePromptAndNextScanNeedsNewStart()
+    public async Task ScanCheck_RejectedCode_ReturnsToWaitBeforePromptAndNextPlcStartBeginsNewCycle()
     {
         FakePlcTransport plc = CreatePlc();
         await plc.ConnectAsync();
@@ -659,11 +660,13 @@ public sealed class RightWiperTestEngineTests
 
         using ManualResetEventSlim releasePrompt = new(false);
         TaskCompletionSource promptShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource promptClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         context.ErrorReported += (_, _) =>
         {
             promptShown.TrySetResult();
             // 模拟表现层阻塞式居中弹窗：提示未关闭前调用线程不返回。
             releasePrompt.Wait();
+            promptClosed.TrySetResult();
         };
 
         await context.StateMachine.StartAsync(RightWiperStates.Wait);
@@ -682,24 +685,76 @@ public sealed class RightWiperTestEngineTests
             Assert.Equal(string.Empty, context.SerialNumber);
             Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
 
-            // 校验失败后 PLC Start 仍保持高电平：下一次扫码不得直接开测（必须重新按启动按钮）。
-            plc.Set(context.Addresses.Start, (ushort)1);
-            await context.SubmitSerialNumberAsync("SN-002");
-            await context.PollIdleAsync();
-            await Task.Delay(150);
-            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
-            Assert.Null(context.CurrentSnapshot);
-
-            // 启动信号先回到 0 再由操作员重新按下（0→1 上升沿），才允许开始测试。
+            // 关闭弹窗后工位应已复位：下一次 PLC 启动信号（Start=1）直接开始新流程，无需重启软件。
+            releasePrompt.Set();
+            await promptClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             context.ResultUpdated += (_, _) => resultReady.TrySetResult();
-            plc.Set(context.Addresses.Start, (ushort)0);
-            await context.PollIdleAsync();
             plc.Set(context.Addresses.Start, (ushort)1);
+            await context.SubmitSerialNumberAsync("SN-002");
             await context.PollIdleAsync();
             await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
             Assert.Equal("SN-002", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            releasePrompt.Set();
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(RightWiperContext.ModuleIdValue)]
+    [InlineData(RightWiperContext.VisionModuleIdValue)]
+    public async Task PollIdle_ExternalValidationRejected_ResetsAndNextPlcStartBeginsNewCycle(string moduleId)
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        List<string> validatedModules = [];
+        DelegateScanExternalValidation validation = new((barcode, observedModuleId) =>
+        {
+            validatedModules.Add(observedModuleId);
+            return barcode == "SN-MES-BAD" ? "MES 接口校验失败" : null;
+        });
+        RightWiperContext context = CreateStationContext(plc, CreateProfile(), moduleId, validation);
+        context.AutoScanOnStart = false;
+
+        using ManualResetEventSlim releasePrompt = new(false);
+        TaskCompletionSource promptShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource promptClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.ErrorReported += (_, _) =>
+        {
+            promptShown.TrySetResult();
+            releasePrompt.Wait();
+            promptClosed.TrySetResult();
+        };
+
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            await context.SubmitSerialNumberAsync("SN-MES-BAD");
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await promptShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Equal(string.Empty, context.SerialNumber);
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
+            Assert.Contains(moduleId, validatedModules);
+
+            // 点掉弹窗后直接等待下一次 PLC 启动信号即可开始新流程，不重启软件也不要求重新观察 Start=0。
+            releasePrompt.Set();
+            await promptClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.SubmitSerialNumberAsync("SN-GOOD");
+            await context.PollIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+
+            Assert.Equal("SN-GOOD", context.CurrentSnapshot?.SerialNumber);
             Assert.True(context.CurrentSnapshot?.Completed);
         }
         finally
@@ -784,16 +839,33 @@ public sealed class RightWiperTestEngineTests
         }
     }
 
-    private static RightWiperContext CreateStationContext(FakePlcTransport plc, RightWiperProfileSection profile)
-        => new(1, "工位1", "测试档案", plc, CreateBoard())
+    private static RightWiperContext CreateStationContext(
+        FakePlcTransport plc,
+        RightWiperProfileSection profile,
+        string? moduleId = null,
+        IScanExternalValidation? externalValidation = null)
+        => new(1, "工位1", "测试档案", plc, CreateBoard(),
+            moduleId: moduleId,
+            externalValidation: externalValidation)
         {
             Profile = new TestProfile
             {
                 ProfileName = "测试档案",
-                ModuleId = RightWiperContext.ModuleIdValue,
+                ModuleId = moduleId ?? RightWiperContext.ModuleIdValue,
                 ModuleSection = profile,
             },
         };
+
+    private sealed class DelegateScanExternalValidation(Func<string, string, string?> validate) : IScanExternalValidation
+    {
+        public Task<string?> ValidateAsync(
+            string barcode,
+            int stationNumber,
+            string stationName,
+            string moduleId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(validate(barcode, moduleId));
+    }
 
     private static async Task WaitForStateAsync(RightWiperContext context, string stateName)
     {
