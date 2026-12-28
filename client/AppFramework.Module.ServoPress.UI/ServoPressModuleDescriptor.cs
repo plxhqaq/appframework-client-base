@@ -69,18 +69,20 @@ namespace AppFramework.Module.ServoPress.UI
         public Type ProfileSectionType => typeof(ServoPressProfileSection);
 
         /// <inheritdoc />
-        /// <remarks>无数据链：档案页「数据链」页签据此隐藏（<c>HasDataGraph</c> 判空）。</remarks>
-        public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = [];
+        /// <remarks>数据链数据源：实时压装曲线 PressCurve + 稳态标量 MaxPressure / FinalPressure。</remarks>
+        public IReadOnlyList<DataSourceDescriptor> DataSources { get; } = ServoPressDataChainDefaults.DataSources;
 
         /// <inheritdoc />
-        /// <remarks>无数据链：结果由 <c>ServoPressResultComposer</c> 从逐步采样切片合成，
-        /// 默认图为空图（档案页数据链编辑区无节点可编辑）。</remarks>
-        public ProcessingGraphDefinition CreateDefaultGraph() => new();
+        /// <remarks>默认链：最大压力源 → 输出“最大压力”（界面显示/参与判定）→ 数据持久化（Persist.DataSink）。</remarks>
+        public ProcessingGraphDefinition CreateDefaultGraph() => ServoPressDataChainDefaults.CreateDefaultGraph();
 
         /// <inheritdoc />
         /// <remarks>各通道发什么由模块决定（MQTT/IoT/DataSend 全量、MES 只发判定项、
         /// MESSendValue 只要总结果）；异常由 <c>UploadPlanProvider</c> 隔离并回退全量。</remarks>
         public IModuleUploadContribution? UploadContribution { get; } = ServoPressUploadContribution.Instance;
+
+        /// <inheritdoc />
+        public IModulePersistenceContribution? PersistenceContribution { get; } = ServoPressPersistenceContribution.Instance;
 
         /// <summary>扫码外部校验只走 MES 过漏站（TestPermit193）；MesRelay 仅服务四个电阻模块。</summary>
         public IReadOnlyList<ModuleIntegrationBinding> IntegrationBindings { get; } =

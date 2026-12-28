@@ -77,14 +77,17 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             ResetAlarmCommand = ReactiveCommand.CreateFromTask(ResetAlarmAsync);
             HomeReturnCommand = ReactiveCommand.CreateFromTask(HomeReturnAsync);
             ToggleAutoManualCommand = ReactiveCommand.CreateFromTask(ToggleAutoManualAsync);
-            JogForwardStartCommand = ReactiveCommand.CreateFromTask(() => StartJogAsync(ServoPressPlcAddresses.JogPositiveWrite));
-            JogForwardStopCommand = ReactiveCommand.CreateFromTask(() => StopJogAsync(ServoPressPlcAddresses.JogPositiveWrite));
-            JogBackwardStartCommand = ReactiveCommand.CreateFromTask(() => StartJogAsync(ServoPressPlcAddresses.JogNegativeWrite));
-            JogBackwardStopCommand = ReactiveCommand.CreateFromTask(() => StopJogAsync(ServoPressPlcAddresses.JogNegativeWrite));
-            ZeroPointCommand = ReactiveCommand.CreateFromTask(() => PulseAsync(ServoPressPlcAddresses.OriginCalibrationSoftware));
-            ZeroDriftCommand = ReactiveCommand.CreateFromTask(() => PulseAsync(ServoPressPlcAddresses.ZeroDriftCorrectionSoftware));
-            TriggerStepCommand = ReactiveCommand.CreateFromTask(
-                () => PulseAsync(ServoPressPlcAddresses.SingleStepTrigger(TriggerStepNumber)));
+            JogForwardStartCommand = ReactiveCommand.CreateFromTask(() => StartJogAsync(positive: true));
+            JogForwardStopCommand = ReactiveCommand.CreateFromTask(() => StopJogAsync(positive: true));
+            JogBackwardStartCommand = ReactiveCommand.CreateFromTask(() => StartJogAsync(positive: false));
+            JogBackwardStopCommand = ReactiveCommand.CreateFromTask(() => StopJogAsync(positive: false));
+            ZeroPointCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
+                "原点标定", plc => ServoPressCommandExecutor.OriginCalibrationAsync(plc, _context.StationSection)));
+            ZeroDriftCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
+                "零漂校正", plc => ServoPressCommandExecutor.ZeroDriftCorrectionAsync(plc, _context.StationSection)));
+            TriggerStepCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
+                $"单步触发({TriggerStepNumber})",
+                plc => ServoPressCommandExecutor.TriggerStepAsync(plc, _context.StationSection, TriggerStepNumber)));
             ReadRegisterCommand = ReactiveCommand.CreateFromTask(ReadRegisterAsync);
             WriteRegisterCommand = ReactiveCommand.CreateFromTask(WriteRegisterAsync);
             ClearLogCommand = ReactiveCommand.Create(ClearLog);
@@ -104,7 +107,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 _itemHistoryFault,
                 _itemIo,
             ];
-            _jogSpeedValue = context.StationSection.JogSpeed;
+            _jogSpeedValue = context.StationSection.GetPressInt("G0-41");
 
             RefreshRealtime();
         }
@@ -133,7 +136,8 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         {
             ServoPressSnapshot snapshot = _context.LatestSnapshot;
             ServoPressStationSection station = _context.StationSection;
-            string unit = station.PressureUnit.ToUnitText();
+            ServoPressUnitConverter converter = station.UnitConverter;
+            string unit = converter.UnitName;
             string connection = _context.Transport is { } plc
                 ? $"{plc.Name} · {(plc.IsConnected ? LanguageManager.Instance["SP_Connected"] : LanguageManager.Instance["SP_PlcNotConnected"])}"
                 : LanguageManager.Instance["SP_PlcNotBound"];
@@ -143,16 +147,17 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 snapshot.HasData,
                 snapshot.State,
                 snapshot.CurrentStep,
-                snapshot.PressureRaw,
-                snapshot.PositionRaw,
-                snapshot.SpeedRaw,
-                snapshot.VoltageRaw,
-                snapshot.RasterPulse,
-                snapshot.ServoEnableState,
-                snapshot.FaultCode,
+                Math.Round(snapshot.PressureKg, 2),
+                Math.Round(snapshot.PositionMm, 3),
+                Math.Round(snapshot.SpeedMmPerSec, 2),
+                snapshot.VoltageMv,
+                snapshot.EnableState,
+                snapshot.NgCode,
                 snapshot.HistoryFaultCode,
-                snapshot.DigitalInput,
-                snapshot.DigitalOutput);
+                snapshot.InputPortBits,
+                snapshot.OutputPortBits,
+                snapshot.IsReady,
+                _context.TriggerStatusText);
 
             if (key == _lastKey)
             {
@@ -161,7 +166,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
             _lastKey = key;
 
-            string pressureFormat = "F" + Math.Clamp(station.PressureDecimals, 0, 6);
             string positionFormat = "F" + Math.Clamp(station.PositionDecimals, 0, 6);
 
             ConnectionText = connection;
@@ -172,30 +176,30 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             _itemStep.SetValue(snapshot.CurrentStep > 0 ? snapshot.CurrentStep.ToString() : "—");
 
             _itemPressure.Unit = unit;
-            _itemPressure.SetValue(snapshot.PressureRaw.ToString(pressureFormat));
+            _itemPressure.SetValue(converter.FormatFromKg(snapshot.PressureKg));
 
             _itemPosition.Unit = "mm";
             _itemPosition.SetValue(snapshot.PositionMm.ToString(positionFormat));
 
-            _itemSpeed.SetValue(snapshot.SpeedRaw.ToString());
+            _itemSpeed.Unit = "mm/s";
+            _itemSpeed.SetValue(snapshot.SpeedMmPerSec.ToString("F1"));
 
             _itemVoltage.Unit = "V";
-            _itemVoltage.SetValue(snapshot.VoltageV.ToString("F3"));
+            _itemVoltage.SetValue((snapshot.VoltageMv / 1000.0).ToString("F3"));
 
-            _itemRasterPulse.SetValue(snapshot.RasterPulse.ToString());
-            _itemServoEnable.SetValue(snapshot.ServoEnableState != 0
+            _itemRasterPulse.SetValue(snapshot.IsReady ? "Ready" : "—");
+            _itemServoEnable.SetValue(snapshot.EnableState != 0 || snapshot.SoftwareEnableState != 0
                 ? LanguageManager.Instance["SP_Fig_ServoEnabled"]
                 : LanguageManager.Instance["SP_Fig_ServoDisabled"]);
 
-            // 当前故障告警高亮（非 0 即红）；历史故障是闩锁记录，不参与高亮
             _itemFault.SetValue(
-                snapshot.FaultCode == 0 ? "—" : ServoPressEnumText.ToFaultDisplayText(snapshot.FaultCode),
-                isAlert: snapshot.FaultCode != 0);
+                snapshot.NgCode == 0 ? "—" : ServoPressEnumText.ToFaultDisplayText(snapshot.NgCode),
+                isAlert: snapshot.NgCode != 0);
             _itemHistoryFault.SetValue(snapshot.HistoryFaultCode == 0
                 ? "—"
                 : ServoPressEnumText.ToFaultDisplayText(snapshot.HistoryFaultCode));
 
-            _itemIo.SetValue($"IN 0x{snapshot.DigitalInput:X4} / OUT 0x{snapshot.DigitalOutput:X4}");
+            _itemIo.SetValue($"IN 0x{snapshot.InputPortBits:X4} / OUT 0x{snapshot.OutputPortBits:X4}");
         }
 
         /// <inheritdoc />
@@ -226,16 +230,17 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             bool HasData,
             int State,
             int CurrentStep,
-            int PressureRaw,
-            int PositionRaw,
-            short SpeedRaw,
-            short VoltageRaw,
-            long RasterPulse,
-            int ServoEnableState,
-            int FaultCode,
+            double PressureKg,
+            double PositionMm,
+            double SpeedMmPerSec,
+            short VoltageMv,
+            int EnableState,
+            int NgCode,
             int HistoryFaultCode,
-            int DigitalInput,
-            int DigitalOutput);
+            int InputPortBits,
+            int OutputPortBits,
+            bool IsReady,
+            string TriggerStatus);
 
         #endregion
 
@@ -293,55 +298,33 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         }
 
         private async Task ServoEnableAsync() => await ExecuteAsync(
-            "伺服使能",
-            plc => plc.WriteAsync(ServoPressPlcAddresses.ServoEnableWrite, (short)1));
+            "软件使能",
+            plc => ServoPressCommandExecutor.EnableSoftwareAsync(plc));
 
         private async Task ResetAlarmAsync() => await ExecuteAsync(
             "报警清除",
-            plc => PulseAsync(plc, ServoPressPlcAddresses.AlarmClearWrite));
+            plc => ServoPressCommandExecutor.ClearAlarmAsync(plc, _context.StationSection));
 
         private async Task HomeReturnAsync() => await ExecuteAsync(
             "复位回原",
-            plc => PulseAsync(plc, ServoPressPlcAddresses.ResetToOriginWrite));
+            plc => ServoPressCommandExecutor.HomeReturnAsync(plc, _context.StationSection));
 
         private async Task ToggleAutoManualAsync() => await ExecuteAsync(
             "手/自动切换",
+            plc => ServoPressCommandExecutor.PulseRegisterAsync(plc, ServoPressPlcAddresses.AutoManualSwitchSoftware, _context.StationSection.TriggerPulseMs));
+
+        private async Task StartJogAsync(bool positive) => await ExecuteAsync(
+            positive ? "正向点动" : "反向点动",
             async plc =>
             {
-                // 读当前 → 取反（1 ↔ 0）→ 写回（与压机寄存器语义一致）
-                short current = await plc.ReadAsync<short>(ServoPressPlcAddresses.AutoManualSwitchWrite)
-                    .ConfigureAwait(false);
-                short next = (short)(current == 0 ? 1 : 0);
-                await plc.WriteAsync(ServoPressPlcAddresses.AutoManualSwitchWrite, next).ConfigureAwait(false);
-                AppendLog($"{(next == 1 ? "自动" : "手动")} 模式");
+                // 先写点动速度 G0-41(32809, 0.1mm/s)，再发 F3 点动触发
+                await plc.WriteHoldingRegistersAsync(32809, [unchecked((ushort)Math.Clamp(JogSpeedValue, 0, 65535))], ServoPressRequestPriority.High).ConfigureAwait(false);
+                await ServoPressCommandExecutor.JogAsync(plc, positive, active: true).ConfigureAwait(false);
             });
 
-        private async Task StartJogAsync(string directionAddress) => await ExecuteAsync(
-            "点动启动",
-            async plc =>
-            {
-                // 写速度 → 等待 100ms → 写方向位 = 1
-                await plc.WriteAsync(ServoPressPlcAddresses.JogSpeedWrite, (short)JogSpeedValue).ConfigureAwait(false);
-                await Task.Delay(100).ConfigureAwait(false);
-                await plc.WriteAsync(directionAddress, (short)1).ConfigureAwait(false);
-            });
-
-        private async Task StopJogAsync(string directionAddress) => await ExecuteAsync(
-            "点动停止",
-            plc => plc.WriteAsync(directionAddress, (short)0));
-
-        private async Task PulseAsync(string address) => await ExecuteAsync(
-            "脉冲触发",
-            plc => PulseAsync(plc, address));
-
-        /// <summary>脉冲写：1 → 保持配置宽度 → 0（PLC 侧按上升沿触发）</summary>
-        private async Task PulseAsync(IServoPressTransport plc, string address)
-        {
-            int holdMs = Math.Max(20, _context.StationSection.AlarmClearPulseMs);
-            await plc.WriteAsync(address, (short)1).ConfigureAwait(false);
-            await Task.Delay(holdMs).ConfigureAwait(false);
-            await plc.WriteAsync(address, (short)0).ConfigureAwait(false);
-        }
+        private async Task StopJogAsync(bool positive) => await ExecuteAsync(
+            positive ? "正向点动停止" : "反向点动停止",
+            plc => ServoPressCommandExecutor.JogAsync(plc, positive, active: false));
 
         /// <summary>统一执行一次 PLC 动作：未连接即日志提示，异常隔离并回显</summary>
         private async Task ExecuteAsync(string actionName, Func<IServoPressTransport, Task> action)

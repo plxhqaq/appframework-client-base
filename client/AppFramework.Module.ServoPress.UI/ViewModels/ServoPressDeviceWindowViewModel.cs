@@ -55,7 +55,7 @@ public sealed class ServoPressDeviceWindowViewModel : ViewModelBase, IDisposable
     private const int PollIntervalMs = 1000;
 
     private readonly IHardwareDevice _device;
-    private readonly List<ServoPressAddressRowViewModel> _polledRows = [];
+    private readonly List<(IServoPressTransport Transport, ServoPressAddressRowViewModel Row)> _polledRows = [];
     private readonly DispatcherTimer? _timer;
     private bool _refreshing;
     private bool _disposed;
@@ -123,12 +123,20 @@ public sealed class ServoPressDeviceWindowViewModel : ViewModelBase, IDisposable
                 IPlcAddressTable table = factory(context.StationNumber);
                 foreach (HardwareAddressPoint point in table.Points)
                 {
+                    // 步序 H 区(64×29) 与 F4 触发(64) 不在功能页平铺，避免上千行与高频串口读；
+                    // 步序在档案编辑页维护，调试页寄存器读写卡可单点访问。
+                    if (point.LogicalKey.StartsWith("H", StringComparison.Ordinal)
+                        || point.LogicalKey.StartsWith("F4_", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
                     ServoPressAddressRowViewModel row = new(point, transport);
                     block.Rows.Add(row);
                     // 轮询范围含可写行：读回当前寄存器值以刷新「当前值」列并首次预填编辑器
                     if (row.ShouldPoll)
                     {
-                        _polledRows.Add(row);
+                        _polledRows.Add((transport, row));
                     }
                 }
             }
@@ -147,18 +155,56 @@ public sealed class ServoPressDeviceWindowViewModel : ViewModelBase, IDisposable
         _refreshing = true;
         try
         {
-            // 按地址类型逐行读取（走压机传输子集）；每行取自身所属块的 transport，
-            // 未连接（跨块时统一按行 transport 判定）的行返回 null 跳过。
-            var snapshots = new List<(ServoPressAddressRowViewModel Row, object? Value)>(_polledRows.Count);
-            foreach (ServoPressAddressRowViewModel row in _polledRows)
+            // 按传输 + 连续寄存器块合并读取（Low 优先级，1Hz）；避免逐行上千次事务压垮 RTU 串口
+            List<(ServoPressAddressRowViewModel Row, object? Value)> snapshots = [];
+            foreach (IGrouping<IServoPressTransport, (IServoPressTransport Transport, ServoPressAddressRowViewModel Row)> byTransport in _polledRows.GroupBy(x => x.Transport))
             {
-                if (_disposed)
+                IServoPressTransport transport = byTransport.Key;
+                if (transport is null || !transport.IsConnected)
                 {
-                    break;
+                    continue;
                 }
 
-                object? value = await row.ReadTypedAsync().ConfigureAwait(false);
-                snapshots.Add((row, value));
+                List<(int Address, ServoPressAddressRowViewModel Row)> rows = [];
+                foreach ((_, ServoPressAddressRowViewModel row) in byTransport)
+                {
+                    if (int.TryParse(row.Address, out int addr))
+                    {
+                        rows.Add((addr, row));
+                    }
+                }
+
+                rows.Sort((a, b) => a.Address.CompareTo(b.Address));
+                int i = 0;
+                while (i < rows.Count && !_disposed)
+                {
+                    int start = rows[i].Address;
+                    int end = start + 1;
+                    int j = i + 1;
+                    while (j < rows.Count && rows[j].Address - end <= 8 && rows[j].Address + 1 - start <= 120)
+                    {
+                        end = Math.Max(end, rows[j].Address + 1);
+                        j++;
+                    }
+
+                    try
+                    {
+                        ushort[] block = await transport.ReadHoldingRegistersAsync(
+                            start, end - start, ServoPressRequestPriority.Low).ConfigureAwait(false);
+                        for (int k = i; k < j; k++)
+                        {
+                            int offset = rows[k].Address - start;
+                            object? value = DecodeRowValue(rows[k].Row.Kind, block, offset);
+                            snapshots.Add((rows[k].Row, value));
+                        }
+                    }
+                    catch
+                    {
+                        // 单块失败跳过，下个周期重试
+                    }
+
+                    i = j;
+                }
             }
 
             // 回到 UI 线程刷新绑定行（ExecuteOnUIThread 内部处理跨线程调度）
@@ -178,6 +224,20 @@ public sealed class ServoPressDeviceWindowViewModel : ViewModelBase, IDisposable
         {
             _refreshing = false;
         }
+    }
+
+    private static object? DecodeRowValue(AddressKind kind, ushort[] block, int offset)
+    {
+        if (offset < 0 || offset >= block.Length) return null;
+        return kind switch
+        {
+            AddressKind.Bool => block[offset] != 0,
+            AddressKind.Int16 => unchecked((short)block[offset]),
+            AddressKind.UInt16 or AddressKind.Channel or AddressKind.Custom => block[offset],
+            AddressKind.Int32 when offset + 1 < block.Length => unchecked((int)((uint)block[offset] | ((uint)block[offset + 1] << 16))),
+            AddressKind.UInt32 when offset + 1 < block.Length => (uint)block[offset] | ((uint)block[offset + 1] << 16),
+            _ => null
+        };
     }
 
     /// <summary>释放：停止读取定时器（外壳窗口关闭时调用）。</summary>

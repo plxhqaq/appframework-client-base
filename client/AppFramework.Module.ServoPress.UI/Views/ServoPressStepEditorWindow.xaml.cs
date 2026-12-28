@@ -31,19 +31,21 @@ namespace AppFramework.Module.ServoPress.UI.Views
         /// 模态编辑一步参数：确定返回 <see langword="true"/>（工作副本已写回 <paramref name="target"/>），
         /// 取消返回 <see langword="false"/>（<paramref name="target"/> 保持原样）。
         /// </summary>
-        /// <param name="target">档案段里的真实步序（写回目标）</param>
-        public bool Edit(ServoPressStep target)
+        /// <param name="targetRow">档案段里的真实步序行（写回目标）</param>
+        public bool Edit(ServoPressStepRowViewModel targetRow)
         {
-            ArgumentNullException.ThrowIfNull(target);
+            ArgumentNullException.ThrowIfNull(targetRow);
 
-            // 工作副本的变更回调给空委托：弹窗内编辑不即时标脏，确定才落地
-            ServoPressStepRowViewModel row = new(target.Clone(), () => { });
+            // 工作副本的变更回调给空委托：弹窗内编辑不即时标脏，确定才落地；
+            // 沿用 owner 以便范围同步按钮可用
+            ServoPressStepRowViewModel row = targetRow.CreateWorkingCopy(() => { });
             DataContext = row;
 
             bool confirmed = ShowDialog() == true;
             if (confirmed)
             {
-                target.CopyFrom(row.Model);
+                targetRow.Model.CopyFrom(row.Model);
+                targetRow.RefreshDisplay();
             }
 
             return confirmed;

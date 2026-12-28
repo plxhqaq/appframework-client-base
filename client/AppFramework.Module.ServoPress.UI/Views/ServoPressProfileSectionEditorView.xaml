@@ -55,6 +55,12 @@
             <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
+        <Style x:Key="ProfileComboStyle" TargetType="ComboBox" BasedOn="{StaticResource SettingComboBoxStyle}">
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
 
         <!-- 卡片外框：定宽自适应并排（320 在 1280 屏下一行可排 3 张），选中态换成主色描边 -->
         <Style x:Key="StepCardStyle" TargetType="Border" BasedOn="{StaticResource SettingCardStyle}">
@@ -107,16 +113,64 @@
 
         <!-- ============ 引导条（单行）：标题在左、一句话引导在右，垂直空间全部留给步序卡片流 ============ -->
         <ui:CollapsibleSettingCard Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,6" Padding="{StaticResource SpCardPaddingCompact}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
-                           Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"/>
-                <TextBlock Grid.Column="1" Style="{StaticResource SettingCardHintStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
-                           Text="{Binding [SP_Guide_StepListFlow], Source={x:Static lang:LanguageManager.Instance}}"/>
-            </Grid>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
+                               Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"/>
+                    <TextBlock Grid.Column="1" Style="{StaticResource SettingCardHintStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Text="{Binding [SP_Guide_StepListFlow], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </Grid>
+                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+                           Text="{Binding RangeSyncSummary}"/>
+                <!-- 显式维护范围同步绑定：不自动/默认绑定，用户自行添加输出节点 ↔ 步序 ↔ 目标输入源 -->
+                <ItemsControl ItemsSource="{Binding RangeSyncBindingRows}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:RangeSyncBindingRowViewModel}">
+                            <WrapPanel Margin="0,0,0,4" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                           Text="数据链输出"/>
+                                <ComboBox Style="{StaticResource ProfileComboStyle}" Width="190"
+                                          ItemsSource="{Binding OutputOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Id"
+                                          SelectedValue="{Binding OutputNodeId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                           Text="↔ 步序"/>
+                                <ComboBox Style="{StaticResource ProfileComboStyle}" Width="210"
+                                          ItemsSource="{Binding StepOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="StepNumber"
+                                          SelectedValue="{Binding StepNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                           Text="目标输入源"/>
+                                <ComboBox Style="{StaticResource ProfileComboStyle}" Width="130"
+                                          ItemsSource="{Binding TargetOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0"
+                                        Content="移除绑定"
+                                        Command="{Binding RemoveCommand}"/>
+                            </WrapPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel Margin="0,4,0,0">
+                    <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0,0,8,0"
+                            Content="添加绑定"
+                            Command="{Binding AddRangeSyncBindingCommand}"/>
+                    <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0,0,8,0"
+                            Content="一键同步：压机→数据链"
+                            Command="{Binding SyncAllToGraphCommand}"/>
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Content="一键同步：数据链→压机"
+                            Command="{Binding SyncAllFromGraphCommand}"/>
+                </WrapPanel>
+            </StackPanel>
         </ui:CollapsibleSettingCard>
 
         <!-- ============ 工具条：新增 / 修改 / 复制 / 删除 / 上移 / 下移 / 清空 ============ -->

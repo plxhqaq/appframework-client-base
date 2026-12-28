@@ -223,7 +223,13 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             string barcode = ManualBarcode?.Trim() ?? string.Empty;
             if (barcode.Length == 0)
             {
-                // 空序列号：时间戳兜底（与共享主页完成状态同格式）；输入框保持为空
+                if (_context.StationSection.RequireSerialNumberBeforeStart)
+                {
+                    RaiseOperationFailure("请先扫描/输入序列号（软件触发模式要求先校验序列号再测试）");
+                    return;
+                }
+
+                // 未要求序列号时：时间戳兜底（与共享主页完成状态同格式）；输入框保持为空
                 barcode = DateTime.Now.ToString("yyyyMMddHHmmssfff");
             }
 
@@ -353,10 +359,10 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 return;
             }
 
-            string unit = _context.StationSection.PressureUnit.ToUnitText();
+            ServoPressUnitConverter converter = _context.StationSection.UnitConverter;
             foreach (ServoPressStep step in profile.ActiveSteps)
             {
-                Steps.Add(new ServoPressLiveStepRowViewModel(step, unit));
+                Steps.Add(new ServoPressLiveStepRowViewModel(step, converter));
             }
         }
 
@@ -367,11 +373,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             if (Steps.Count == 0 && samples.Count > 0)
             {
                 // 无档案但已观测到步序（现场用 PLC 内部任务跑）：按已观测步补列表
-                string unit = _context.StationSection.PressureUnit.ToUnitText();
+                ServoPressUnitConverter converter = _context.StationSection.UnitConverter;
                 foreach (ServoPressStepSample sample in samples)
                 {
                     Steps.Add(new ServoPressLiveStepRowViewModel(
-                        new ServoPressStep { StepSortNumber = sample.StepNumber }, unit));
+                        new ServoPressStep { StepSortNumber = sample.StepNumber }, converter));
                 }
             }
 
@@ -406,12 +412,13 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             Figures.Add(new("SP_Fig_Io"));
         }
 
-        /// <summary>读取最新快照并刷新关键结果项与步序列表（UI 线程）</summary>
+        /// <summary>读取最新快照并刷新关键结果项/实时压力/错误信息/步序列表（UI 线程）</summary>
         private void RefreshSnapshot()
         {
             _snapshot = _context.LatestSnapshot;
             ServoPressStationSection station = _context.StationSection;
-            string unit = station.PressureUnit.ToUnitText();
+            ServoPressUnitConverter converter = station.UnitConverter;
+            string unit = converter.UnitName;
             string pressureFormat = "F" + Math.Clamp(station.PressureDecimals, 0, 6);
             string positionFormat = "F" + Math.Clamp(station.PositionDecimals, 0, 6);
 
@@ -419,27 +426,75 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 ? ((ServoDriverState)_snapshot.State).ToDisplayText()
                 : "—";
             Figures[1].Value = _snapshot.CurrentStep > 0 ? _snapshot.CurrentStep.ToString() : "—";
-            Figures[2].Value = _snapshot.FaultCode == 0
+            Figures[2].Value = _snapshot.NgCode == 0
                 ? "—"
-                : ServoPressEnumText.ToFaultDisplayText(_snapshot.FaultCode);
-            Figures[3].Value = $"{_snapshot.MaxPressureRaw.ToString(pressureFormat)} {unit}";
-            Figures[4].Value = $"{_snapshot.MaxPressurePositionMm.ToString(positionFormat)} mm";
-            Figures[5].Value = $"{_snapshot.EndPressureRaw.ToString(pressureFormat)} {unit}";
-            Figures[6].Value = $"{_snapshot.EndPressurePositionMm.ToString(positionFormat)} mm";
-            Figures[7].Value = _snapshot.RasterPulse.ToString();
-            Figures[8].Value = $"{_snapshot.VoltageV.ToString("F3")} V";
-            Figures[9].Value = _snapshot.SpeedRaw.ToString();
-            Figures[10].Value = _snapshot.ServoEnableState != 0
+                : ServoPressEnumText.ToFaultDisplayText(_snapshot.NgCode);
+            Figures[3].Value = $"{converter.FormatFromKg(_snapshot.MaxPressureKg)} {unit}";
+            Figures[4].Value = $"{_snapshot.MaxPositionMm.ToString(positionFormat)} mm";
+            Figures[5].Value = $"{converter.FormatFromKg(_snapshot.EndPressureKg)} {unit}";
+            Figures[6].Value = $"{_snapshot.EndPositionMm.ToString(positionFormat)} mm";
+            Figures[7].Value = _snapshot.IsReady ? "Ready" : "—";
+            Figures[8].Value = $"{_snapshot.VoltageMv / 1000.0:F3} V";
+            Figures[9].Value = _snapshot.SpeedMmPerSec.ToString("F1") + " mm/s";
+            Figures[10].Value = _snapshot.EnableState != 0
                 ? LanguageManager.Instance["SP_Fig_ServoEnabled"]
                 : LanguageManager.Instance["SP_Fig_ServoDisabled"];
-            Figures[11].Value = $"IN 0x{_snapshot.DigitalInput:X4} / OUT 0x{_snapshot.DigitalOutput:X4}";
+            Figures[11].Value = $"IN 0x{_snapshot.InputPortBits:X4} / OUT 0x{_snapshot.OutputPortBits:X4}";
+
+            // 主页大号实时压力 + 当前错误信息（操作员最关心）
+            CurrentPressureText = _snapshot.HasData
+                ? converter.FormatFromKg(_snapshot.PressureKg)
+                : "--";
+            CurrentPressureUnit = unit;
+            CurrentErrorText = ResolveCurrentErrorText();
+            TriggerModeText = station.TriggerMode switch
+            {
+                ServoPressTriggerMode.Software => station.TriggerLogic == ServoPressSoftwareTriggerLogic.DualIo
+                    ? "软件触发 · 双IO（启动+第二触发点）"
+                    : "软件触发 · 普通（启动运行）",
+                ServoPressTriggerMode.Hybrid => "混合触发（不支持序列号先校验）",
+                _ => "IO 触发（不支持序列号先校验）"
+            };
+            TriggerStatusText = _context.TriggerStatusText;
 
             this.RaisePropertyChanged(nameof(CurrentStepNumber));
             this.RaisePropertyChanged(nameof(IsTesting));
+            this.RaisePropertyChanged(nameof(HomeActionsEnabled));
             this.RaisePropertyChanged(nameof(ElapsedText));
 
             RefreshStepRows();
             LiveDataUpdated?.Invoke(this, EventArgs.Empty);
+        }
+
+        private string ResolveCurrentErrorText()
+        {
+            if (!string.IsNullOrWhiteSpace(_context.ErrorMessage))
+            {
+                return _context.ErrorMessage!;
+            }
+            if (_context.LastEvaluation is { } evaluation
+                && (evaluation.PressResult != ServoPressPressResult.Ok || evaluation.NgCode != 0))
+            {
+                return evaluation.NgCode != 0
+                    ? $"压机NG代码 {evaluation.NgCode}：{ServoPressEnumText.ToFaultDisplayText(evaluation.NgCode)}"
+                    : evaluation.PressReason;
+            }
+            if (_snapshot.HasData)
+            {
+                if (_snapshot.NgCode != 0)
+                {
+                    return $"压机NG代码 {_snapshot.NgCode}：{ServoPressEnumText.ToFaultDisplayText(_snapshot.NgCode)}";
+                }
+                if (_snapshot.IsFaultState)
+                {
+                    return $"压机异常：{((ServoDriverState)_snapshot.State).ToDisplayText()}";
+                }
+                if (_snapshot.IsProductNg)
+                {
+                    return "压机产品 NG，请先点击“报警清除/复位回原”";
+                }
+            }
+            return "无报警/正常";
         }
 
         /// <summary>实时曲线快照（单条压力-位移；无点返回空集合）</summary>
@@ -447,57 +502,121 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         #endregion
 
+        private string _currentPressureText = "--";
+        private string _currentPressureUnit = "N";
+        private string _currentErrorText = "无报警/正常";
+        private string _triggerModeText = string.Empty;
+        private string _triggerStatusText = string.Empty;
+
+        /// <summary>主页报警清除/复位回原是否可点：仅按运行状态保护（非权限门控）；Download/Running 禁用，Completed/NG 可复位。</summary>
+        public bool HomeActionsEnabled => !_context.IsTesting;
+
+        /// <summary>主页大号实时压力（当前显示单位；无数据 "--"）</summary>
+        public string CurrentPressureText
+        {
+            get => _currentPressureText;
+            private set => this.RaiseAndSetIfChanged(ref _currentPressureText, value);
+        }
+
+        /// <summary>实时压力显示单位名</summary>
+        public string CurrentPressureUnit
+        {
+            get => _currentPressureUnit;
+            private set => this.RaiseAndSetIfChanged(ref _currentPressureUnit, value);
+        }
+
+        /// <summary>当前错误信息（NG/故障/通讯/许可/触发等；正常为“无报警/正常”）</summary>
+        public string CurrentErrorText
+        {
+            get => _currentErrorText;
+            private set => this.RaiseAndSetIfChanged(ref _currentErrorText, value);
+        }
+
+        /// <summary>触发模式说明</summary>
+        public string TriggerModeText
+        {
+            get => _triggerModeText;
+            private set => this.RaiseAndSetIfChanged(ref _triggerModeText, value);
+        }
+
+        /// <summary>当前触发联锁/武装状态提示</summary>
+        public string TriggerStatusText
+        {
+            get => _triggerStatusText;
+            private set => this.RaiseAndSetIfChanged(ref _triggerStatusText, value);
+        }
+
         #region 操作条命令（仅保留报警清除/复位回原，其余手动能力已迁至设备调试页）
 
-        /// <summary>报警清除（1304 脉冲：写 1 → 等待 → 写 0）</summary>
+        /// <summary>报警清除（F0-00 脉冲；操作员免权限；Completed 时同步复位回待机便于下一轮）</summary>
         public ReactiveCommand<RxVoid, RxVoid> ResetAlarmCommand { get; }
 
-        /// <summary>复位回原（1363 脉冲）</summary>
+        /// <summary>复位回原（F3-04 脉冲；操作员免权限；Completed 时同步复位回待机）</summary>
         public ReactiveCommand<RxVoid, RxVoid> HomeReturnCommand { get; }
 
-        /// <summary>取本工位压机通讯传输（调用异常经通知卡片上报，绝不让手动操作打断测试流程）</summary>
-        private async Task<IServoPressTransport?> GetPlcAsync()
-        {
-            IServoPressTransport? plc = _context.Transport;
-            if (plc is null || !plc.IsConnected)
-            {
-                RaiseOperationFailure(LanguageManager.Instance["SP_Err_PlcNotConnected"]);
-                await Task.CompletedTask;
-                return null;
-            }
-
-            return plc;
-        }
+        /// <summary>报警清除/复位回原期间防重入</summary>
+        private bool _homeActionBusy;
 
         private async Task ResetAlarmAsync()
         {
-            if (await GetPlcAsync() is not { } plc)
+            if (_homeActionBusy) return;
+            _homeActionBusy = true;
+            try
             {
-                return;
+                await SafeWriteAsync(async () =>
+                {
+                    bool ok = await _context.ClearAlarmFromHomeAsync().ConfigureAwait(false);
+                    if (!ok)
+                    {
+                        RaiseOperationFailure(_context.ErrorMessage ?? "报警清除失败");
+                    }
+                    else
+                    {
+                        RaiseOperationSuccess("报警清除已发送");
+                    }
+                    RefreshSnapshot();
+                });
             }
-
-            await SafeWriteAsync(() =>
-                PulseAsync(plc, ServoPressPlcAddresses.AlarmClearWrite));
+            finally
+            {
+                _homeActionBusy = false;
+            }
         }
 
         private async Task HomeReturnAsync()
         {
-            if (await GetPlcAsync() is not { } plc)
+            if (_homeActionBusy) return;
+            _homeActionBusy = true;
+            try
             {
-                return;
+                await SafeWriteAsync(async () =>
+                {
+                    bool ok = await _context.HomeReturnFromHomeAsync().ConfigureAwait(false);
+                    if (!ok)
+                    {
+                        RaiseOperationFailure(_context.ErrorMessage ?? "复位回原失败");
+                    }
+                    else
+                    {
+                        RaiseOperationSuccess("复位回原已发送");
+                    }
+                    RefreshSnapshot();
+                });
             }
-
-            await SafeWriteAsync(() => PulseAsync(plc, ServoPressPlcAddresses.ResetToOriginWrite));
+            finally
+            {
+                _homeActionBusy = false;
+            }
         }
 
-        /// <summary>脉冲写：1 → 保持配置的脉冲宽度 → 0（PLC 侧按上升沿触发）</summary>
-        private async Task PulseAsync(IServoPressTransport plc, string address)
-        {
-            int holdMs = Math.Max(20, _context.StationSection.AlarmClearPulseMs);
-            await plc.WriteAsync(address, (short)1).ConfigureAwait(false);
-            await Task.Delay(holdMs).ConfigureAwait(false);
-            await plc.WriteAsync(address, (short)0).ConfigureAwait(false);
-        }
+        private void RaiseOperationSuccess(string message)
+            => ExecuteOnUIThread(() => _notification.RaiseCard(
+                key: $"SP_OP|{StationName}",
+                level: AppMessageLevel.Info,
+                title: StationName,
+                message: message,
+                ack: true,
+                sticky: false));
 
         /// <summary>执行一次写操作并隔离异常（手动操作失败只提示，不影响状态机）</summary>
         private async Task SafeWriteAsync(Func<Task> action)
@@ -538,6 +657,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 this.RaisePropertyChanged(nameof(StateText));
                 this.RaisePropertyChanged(nameof(CurrentStateName));
                 this.RaisePropertyChanged(nameof(IsTesting));
+                this.RaisePropertyChanged(nameof(HomeActionsEnabled));
 
                 // 按模块映射的通用阶段联动（主页不认识具体状态常量）
                 switch (_context.GetPhase(state))

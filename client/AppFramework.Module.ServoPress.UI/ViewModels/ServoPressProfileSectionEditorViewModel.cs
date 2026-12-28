@@ -14,6 +14,8 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
+using AppFramework.Data.Processing.Models;
+using AppFramework.Module;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Service.Profile.Models;
 using ReactiveUI;
@@ -27,10 +29,13 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
     /// （显隐矩阵来自 <see cref="ServoPressStepFieldRules"/>，开窗在视图侧）。
     /// 宿主仅经 <see cref="IProfileSectionEditor"/> 契约载入/取回段实例，不认识本模块私有字段。
     /// </summary>
-    public sealed class ServoPressProfileSectionEditorViewModel : ViewModelBase, IProfileSectionEditor
+    public sealed class ServoPressProfileSectionEditorViewModel : ViewModelBase, IProfileSectionEditor, IGraphAwareProfileSectionEditor
     {
         private ServoPressProfileSection _section = new();
         private Action _changed = () => { };
+        private ProcessingGraphDefinition? _dataGraph;
+        private Action? _graphChanged;
+        private string _rangeSyncSummary = string.Empty;
         private ServoPressStepRowViewModel? _selectedStep;
         private string _hint = string.Empty;
         private bool _languageAttached;
@@ -130,6 +135,25 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>清空全部步序命令</summary>
         public ReactiveCommand<RxVoid, RxVoid> ClearStepsCommand { get; }
 
+        /// <summary>一键同步全部绑定（压机步序压力范围 → 数据链输出范围）</summary>
+        public ReactiveCommand<RxVoid, RxVoid> SyncAllToGraphCommand { get; }
+
+        /// <summary>一键同步全部绑定（数据链输出范围 → 压机步序压力范围）</summary>
+        public ReactiveCommand<RxVoid, RxVoid> SyncAllFromGraphCommand { get; }
+
+        /// <summary>范围同步摘要（显示绑定/差异提示）</summary>
+        public string RangeSyncSummary
+        {
+            get => _rangeSyncSummary;
+            private set => this.RaiseAndSetIfChanged(ref _rangeSyncSummary, value);
+        }
+
+        /// <summary>显式维护的范围同步绑定行（数据链输出节点 ↔ 步序 ↔ 目标输入源）</summary>
+        public ObservableCollection<RangeSyncBindingRowViewModel> RangeSyncBindingRows { get; } = [];
+
+        /// <summary>显式添加一条范围同步绑定（需用户主动点击，不做隐式创建）</summary>
+        public ReactiveCommand<RxVoid, RxVoid> AddRangeSyncBindingCommand { get; }
+
         /// <summary>构造：建立命令（视图由宿主反射创建 VM 后绑定）</summary>
         public ServoPressProfileSectionEditorViewModel()
         {
@@ -140,6 +164,19 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             MoveUpCommand = ReactiveCommand.Create(() => Move(-1));
             MoveDownCommand = ReactiveCommand.Create(() => Move(1));
             ClearStepsCommand = ReactiveCommand.Create(ClearSteps);
+            SyncAllToGraphCommand = ReactiveCommand.Create(SyncAllStepToGraph);
+            SyncAllFromGraphCommand = ReactiveCommand.Create(SyncAllGraphToStep);
+            AddRangeSyncBindingCommand = ReactiveCommand.Create(AddRangeSyncBinding);
+        }
+
+        /// <inheritdoc />
+        public void AttachDataGraph(ProcessingGraphDefinition graph, Action graphChanged)
+        {
+            _dataGraph = graph;
+            _graphChanged = graphChanged ?? (() => { });
+            RefreshRangeSyncBindingOptions();
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
         }
 
         /// <inheritdoc />
@@ -151,6 +188,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
             _section = section as ServoPressProfileSection ?? new ServoPressProfileSection();
             _section.Steps ??= [];
+            _section.RangeSyncBindings ??= [];
 
             // 传入段可能来自旧版本/损坏档案：排序并重排序号，保证 1..N 连续且 ≤ 64
             if (_section.Steps.Count > ServoPressStep.MaxSteps)
@@ -169,6 +207,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             }
 
             Renumber();
+            RebuildRangeSyncBindingRows();
+            RefreshRangeSyncBindingOptions();
+            RefreshRangeSyncSummary();
             SelectedStep = Steps.FirstOrDefault();
             this.RaisePropertyChanged(nameof(OverallTimeoutSeconds));
             this.RaisePropertyChanged(nameof(SerialNumberPattern));
@@ -181,9 +222,15 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         /// <summary>创建一行代理（变更回调统一回本编辑器标脏）</summary>
         private ServoPressStepRowViewModel CreateRow(ServoPressStep step) =>
-            new(step, OnRowChanged);
+            new(step, OnRowChanged, this);
 
-        private void OnRowChanged() => _changed();
+        private void OnRowChanged()
+        {
+            RefreshRangeSyncBindingOptions();
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            _changed();
+        }
 
         /// <summary>
         /// 新增步序：默认位置模式 + 完成即到位置，并立即打开编辑弹窗（引导「新增即设置」）；
@@ -291,6 +338,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         {
             _section.Steps = [.. Steps.Select(row => row.Model)];
             Renumber();
+            RefreshRangeSyncBindingOptions();
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
             _changed();
             RaiseLimitState();
             UpdateHint();
@@ -300,10 +350,23 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>步序号重排 1..N（PLC H 区按序号定位，跳号会让后续步写错基址）</summary>
         private void Renumber()
         {
+            // 步序序号即 H 区地址：重排后把范围同步绑定的步号跟随到同一模型
+            List<(PressureRangeSyncBinding Binding, ServoPressStep? Model)> bindingModels = _section.RangeSyncBindings
+                .Select(b => (b, Steps.FirstOrDefault(r => r.StepSortNumber == b.StepNumber)?.Model))
+                .ToList();
+
             for (int i = 0; i < Steps.Count; i++)
             {
                 Steps[i].Model.StepSortNumber = i + 1;
                 Steps[i].RefreshDisplay();
+            }
+
+            foreach ((PressureRangeSyncBinding binding, ServoPressStep? model) in bindingModels)
+            {
+                if (model is not null)
+                {
+                    binding.StepNumber = model.StepSortNumber;
+                }
             }
         }
 
@@ -370,6 +433,376 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             {
                 row.RefreshDisplay();
             }
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+        }
+
+        // ===== 步序压力范围 ↔ 数据链输出范围同步（全部显式维护，不自动绑定） =====
+
+        private void RebuildRangeSyncBindingRows()
+        {
+            RangeSyncBindingRows.Clear();
+            foreach (PressureRangeSyncBinding binding in _section.RangeSyncBindings)
+            {
+                RangeSyncBindingRows.Add(CreateRangeSyncBindingRow(binding));
+            }
+        }
+
+        private RangeSyncBindingRowViewModel CreateRangeSyncBindingRow(PressureRangeSyncBinding binding) =>
+            new(binding, OnRangeSyncBindingChanged, RemoveRangeSyncBinding);
+
+        private void OnRangeSyncBindingChanged()
+        {
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            _changed();
+        }
+
+        private void RefreshRangeSyncBindingOptions()
+        {
+            IReadOnlyList<RangeSyncOutputOption> outputs = BuildRangeSyncOutputOptions();
+            IReadOnlyList<RangeSyncStepOption> steps = BuildRangeSyncStepOptions();
+            foreach (RangeSyncBindingRowViewModel row in RangeSyncBindingRows)
+            {
+                row.UpdateOptions(outputs, steps);
+            }
+        }
+
+        private IReadOnlyList<RangeSyncOutputOption> BuildRangeSyncOutputOptions()
+        {
+            List<RangeSyncOutputOption> options = [];
+            if (_dataGraph is not null)
+            {
+                foreach (GraphNode node in _dataGraph.Nodes.Where(n => n.Kind == NodeKind.Output && IsPressureScalarOutput(_dataGraph, n)))
+                {
+                    options.Add(new RangeSyncOutputOption(node.Id, string.IsNullOrWhiteSpace(node.Name) ? node.Id : node.Name));
+                }
+            }
+
+            // 当前绑定指向的节点缺失/未加载数据链时仍保留选项，避免下拉框选中值被清空
+            foreach (PressureRangeSyncBinding binding in _section.RangeSyncBindings)
+            {
+                if (string.IsNullOrWhiteSpace(binding.OutputNodeId)
+                    || options.Any(o => string.Equals(o.Id, binding.OutputNodeId, StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                GraphNode? node = _dataGraph?.Nodes.FirstOrDefault(n =>
+                    n.Kind == NodeKind.Output && string.Equals(n.Id, binding.OutputNodeId, StringComparison.Ordinal));
+                string label = node is null ? $"（输出节点缺失：{binding.OutputNodeId}）" : node.Name;
+                options.Add(new RangeSyncOutputOption(binding.OutputNodeId, label));
+            }
+
+            return options;
+        }
+
+        private IReadOnlyList<RangeSyncStepOption> BuildRangeSyncStepOptions()
+        {
+            List<RangeSyncStepOption> options = [];
+            foreach (ServoPressStepRowViewModel row in Steps.OrderBy(r => r.Model.StepSortNumber))
+            {
+                int number = row.Model.StepSortNumber;
+                string label = $"#{number} {row.Model.EnsureName(number)}";
+                if (row.Model.StepInstructioMode == (int)ServoStepInstructionMode.Disable)
+                {
+                    label += "（未启用）";
+                }
+                options.Add(new RangeSyncStepOption(number, label));
+            }
+
+            foreach (PressureRangeSyncBinding binding in _section.RangeSyncBindings)
+            {
+                if (binding.StepNumber >= 1 && options.Any(o => o.StepNumber == binding.StepNumber))
+                {
+                    continue;
+                }
+                options.Add(new RangeSyncStepOption(binding.StepNumber, $"（步序 {binding.StepNumber} 不存在）"));
+            }
+
+            return options;
+        }
+
+        private static bool IsPressureScalarOutput(ProcessingGraphDefinition graph, GraphNode output)
+        {
+            HashSet<string> pressureSources = graph.Nodes
+                .Where(n => n.Kind == NodeKind.Source
+                    && n.InputKey is ServoPressDataChainDefaults.MaxPressureKey or ServoPressDataChainDefaults.FinalPressureKey)
+                .Select(n => n.Id)
+                .ToHashSet(StringComparer.Ordinal);
+            HashSet<string> visited = [];
+            Stack<string> pending = new(output.InputIds);
+            while (pending.Count > 0)
+            {
+                string id = pending.Pop();
+                if (!visited.Add(id))
+                {
+                    continue;
+                }
+                if (pressureSources.Contains(id))
+                {
+                    return true;
+                }
+                if (graph.Nodes.FirstOrDefault(n => n.Id == id) is { } upstream)
+                {
+                    foreach (string inputId in upstream.InputIds)
+                    {
+                        pending.Push(inputId);
+                    }
+                }
+            }
+            return false;
+        }
+
+        private void AddRangeSyncBinding()
+        {
+            if (_dataGraph is null)
+            {
+                Hint = "尚未加载数据链，无法添加范围同步绑定";
+                return;
+            }
+
+            List<RangeSyncOutputOption> outputs = [.. BuildRangeSyncOutputOptions()
+                .Where(o => _dataGraph.Nodes.Any(n =>
+                    n.Kind == NodeKind.Output && string.Equals(n.Id, o.Id, StringComparison.Ordinal)))];
+            if (outputs.Count == 0)
+            {
+                Hint = "数据链中没有可绑定的压力输出节点（需连接到“最大压力”或“最后压力”源），请先在“数据链”页添加输出项";
+                return;
+            }
+
+            List<ServoPressStepRowViewModel> activeSteps =
+                [.. Steps.Where(r => r.Model.StepInstructioMode != (int)ServoStepInstructionMode.Disable).OrderBy(r => r.Model.StepSortNumber)];
+            if (activeSteps.Count == 0)
+            {
+                Hint = "请先添加启用步序，再配置范围同步绑定";
+                return;
+            }
+
+            RangeSyncOutputOption output = outputs.FirstOrDefault(o =>
+                !_section.RangeSyncBindings.Any(b => string.Equals(b.OutputNodeId, o.Id, StringComparison.Ordinal)))
+                ?? outputs[0];
+            ServoPressStepRowViewModel stepRow = activeSteps.LastOrDefault(r =>
+                    r.Model.HasPressureJudge && !_section.RangeSyncBindings.Any(b => b.StepNumber == r.Model.StepSortNumber))
+                ?? activeSteps.LastOrDefault(r => r.Model.HasPressureJudge)
+                ?? activeSteps.LastOrDefault(r => !_section.RangeSyncBindings.Any(b => b.StepNumber == r.Model.StepSortNumber))
+                ?? activeSteps[^1];
+
+            PressureRangeSyncBinding binding = new()
+            {
+                OutputNodeId = output.Id,
+                StepNumber = stepRow.Model.StepSortNumber,
+                Target = PressureRangeSyncBinding.TargetMaxPressure
+            };
+            _section.RangeSyncBindings.Add(binding);
+            RangeSyncBindingRows.Add(CreateRangeSyncBindingRow(binding));
+            RefreshRangeSyncBindingOptions();
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            _changed();
+        }
+
+        private void RemoveRangeSyncBinding(RangeSyncBindingRowViewModel row)
+        {
+            _section.RangeSyncBindings.Remove(row.Binding);
+            RangeSyncBindingRows.Remove(row);
+            RefreshRangeSyncBindingOptions();
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            _changed();
+        }
+
+        private GraphNode? FindBoundOutputNode(string outputNodeId) =>
+            _dataGraph?.Nodes.FirstOrDefault(n =>
+                n.Kind == NodeKind.Output && string.Equals(n.Id, outputNodeId, StringComparison.Ordinal));
+
+        private List<PressureRangeSyncBinding> FindBindingsForStep(int stepNumber) =>
+            [.. _section.RangeSyncBindings.Where(b => b.StepNumber == stepNumber)];
+
+        internal (bool Ok, string Message) SyncStepToGraph(ServoPressStep step)
+        {
+            List<PressureRangeSyncBinding> bindings = FindBindingsForStep(step.StepSortNumber);
+            if (bindings.Count == 0)
+            {
+                return (false, $"步序 {step.StepSortNumber} 尚未绑定数据链输出，请先在“范围同步”中点击“添加绑定”显式选择");
+            }
+
+            int okCount = 0;
+            List<string> synced = [];
+            List<string> failed = [];
+            foreach (PressureRangeSyncBinding binding in bindings)
+            {
+                (bool ok, string message) = SyncBindingToGraph(binding, step);
+                if (ok)
+                {
+                    okCount++;
+                    synced.Add(message);
+                }
+                else
+                {
+                    failed.Add(message);
+                }
+            }
+
+            if (okCount > 0)
+            {
+                _graphChanged?.Invoke();
+                _changed();
+            }
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            if (okCount == 0)
+            {
+                return (false, string.Join("；", failed));
+            }
+
+            string result = "已同步到数据链输出：" + string.Join("；", synced);
+            return (true, failed.Count > 0 ? result + "；失败：" + string.Join("；", failed) : result);
+        }
+
+        internal (bool Ok, string Message) SyncGraphToStep(ServoPressStep step)
+        {
+            List<PressureRangeSyncBinding> bindings = FindBindingsForStep(step.StepSortNumber);
+            if (bindings.Count == 0)
+            {
+                return (false, $"步序 {step.StepSortNumber} 尚未绑定数据链输出，请先在“范围同步”中点击“添加绑定”显式选择");
+            }
+
+            (bool ok, string message) = ApplyBindingToStep(bindings[0], step);
+            if (ok)
+            {
+                _changed();
+            }
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            return (ok, message);
+        }
+
+        private (bool Ok, string Message) SyncBindingToGraph(PressureRangeSyncBinding binding, ServoPressStep step)
+        {
+            GraphNode? node = FindBoundOutputNode(binding.OutputNodeId);
+            if (node is null)
+            {
+                return (false, $"绑定的数据链输出节点缺失（{binding.OutputNodeId}），请重新选择绑定");
+            }
+
+            node.JudgeRange = $"[{step.StepPressureMin},{step.StepPressureMax}]";
+            return (true, $"“{node.Name}”：{node.JudgeRange} kg");
+        }
+
+        private (bool Ok, string Message) ApplyBindingToStep(PressureRangeSyncBinding binding, ServoPressStep step)
+        {
+            GraphNode? node = FindBoundOutputNode(binding.OutputNodeId);
+            if (node is null)
+            {
+                return (false, $"绑定的数据链输出节点缺失（{binding.OutputNodeId}），请重新选择绑定");
+            }
+
+            RangeCollection range = RangeCollection.Parse(node.JudgeRange);
+            if (range.IsEmpty)
+            {
+                return (false, $"数据链输出“{node.Name}”尚未设置判定范围");
+            }
+
+            int min = ServoPressUnitConverter.ToPressIntegerKg(range.Segments.Min(s => s.Low));
+            int max = ServoPressUnitConverter.ToPressIntegerKg(range.Segments.Max(s => s.High));
+            step.StepPressureMin = min;
+            step.StepPressureMax = max;
+            foreach (ServoPressStepRowViewModel row in Steps.Where(r => ReferenceEquals(r.Model, step)))
+            {
+                row.RefreshDisplay();
+            }
+            return (true, $"已从数据链“{node.Name}”同步到步序 {step.StepSortNumber}：{min} ~ {max} kg");
+        }
+
+        private void SyncAllStepToGraph()
+        {
+            if (_section.RangeSyncBindings.Count == 0)
+            {
+                Hint = "尚未配置范围同步绑定：请先点击“添加绑定”显式选择数据链输出节点与步序";
+                return;
+            }
+
+            int ok = 0;
+            List<string> fail = [];
+            foreach (PressureRangeSyncBinding binding in _section.RangeSyncBindings)
+            {
+                ServoPressStep? step = Steps.FirstOrDefault(r => r.StepSortNumber == binding.StepNumber)?.Model;
+                if (step is null)
+                {
+                    fail.Add($"步序 {binding.StepNumber} 不存在");
+                    continue;
+                }
+                (bool success, string message) = SyncBindingToGraph(binding, step);
+                if (success) ok++; else fail.Add(message);
+            }
+            if (ok > 0)
+            {
+                _graphChanged?.Invoke();
+                _changed();
+            }
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            Hint = $"一键同步（压机→软件）：成功 {ok} 项" + (fail.Count > 0 ? $"；失败 {fail.Count} 项：{string.Join("；", fail)}" : "");
+        }
+
+        private void SyncAllGraphToStep()
+        {
+            if (_section.RangeSyncBindings.Count == 0)
+            {
+                Hint = "尚未配置范围同步绑定：请先点击“添加绑定”显式选择数据链输出节点与步序";
+                return;
+            }
+
+            int ok = 0;
+            List<string> fail = [];
+            foreach (PressureRangeSyncBinding binding in _section.RangeSyncBindings)
+            {
+                ServoPressStep? step = Steps.FirstOrDefault(r => r.StepSortNumber == binding.StepNumber)?.Model;
+                if (step is null)
+                {
+                    fail.Add($"步序 {binding.StepNumber} 不存在");
+                    continue;
+                }
+                (bool success, string message) = ApplyBindingToStep(binding, step);
+                if (success) ok++; else fail.Add(message);
+            }
+            if (ok > 0)
+            {
+                _changed();
+            }
+            RefreshRangeSyncSummary();
+            RefreshRowSyncState();
+            Hint = $"一键同步（软件→压机）：成功 {ok} 项" + (fail.Count > 0 ? $"；失败 {fail.Count} 项：{string.Join("；", fail)}" : "");
+        }
+
+        private void RefreshRangeSyncSummary()
+        {
+            if (_section.RangeSyncBindings.Count == 0)
+            {
+                RangeSyncSummary = "范围同步：未配置绑定（不会自动绑定；请点击“添加绑定”显式选择数据链输出节点、步序与目标输入源）";
+                return;
+            }
+
+            List<string> parts = [];
+            foreach (PressureRangeSyncBinding b in _section.RangeSyncBindings)
+            {
+                string nodeName = _dataGraph?.Nodes.FirstOrDefault(n => n.Id == b.OutputNodeId)?.Name ?? "（输出节点缺失）";
+                string stepText = Steps.Any(r => r.StepSortNumber == b.StepNumber)
+                    ? $"步序 {b.StepNumber}"
+                    : $"步序 {b.StepNumber}（不存在）";
+                string targetText = b.Target == PressureRangeSyncBinding.TargetFinalPressure ? "最后压力" : "最大压力";
+                parts.Add($"{nodeName} ↔ {stepText}（{targetText}）");
+            }
+            RangeSyncSummary = "范围同步（压机侧优先，压机 OK 才使用数据链范围）：" + string.Join("；", parts) + "。压机步序上下限与数据链范围不一致会影响结果，请使用同步按钮保持一致。";
+        }
+
+        private void RefreshRowSyncState()
+        {
+            foreach (ServoPressStepRowViewModel row in Steps)
+            {
+                row.RefreshRangeSyncState();
+            }
         }
     }
 
@@ -383,19 +816,89 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
     public sealed class ServoPressStepRowViewModel : ViewModelBase
     {
         private readonly Action _changed;
+        private readonly ServoPressProfileSectionEditorViewModel? _owner;
         private readonly ObservableCollection<string> _completionOptions;
+        private string _rangeSyncMessage = string.Empty;
 
         /// <param name="model">被代理的步序模型</param>
         /// <param name="changed">变更回调（编辑器标脏）</param>
-        public ServoPressStepRowViewModel(ServoPressStep model, Action changed)
+        /// <param name="owner">所属档案段编辑器（范围同步用；可空）</param>
+        public ServoPressStepRowViewModel(ServoPressStep model, Action changed, ServoPressProfileSectionEditorViewModel? owner = null)
         {
             Model = model ?? throw new ArgumentNullException(nameof(model));
             _changed = changed ?? (() => { });
+            _owner = owner;
 
             // 完成条件第 3 项在压力下读「时间到达」、在速度下读「压力到达」：
             // 只原地 Replace 该项、不换集合实例，避免 WPF 重挂 ItemsSource 把 SelectedIndex 洗掉
             _completionOptions = [.. BuildOptions<ServoStepCompletionCondition>()];
             ApplyCompletionOptionText();
+
+            SyncStepToGraphCommand = ReactiveCommand.Create(SyncStepToGraph);
+            SyncGraphToStepCommand = ReactiveCommand.Create(SyncGraphToStep);
+
+            if (owner is not null)
+            {
+                ServoPressUnitContext.Changed += OnUnitContextChanged;
+            }
+        }
+
+        /// <summary>创建弹窗用工作副本（共享同一范围同步 owner；取消回滚由窗口负责）。</summary>
+        public ServoPressStepRowViewModel CreateWorkingCopy(Action changed) =>
+            new(Model.Clone(), changed, _owner);
+
+        /// <summary>压力显示单位名（kg/N/自定义）</summary>
+        public string PressureUnitName => ServoPressUnitContext.Current.UnitName;
+
+        /// <summary>压力单位提示（基准 kg + 当前显示单位 + 压机整数 kg 取整说明）</summary>
+        public string PressureUnitHint => $"压力按当前显示单位 {PressureUnitName} 输入；压机侧按整数 kg 存储/判定（步序上下限会下发压机，软件优先采信压机结果）";
+
+        /// <summary>判定范围提示（常显，非悬停 Tooltip）</summary>
+        public string JudgeSyncHint => "本步压力/位置上下限会下发压机，由压机侧直接判定；软件结果优先采信压机侧结果，只有压机侧 OK 后才使用数据链设置的范围进行软件判定。两处范围不一致时压机侧 NG 优先；首次同步前请在档案步序页“范围同步”中显式添加数据链输出与步序的绑定，再用下方同步按钮保持一致。";
+
+        /// <summary>最近一次范围同步结果/原因</summary>
+        public string RangeSyncMessage
+        {
+            get => _rangeSyncMessage;
+            private set => this.RaiseAndSetIfChanged(ref _rangeSyncMessage, value);
+        }
+
+        /// <summary>同步本步压力范围到数据链输出（压机→软件）</summary>
+        public ReactiveCommand<RxVoid, RxVoid> SyncStepToGraphCommand { get; }
+
+        /// <summary>从数据链输出同步压力范围到本步（软件→压机）</summary>
+        public ReactiveCommand<RxVoid, RxVoid> SyncGraphToStepCommand { get; }
+
+        private void SyncStepToGraph()
+        {
+            (bool ok, string message) = _owner?.SyncStepToGraph(Model) ?? (false, "档案编辑器未就绪");
+            RangeSyncMessage = message;
+            RefreshDisplay();
+        }
+
+        private void SyncGraphToStep()
+        {
+            (bool ok, string message) = _owner?.SyncGraphToStep(Model) ?? (false, "档案编辑器未就绪");
+            RangeSyncMessage = message;
+            RefreshDisplay();
+        }
+
+        internal void RefreshRangeSyncState()
+        {
+            // 仅用于触发绑定刷新；具体同步结果在点击后展示
+            this.RaisePropertyChanged(nameof(PressureUnitName));
+            this.RaisePropertyChanged(nameof(PressureUnitHint));
+        }
+
+        private void OnUnitContextChanged(object? sender, EventArgs e)
+        {
+            this.RaisePropertyChanged(nameof(StepTargetPressure));
+            this.RaisePropertyChanged(nameof(StepPressureMin));
+            this.RaisePropertyChanged(nameof(StepPressureMax));
+            this.RaisePropertyChanged(nameof(PressureUnitName));
+            this.RaisePropertyChanged(nameof(PressureUnitHint));
+            this.RaisePropertyChanged(nameof(TargetPressureText));
+            this.RaisePropertyChanged(nameof(PressureRangeText));
         }
 
         /// <summary>被代理的步序模型（编辑器写回档案段用）</summary>
@@ -535,21 +1038,25 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             set => Set(value, Model.StepPositiosMode, v => Model.StepPositiosMode = v);
         }
 
-        /// <summary>目标位置（mm；写 PLC 时换算 0.001mm 定点）</summary>
+        /// <summary>目标位置（mm；寄存器 0.01mm 定点）</summary>
         public double StepTargetPositionMm
         {
-            get => Model.StepTargetPositios / 1000.0;
+            get => Model.StepTargetPositios / 100.0;
             set => Set(
-                (int)Math.Round(value * 1000.0),
+                (int)Math.Round(value * 100.0),
                 Model.StepTargetPositios,
                 v => Model.StepTargetPositios = v);
         }
 
-        /// <summary>速度限制</summary>
-        public int StepSpeedLimit
+        /// <summary>速度/速度限制/回退速度（mm/s；寄存器 0.1mm/s）</summary>
+        public double StepSpeedLimit
         {
-            get => Model.StepSpeedLimit;
-            set => Set(value, Model.StepSpeedLimit, v => Model.StepSpeedLimit = v);
+            get => Model.StepSpeedLimit / 10.0;
+            set
+            {
+                int raw = Math.Clamp((int)Math.Round(value * 10.0), 1, 65535);
+                Set(raw, Model.StepSpeedLimit, v => Model.StepSpeedLimit = v);
+            }
         }
 
         /// <summary>加速时间</summary>
@@ -566,11 +1073,15 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             set => Set(value, Model.StepDecelerationTime, v => Model.StepDecelerationTime = v);
         }
 
-        /// <summary>目标压力</summary>
-        public int StepTargetPressure
+        /// <summary>目标压力（当前显示单位；模型存整数 kg）</summary>
+        public double StepTargetPressure
         {
-            get => Model.StepTargetPressure;
-            set => Set(value, Model.StepTargetPressure, v => Model.StepTargetPressure = v);
+            get => ServoPressUnitContext.Current.FromKg(Model.StepTargetPressure);
+            set
+            {
+                int kg = ServoPressUnitConverter.ToPressIntegerKg(ServoPressUnitContext.Current.ToKg(value));
+                Set(kg, Model.StepTargetPressure, v => Model.StepTargetPressure = v);
+            }
         }
 
         /// <summary>PID 比例增益</summary>
@@ -629,32 +1140,40 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             set => Set(value, Model.StepTimeMilliseconds, v => Model.StepTimeMilliseconds = v);
         }
 
-        /// <summary>判定位置下限（mm）</summary>
+        /// <summary>判定位置下限（mm；寄存器 0.01mm）</summary>
         public double StepPositionMinMm
         {
-            get => Model.StepPositiosMin / 1000.0;
-            set => Set((int)Math.Round(value * 1000.0), Model.StepPositiosMin, v => Model.StepPositiosMin = v);
+            get => Model.StepPositiosMin / 100.0;
+            set => Set((int)Math.Round(value * 100.0), Model.StepPositiosMin, v => Model.StepPositiosMin = v);
         }
 
-        /// <summary>判定位置上限（mm；999.999 = 不限）</summary>
+        /// <summary>判定位置上限（mm；寄存器 0.01mm；默认 9999.99 = 不限）</summary>
         public double StepPositionMaxMm
         {
-            get => Model.StepPositiosMax / 1000.0;
-            set => Set((int)Math.Round(value * 1000.0), Model.StepPositiosMax, v => Model.StepPositiosMax = v);
+            get => Model.StepPositiosMax / 100.0;
+            set => Set((int)Math.Round(value * 100.0), Model.StepPositiosMax, v => Model.StepPositiosMax = v);
         }
 
-        /// <summary>判定压力下限</summary>
-        public int StepPressureMin
+        /// <summary>判定压力下限（当前显示单位；模型存整数 kg）</summary>
+        public double StepPressureMin
         {
-            get => Model.StepPressureMin;
-            set => Set(value, Model.StepPressureMin, v => Model.StepPressureMin = v);
+            get => ServoPressUnitContext.Current.FromKg(Model.StepPressureMin);
+            set
+            {
+                int kg = ServoPressUnitConverter.ToPressIntegerKg(ServoPressUnitContext.Current.ToKg(value));
+                Set(kg, Model.StepPressureMin, v => Model.StepPressureMin = v);
+            }
         }
 
-        /// <summary>判定压力上限</summary>
-        public int StepPressureMax
+        /// <summary>判定压力上限（当前显示单位；模型存整数 kg）</summary>
+        public double StepPressureMax
         {
-            get => Model.StepPressureMax;
-            set => Set(value, Model.StepPressureMax, v => Model.StepPressureMax = v);
+            get => ServoPressUnitContext.Current.FromKg(Model.StepPressureMax);
+            set
+            {
+                int kg = ServoPressUnitConverter.ToPressIntegerKg(ServoPressUnitContext.Current.ToKg(value));
+                Set(kg, Model.StepPressureMax, v => Model.StepPressureMax = v);
+            }
         }
 
         // ===== 只读显示列（列表用；编辑后由 RefreshDisplay 统一刷新） =====
@@ -669,10 +1188,10 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         public string CompletionText => ((ServoStepCompletionCondition)Model.StepCompletionConditions).ToDisplayText();
 
         /// <summary>目标位置显示（mm）</summary>
-        public string TargetPositionText => (Model.StepTargetPositios / 1000.0).ToString("0.###");
+        public string TargetPositionText => (Model.StepTargetPositios / 100.0).ToString("0.00");
 
-        /// <summary>目标压力显示（卡片与弹窗的「压力类模式」摘要，不换算单位、与 PLC 原值一致）</summary>
-        public string TargetPressureText => Model.StepTargetPressure.ToString();
+        /// <summary>目标压力显示（当前显示单位）</summary>
+        public string TargetPressureText => $"{ServoPressUnitContext.Current.FormatPressKg(Model.StepTargetPressure)} {PressureUnitName}";
 
         /// <summary>保压/等待时间显示</summary>
         public string TimeText =>
@@ -681,13 +1200,13 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>判定位置区间显示（mm）</summary>
         public string PositionRangeText =>
             Model.HasPositionJudge
-                ? $"{Model.StepPositiosMin / 1000.0:0.###} ~ {Model.StepPositiosMax / 1000.0:0.###}"
+                ? $"{Model.StepPositiosMin / 100.0:0.00} ~ {Model.StepPositiosMax / 100.00:0.00}"
                 : "—";
 
-        /// <summary>判定压力区间显示</summary>
+        /// <summary>判定压力区间显示（当前显示单位）</summary>
         public string PressureRangeText =>
             Model.HasPressureJudge
-                ? $"{Model.StepPressureMin} ~ {Model.StepPressureMax}"
+                ? $"{ServoPressUnitContext.Current.FormatPressKg(Model.StepPressureMin)} ~ {ServoPressUnitContext.Current.FormatPressKg(Model.StepPressureMax)} {PressureUnitName}"
                 : "—";
 
         /// <summary>刷新全部只读显示列（结构变化/语言切换后由编辑器调用）</summary>
@@ -703,6 +1222,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             this.RaisePropertyChanged(nameof(TimeText));
             this.RaisePropertyChanged(nameof(PositionRangeText));
             this.RaisePropertyChanged(nameof(PressureRangeText));
+            this.RaisePropertyChanged(nameof(StepTargetPressure));
+            this.RaisePropertyChanged(nameof(StepPressureMin));
+            this.RaisePropertyChanged(nameof(StepPressureMax));
+            this.RaisePropertyChanged(nameof(PressureUnitName));
+            this.RaisePropertyChanged(nameof(PressureUnitHint));
             RaiseVisibility();
         }
 
@@ -790,5 +1314,123 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             ServoStepPositionMode position => position.ToDisplayText(),
             _ => value.ToString(),
         };
+    }
+
+    /// <summary>范围同步可选的数据链输出节点。</summary>
+    public sealed record RangeSyncOutputOption(string Id, string Label);
+
+    /// <summary>范围同步可选的活动步序。</summary>
+    public sealed record RangeSyncStepOption(int StepNumber, string Label);
+
+    /// <summary>范围同步绑定的目标输入源选项。</summary>
+    public sealed record RangeSyncTargetOption(string Value, string Label);
+
+    /// <summary>
+    /// 范围同步绑定行代理：显式维护“数据链输出节点 ↔ 步序 ↔ 目标输入源”，
+    /// 增删改均直接回写 <see cref="ServoPressProfileSection.RangeSyncBindings"/>，不做任何自动绑定。
+    /// </summary>
+    public sealed class RangeSyncBindingRowViewModel : ViewModelBase
+    {
+        private readonly Action _changed;
+        private readonly Action<RangeSyncBindingRowViewModel> _remove;
+        private IReadOnlyList<RangeSyncOutputOption> _outputOptions = [];
+        private IReadOnlyList<RangeSyncStepOption> _stepOptions = [];
+
+        public RangeSyncBindingRowViewModel(
+            PressureRangeSyncBinding binding,
+            Action changed,
+            Action<RangeSyncBindingRowViewModel> remove)
+        {
+            Binding = binding ?? throw new ArgumentNullException(nameof(binding));
+            _changed = changed ?? (() => { });
+            _remove = remove ?? (_ => { });
+            RemoveCommand = ReactiveCommand.Create(() => _remove(this));
+            TargetOptions =
+            [
+                new RangeSyncTargetOption(PressureRangeSyncBinding.TargetMaxPressure, "最大压力"),
+                new RangeSyncTargetOption(PressureRangeSyncBinding.TargetFinalPressure, "最后压力"),
+            ];
+        }
+
+        internal PressureRangeSyncBinding Binding { get; }
+
+        /// <summary>可选的数据链输出节点（含缺失节点的占位选项）</summary>
+        public IReadOnlyList<RangeSyncOutputOption> OutputOptions
+        {
+            get => _outputOptions;
+            private set => this.RaiseAndSetIfChanged(ref _outputOptions, value);
+        }
+
+        /// <summary>可选的步序（含不存在步序的占位选项）</summary>
+        public IReadOnlyList<RangeSyncStepOption> StepOptions
+        {
+            get => _stepOptions;
+            private set => this.RaiseAndSetIfChanged(ref _stepOptions, value);
+        }
+
+        /// <summary>目标输入源选项</summary>
+        public IReadOnlyList<RangeSyncTargetOption> TargetOptions { get; }
+
+        /// <summary>绑定的数据链输出节点 Id</summary>
+        public string OutputNodeId
+        {
+            get => Binding.OutputNodeId;
+            set
+            {
+                string next = value ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(next) || string.Equals(Binding.OutputNodeId, next, StringComparison.Ordinal))
+                {
+                    return;
+                }
+                Binding.OutputNodeId = next;
+                this.RaisePropertyChanged();
+                _changed();
+            }
+        }
+
+        /// <summary>绑定的步序序号（1..64）；忽略下拉刷新时的空值回写</summary>
+        public int? StepNumber
+        {
+            get => Binding.StepNumber;
+            set
+            {
+                if (value is not int number || number <= 0 || Binding.StepNumber == number)
+                {
+                    return;
+                }
+                Binding.StepNumber = number;
+                this.RaisePropertyChanged();
+                _changed();
+            }
+        }
+
+        /// <summary>绑定的目标输入源：MaxPressure / FinalPressure</summary>
+        public string Target
+        {
+            get => Binding.Target;
+            set
+            {
+                string next = value ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(next) || string.Equals(Binding.Target, next, StringComparison.Ordinal))
+                {
+                    return;
+                }
+                Binding.Target = next;
+                this.RaisePropertyChanged();
+                _changed();
+            }
+        }
+
+        /// <summary>移除本条显式绑定</summary>
+        public ReactiveCommand<RxVoid, RxVoid> RemoveCommand { get; }
+
+        internal void UpdateOptions(IReadOnlyList<RangeSyncOutputOption> outputs, IReadOnlyList<RangeSyncStepOption> steps)
+        {
+            OutputOptions = outputs;
+            StepOptions = steps;
+            this.RaisePropertyChanged(nameof(OutputNodeId));
+            this.RaisePropertyChanged(nameof(StepNumber));
+            this.RaisePropertyChanged(nameof(Target));
+        }
     }
 }

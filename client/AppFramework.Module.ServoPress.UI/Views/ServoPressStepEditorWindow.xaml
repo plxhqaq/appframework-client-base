@@ -11,9 +11,9 @@
              xmlns:vm="clr-namespace:AppFramework.Module.ServoPress.UI.ViewModels"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-             d:DesignHeight="656" d:DesignWidth="1216"
+             d:DesignHeight="840" d:DesignWidth="1216"
              d:DataContext="{d:DesignInstance vm:ServoPressStepRowViewModel}"
-             Width="1216" Height="656" MinWidth="1024" MinHeight="520"
+             Width="1216" Height="840" MinWidth="1024" MinHeight="640"
              WindowStartupLocation="CenterOwner"
              ShowTitle="False"
              ResizeMode="CanResize"
@@ -203,7 +203,7 @@
                                              Visibility="{Binding ShowSpeed, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding SpeedLabel, Mode=OneWay}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="0" Maximum="999999" DecimalPlaces="0" Increment="1"
+                                                  Minimum="0.1" Maximum="6553.5" DecimalPlaces="1" Increment="0.1"
                                                   Value="{Binding StepSpeedLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldStyle}"
@@ -231,7 +231,7 @@
                                              Visibility="{Binding ShowTargetPosition, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding [SP_Fld_TargetPosition], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="3" Increment="0.1"
+                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="2" Increment="0.1"
                                                   Value="{Binding StepTargetPositionMm, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                         </WrapPanel>
@@ -245,40 +245,41 @@
                         <TextBlock Style="{StaticResource GroupTitleStyle}">
                             <Run Style="{StaticResource GroupOrdinalStyle}" Text="③"/><Run Text=" "/><Run Text="{Binding [SP_Group_Pressure], Source={x:Static lang:LanguageManager.Instance}, Mode=OneWay}"/>
                         </TextBlock>
+                        <TextBlock Margin="0,0,0,4" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Text="{Binding PressureUnitHint}"/>
                         <WrapPanel>
                             <controls:LabeledField Style="{StaticResource ColFieldStyle}"
                                              Visibility="{Binding ShowTargetPressure, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding [SP_Fld_TargetPressure], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="0" Increment="1"
+                                                  Minimum="-999999999" Maximum="999999999" DecimalPlaces="2" Increment="1"
                                                   Value="{Binding StepTargetPressure, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldStyle}"
                                              Visibility="{Binding ShowPid, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding [SP_Fld_PidP], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-32768" Maximum="32767" DecimalPlaces="0" Increment="1"
+                                                  Minimum="0" Maximum="65535" DecimalPlaces="0" Increment="1"
                                                   Value="{Binding StepPidProportionalGain, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldStyle}"
                                              Visibility="{Binding ShowPid, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding [SP_Fld_PidI], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-32768" Maximum="32767" DecimalPlaces="0" Increment="1"
+                                                  Minimum="0" Maximum="65535" DecimalPlaces="0" Increment="1"
                                                   Value="{Binding StepPidIntegralGain, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldStyle}"
                                              Visibility="{Binding ShowPid, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding [SP_Fld_PidD], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-32768" Maximum="32767" DecimalPlaces="0" Increment="1"
+                                                  Minimum="0" Maximum="65535" DecimalPlaces="0" Increment="1"
                                                   Value="{Binding StepPidDifferentialGain, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldStyle}"
                                              Visibility="{Binding ShowPid, Converter={StaticResource Boolean2VisibilityConverter}}"
                                              Label="{Binding [SP_Fld_PidCoef], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-32768" Maximum="32767" DecimalPlaces="0" Increment="1"
+                                                  Minimum="0" Maximum="65535" DecimalPlaces="0" Increment="1"
                                                   Value="{Binding StepPidCoefficient, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                         </WrapPanel>
@@ -336,28 +337,41 @@
                             <controls:LabeledField Style="{StaticResource ColFieldHalfStyle}"
                                              Label="{Binding [SP_Fld_PosMin], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="3" Increment="0.1"
+                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="2" Increment="0.1"
                                                   Value="{Binding StepPositionMinMm, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldHalfStyle}"
                                              Label="{Binding [SP_Fld_PosMax], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="3" Increment="0.1"
+                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="2" Increment="0.1"
                                                   Value="{Binding StepPositionMaxMm, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldHalfStyle}"
                                              Label="{Binding [SP_Fld_PressMin], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="0" Increment="1"
+                                                  Minimum="-999999999" Maximum="999999999" DecimalPlaces="2" Increment="1"
                                                   Value="{Binding StepPressureMin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                             <controls:LabeledField Style="{StaticResource ColFieldHalfStyle}"
                                              Label="{Binding [SP_Fld_PressMax], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource FldNumberStyle}"
-                                                  Minimum="-999999" Maximum="999999" DecimalPlaces="0" Increment="1"
+                                                  Minimum="-999999999" Maximum="999999999" DecimalPlaces="2" Increment="1"
                                                   Value="{Binding StepPressureMax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </controls:LabeledField>
                         </WrapPanel>
+                        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Text="{Binding JudgeSyncHint}"/>
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Text="{Binding PressureUnitHint}"/>
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button MinHeight="{StaticResource SpTouchToolButtonMinHeight}" Margin="0,0,10,6"
+                                    Style="{StaticResource SettingButtonStyle}"
+                                    Content="压机 → 软件（同步到数据链范围）"
+                                    Command="{Binding SyncStepToGraphCommand}"/>
+                            <Button MinHeight="{StaticResource SpTouchToolButtonMinHeight}" Margin="0,0,10,6"
+                                    Style="{StaticResource SettingButtonStyle}"
+                                    Content="软件 → 压机（同步到本步上下限）"
+                                    Command="{Binding SyncGraphToStepCommand}"/>
+                        </WrapPanel>
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource DarkSuccessBrush}" Text="{Binding RangeSyncMessage}"/>
                     </StackPanel>
                 </controls:CollapsibleSettingCard>
 

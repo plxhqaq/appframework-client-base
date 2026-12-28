@@ -92,7 +92,7 @@ namespace AppFramework.Module.ServoPress.UI.Views
                 Owner = Window.GetWindow(this),
             };
 
-            bool confirmed = window.Edit(row.Model);
+            bool confirmed = window.Edit(row);
             if (confirmed)
             {
                 // 弹窗写回的是模型本体，卡片摘要需按新值与新显隐位图重算

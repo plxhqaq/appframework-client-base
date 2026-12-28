@@ -508,6 +508,10 @@ namespace AppFramework.ViewModels.Archive
                 // 段缺失（遗留档案补段）时先以编辑器默认段承接，保证装载的即最终值
                 IModuleProfileSection? section = profile.ModuleSection ?? editor.Section;
                 editor.Load(section, MarkDirty);
+                if (editor is IGraphAwareProfileSectionEditor graphAware)
+                {
+                    graphAware.AttachDataGraph(profile.DataGraph, MarkDirty);
+                }
                 editor.ApplyRuntimeContext(
                     _sharedResources?.NowLoginUser?.UserName ?? string.Empty,
                     AppInfoStore.Current.Version);

@@ -4,9 +4,9 @@
            伺服压机程序运行在无键鼠的触摸屏一体机上，按钮与输入必须放大到
            指腹可稳定命中：主操作按钮高 64、输入控件高 56、调试数值 24px。
 
-     现场屏幅固定 1280x720（页签内容区可用高只有 ~560），故规格分两档：
-           · 作业档（主页快捷、调试手动、弹窗底栏确/取）：按钮 64 / 输入 56；
-           · 参数档（硬件设置 50+ 字段、步序编辑弹窗表单、列表工具条、校正/补偿表）：48 高——仍是
+     现场屏幅为 1280x960（4:3 触摸一体机），主流程按大触控目标设计：
+           · 作业档（主页快捷、调试手动、弹窗底栏确/取）：按钮 72 / 输入 56；
+           · 参数档（硬件设置多字段表单、列表工具条、校正/补偿表、页签头）：56 高——仍满足
              达标的最小触摸目标（行业口径 44~48），用它换「一屏看完、少滚动」。
            两档都只在本字典给值，视图内不得再写魔法数字。
 
@@ -22,20 +22,20 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!-- 主操作按钮（主页快捷操作条） -->
-    <sys:Double x:Key="SpTouchButtonMinHeight">64</sys:Double>
-    <sys:Double x:Key="SpTouchButtonMinWidth">180</sys:Double>
-    <sys:Double x:Key="SpTouchButtonFontSize">20</sys:Double>
+    <sys:Double x:Key="SpTouchButtonMinHeight">72</sys:Double>
+    <sys:Double x:Key="SpTouchButtonMinWidth">200</sys:Double>
+    <sys:Double x:Key="SpTouchButtonFontSize">22</sys:Double>
 
     <!-- 调试页手动操作按钮（基于宿主 DeviceManualButtonStyle，再抬到 64 高） -->
-    <sys:Double x:Key="SpDebugButtonMinHeight">64</sys:Double>
+    <sys:Double x:Key="SpDebugButtonMinHeight">72</sys:Double>
     <sys:Double x:Key="SpDebugButtonFontSize">18</sys:Double>
 
     <!-- 输入控件（TextBox / ComboBox / NumericUpDown） -->
     <sys:Double x:Key="SpTouchInputMinHeight">56</sys:Double>
-    <sys:Double x:Key="SpTouchInputFontSize">18</sys:Double>
+    <sys:Double x:Key="SpTouchInputFontSize">20</sys:Double>
 
     <!-- 读数与标签（调试页卡片内的「值 / 标签」两级字号） -->
-    <sys:Double x:Key="SpTouchValueFontSize">24</sys:Double>
+    <sys:Double x:Key="SpTouchValueFontSize">28</sys:Double>
     <sys:Double x:Key="SpTouchLabelFontSize">15</sys:Double>
 
     <!-- 卡片容器（主页外框与调试页每张小卡片共用） -->
@@ -44,9 +44,9 @@
     <Thickness x:Key="SpCardMargin">6</Thickness>
 
     <!-- 参数档控件（硬件设置页输入/开关、列表工具条按钮、页签头）：48 高 -->
-    <sys:Double x:Key="SpSettingInputMinHeight">48</sys:Double>
-    <sys:Double x:Key="SpTouchToolButtonMinHeight">48</sys:Double>
-    <sys:Double x:Key="SpTabHeaderMinHeight">48</sys:Double>
+    <sys:Double x:Key="SpSettingInputMinHeight">56</sys:Double>
+    <sys:Double x:Key="SpTouchToolButtonMinHeight">56</sys:Double>
+    <sys:Double x:Key="SpTabHeaderMinHeight">56</sys:Double>
 
     <!-- 密排间距：字段间隙（替代宿主 Setting 家族样式的 Margin=10，四周留白不再吃垂直空间）与紧凑卡内边距 -->
     <Thickness x:Key="SpFieldGapMargin">0,0,10,6</Thickness>
@@ -54,5 +54,5 @@
 
     <!-- 校正/补偿点表限高：面板宿主是无界高的 StackPanel，不限高就会撑出整页长滚动，
          限到约 5 行（含列头）后表格自身滚动，开关与标题始终留在视野内 -->
-    <sys:Double x:Key="SpPointTableMaxHeight">336</sys:Double>
+    <sys:Double x:Key="SpPointTableMaxHeight">420</sys:Double>
 </ResourceDictionary>

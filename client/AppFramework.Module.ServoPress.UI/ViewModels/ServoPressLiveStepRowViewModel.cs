@@ -16,7 +16,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
     public sealed class ServoPressLiveStepRowViewModel : ViewModelBase
     {
         private readonly ServoPressStep _step;
-        private readonly string _unit;
         private string _maxPressureText = "—";
         private string _endPositionText = "—";
         private string _elapsedText = "—";
@@ -24,12 +23,14 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         private bool _isActive;
 
         /// <param name="step">档案步序定义</param>
-        /// <param name="unit">压力单位文本（与工位设置一致）</param>
-        public ServoPressLiveStepRowViewModel(ServoPressStep step, string unit)
+        /// <param name="unitConverter">压力显示单位换算器（内部 kg）</param>
+        public ServoPressLiveStepRowViewModel(ServoPressStep step, ServoPressUnitConverter unitConverter)
         {
             _step = step ?? throw new ArgumentNullException(nameof(step));
-            _unit = unit;
+            _ = unitConverter; // 单位统一由 ServoPressUnitContext 提供（设置保存后即时生效）
         }
+
+        private static ServoPressUnitConverter Converter => ServoPressUnitContext.Current;
 
         /// <summary>步序号（1..64）</summary>
         public int StepNumber => _step.StepSortNumber;
@@ -41,10 +42,10 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         public string ModeText => ((ServoStepInstructionMode)_step.StepInstructioMode).ToDisplayText();
 
         /// <summary>目标位置（mm）</summary>
-        public string TargetPositionText => (_step.StepTargetPositios / 1000.0).ToString("0.###");
+        public string TargetPositionText => (_step.StepTargetPositios / 100.0).ToString("0.00");
 
         /// <summary>目标压力</summary>
-        public string TargetPressureText => _step.StepTargetPressure.ToString();
+        public string TargetPressureText => $"{Converter.FormatPressKg(_step.StepTargetPressure)} {Converter.UnitName}";
 
         /// <summary>该步实测最大压力</summary>
         public string MaxPressureText
@@ -111,8 +112,8 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 return;
             }
 
-            MaxPressureText = $"{sample.MaxPressure:0.##} {_unit}";
-            EndPositionText = $"{sample.EndPositionMm:0.###}";
+            MaxPressureText = $"{Converter.FormatFromKg(sample.MaxPressureKg)} {Converter.UnitName}";
+            EndPositionText = $"{sample.EndPositionMm:0.00}";
             ElapsedText = sample.ElapsedMs.ToString("F0");
 
             // 实时复核：与结果合成器同一口径（无阈值的维度不参与判定）
@@ -122,14 +123,14 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             if (_step.HasPressureJudge)
             {
                 judged = true;
-                ok &= sample.MaxPressure >= _step.StepPressureMin && sample.MaxPressure <= _step.StepPressureMax;
+                ok &= sample.MaxPressureKg >= _step.StepPressureMin && sample.MaxPressureKg <= _step.StepPressureMax;
             }
 
             if (_step.HasPositionJudge)
             {
                 judged = true;
                 double endMm = sample.EndPositionMm;
-                ok &= endMm >= _step.StepPositiosMin / 1000.0 && endMm <= _step.StepPositiosMax / 1000.0;
+                ok &= endMm >= _step.StepPositiosMin / 100.0 && endMm <= _step.StepPositiosMax / 100.0;
             }
 
             IsOk = judged ? ok : null;

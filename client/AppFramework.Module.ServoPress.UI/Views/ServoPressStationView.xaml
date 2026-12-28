@@ -149,29 +149,50 @@
             </DockPanel>
         </Grid>
 
-        <!-- 测试信息区：序列号 / 已用时间 / 总结果色块（高度按触摸可读性抬到 96） -->
-        <Grid Grid.Row="1" Height="96" Margin="0,0,0,6">
+        <!-- 测试信息区：序列号 / 已用时间 / 实时压力 / 当前错误信息 / 总结果色块 -->
+        <Grid Grid.Row="1" Margin="0,0,0,6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Margin="0,0,8,0" Padding="10,0" CornerRadius="6"
+            <Border Grid.Column="0" Margin="0,0,8,0" Padding="12,8" CornerRadius="6"
                     Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
                 <Grid VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2*"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1.5*"/>
+                        <ColumnDefinition Width="0.8*"/>
+                        <ColumnDefinition Width="1.4*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,4">
                         <TextBlock Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource InfoFieldLabelStyle}"/>
                         <TextBlock Text="{Binding CurrentSerialText}" Style="{StaticResource InfoFieldValueStyle}"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1">
+                    <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,8,4">
                         <TextBlock Text="{Binding [HIP_ElapsedLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource InfoFieldLabelStyle}"/>
                         <TextBlock Text="{Binding ElapsedText}" Style="{StaticResource InfoFieldValueStyle}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,4">
+                        <TextBlock Text="实时压力" Style="{StaticResource InfoFieldLabelStyle}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding CurrentPressureText}" FontSize="40" FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="{Binding CurrentPressureUnit}" FontSize="18" Margin="6,0,0,6" VerticalAlignment="Bottom"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3">
+                        <TextBlock Text="{Binding TriggerModeText}" Style="{StaticResource InfoFieldLabelStyle}"/>
+                        <TextBlock Text="{Binding TriggerStatusText}" FontSize="16" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock Text="{Binding CurrentErrorText}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource DarkDangerBrush}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -180,7 +201,7 @@
                     BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
                     Background="{Binding OverallResultBackgroundBrush}"
                     ToolTip="{Binding [STV_TotalResult], Source={x:Static lang:LanguageManager.Instance}}">
-                <TextBlock Text="{Binding OverallResultText}" FontSize="26" FontWeight="Bold"
+                <TextBlock Text="{Binding OverallResultText}" FontSize="30" FontWeight="Bold"
                            HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -199,20 +220,22 @@
             </Border>
         </Grid>
 
-        <!-- 快捷操作条：仅保留「报警清除」「复位回原」（先清警再回原，符合现场处置顺序）。
-             其余手动能力（伺服使能/手自动/点动/零点/零漂/单步触发）全部收口到「设备调试」页，
-             本页运行在无键鼠的触摸一体机上，只放操作员换型/复位时最常点的两个动作。 -->
+        <!-- 快捷操作条：仅保留「报警清除」「复位回原」两个动作，均不设权限门控（操作员在 NG/异常后
+             可直接复位进行下一轮）；其余手动能力（伺服使能/手自动/点动/零点/零漂/单步触发）
+             全部收口到「设备调试」页并受 DeviceDebugOperate 权限门控。 -->
         <Border Grid.Row="2" Margin="0,0,0,6" Padding="8" CornerRadius="{StaticResource SpCardCornerRadius}"
                 Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button MinWidth="{StaticResource SpTouchButtonMinWidth}" Margin="8,0,0,0"
                         Style="{StaticResource SpQuickActionSecondaryButtonStyle}"
                         Content="{Binding [SP_Btn_ResetAlarm], Source={x:Static lang:LanguageManager.Instance}}"
-                        Command="{Binding ResetAlarmCommand}"/>
+                        Command="{Binding ResetAlarmCommand}"
+                        IsEnabled="{Binding HomeActionsEnabled}"/>
                 <Button MinWidth="{StaticResource SpTouchButtonMinWidth}" Margin="8,0,0,0"
                         Style="{StaticResource SpQuickActionPrimaryButtonStyle}"
                         Content="{Binding [SP_Btn_HomeReturn], Source={x:Static lang:LanguageManager.Instance}}"
-                        Command="{Binding HomeReturnCommand}"/>
+                        Command="{Binding HomeReturnCommand}"
+                        IsEnabled="{Binding HomeActionsEnabled}"/>
             </StackPanel>
         </Border>
 
