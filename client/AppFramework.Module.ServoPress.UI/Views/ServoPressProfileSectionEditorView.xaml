@@ -17,13 +17,12 @@
              Loaded="OnLoaded" Unloaded="OnUnloaded"
              d:DataContext="{d:DesignInstance vm:ServoPressProfileSectionEditorViewModel}">
     <!-- ============================================================================
-         档案段编辑器（步序管理页）= 档案卡片流：引导条 → 工具条 → 步序卡片列表 → 档案级小卡。
-         本页不再就地编辑参数明细：双击卡片、或选中后点「修改」，弹出
+         档案段编辑器（步序管理页）：步序列表 → 绑定范围 → 档案设置 三张可折叠卡。
+         本页不再就地编辑参数明细：双击行、或选中后点「修改」，弹出
          ServoPressStepEditorWindow 编辑该步（生效参数显隐见 ServoPressStepFieldRules）。
          列表遵守仓库「列表三原则」：容器 AppListBoxStyle、项内文字 ListItemTextBlockStyle、
-         不自建隐式 TextBlock 前景；卡片宽度自适应并排（WrapPanel）。
-         屏幅 1280x720（本页可用高只有 ~520）：引导条压成一行、工具条走「参数档」48 高、
-         卡片内键值 3 列密排 —— 目标是首屏能看完更多步序，滚动只作兑底。
+         不自建隐式 TextBlock 前景；每步一行、整行铺满，列宽使用统一星号网格对齐，
+         各字段值过长时省略，避免不同步序卡片因生效项数量不同而参差不齐。
          步序上限 64（PLC H0 区按序号定位），超限时新增/复制禁用并由 Hint 提示。
          ========================================================================== -->
     <UserControl.Resources>
@@ -35,58 +34,108 @@
             <Setter Property="LabelPlacement" Value="Top"/>
         </Style>
 
-        <!-- 工具条按钮：「参数档」触摸高 48（仍是达标最小命中面），行间距交给卡区间隙 -->
+        <!-- 工具条按钮：「参数档」触摸高 56（达标最小命中面），行间距交给卡区间隙 -->
         <Style x:Key="ToolBarButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingButtonStyle}">
             <Setter Property="MinWidth" Value="76"/>
             <Setter Property="MinHeight" Value="{StaticResource SpTouchToolButtonMinHeight}"/>
+            <Setter Property="Height" Value="{StaticResource SpSettingInputMinHeight}"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
         </Style>
 
-        <!-- 底部「档案设置」卡内输入：参数档 48 高 + 零外边距（宿主 Setting 家族自带 Margin=10） -->
+        <!-- 步序列表容器：沿用 AppListBoxStyle 的虚拟化/项样式，模板内使用标准 ScrollViewer，
+             步序超出可用高度时必定出现可拖动纵向滚动条（触摸列表需要常显滚动反馈） -->
+        <Style x:Key="StepListBoxStyle" TargetType="ListBox" BasedOn="{StaticResource AppListBoxStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer Focusable="False"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                          CanContentScroll="True"
+                                          PanningMode="VerticalOnly">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 档案设置与绑定范围输入：统一满高、零外边距，宽度由父 Grid 星号列自适应 -->
         <Style x:Key="ProfileNumberStyle" TargetType="hc:NumericUpDown" BasedOn="{StaticResource SettingNumberUpDownStyle}">
             <Setter Property="Margin" Value="0"/>
-            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="Height" Value="{StaticResource SpSettingInputMinHeight}"/>
             <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style x:Key="ProfileTextBoxStyle" TargetType="hc:TextBox" BasedOn="{StaticResource SettingTextBoxStyle}">
             <Setter Property="Margin" Value="0"/>
-            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="Height" Value="{StaticResource SpSettingInputMinHeight}"/>
             <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style x:Key="ProfileComboStyle" TargetType="ComboBox" BasedOn="{StaticResource SettingComboBoxStyle}">
-            <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="MinHeight" Value="{StaticResource SpSettingInputMinHeight}"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Height" Value="{StaticResource SpSettingInputMinHeight}"/>
             <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
-        <!-- 卡片外框：定宽自适应并排（320 在 1280 屏下一行可排 3 张），选中态换成主色描边 -->
-        <Style x:Key="StepCardStyle" TargetType="Border" BasedOn="{StaticResource SettingCardStyle}">
-            <Setter Property="Width" Value="320"/>
-            <Setter Property="Margin" Value="0,0,8,8"/>
-            <Setter Property="Padding" Value="{StaticResource SpCardPaddingCompact}"/>
+        <!-- 步序列表项容器：去掉 ListBoxItem 自带内边距/选中背景层，
+             选中态直接画在行 Border 上，背景与边框严格重合、四边间距一致 -->
+        <Style x:Key="StepListItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemBaseStyle}">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryStrongBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 步序行外框：整行铺满、统一高度；选中背景与边框同一元素，不改变边框厚度避免抖动 -->
+        <Style x:Key="StepRowStyle" TargetType="Border" BasedOn="{StaticResource SettingCardStyle}">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
-                    <Setter Property="BorderThickness" Value="2"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryBgBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
-        <!-- 卡片序号徽章（与 StateBadgeStyle 同款外观，只承载序号） -->
+        <!-- 步序序号徽章（与 StateBadgeStyle 同款外观，只承载序号） -->
         <Style x:Key="StepNoBadgeStyle" TargetType="Border">
             <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="Padding" Value="8,2"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="Background" Value="{DynamicResource RegionBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
-        <!-- 卡片键值：上标签下值，标签用列表基色加透明，保证选中态文字仍随项变色 -->
+        <!-- 行内键值：上标签下值，标签用列表基色加透明，保证选中态文字仍随项变色 -->
         <Style x:Key="CardKeyStyle" TargetType="TextBlock" BasedOn="{StaticResource ListItemTextBlockStyle}">
             <Setter Property="FontSize" Value="{Binding FontSize60, Source={x:Static stylemanager:FontSizeManager.Instance}}"/>
             <Setter Property="Opacity" Value="0.7"/>
@@ -95,71 +144,228 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <!-- 卡内键值格：320 宽卡的内宽 296，3 列×(92+4)=288 —— 一行排三且不挨在一起 -->
-        <Style x:Key="CardCellStyle" TargetType="StackPanel">
-            <Setter Property="Width" Value="92"/>
-            <Setter Property="Margin" Value="0,0,4,4"/>
+        <Style x:Key="StepCellStyle" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="10,6,10,0">
+    <Grid Margin="10,6,10,12">
         <Grid.RowDefinitions>
+            <RowDefinition x:Name="StepListRow" Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- ============ 引导条（单行）：标题在左、一句话引导在右，垂直空间全部留给步序卡片流 ============ -->
-        <ui:CollapsibleSettingCard Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,6" Padding="{StaticResource SpCardPaddingCompact}">
-            <StackPanel>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
-                               Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    <TextBlock Grid.Column="1" Style="{StaticResource SettingCardHintStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
-                               Text="{Binding [SP_Guide_StepListFlow], Source={x:Static lang:LanguageManager.Instance}}"/>
+        <!-- ============ 步序列表（可折叠）：引导 + 工具条 + 每步一行列表 ============ -->
+        <ui:CollapsibleSettingCard x:Name="StepListCard" Grid.Row="0" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,8"
+                                   Padding="{StaticResource SpCardPaddingCompact}" VerticalAlignment="Stretch">
+            <ui:CollapsibleSettingCard.Header>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
+                           Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </ui:CollapsibleSettingCard.Header>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Style="{StaticResource SettingCardHintStyle}" Margin="0,0,0,6"
+                           Text="{Binding [SP_Guide_StepListFlow], Source={x:Static lang:LanguageManager.Instance}}"/>
+
+                <!-- 工具条：与档案管理顶部一致的操作按钮组（ElementGroup）+ 语义图标 + 主/危险色 -->
+                <hc:ElementGroup Grid.Row="1" Margin="0,0,0,8" Orientation="Horizontal" Layout="Stack"
+                                 HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <ui:IconButtonControl IconGlyph="&#xe65a;" Style="{StaticResource SettingPrimaryButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_AddStep], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding AddStepCommand}"
+                                          IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
+                    <!-- 修改：本列表唯一进弹窗的显式入口（另一入口是双击行），未选中即禁用 -->
+                    <ui:IconButtonControl IconGlyph="&#xe7e5;" Style="{StaticResource SettingButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_EditStep], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding EditStepCommand}"
+                                          IsEnabled="{Binding CanEditSelected}"/>
+                    <ui:IconButtonControl IconGlyph="&#xe66e;" Style="{StaticResource SettingButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_CloneStep], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding CloneStepCommand}"
+                                          IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
+                    <ui:IconButtonControl IconGlyph="&#xe6a8;" Style="{StaticResource SettingDangerButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_RemoveStep], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding RemoveStepCommand}"/>
+                    <ui:IconButtonControl IconGlyph="&#xe6c2;" Style="{StaticResource SettingButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_MoveUp], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding MoveUpCommand}"/>
+                    <ui:IconButtonControl IconGlyph="&#xe6c1;" Style="{StaticResource SettingButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_MoveDown], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding MoveDownCommand}"/>
+                    <ui:IconButtonControl IconGlyph="&#xe685;" Style="{StaticResource SettingButtonStyle}"
+                                          MinWidth="76" MinHeight="{StaticResource SpTouchToolButtonMinHeight}"
+                                          Content="{Binding [SP_Btn_ClearSteps], Source={x:Static lang:LanguageManager.Instance}}"
+                                          Command="{Binding ClearStepsCommand}"/>
+                </hc:ElementGroup>
+
+                <!-- 每步一行、整行铺满，统一列宽对齐摘要 -->
+                <Grid Grid.Row="2" MinHeight="180">
+                    <ListBox x:Name="StepListBox" Style="{StaticResource StepListBoxStyle}"
+                             ItemsSource="{Binding Steps}"
+                             SelectedItem="{Binding SelectedStep, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource StepListItemStyle}"
+                             PreviewMouseLeftButtonDown="OnEditSelected"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ServoPressStepRowViewModel}">
+                                <Border Style="{StaticResource StepRowStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="64"/>
+                                            <ColumnDefinition Width="1.5*"/>
+                                            <ColumnDefinition Width="1*"/>
+                                            <ColumnDefinition Width="1.25*"/>
+                                            <ColumnDefinition Width="1.25*"/>
+                                            <ColumnDefinition Width="1*"/>
+                                            <ColumnDefinition Width="1.35*"/>
+                                            <ColumnDefinition Width="1.35*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Style="{StaticResource StepNoBadgeStyle}">
+                                            <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontWeight="Bold"
+                                                       Text="{Binding StepSortNumber, Mode=OneWay}"/>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" Style="{StaticResource StepCellStyle}" Margin="10,0,10,0">
+                                            <TextBlock Style="{StaticResource CardValueStyle}" FontWeight="Bold"
+                                                       Text="{Binding DisplayName, Mode=OneWay}"/>
+                                            <ContentControl Margin="0,4,0,0" HorizontalAlignment="Left"
+                                                            Content="{Binding ModeText, Mode=OneWay}"
+                                                            Style="{StaticResource StateBadgeStyle}"/>
+                                        </StackPanel>
+
+                                        <!-- 生效项摘要：与弹窗折叠口径一致（Show* 来自 ServoPressStepFieldRules），
+                                             非生效项折叠但保留统一列宽，使各行字段位置保持一致 -->
+                                        <StackPanel Grid.Column="2" Style="{StaticResource StepCellStyle}">
+                                            <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                       Text="{Binding [SP_Col_Trigger], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TriggerText, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Style="{StaticResource StepCellStyle}"
+                                                    Visibility="{Binding ShowTargetPosition, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                            <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                       Text="{Binding [SP_Col_TargetPos], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TargetPositionText, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4" Style="{StaticResource StepCellStyle}"
+                                                    Visibility="{Binding ShowTargetPressure, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                            <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                       Text="{Binding [SP_Col_TargetPressure], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TargetPressureText, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="5" Style="{StaticResource StepCellStyle}"
+                                                    Visibility="{Binding ShowTime, Converter={StaticResource Boolean2VisibilityConverter}}">
+                                            <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                       Text="{Binding [SP_Col_Time], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TimeText, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="6" Style="{StaticResource StepCellStyle}">
+                                            <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                       Text="{Binding [SP_Card_PosJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding PositionRangeText, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="7" Style="{StaticResource StepCellStyle}">
+                                            <TextBlock Style="{StaticResource CardKeyStyle}"
+                                                       Text="{Binding [SP_Card_PressJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
+                                            <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding PressureRangeText, Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- 空态：无步序时提示并就地给「新增」入口（新增即打开编辑弹窗） -->
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Steps.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Style="{StaticResource SettingCardHintStyle}" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="{Binding [SP_Err_NoStep], Source={x:Static lang:LanguageManager.Instance}}"/>
+                        <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0,8,0,0" HorizontalAlignment="Center"
+                                Content="{Binding [SP_Btn_AddStep], Source={x:Static lang:LanguageManager.Instance}}"
+                                Command="{Binding AddStepCommand}"
+                                IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
+                    </StackPanel>
                 </Grid>
-                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+            </Grid>
+        </ui:CollapsibleSettingCard>
+
+        <!-- ============ 绑定范围（可折叠）：显式维护输出节点 ↔ 步序 ↔ 目标输入源 ============ -->
+        <ui:CollapsibleSettingCard Grid.Row="1" IsExpanded="False" Style="{StaticResource SettingCardStyle}" Margin="0,0,0,8"
+                                   Padding="{StaticResource SpCardPaddingCompact}">
+            <ui:CollapsibleSettingCard.Header>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
+                           Text="{Binding [SP_Section_RangeBindings], Source={x:Static lang:LanguageManager.Instance}}"/>
+            </ui:CollapsibleSettingCard.Header>
+            <StackPanel>
+                <TextBlock Margin="0,0,0,6" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
                            Text="{Binding RangeSyncSummary}"/>
-                <!-- 显式维护范围同步绑定：不自动/默认绑定，用户自行添加输出节点 ↔ 步序 ↔ 目标输入源 -->
-                <ItemsControl ItemsSource="{Binding RangeSyncBindingRows}" Margin="0,4,0,0">
+                <!-- 绑定行已在下方展示所选输出/步序/目标，摘要只保留简短口径与条数 -->
+                <ItemsControl ItemsSource="{Binding RangeSyncBindingRows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:RangeSyncBindingRowViewModel}">
-                            <WrapPanel Margin="0,0,0,4" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,0,4,0" VerticalAlignment="Center"
-                                           Text="数据链输出"/>
-                                <ComboBox Style="{StaticResource ProfileComboStyle}" Width="190"
-                                          ItemsSource="{Binding OutputOptions}"
-                                          DisplayMemberPath="Label"
-                                          SelectedValuePath="Id"
-                                          SelectedValue="{Binding OutputNodeId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,0,4,0" VerticalAlignment="Center"
-                                           Text="↔ 步序"/>
-                                <ComboBox Style="{StaticResource ProfileComboStyle}" Width="210"
-                                          ItemsSource="{Binding StepOptions}"
-                                          DisplayMemberPath="Label"
-                                          SelectedValuePath="StepNumber"
-                                          SelectedValue="{Binding StepNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Style="{StaticResource SettingCardHintStyle}" Margin="0,0,4,0" VerticalAlignment="Center"
-                                           Text="目标输入源"/>
-                                <ComboBox Style="{StaticResource ProfileComboStyle}" Width="130"
-                                          ItemsSource="{Binding TargetOptions}"
-                                          DisplayMemberPath="Label"
-                                          SelectedValuePath="Value"
-                                          SelectedValue="{Binding Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0"
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="1.2*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:LabeledField Grid.Column="0" Margin="0,0,10,0" Label="数据链输出">
+                                    <ComboBox Style="{StaticResource ProfileComboStyle}"
+                                              ItemsSource="{Binding OutputOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Id"
+                                              SelectedValue="{Binding OutputNodeId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                </ui:LabeledField>
+                                <ui:LabeledField Grid.Column="1" Margin="0,0,10,0" Label="步序">
+                                    <ComboBox Style="{StaticResource ProfileComboStyle}"
+                                              ItemsSource="{Binding StepOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="StepNumber"
+                                              SelectedValue="{Binding StepNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                </ui:LabeledField>
+                                <ui:LabeledField Grid.Column="2" Margin="0,0,10,0" Label="目标输入源">
+                                    <ComboBox Style="{StaticResource ProfileComboStyle}"
+                                              ItemsSource="{Binding TargetOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                </ui:LabeledField>
+                                <Button Grid.Column="3" VerticalAlignment="Bottom"
+                                        Style="{StaticResource ToolBarButtonStyle}" Margin="0"
                                         Content="移除绑定"
                                         Command="{Binding RemoveCommand}"/>
-                            </WrapPanel>
+                            </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <WrapPanel Margin="0,4,0,0">
+                <WrapPanel Margin="0,2,0,0">
                     <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0,0,8,0"
                             Content="添加绑定"
                             Command="{Binding AddRangeSyncBindingCommand}"/>
@@ -173,161 +379,38 @@
             </StackPanel>
         </ui:CollapsibleSettingCard>
 
-        <!-- ============ 工具条：新增 / 修改 / 复制 / 删除 / 上移 / 下移 / 清空 ============ -->
-        <WrapPanel Grid.Row="1" Margin="0,0,0,4">
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_AddStep], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding AddStepCommand}"
-                    IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
-            <!-- 修改：本列表唯一进弹窗的显式入口（另一入口是双击卡片），未选中即禁用 -->
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_EditStep], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding EditStepCommand}"
-                    IsEnabled="{Binding CanEditSelected}"/>
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_CloneStep], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding CloneStepCommand}"
-                    IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_RemoveStep], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding RemoveStepCommand}"/>
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_MoveUp], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding MoveUpCommand}"/>
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_MoveDown], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding MoveDownCommand}"/>
-            <Button Style="{StaticResource ToolBarButtonStyle}"
-                    Content="{Binding [SP_Btn_ClearSteps], Source={x:Static lang:LanguageManager.Instance}}"
-                    Command="{Binding ClearStepsCommand}"/>
-        </WrapPanel>
-
-        <!-- ============ 步序卡片流：卡片只摘要，明细与显隐在弹窗 ============ -->
-        <Grid Grid.Row="2" MinHeight="180">
-            <ListBox x:Name="StepListBox" Style="{StaticResource AppListBoxStyle}"
-                     ItemsSource="{Binding Steps}"
-                     SelectedItem="{Binding SelectedStep, Mode=TwoWay}"
-                     ItemContainerStyle="{StaticResource ListBoxItemBaseStyle}"
-                     PreviewMouseLeftButtonDown="OnEditSelected"
-                     Background="Transparent" BorderThickness="0"
-                     HorizontalContentAlignment="Stretch"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel IsItemsHost="True"/>
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:ServoPressStepRowViewModel}">
-                        <ui:CollapsibleSettingCard Style="{StaticResource StepCardStyle}">
-                            <ui:CollapsibleSettingCard.Header>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <Border Style="{StaticResource StepNoBadgeStyle}">
-                                        <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontWeight="Bold"
-                                                   Text="{Binding StepSortNumber, Mode=OneWay}"/>
-                                    </Border>
-                                    <TextBlock Style="{StaticResource ListItemTextBlockStyle}" FontWeight="Bold"
-                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                               Text="{Binding DisplayName, Mode=OneWay}"/>
-                                    <ContentControl Margin="8,0,0,0" VerticalAlignment="Center"
-                                                    Content="{Binding ModeText, Mode=OneWay}"
-                                                    Style="{StaticResource StateBadgeStyle}"/>
-                                </StackPanel>
-                            </ui:CollapsibleSettingCard.Header>
-                            <StackPanel>
-
-                                <!-- 生效项摘要：与弹窗折叠口径一致（Show* 来自 ServoPressStepFieldRules），
-                                     非生效项就地折叠，整行无生效项时靠下方「—」兜底项仍可读 -->
-                                <WrapPanel>
-                                    <StackPanel Style="{StaticResource CardCellStyle}">
-                                        <TextBlock Style="{StaticResource CardKeyStyle}"
-                                                   Text="{Binding [SP_Col_Trigger], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TriggerText, Mode=OneWay}"/>
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource CardCellStyle}"
-                                                Visibility="{Binding ShowTargetPosition, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                        <TextBlock Style="{StaticResource CardKeyStyle}"
-                                                   Text="{Binding [SP_Col_TargetPos], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TargetPositionText, Mode=OneWay}"/>
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource CardCellStyle}"
-                                                Visibility="{Binding ShowTargetPressure, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                        <TextBlock Style="{StaticResource CardKeyStyle}"
-                                                   Text="{Binding [SP_Col_TargetPressure], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TargetPressureText, Mode=OneWay}"/>
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource CardCellStyle}"
-                                                Visibility="{Binding ShowTime, Converter={StaticResource Boolean2VisibilityConverter}}">
-                                        <TextBlock Style="{StaticResource CardKeyStyle}"
-                                                   Text="{Binding [SP_Col_Time], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding TimeText, Mode=OneWay}"/>
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource CardCellStyle}">
-                                        <TextBlock Style="{StaticResource CardKeyStyle}"
-                                                   Text="{Binding [SP_Card_PosJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding PositionRangeText, Mode=OneWay}"/>
-                                    </StackPanel>
-                                    <StackPanel Style="{StaticResource CardCellStyle}">
-                                        <TextBlock Style="{StaticResource CardKeyStyle}"
-                                                   Text="{Binding [SP_Card_PressJudge], Source={x:Static lang:LanguageManager.Instance}}"/>
-                                        <TextBlock Style="{StaticResource CardValueStyle}" Text="{Binding PressureRangeText, Mode=OneWay}"/>
-                                    </StackPanel>
-                                </WrapPanel>
-                            </StackPanel>
-                        </ui:CollapsibleSettingCard>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-
-            <!-- 空态：无步序时提示并就地给「新增」入口（新增即打开编辑弹窗） -->
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="Visibility" Value="Collapsed"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Steps.Count}" Value="0">
-                                <Setter Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
-                <TextBlock Style="{StaticResource SettingCardHintStyle}" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="{Binding [SP_Err_NoStep], Source={x:Static lang:LanguageManager.Instance}}"/>
-                <Button Style="{StaticResource ToolBarButtonStyle}" Margin="0,8,0,0" HorizontalAlignment="Center"
-                        Content="{Binding [SP_Btn_AddStep], Source={x:Static lang:LanguageManager.Instance}}"
-                        Command="{Binding AddStepCommand}"
-                        IsEnabled="{Binding IsStepLimitReached, Converter={StaticResource InverseBooleanConverter}}"/>
-            </StackPanel>
-        </Grid>
-
-        <!-- ============ 档案级设置（与选中步无关）：整轮超时 + 条码校验正则（单行并排，卡内高 ~64） ============ -->
-        <ui:CollapsibleSettingCard Grid.Row="3" Style="{StaticResource SettingCardStyle}" Margin="0,4,0,0" Padding="{StaticResource SpCardPaddingCompact}">
-            <StackPanel>
-                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,0,0,0"
+        <!-- ============ 档案设置（可折叠）：整轮超时 + 条码校验正则（两列星号自适应） ============ -->
+        <ui:CollapsibleSettingCard Grid.Row="2" IsExpanded="False" Style="{StaticResource SettingCardStyle}" Margin="0"
+                                   Padding="{StaticResource SpCardPaddingCompact}">
+            <ui:CollapsibleSettingCard.Header>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0" VerticalAlignment="Center"
                            Text="{Binding [SP_Group_Profile], Source={x:Static lang:LanguageManager.Instance}}"/>
-                <WrapPanel>
-                    <ui:LabeledField Width="260" Margin="0,0,14,0"
-                                     Label="{Binding [SP_Fld_OverallTimeout], Source={x:Static lang:LanguageManager.Instance}}">
-                        <hc:NumericUpDown Style="{StaticResource ProfileNumberStyle}"
-                                          Minimum="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Minimum}"
-                                          Maximum="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Maximum}"
-                                          DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=DecimalPlaces}"
-                                          Increment="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Increment}"
-                                          Value="{Binding OverallTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </ui:LabeledField>
-                    <ui:LabeledField Width="330"
-                                     Label="{Binding [SP_Fld_SerialPattern], Source={x:Static lang:LanguageManager.Instance}}">
-                        <hc:TextBox Style="{StaticResource ProfileTextBoxStyle}"
-                                    Text="{Binding SerialNumberPattern, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                    hc:InfoElement.Placeholder="{Binding [SP_Fld_SerialPatternTip], Source={x:Static lang:LanguageManager.Instance}}"/>
-                    </ui:LabeledField>
-                </WrapPanel>
-            </StackPanel>
+            </ui:CollapsibleSettingCard.Header>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1.5*"/>
+                </Grid.ColumnDefinitions>
+                <ui:LabeledField Grid.Column="0" Margin="0,0,12,0"
+                                 Label="{Binding [SP_Fld_OverallTimeout], Source={x:Static lang:LanguageManager.Instance}}">
+                    <hc:NumericUpDown Style="{StaticResource ProfileNumberStyle}"
+                                      Minimum="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Minimum}"
+                                      Maximum="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Maximum}"
+                                      DecimalPlaces="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=DecimalPlaces}"
+                                      Increment="{utils:ConfigRange ConfigType={x:Type tm:ServoPressProfileSection}, Property=OverallTimeoutSeconds, Field=Increment}"
+                                      Value="{Binding OverallTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                </ui:LabeledField>
+                <ui:LabeledField Grid.Column="1" Margin="0"
+                                 Label="{Binding [SP_Fld_SerialPattern], Source={x:Static lang:LanguageManager.Instance}}">
+                    <hc:TextBox Style="{StaticResource ProfileTextBoxStyle}"
+                                Text="{Binding SerialNumberPattern, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                hc:InfoElement.Placeholder="{Binding [SP_Fld_SerialPatternTip], Source={x:Static lang:LanguageManager.Instance}}"/>
+                </ui:LabeledField>
+            </Grid>
         </ui:CollapsibleSettingCard>
 
         <!-- 提示：无步序 / 已达 64 步上限（空串即隐藏） -->
-        <TextBlock Grid.Row="4" Margin="0,6,0,0" TextWrapping="Wrap"
+        <TextBlock Grid.Row="3" Margin="0,6,0,0" TextWrapping="Wrap"
                    Text="{Binding Hint}">
             <TextBlock.Style>
                 <Style TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">

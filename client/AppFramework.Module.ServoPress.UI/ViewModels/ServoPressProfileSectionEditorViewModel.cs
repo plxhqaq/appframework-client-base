@@ -778,23 +778,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         private void RefreshRangeSyncSummary()
         {
-            if (_section.RangeSyncBindings.Count == 0)
-            {
-                RangeSyncSummary = "范围同步：未配置绑定（不会自动绑定；请点击“添加绑定”显式选择数据链输出节点、步序与目标输入源）";
-                return;
-            }
-
-            List<string> parts = [];
-            foreach (PressureRangeSyncBinding b in _section.RangeSyncBindings)
-            {
-                string nodeName = _dataGraph?.Nodes.FirstOrDefault(n => n.Id == b.OutputNodeId)?.Name ?? "（输出节点缺失）";
-                string stepText = Steps.Any(r => r.StepSortNumber == b.StepNumber)
-                    ? $"步序 {b.StepNumber}"
-                    : $"步序 {b.StepNumber}（不存在）";
-                string targetText = b.Target == PressureRangeSyncBinding.TargetFinalPressure ? "最后压力" : "最大压力";
-                parts.Add($"{nodeName} ↔ {stepText}（{targetText}）");
-            }
-            RangeSyncSummary = "范围同步（压机侧优先，压机 OK 才使用数据链范围）：" + string.Join("；", parts) + "。压机步序上下限与数据链范围不一致会影响结果，请使用同步按钮保持一致。";
+            RangeSyncSummary = _section.RangeSyncBindings.Count == 0
+                ? "尚未配置绑定：点击“添加绑定”显式选择数据链输出节点、步序与目标输入源"
+                : $"已配置 {_section.RangeSyncBindings.Count} 条绑定：压机侧优先（压机 OK 才使用数据链范围），请保持两边一致";
         }
 
         private void RefreshRowSyncState()

@@ -12,8 +12,12 @@
 // ============================================================================
 
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using AppFramework.Module.ServoPress.UI.ViewModels;
+using AppFramework.UI.Controls;
+using AppFramework.UI.Converter;
 // 本项目同时开了 UseWPF 与 UseWindowsForms（镜像宿主 WinForms 设置）：
 // WPF 的 ListBox / UserControl 与 WinForms 同名，必须限定或别名为 WPF 版本。
 using ListBox = System.Windows.Controls.ListBox;
@@ -33,6 +37,12 @@ namespace AppFramework.Module.ServoPress.UI.Views
         public ServoPressProfileSectionEditorView()
         {
             InitializeComponent();
+            // 步序列表面板展开时占满剩余高度，折叠时收缩为标题行高，避免留存空白卡片区域
+            BindingOperations.SetBinding(StepListRow, RowDefinition.HeightProperty, new System.Windows.Data.Binding(nameof(CollapsibleSettingCard.IsExpanded))
+            {
+                Source = StepListCard,
+                Converter = new ExpandedToGridLengthConverter(),
+            });
         }
 
         /// <summary>载入：挂语言切换，并把开窗委托交给 VM（新增即编辑、修改、双击共用）</summary>

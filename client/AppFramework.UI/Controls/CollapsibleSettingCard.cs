@@ -66,7 +66,8 @@ public class CollapsibleSettingCard : Border
             headerFramework.Margin = new Thickness(headerFramework.Margin.Left, 0, headerFramework.Margin.Right, 0);
         _layout = new Grid();
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // 星号行在无界高（Auto 行/StackPanel）下等同 Auto；有界高（外层星号行）时内容区铺满剩余高度
+        _layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         // 透明铺满整行，标题行空白区域也能命中测试并触发展开/折叠。
         _headerRow = new Grid
