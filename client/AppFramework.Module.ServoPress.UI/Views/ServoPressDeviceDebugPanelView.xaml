@@ -14,11 +14,11 @@
              d:DataContext="{d:DesignInstance vm:ServoPressDeviceDebugPanelViewModel}">
     <!-- 设备调试卡片：宿主「设备调试」页按工位创建，DataContext 即
          ServoPressDeviceDebugPanelViewModel（实现 IDeviceDebugStationPanel）。
-         布局照扭力测试调试页：整张卡片 + 内部纵向五块小卡片
-           A 实时数据（12 格读数，3 列）/ B 手动操作（8 个按钮，2 列）
-           C 单步触发 / D 寄存器读写 / E 响应回显。
+         布局照 PLC 通用调试页：整张卡片 + 内部纵向两块小卡片
+           A 实时数据（12 格读数，3 列）/ B 手动操作（8 个按钮，2 列）。
+         单步触发、寄存器读写与响应回显由设备功能页（通用 PLC 功能页）提供，此处不再重复。
          手动操作区经最近祖先 ItemsControl（宿主页）的 DataContext.CanDebugOperate 门控，
-         与扭力一致：无该权限时整块禁用，读数据与回显仍可用。 -->
+         与扭力一致：无该权限时整块禁用，实时数据仍可查看。 -->
     <UserControl.Resources>
         <!-- 小卡片外框（触摸规格：圆角 10 / 内边距 12 / 外边距 6，来自模块常量字典） -->
         <Style x:Key="SpCardBorderStyle" TargetType="Border">
@@ -63,12 +63,6 @@
             <Setter Property="FontSize" Value="{StaticResource SpDebugButtonFontSize}"/>
             <Setter Property="Margin" Value="4"/>
         </Style>
-
-        <!-- 一次性动作按钮专用：同样触摸规格（点动按钮走 Preview 事件，不用本样式外的差异） -->
-        <Style x:Key="SpDialogButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingButtonStyle}">
-            <Setter Property="MinHeight" Value="{StaticResource SpTouchInputMinHeight}"/>
-            <Setter Property="FontSize" Value="{StaticResource SpTouchInputFontSize}"/>
-        </Style>
     </UserControl.Resources>
 
     <Border BorderThickness="1" CornerRadius="{StaticResource SpCardCornerRadius}"
@@ -91,15 +85,12 @@
 
             <ScrollViewer x:Name="OuterScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <!-- MinHeight = 视口高度：内容不足时 E 卡片（*）自动填满剩余空间，
-                     内容超出时出纵向滚动条，信息不丢失（1024×768 触摸屏必需）。 -->
-                <Grid MinHeight="{Binding ViewportHeight, ElementName=OuterScroll}">
+                <!-- MinHeight = 视口高度：内容不足时贴合视口，内容超出时出纵向滚动条，信息不丢失。 -->
+                <Grid MinHeight="{Binding ViewportHeight, ElementName=OuterScroll}"
+                      ui:ScrollWheelRouter.RouteToParent="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
                     <!-- ================= 卡片 A：实时数据（12 格读数，3 列） ================= -->
@@ -185,123 +176,6 @@
                                         Style="{StaticResource SpTouchManualButtonStyle}"
                                         Click="OnZeroDriftClick" ui:BusyFade.Command="{Binding ZeroDriftCommand}"/>
                             </UniformGrid>
-                        </Grid>
-                    </Border>
-
-                    <!-- ================= 卡片 C：单步触发（步号 + 触发，从主页迁入） ================= -->
-                    <Border Grid.Row="2" Style="{StaticResource SpCardBorderStyle}">
-                        <Grid IsEnabled="{Binding DataContext.CanDebugOperate, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Style="{StaticResource SpCardTitleStyle}"
-                                       Text="{Binding [SP_Btn_TriggerStep], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            <Grid Grid.Row="1">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ui:LabeledField Grid.Column="0" LabelPlacement="Top" Margin="4,0,8,0"
-                                                 Label="{Binding [SP_Dbg_StepNumber], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
-                                                      Minimum="1" Maximum="64" Increment="1"
-                                                      MinHeight="{StaticResource SpTouchInputMinHeight}"
-                                                      FontSize="{StaticResource SpTouchInputFontSize}"
-                                                      Value="{Binding TriggerStepNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                </ui:LabeledField>
-                                <Button Grid.Column="1" VerticalAlignment="Bottom" Margin="4"
-                                        MinWidth="{StaticResource SpTouchButtonMinWidth}"
-                                        Content="{Binding [SP_Btn_TriggerStep], Source={x:Static lang:LanguageManager.Instance}}"
-                                        Style="{StaticResource SpTouchManualButtonStyle}"
-                                        Click="OnTriggerStepClick" ui:BusyFade.Command="{Binding TriggerStepCommand}"/>
-                            </Grid>
-                        </Grid>
-                    </Border>
-
-                    <!-- ================= 卡片 D：寄存器读写（地址 + 类型 + 写入值 + 读/写） ================= -->
-                    <Border Grid.Row="3" Style="{StaticResource SpCardBorderStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SpCardTitleStyle}"
-                                       Text="{Binding [SP_Dbg_CardRegister], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <ui:LabeledField Grid.Column="0" LabelPlacement="Top" Margin="4,0,6,0"
-                                                 Label="{Binding [SP_Dbg_Address], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <hc:TextBox Style="{StaticResource SettingTextBoxStyle}"
-                                                MinHeight="{StaticResource SpTouchInputMinHeight}"
-                                                FontSize="{StaticResource SpTouchInputFontSize}"
-                                                Text="{Binding DebugAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                </ui:LabeledField>
-                                <ui:LabeledField Grid.Column="1" LabelPlacement="Top" Margin="0,0,6,0"
-                                                 Label="{Binding [SP_Dbg_Type], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <hc:ComboBox MinHeight="{StaticResource SpTouchInputMinHeight}"
-                                                 FontSize="{StaticResource SpTouchInputFontSize}"
-                                                 Foreground="{DynamicResource PrimaryTextBrush}"
-                                                 ItemsSource="{Binding DebugValueTypes}"
-                                                 SelectedIndex="{Binding DebugValueTypeIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                </ui:LabeledField>
-                                <ui:LabeledField Grid.Column="2" LabelPlacement="Top" Margin="0,0,4,0"
-                                                 Label="{Binding [SP_Dbg_WriteValue], Source={x:Static lang:LanguageManager.Instance}}">
-                                    <hc:TextBox Style="{StaticResource SettingTextBoxStyle}"
-                                                MinHeight="{StaticResource SpTouchInputMinHeight}"
-                                                FontSize="{StaticResource SpTouchInputFontSize}"
-                                                Text="{Binding DebugWriteValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                </ui:LabeledField>
-                            </Grid>
-
-                            <Grid Margin="4,6,4,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Button Grid.Column="0" MinWidth="120" Margin="0,0,8,0"
-                                        Content="{Binding [SP_Btn_Read], Source={x:Static lang:LanguageManager.Instance}}"
-                                        Style="{StaticResource SpDialogButtonStyle}"
-                                        Command="{Binding ReadRegisterCommand}"/>
-                                <Button Grid.Column="1" MinWidth="120"
-                                        Content="{Binding [SP_Btn_Write], Source={x:Static lang:LanguageManager.Instance}}"
-                                        Style="{StaticResource SpDialogButtonStyle}"
-                                        Command="{Binding WriteRegisterCommand}"/>
-                                <TextBlock Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
-                                           FontSize="{StaticResource SpTouchValueFontSize}" FontWeight="Bold"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Text="{Binding DebugReadValue}"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- ================= 卡片 E：响应回显（固定上限行数，超出移除最旧） ================= -->
-                    <Border Grid.Row="4" Style="{StaticResource SpCardBorderStyle}" MinHeight="160">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <DockPanel Grid.Row="0" Margin="0,0,0,6">
-                                <Button DockPanel.Dock="Right" MinWidth="120"
-                                        Content="{Binding [SP_Btn_ClearLog], Source={x:Static lang:LanguageManager.Instance}}"
-                                        Style="{StaticResource SpDialogButtonStyle}"
-                                        Command="{Binding ClearLogCommand}"/>
-                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SpCardTitleStyle}" Margin="0"
-                                           Text="{Binding [SP_Dbg_Log], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            </DockPanel>
-                            <ListBox Grid.Row="1" ItemsSource="{Binding LogLines}" Background="Transparent" BorderThickness="0"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     FontSize="{StaticResource SpTouchLabelFontSize}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
                         </Grid>
                     </Border>
                 </Grid>

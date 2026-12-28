@@ -5,14 +5,10 @@
 //        · 卡片 A 实时数据：12 格读数（连接/状态/步序/压力/位置/速度/电压/光栅/
 //          使能/当前故障/历史故障/IO），200ms 刷新，record 指纹相等则整轮跳过；
 //        · 卡片 B 手动操作：伺服使能/报警清除/复位回原/手自动切换/正负点动/
-//          零点标定/零漂校正（主页已不再暴露这些能力）；
-//        · 卡片 C 单步触发：步号 + 脉冲触发（从主页迁入）；
-//        · 卡片 D 寄存器读写：地址 + 类型（Int16/Int32）+ 读/写——经工位上下文已装
-//          PlcAccessGuard 的客户端访问，模块地址表外的地址默认放行（现场排查入口）；
-//        · 卡片 E 响应回显（固定行数，超出移除最旧）。
+//          零点标定/零漂校正（主页已不再暴露这些能力）。
+//        单步触发、寄存器读写与响应回显由设备功能页（通用 PLC 功能页）提供，此处不再重复。
 // ============================================================================
 
-using System.Collections.ObjectModel;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -29,13 +25,10 @@ using ReactiveUI.Primitives;
 namespace AppFramework.Module.ServoPress.UI.ViewModels
 {
     /// <summary>
-    /// 单工位伺服压机调试卡片：PLC 状态 + 手动按钮组 + 寄存器读写 + 响应回显。
+    /// 单工位伺服压机调试卡片：PLC 实时状态 + 手动按钮组。
     /// </summary>
     public sealed class ServoPressDeviceDebugPanelViewModel : ViewModelBase, IDeviceDebugStationPanel
     {
-        /// <summary>响应回显最大保留行数（超出移除最旧，防长时间累积）</summary>
-        private const int MaxLogLines = 200;
-
         private readonly ServoPressContext _context;
 
         /// <summary>
@@ -45,11 +38,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         private ServoPressRealtimeKey _lastKey;
 
         private string _connectionText = string.Empty;
-        private int _triggerStepNumber = 1;
         private int _jogSpeedValue;
-        private string _debugAddress = ServoPressPlcAddresses.ServoState;
-        private int _debugValueTypeIndex;
-        private string _debugReadValue = "—";
 
         #region 卡片 A 实时数据项（字段持有便于按名刷新，集合只作界面数据源）
 
@@ -85,12 +74,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 "原点标定", plc => ServoPressCommandExecutor.OriginCalibrationAsync(plc, _context.StationSection)));
             ZeroDriftCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
                 "零漂校正", plc => ServoPressCommandExecutor.ZeroDriftCorrectionAsync(plc, _context.StationSection)));
-            TriggerStepCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
-                $"单步触发({TriggerStepNumber})",
-                plc => ServoPressCommandExecutor.TriggerStepAsync(plc, _context.StationSection, TriggerStepNumber)));
-            ReadRegisterCommand = ReactiveCommand.CreateFromTask(ReadRegisterAsync);
-            WriteRegisterCommand = ReactiveCommand.CreateFromTask(WriteRegisterAsync);
-            ClearLogCommand = ReactiveCommand.Create(ClearLog);
 
             RealtimeItems =
             [
@@ -276,17 +259,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>零漂校正（8969 脉冲）</summary>
         public ReactiveCommand<RxVoid, RxVoid> ZeroDriftCommand { get; }
 
-        /// <summary>单步触发（写 F4-N 对应寄存器 9216 + N - 1；从主页迁入）</summary>
-        public ReactiveCommand<RxVoid, RxVoid> TriggerStepCommand { get; }
-
-        /// <summary>单步触发的步序号（1..64）</summary>
-        public int TriggerStepNumber
-        {
-            get => _triggerStepNumber;
-            set => this.RaiseAndSetIfChanged(
-                ref _triggerStepNumber, Math.Clamp(value, 1, ServoPressStep.MaxSteps));
-        }
-
         /// <summary>
         /// 点动速度（首帧取工位参数 JogSpeed，之后只在内存生效，不写 PLC——
         /// 避免每次微调输入框都发一次写寄存器；下次「点动启动」时作为入参写入 JogSpeedWrite）。
@@ -326,158 +298,28 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             positive ? "正向点动停止" : "反向点动停止",
             plc => ServoPressCommandExecutor.JogAsync(plc, positive, active: false));
 
-        /// <summary>统一执行一次 PLC 动作：未连接即日志提示，异常隔离并回显</summary>
+        /// <summary>统一执行一次 PLC 动作：未连接直接忽略，异常隔离记日志</summary>
         private async Task ExecuteAsync(string actionName, Func<IServoPressTransport, Task> action)
         {
             IServoPressTransport? plc = _context.Transport;
             if (plc is null || !plc.IsConnected)
             {
-                AppendLog($"{actionName} → {LanguageManager.Instance["SP_PlcNotConnected"]}");
+                AppLogger.Warn(
+                    $"[{StationName}] 调试操作「{actionName}」未执行：{LanguageManager.Instance["SP_PlcNotConnected"]}",
+                    "ServoPress", LogCategory.Test);
                 return;
             }
 
             try
             {
                 await action(plc).ConfigureAwait(false);
-                AppendLog($"{actionName} → OK");
             }
             catch (Exception ex)
             {
                 AppLogger.Error(
                     $"[{StationName}] 调试操作「{actionName}」失败：{ex.Message}", ex, "ServoPress", category: LogCategory.Test);
-                AppendLog($"{actionName} → {ex.Message}");
             }
         }
-
-        #endregion
-
-        #region 寄存器读写调试
-
-        /// <summary>调试地址（文本；改动后按类型读/写）</summary>
-        public string DebugAddress
-        {
-            get => _debugAddress;
-            set => this.RaiseAndSetIfChanged(ref _debugAddress, value ?? string.Empty);
-        }
-
-        /// <summary>数据类型选项索引（0 = Int16，1 = Int32）</summary>
-        public int DebugValueTypeIndex
-        {
-            get => _debugValueTypeIndex;
-            set => this.RaiseAndSetIfChanged(ref _debugValueTypeIndex, Math.Clamp(value, 0, 1));
-        }
-
-        /// <summary>数据类型选项（下拉显示）</summary>
-        public IReadOnlyList<string> DebugValueTypes { get; } = ["Int16", "Int32"];
-
-        /// <summary>本次写入值（Int16/Int32 共用文本，按类型解析）</summary>
-        public string DebugWriteValue { get; set; } = "0";
-
-        /// <summary>读回值显示</summary>
-        public string DebugReadValue
-        {
-            get => _debugReadValue;
-            private set => this.RaiseAndSetIfChanged(ref _debugReadValue, value);
-        }
-
-        /// <summary>读地址命令（PlcAccessGuard 校验读写权限）</summary>
-        public ReactiveCommand<RxVoid, RxVoid> ReadRegisterCommand { get; }
-
-        /// <summary>写地址命令（PlcAccessGuard 校验读写权限）</summary>
-        public ReactiveCommand<RxVoid, RxVoid> WriteRegisterCommand { get; }
-
-        /// <summary>清空回显</summary>
-        public ReactiveCommand<RxVoid, RxVoid> ClearLogCommand { get; }
-
-        /// <summary>响应回显行（固定上限，超出移除最旧）</summary>
-        public ObservableCollection<string> LogLines { get; } = [];
-
-        private async Task ReadRegisterAsync()
-        {
-            if (_context.Transport is not { IsConnected: true } plc)
-            {
-                AppendLog($"读取 {DebugAddress} → {LanguageManager.Instance["SP_PlcNotConnected"]}");
-                return;
-            }
-
-            string address = DebugAddress.Trim();
-            if (address.Length == 0)
-            {
-                return;
-            }
-
-            try
-            {
-                string value = DebugValueTypeIndex == 1
-                    ? (await plc.ReadAsync<int>(address).ConfigureAwait(false)).ToString()
-                    : (await plc.ReadAsync<short>(address).ConfigureAwait(false)).ToString();
-                DebugReadValue = value;
-                AppendLog($"读取 {address} = {value}");
-            }
-            catch (Exception ex)
-            {
-                DebugReadValue = "—";
-                AppLogger.Error(
-                    $"[{StationName}] 调试读取 {address} 失败：{ex.Message}", ex, "ServoPress", category: LogCategory.Test);
-                AppendLog($"读取 {address} → {ex.Message}");
-            }
-        }
-
-        private async Task WriteRegisterAsync()
-        {
-            if (_context.Transport is not { IsConnected: true } plc)
-            {
-                AppendLog($"写入 {DebugAddress} → {LanguageManager.Instance["SP_PlcNotConnected"]}");
-                return;
-            }
-
-            string address = DebugAddress.Trim();
-            if (address.Length == 0)
-            {
-                return;
-            }
-
-            try
-            {
-                if (DebugValueTypeIndex == 1)
-                {
-                    int intValue = int.Parse(DebugWriteValue);
-                    await plc.WriteAsync(address, intValue).ConfigureAwait(false);
-                    AppendLog($"写入 {address} = {intValue} (Int32)");
-                }
-                else
-                {
-                    short shortValue = short.Parse(DebugWriteValue);
-                    await plc.WriteAsync(address, shortValue).ConfigureAwait(false);
-                    AppendLog($"写入 {address} = {shortValue} (Int16)");
-                }
-            }
-            catch (FormatException)
-            {
-                AppendLog($"写入 {address} → 数值格式非法：{DebugWriteValue}");
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Error(
-                    $"[{StationName}] 调试写入 {address} 失败：{ex.Message}", ex, "ServoPress", category: LogCategory.Test);
-                AppendLog($"写入 {address} → {ex.Message}");
-            }
-        }
-
-        private void AppendLog(string line)
-        {
-            string stamped = $"{DateTime.Now:HH:mm:ss.fff}  {line}";
-            ExecuteOnUIThread(() =>
-            {
-                LogLines.Add(stamped);
-                while (LogLines.Count > MaxLogLines)
-                {
-                    LogLines.RemoveAt(0);
-                }
-            });
-        }
-
-        private void ClearLog() => ExecuteOnUIThread(LogLines.Clear);
 
         #endregion
     }
