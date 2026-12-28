@@ -78,9 +78,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         private bool? _overallIsOk;
         private MediaBrush _overallResultBackgroundBrush = MediaBrushes.Transparent;
 
-        /// <summary>已用时间显示刷新（1s 刻度）</summary>
-        private readonly DispatcherTimer _elapsedTimer;
-
         /// <summary>实时快照/步序列表/曲线刷新（200ms 刻度，常开：待机也要显示 PLC 状态）</summary>
         private readonly DispatcherTimer _refreshTimer;
 
@@ -131,6 +128,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
             BuildFigures();
             RebuildStepRows();
+            RebuildDataChainPlaceholder();
 
             context.StateMachine.StateChanged += OnStateChanged;
             context.StateMachine.Faulted += OnStateMachineFaulted;
@@ -143,8 +141,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             ResetAlarmCommand = ReactiveCommand.CreateFromTask(ResetAlarmAsync);
             HomeReturnCommand = ReactiveCommand.CreateFromTask(HomeReturnAsync);
 
-            _elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _elapsedTimer.Tick += OnElapsedTimerTick;
+            ServoPressUnitContext.Changed += OnUnitContextChanged;
 
             _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(RefreshIntervalMs) };
             _refreshTimer.Tick += OnRefreshTimerTick;
@@ -198,8 +195,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                     ? null
                     : _profileManager.GetProfile(profileName);
 
-                // 档案换了步序：主页步序列表立即按新档案重建
+                // 档案换了步序：主页步序列表与数据链占位立即按新档案重建
                 RebuildStepRows();
+                RebuildDataChainPlaceholder();
 
                 // 记录本次选择（下次启动自动选中；选择无档案同样记录）
                 PersistProfileSelection(profileName);
@@ -295,11 +293,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             private set => this.RaiseAndSetIfChanged(ref _currentSerialText, value);
         }
 
-        /// <summary>测试已用时间文本（"1:42" 分:秒；未开始/未测试为 "-"）</summary>
-        public string ElapsedText => _context.TestElapsed is TimeSpan elapsed
-            ? $"{elapsed.Minutes}:{elapsed.Seconds:00}"
-            : "-";
-
         /// <summary>总结果（本轮整体 OK/NG；未测试为 null → 文本显示 "-"）</summary>
         public bool? OverallIsOk
         {
@@ -367,6 +360,28 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             foreach (ServoPressStep step in profile.ActiveSteps)
             {
                 Steps.Add(new ServoPressLiveStepRowViewModel(step, converter));
+            }
+        }
+
+        /// <summary>
+        /// 按当前档案的数据链输出节点重建占位行（测试开始/切换档案/结果未产生前）：
+        /// 与共享主页同一筛选口径（启用的可见 Output 节点，按排序号升序），
+        /// 提前告知操作者将要测试的项；完成后由实际结果替换。
+        /// </summary>
+        private void RebuildDataChainPlaceholder()
+        {
+            DataChainResults.Clear();
+            ProcessingGraphDefinition? graph = _context.Profile?.DataGraph;
+            if (graph is null)
+            {
+                return;
+            }
+
+            foreach (GraphNode node in graph.Nodes
+                .Where(n => n is not null && n.Kind == NodeKind.Output && n.Enabled && !n.IsHidden)
+                .OrderBy(n => n.SortNumber))
+            {
+                DataChainResults.Add(new ServoPressDataChainResultRowViewModel(node));
             }
         }
 
@@ -475,7 +490,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             this.RaisePropertyChanged(nameof(CurrentStepNumber));
             this.RaisePropertyChanged(nameof(IsTesting));
             this.RaisePropertyChanged(nameof(HomeActionsEnabled));
-            this.RaisePropertyChanged(nameof(ElapsedText));
 
             RefreshStepRows();
             LiveDataUpdated?.Invoke(this, EventArgs.Empty);
@@ -551,15 +565,27 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         public string TriggerModeText
         {
             get => _triggerModeText;
-            private set => this.RaiseAndSetIfChanged(ref _triggerModeText, value);
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _triggerModeText, value);
+                this.RaisePropertyChanged(nameof(HasTriggerInfo));
+            }
         }
 
         /// <summary>当前触发联锁/武装状态提示</summary>
         public string TriggerStatusText
         {
             get => _triggerStatusText;
-            private set => this.RaiseAndSetIfChanged(ref _triggerStatusText, value);
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _triggerStatusText, value);
+                this.RaisePropertyChanged(nameof(HasTriggerInfo));
+            }
         }
+
+        /// <summary>是否存在触发说明/状态文字（均为空时整行折叠，避免卡片顶部留白）</summary>
+        public bool HasTriggerInfo =>
+            !string.IsNullOrWhiteSpace(TriggerModeText) || !string.IsNullOrWhiteSpace(TriggerStatusText);
 
         #region 操作条命令（仅保留报警清除/复位回原，其余手动能力已迁至设备调试页）
 
@@ -682,25 +708,17 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                         break;
 
                     case RuntimePhase.RunForward:
-                        // 新一轮测试开始：总结果复位、清空上一轮数据链结果、按新档案重建步序列表、启动计时
+                        // 新一轮测试开始：总结果复位、重建数据链占位与步序列表
                         OverallIsOk = null;
                         UpdateOverallResultVisual();
-                        DataChainResults.Clear();
+                        RebuildDataChainPlaceholder();
                         RebuildStepRows();
-                        StartElapsedTimer();
                         break;
 
                     case RuntimePhase.Completed:
-                        // 结果就绪：刷新总结果，停止计时，触发持久化保存链路
+                        // 结果就绪：刷新总结果并触发持久化保存链路
                         ApplyResult();
-                        StopElapsedTimer();
-                        this.RaisePropertyChanged(nameof(ElapsedText));
                         _ = CaptureAndSaveAsync();
-                        break;
-
-                    case RuntimePhase.Idle:
-                        // 中断回退/清码复位：停止计时（结果驻留期由 Completed 分支保留显示）
-                        StopElapsedTimer();
                         break;
                 }
             });
@@ -757,27 +775,16 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         #region 定时刷新
 
-        private void StartElapsedTimer()
-        {
-            this.RaisePropertyChanged(nameof(ElapsedText));
-            if (!_elapsedTimer.IsEnabled)
-            {
-                _elapsedTimer.Start();
-            }
-        }
-
-        private void StopElapsedTimer()
-        {
-            if (_elapsedTimer.IsEnabled)
-            {
-                _elapsedTimer.Stop();
-            }
-        }
-
-        private void OnElapsedTimerTick(object? sender, EventArgs e)
-            => this.RaisePropertyChanged(nameof(ElapsedText));
-
         private void OnRefreshTimerTick(object? sender, EventArgs e) => RefreshSnapshot();
+
+        private void OnUnitContextChanged(object? sender, EventArgs e)
+            => ExecuteOnUIThread(() =>
+            {
+                foreach (ServoPressLiveStepRowViewModel row in Steps)
+                {
+                    row.RefreshDisplay();
+                }
+            });
 
         #endregion
 
@@ -882,7 +889,10 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 ExecuteOnUIThread(() =>
                 {
                     this.RaisePropertyChanged(nameof(StateText));
-                    this.RaisePropertyChanged(nameof(ElapsedText));
+                    foreach (ServoPressLiveStepRowViewModel row in Steps)
+                    {
+                        row.RefreshDisplay();
+                    }
                     RefreshSnapshot();
                 });
             }
@@ -913,6 +923,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 // 档案内容保存后内存缓存实例已整体替换，重载上下文引用（步序列表随之重建）
                 _context.Profile = _profileManager.GetProfile(_selectedProfile);
                 RebuildStepRows();
+                RebuildDataChainPlaceholder();
             }
 
             _profiles = profiles;
@@ -926,10 +937,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// </summary>
         public void Dispose()
         {
-            _elapsedTimer.Stop();
-            _elapsedTimer.Tick -= OnElapsedTimerTick;
             _refreshTimer.Stop();
             _refreshTimer.Tick -= OnRefreshTimerTick;
+            ServoPressUnitContext.Changed -= OnUnitContextChanged;
             _context.StateMachine.StateChanged -= OnStateChanged;
             _context.StateMachine.Faulted -= OnStateMachineFaulted;
             _context.SerialNumberChanged -= OnSerialNumberChanged;
@@ -941,6 +951,16 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
     /// <summary>数据链结果行：名称 / 数值 / 判定（数据来自本轮 GraphExecutionResult.ItemResults）</summary>
     public sealed class ServoPressDataChainResultRowViewModel
     {
+        /// <summary>按数据链输出节点建立占位行（未测试：数值/判定均显示 "-" / "N/A"）。</summary>
+        public ServoPressDataChainResultRowViewModel(GraphNode node)
+        {
+            ItemName = string.IsNullOrWhiteSpace(node.Name) ? "-" : node.Name;
+            ValueText = "-";
+            IsOk = true;
+            IsJudged = false;
+            IsPlaceholder = true;
+        }
+
         public ServoPressDataChainResultRowViewModel(TestItemResult item)
         {
             ItemName = string.IsNullOrWhiteSpace(item.ItemName) ? "-" : item.ItemName;
@@ -956,6 +976,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         public bool IsOk { get; }
 
         public bool IsJudged { get; }
+
+        /// <summary>占位行（尚未产生本轮结果）</summary>
+        public bool IsPlaceholder { get; }
 
         public string ResultText => IsOk ? (IsJudged ? "OK" : "N/A") : "NG";
 

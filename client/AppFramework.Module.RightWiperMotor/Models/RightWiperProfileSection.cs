@@ -94,7 +94,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(10, 60000)]
     public double LoadSampleIntervalMs { get; set; } = 500;
 
-    /// <summary>负载采样结束后反转缩回的持续时间（s）：负载正转使边刷伸出，需反转使其缩回到位。</summary>
+    /// <summary>反转缩回的持续时间（s）：测高伸出完成后反转使套筒缩回到位。</summary>
     [ConfigRange(0, 3600)]
     public double LoadReverseSeconds { get; set; } = 3;
 
@@ -108,7 +108,7 @@ public sealed class RightWiperProfileSection : IRightWiperProfileSection
     [ConfigRange(0, 3600)]
     public double TakebackPauseSeconds { get; set; } = 2;
 
-    /// <summary>测高伸出时正转旋转电机的持续时间（s），到时先抬升气缸再停机。</summary>
+    /// <summary>正转伸出的持续时间（s）：复用负载正转采样时的旋转，从施加负载正转电压起累计；到时直接停机并测伸出高度。</summary>
     [ConfigRange(0, 3600)]
     public double HeightReverseSeconds { get; set; } = 3;
 

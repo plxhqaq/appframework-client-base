@@ -79,6 +79,7 @@ public partial class LicenseActivationWindow : System.Windows.Window
         _license = license ?? throw new ArgumentNullException(nameof(license));
         _mode = mode;
         InitializeComponent();
+        WindowWorkAreaFitter.Attach(this);
 
         if (mode == LicenseActivationMode.Settings)
         {

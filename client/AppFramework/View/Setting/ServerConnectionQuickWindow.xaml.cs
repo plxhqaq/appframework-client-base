@@ -52,6 +52,7 @@ public partial class ServerConnectionQuickWindow : System.Windows.Window
     public ServerConnectionQuickWindow()
     {
         InitializeComponent();
+        WindowWorkAreaFitter.Attach(this);
 
         _gateway = ResolveGateway();
         LoadSettings();

@@ -95,7 +95,11 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         void Report(string message)
         {
             _lastProgressMessage = message;
-            messages.Add(message);
+            lock (messages)
+            {
+                messages.Add(message);
+            }
+
             _progress(message);
         }
 
@@ -176,14 +180,16 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             Step("正转空载电流采样");
             await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            TimeSpan sampleInterval = ResolveSampleInterval(_profile.SampleIntervalMs);
             List<int> forwardCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
             {
+                DateTime sampleStartedAt = _clock();
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
                 forwardCurrents.Add(await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false));
                 if (i < _profile.SampleTimes - 1)
                 {
-                    await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
+                    await WaitForIntervalRemainingAsync(sampleStartedAt, sampleInterval, cancellationToken).ConfigureAwait(false);
                 }
             }
             Record(_profile.ForwardNoLoadCurrent, Average(forwardCurrents));
@@ -197,11 +203,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             List<int> reverseCurrents = [];
             for (int i = 0; i < _profile.SampleTimes; i++)
             {
+                DateTime sampleStartedAt = _clock();
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
                 reverseCurrents.Add(await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false));
                 if (i < _profile.SampleTimes - 1)
                 {
-                    await _delay(TimeSpan.FromMilliseconds(_profile.SampleIntervalMs), cancellationToken).ConfigureAwait(false);
+                    await WaitForIntervalRemainingAsync(sampleStartedAt, sampleInterval, cancellationToken).ConfigureAwait(false);
                 }
             }
             Record(_profile.ReverseNoLoadCurrent, Average(reverseCurrents));
@@ -219,26 +226,67 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             Report(string.Format(T("RW_Log_SampleLoad"), loadVoltage));
             Step("负载转速/电流采样");
             await SetMotorVoltageAsync(loadVoltage, cancellationToken).ConfigureAwait(false);
+            DateTime loadExtendStartedAt = _clock();
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            TimeSpan loadSampleInterval = ResolveSampleInterval(_profile.LoadSampleIntervalMs);
             List<double> loadSpeeds = [];
             List<int> loadCurrents = [];
             for (int i = 0; i < _profile.LoadSampleTimes; i++)
             {
+                DateTime sampleStartedAt = _clock();
                 await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
                 loadSpeeds.Add(await ReadLoadSpeedAsync(cancellationToken).ConfigureAwait(false));
                 loadCurrents.Add(await ReadBoardAsync(AdbDjiRegister.RotatingMotorCurrent, cancellationToken).ConfigureAwait(false));
                 if (i < _profile.LoadSampleTimes - 1)
                 {
-                    await _delay(TimeSpan.FromMilliseconds(_profile.LoadSampleIntervalMs), cancellationToken).ConfigureAwait(false);
+                    await WaitForIntervalRemainingAsync(sampleStartedAt, loadSampleInterval, cancellationToken).ConfigureAwait(false);
                 }
             }
             Record(_profile.LoadSpeed, Aggregate(loadSpeeds, _profile.LoadSpeedAggregation));
             Record(_profile.ForwardLoadCurrent, Average(loadCurrents));
             EndStep();
 
-            // 负载正转使边刷伸出：采样结束后按档案时长反转使其缩回到位，再停机停稳。
+            // 负载正转采样期间气缸下压，套筒已随正转伸出：复用这段旋转完成伸出，不再额外切换转速；
+            // 档案伸出时长不足时继续正转补足，随后直接正转停机停稳。
+            Step("负载正转伸出与停机");
+            double remainingExtendSeconds = _profile.HeightReverseSeconds - (_clock() - loadExtendStartedAt).TotalSeconds;
+            if (remainingExtendSeconds > 0)
+            {
+                await WaitForDurationAsync(TimeSpan.FromSeconds(remainingExtendSeconds), cancellationToken).ConfigureAwait(false);
+            }
+            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
+            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
+            EndStep();
+
+            // 先测伸出高度：前往测高位（气缸抬起 + 到测高位）只需 PLC 握手、机构移动耗时，
+            // 与必须在电机静止时执行的摆臂外摆/收回完整流程互不依赖：先发起前往测高位，
+            // 同时并行执行完整外摆/收回流程，把机构移动时间与摆臂测试时间重叠以降低 CT。
+            Report(T("RW_Log_HeightCylinderUpExtend"));
+            Step("伸出到位与伸出测高");
+            using (CancellationTokenSource overlapCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                Task moveToHeightTask = LiftCylinderAndMoveToHeightPositionAsync(Report, overlapCts.Token);
+                Task swingTask = RunSwingSequenceAsync(Report, Record, overlapCts.Token);
+                try
+                {
+                    await Task.WhenAll(moveToHeightTask, swingTask).ConfigureAwait(false);
+                }
+                catch
+                {
+                    overlapCts.Cancel();
+                    await IgnoreCompletionAsync(Task.WhenAll(moveToHeightTask, swingTask)).ConfigureAwait(false);
+                    throw;
+                }
+            }
+            double extendHeight = await CaptureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
+            EndStep();
+
+            // 再测缩回：气缸下降后反转旋转电机使套筒缩回到位，再抬升气缸、停稳测缩回高度。
+            Report(T("RW_Log_HeightCylinderDownRetract"));
+            Step("缩回准备（气缸下降与反转缩回）");
+            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
+
             Report(string.Format(T("RW_Log_LoadReverse"), -loadVoltage));
-            Step("负载反转缩回");
             await SetMotorVoltageAsync(-loadVoltage, cancellationToken).ConfigureAwait(false);
             await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LoadReverseSeconds), cancellationToken).ConfigureAwait(false);
             // 主板反向停止拖沓：先切回正转再立即停止。
@@ -247,60 +295,10 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
             EndStep();
 
-            // 外摆/收回必须在电机静止时测：这两条指令执行期间主板会暂停旋转电机、结束后再恢复之前的状态，
-            // 若与旋转并行，伸出会被推迟到指令结束（实测表现为该伸出时不转、该停止时才开始反转）。
-            Report(T("RW_Log_SwingOut"));
-            Step("外摆到位检测");
-            await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 1, cancellationToken).ConfigureAwait(false);
-            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LayoutPauseSeconds), cancellationToken).ConfigureAwait(false);
-            int layoutVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
-            Record(_profile.LayoutVoltage, layoutVoltage);
-            EndStep();
-
-            Report(T("RW_Log_SwingIn"));
-            Step("收回与收回电流采样");
-            await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, cancellationToken).ConfigureAwait(false);
-            // 收回过程电流只在步进电机运动期间有效：在收回到位等待窗口内尽早多次采样，取绝对值最大的一次，
-            // 避免单次读取落在运动结束后得到 0。
-            DateTime takebackStartedAt = _clock();
-            int takebackCurrent = await SampleTakebackCurrentAsync(cancellationToken).ConfigureAwait(false);
-            Record(_profile.TakebackCurrent, takebackCurrent);
-            double remainingTakebackSeconds = _profile.TakebackPauseSeconds - (_clock() - takebackStartedAt).TotalSeconds;
-            if (remainingTakebackSeconds > 0)
-            {
-                await WaitForDurationAsync(TimeSpan.FromSeconds(remainingTakebackSeconds), cancellationToken).ConfigureAwait(false);
-            }
-            int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
-            Record(_profile.TakebackVoltage, takebackVoltage);
-            EndStep();
-
-            // 缩回高度：缩回到位并停稳后抬升气缸进拍照位（握手必须走，结果由 PLC 计算）。
             Report(T("RW_Log_HeightCylinderUpRetracted"));
             Step("缩回到位与缩回测高");
             await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
             await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
-            EndStep();
-
-            // 再测伸出：气缸下降后正转旋转电机使其伸出。
-            Report(T("RW_Log_HeightCylinderDownRetract"));
-            Step("伸出准备（气缸下降与正转伸出）");
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, true, cancellationToken).ConfigureAwait(false);
-
-            Report(string.Format(T("RW_Log_HeightForward"), forwardVoltage));
-            await SetMotorVoltageAsync(forwardVoltage, cancellationToken).ConfigureAwait(false);
-            await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.HeightReverseSeconds), cancellationToken).ConfigureAwait(false);
-            EndStep();
-
-            // 正转停止即时：先抬升气缸（保持旋转中），再停机停稳，最后才发测高位信号。
-            Report(T("RW_Log_HeightCylinderUpExtend"));
-            Step("气缸抬升与停机");
-            await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
-            await StopMotorAsync(cancellationToken).ConfigureAwait(false);
-            await _delay(TimeSpan.FromMilliseconds(CurrentSettleMs), cancellationToken).ConfigureAwait(false);
-            EndStep();
-
-            Step("伸出测高");
-            double extendHeight = await MeasureHeightAsync(Report, cancellationToken).ConfigureAwait(false);
             EndStep();
 
             Record(_profile.HeightDiff, extendHeight);
@@ -474,8 +472,10 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
     {
         int best = 0;
         DateTime deadline = _clock() + TimeSpan.FromSeconds(Math.Max(0, _profile.TakebackPauseSeconds));
+        TimeSpan pollInterval = ResolveSampleInterval(PollIntervalMs);
         while (true)
         {
+            DateTime pollStartedAt = _clock();
             int value = await ReadBoardAsync(AdbDjiRegister.SteppingMotorSwingsOutCurrent, cancellationToken).ConfigureAwait(false);
             if (Math.Abs(value) > Math.Abs(best))
             {
@@ -487,21 +487,71 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 return best;
             }
 
-            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+            TimeSpan remaining = pollInterval - (_clock() - pollStartedAt);
+            TimeSpan untilDeadline = deadline - _clock();
+            if (untilDeadline < remaining)
+            {
+                remaining = untilDeadline;
+            }
+
+            if (remaining > TimeSpan.Zero)
+            {
+                await _delay(remaining, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
+    private async Task RunSwingSequenceAsync(
+        Action<string> report,
+        Action<RightWiperNumericItemSetting, double?> record,
+        CancellationToken cancellationToken)
+    {
+        // 外摆/收回必须在电机静止时测：这两条指令执行期间主板会暂停旋转电机、结束后再恢复之前的状态，
+        // 若与旋转并行，伸出会被推迟到指令结束（实测表现为该伸出时不转、该停止时才开始反转）。
+        report(LanguageManager.Instance["RW_Log_SwingOut"]);
+        await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 1, cancellationToken).ConfigureAwait(false);
+        await WaitForDurationAsync(TimeSpan.FromSeconds(_profile.LayoutPauseSeconds), cancellationToken).ConfigureAwait(false);
+        int layoutVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
+        record(_profile.LayoutVoltage, layoutVoltage);
+
+        report(LanguageManager.Instance["RW_Log_SwingIn"]);
+        await WriteBoardAsync(AdbDjiRegister.ProductLayoutControl, 0, cancellationToken).ConfigureAwait(false);
+        // 收回过程电流只在步进电机运动期间有效：在收回到位等待窗口内尽早多次采样，取绝对值最大的一次，
+        // 避免单次读取落在运动结束后得到 0。
+        DateTime takebackStartedAt = _clock();
+        int takebackCurrent = await SampleTakebackCurrentAsync(cancellationToken).ConfigureAwait(false);
+        record(_profile.TakebackCurrent, takebackCurrent);
+        double remainingTakebackSeconds = _profile.TakebackPauseSeconds - (_clock() - takebackStartedAt).TotalSeconds;
+        if (remainingTakebackSeconds > 0)
+        {
+            await WaitForDurationAsync(TimeSpan.FromSeconds(remainingTakebackSeconds), cancellationToken).ConfigureAwait(false);
+        }
+        int takebackVoltage = await ReadBoardAsync(AdbDjiRegister.PotentiometerVoltage, cancellationToken).ConfigureAwait(false);
+        record(_profile.TakebackVoltage, takebackVoltage);
+    }
+
+    /// <summary>测高前置动作：气缸抬升后再前往测高位。</summary>
+    private async Task LiftCylinderAndMoveToHeightPositionAsync(Action<string> report, CancellationToken cancellationToken)
+    {
+        await SetOutputAsync(_addresses.CylinderControl, _addresses.CylinderReady, false, cancellationToken).ConfigureAwait(false);
+        await MoveToHeightPositionAsync(report, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>给测高位信号并等 PLC 到位确认（机构从缩回位移动到拍照位）。</summary>
+    private async Task MoveToHeightPositionAsync(Action<string> report, CancellationToken cancellationToken)
+    {
+        report(LanguageManager.Instance["RW_Log_HeightPositionReach"]);
+        await SetOutputAsync(_addresses.PhotoControl, _addresses.PhotoReady, true, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
-    /// 测高单次测量：给测高位信号并等到位 → 触发测高并等反馈 →
+    /// 到达测高位后的测高动作：触发测高并等反馈 →
     /// 读取 PLC 已算好的结果（测高结果地址，与视觉角度结果同为 600 区）→ 测高位回初始位。
     /// PLC 侧结果是 32 位单精度浮点，必须按 float 读（按 double 读会多取两个寄存器且解码错误）；
     /// 缩回/伸出两个极限位置各执行一次，最终结果取最后一次读取值。
     /// </summary>
-    private async Task<double> MeasureHeightAsync(Action<string> report, CancellationToken cancellationToken)
+    private async Task<double> CaptureHeightAsync(Action<string> report, CancellationToken cancellationToken)
     {
-        report(LanguageManager.Instance["RW_Log_HeightPositionReach"]);
-        await SetOutputAsync(_addresses.PhotoControl, _addresses.PhotoReady, true, cancellationToken).ConfigureAwait(false);
-
         report(LanguageManager.Instance["RW_Log_HeightCameraTrigger"]);
         await TriggerHeightAsync(cancellationToken).ConfigureAwait(false);
         await WaitHeightReadyAsync(cancellationToken).ConfigureAwait(false);
@@ -511,6 +561,12 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         report(LanguageManager.Instance["RW_Log_HeightPositionReset"]);
         await SetOutputAsync(_addresses.PhotoControl, _addresses.PhotoReady, false, cancellationToken).ConfigureAwait(false);
         return value;
+    }
+
+    private async Task<double> MeasureHeightAsync(Action<string> report, CancellationToken cancellationToken)
+    {
+        await MoveToHeightPositionAsync(report, cancellationToken).ConfigureAwait(false);
+        return await CaptureHeightAsync(report, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -586,6 +642,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         DateTime nextReportAt = startedAt.AddSeconds(5);
         while (true)
         {
+            DateTime pollStartedAt = DateTime.UtcNow;
             await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
             ushort ready = await ReadPlcAsync<ushort>(_addresses.HeightReady, cancellationToken).ConfigureAwait(false);
             if (ready == 1)
@@ -602,7 +659,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                     (int)(DateTime.UtcNow - startedAt).TotalSeconds));
             }
 
-            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+            await DelayPollIntervalAsync(pollStartedAt, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -661,6 +718,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromMilliseconds(timeoutMs);
         while (true)
         {
+            DateTime pollStartedAt = DateTime.UtcNow;
             await ThrowIfAlarmAsync(cancellationToken).ConfigureAwait(false);
             ushort ready = await ReadPlcAsync<ushort>(readyAddress, cancellationToken).ConfigureAwait(false);
             if (ready == 1)
@@ -673,7 +731,7 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
                 return false;
             }
 
-            await _delay(TimeSpan.FromMilliseconds(PollIntervalMs), cancellationToken).ConfigureAwait(false);
+            await DelayPollIntervalAsync(pollStartedAt, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -694,6 +752,51 @@ public sealed class RightWiperTestEngine : IRightWiperTestEngine
             await _delay(
                 remaining < TimeSpan.FromMilliseconds(PollIntervalMs) ? remaining : TimeSpan.FromMilliseconds(PollIntervalMs),
                 cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>有效采样间隔：档案采样间隔与主板命令最小间隔取较大值，避免两层等待无效叠加。</summary>
+    private TimeSpan ResolveSampleInterval(double configuredMs)
+    {
+        TimeSpan boardInterval = _board.CommandInterval;
+        double effectiveMs = Math.Max(configuredMs, boardInterval.TotalMilliseconds);
+        return TimeSpan.FromMilliseconds(Math.Max(0, effectiveMs));
+    }
+
+    /// <summary>
+    /// 按采样起始时刻补齐剩余间隔：把本次采样/读写的耗时计入采样间隔，
+    /// 主板层仍会兜底保证最小命令间隔不被突破。
+    /// </summary>
+    private async Task WaitForIntervalRemainingAsync(
+        DateTime startedAt,
+        TimeSpan interval,
+        CancellationToken cancellationToken)
+    {
+        TimeSpan remaining = interval - (_clock() - startedAt);
+        if (remaining > TimeSpan.Zero)
+        {
+            await _delay(remaining, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>PLC 轮询的剩余等待：从轮询发起时刻起算，扣掉本轮读写耗时，避免每次轮询被读写拉长。</summary>
+    private Task DelayPollIntervalAsync(DateTime pollStartedAt, CancellationToken cancellationToken)
+    {
+        TimeSpan remaining = TimeSpan.FromMilliseconds(PollIntervalMs) - (DateTime.UtcNow - pollStartedAt);
+        return remaining > TimeSpan.Zero
+            ? _delay(remaining, cancellationToken)
+            : Task.CompletedTask;
+    }
+
+    private static async Task IgnoreCompletionAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch
+        {
+            // 并发分支失败/取消后只负责观察另一分支异常，原始异常由调用方继续抛出。
         }
     }
 

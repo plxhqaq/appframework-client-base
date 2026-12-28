@@ -1,8 +1,8 @@
 // ============================================================================
 //  文件：ServoPressLiveStepRowViewModel.cs
-//  说明：主页步序列表行（档案步序 + 该步实时采样统计）。
-//        目标列取自档案步序；实测列取自采样器的逐步切片（该步最大压力/结束位置/耗时），
-//        判定按该步档案上下限实时复核（最终判定仍以结果合成器落库值为准，口径一致）。
+//  说明：主页步序列表行（静态步序参数 + 该步实时采样）。
+//        静态列取自档案步序供人工点检（压接位置/压力上下限/保压时间）；
+//        实测列取自采样器的逐步切片（该步最大压力），判定按该步档案上下限实时复核。
 // ============================================================================
 
 using AppFramework.Core.Share.ViewModels;
@@ -17,8 +17,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
     {
         private readonly ServoPressStep _step;
         private string _maxPressureText = "—";
-        private string _endPositionText = "—";
-        private string _elapsedText = "—";
         private bool? _isOk;
         private bool _isActive;
 
@@ -38,14 +36,22 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>步序显示名（空名回退「步序N」）</summary>
         public string DisplayName => _step.EnsureName(_step.StepSortNumber);
 
-        /// <summary>指令模式显示文字</summary>
-        public string ModeText => ((ServoStepInstructionMode)_step.StepInstructioMode).ToDisplayText();
+        /// <summary>压接位置/目标位置（mm，静态步序参数）</summary>
+        public string PressPositionText => _step.TargetPositionMm.ToString("0.00");
 
-        /// <summary>目标位置（mm）</summary>
-        public string TargetPositionText => (_step.StepTargetPositios / 100.0).ToString("0.00");
+        /// <summary>压力下限（当前显示单位；未设置压力判定为 “—”）</summary>
+        public string PressureMinText => _step.HasPressureJudge
+            ? $"{Converter.FormatPressKg(_step.StepPressureMin)} {Converter.UnitName}"
+            : "—";
 
-        /// <summary>目标压力</summary>
-        public string TargetPressureText => $"{Converter.FormatPressKg(_step.StepTargetPressure)} {Converter.UnitName}";
+        /// <summary>压力上限（当前显示单位；未设置压力判定为 “—”）</summary>
+        public string PressureMaxText => _step.HasPressureJudge
+            ? $"{Converter.FormatPressKg(_step.StepPressureMax)} {Converter.UnitName}"
+            : "—";
+
+        /// <summary>保压时间（步序静态设置时间）</summary>
+        public string HoldTimeText =>
+            $"{_step.StepTimeHours:00}:{_step.StepTimeMinutes:00}:{_step.StepTimeSeconds:00}.{_step.StepTimeMilliseconds:000}";
 
         /// <summary>该步实测最大压力</summary>
         public string MaxPressureText
@@ -54,18 +60,15 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             private set => this.RaiseAndSetIfChanged(ref _maxPressureText, value);
         }
 
-        /// <summary>该步结束位置（mm）</summary>
-        public string EndPositionText
+        /// <summary>刷新静态显示列（单位设置/语言切换后由主页调用）</summary>
+        public void RefreshDisplay()
         {
-            get => _endPositionText;
-            private set => this.RaiseAndSetIfChanged(ref _endPositionText, value);
-        }
-
-        /// <summary>该步耗时（ms）</summary>
-        public string ElapsedText
-        {
-            get => _elapsedText;
-            private set => this.RaiseAndSetIfChanged(ref _elapsedText, value);
+            this.RaisePropertyChanged(nameof(DisplayName));
+            this.RaisePropertyChanged(nameof(PressPositionText));
+            this.RaisePropertyChanged(nameof(PressureMinText));
+            this.RaisePropertyChanged(nameof(PressureMaxText));
+            this.RaisePropertyChanged(nameof(HoldTimeText));
+            this.RaisePropertyChanged(nameof(ResultText));
         }
 
         /// <summary>实时判定（null = 尚无采样/无判定阈值；true = OK，false = NG）</summary>
@@ -106,15 +109,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             if (sample is null)
             {
                 MaxPressureText = "—";
-                EndPositionText = "—";
-                ElapsedText = "—";
                 IsOk = null;
                 return;
             }
 
             MaxPressureText = $"{Converter.FormatFromKg(sample.MaxPressureKg)} {Converter.UnitName}";
-            EndPositionText = $"{sample.EndPositionMm:0.00}";
-            ElapsedText = sample.ElapsedMs.ToString("F0");
 
             // 实时复核：与结果合成器同一口径（无阈值的维度不参与判定）
             bool ok = true;

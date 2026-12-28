@@ -184,6 +184,87 @@ public sealed class ServoPressResultEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_PressOk_SoftwareRangeOk_IsOverallOk()
+    {
+        ServoPressEvaluation eval = ServoPressResultEvaluator.Evaluate(
+            CreateEngine(),
+            DefaultGraphWithRange("[1000,2000]"),
+            ProfileWithSinglePressureStep(),
+            Curve(),
+            OkSnapshot(maxKg: 1500, endKg: 1400),
+            [],
+            ServoPressStationSection.CreateDefault());
+
+        Assert.Equal(ServoPressPressResult.Ok, eval.PressResult);
+        Assert.True(eval.SoftwareJudgmentApplied);
+        Assert.True(eval.ExecutionResult.OverallOk);
+    }
+
+    [Fact]
+    public void Evaluate_PressUnknownFaultCode_BlocksSoftwarePass()
+    {
+        ServoPressSnapshot bad = OkSnapshot() with { NgCode = 99 };
+        ServoPressEvaluation eval = ServoPressResultEvaluator.Evaluate(
+            CreateEngine(),
+            DefaultGraphWithRange("[1000,2000]"), // 软件范围本可通过
+            ProfileWithSinglePressureStep(),
+            Curve(),
+            bad,
+            [],
+            ServoPressStationSection.CreateDefault());
+
+        Assert.Equal(ServoPressPressResult.Abnormal, eval.PressResult);
+        Assert.False(eval.SoftwareJudgmentApplied);
+        Assert.Equal("press", eval.JudgeSource);
+        Assert.False(eval.ExecutionResult.OverallOk);
+        Assert.Contains("99", eval.PressReason);
+    }
+
+    [Theory]
+    [InlineData(1 << 0)] // 报警输出
+    [InlineData(1 << 5)] // 报警灯
+    public void Evaluate_PressAlarmSignalWithoutNgCode_BlocksSoftwarePass(int outputBits)
+    {
+        ServoPressSnapshot bad = OkSnapshot() with { NgCode = 0, OutputFunctionStateBits = outputBits };
+        ServoPressEvaluation eval = ServoPressResultEvaluator.Evaluate(
+            CreateEngine(),
+            DefaultGraphWithRange("[1000,2000]"), // 软件范围本可通过
+            ProfileWithSinglePressureStep(),
+            Curve(),
+            bad,
+            [],
+            ServoPressStationSection.CreateDefault());
+
+        Assert.Equal(ServoPressPressResult.Abnormal, eval.PressResult);
+        Assert.False(eval.SoftwareJudgmentApplied);
+        Assert.Equal("press", eval.JudgeSource);
+        Assert.False(eval.ExecutionResult.OverallOk);
+        Assert.Contains("报警", eval.PressReason);
+    }
+
+    [Fact]
+    public void Evaluate_PressFaultStateWithoutNgCode_BlocksSoftwarePass()
+    {
+        ServoPressSnapshot bad = OkSnapshot() with
+        {
+            State = (int)ServoDriverState.EmergencyStop,
+            NgCode = 0
+        };
+        ServoPressEvaluation eval = ServoPressResultEvaluator.Evaluate(
+            CreateEngine(),
+            DefaultGraphWithRange("[1000,2000]"),
+            ProfileWithSinglePressureStep(),
+            Curve(),
+            bad,
+            [],
+            ServoPressStationSection.CreateDefault());
+
+        Assert.Equal(ServoPressPressResult.Abnormal, eval.PressResult);
+        Assert.False(eval.SoftwareJudgmentApplied);
+        Assert.False(eval.ExecutionResult.OverallOk);
+    }
+
+    [Fact]
     public void Evaluate_PressAbnormalMaterialInspectionCode51()
     {
         ServoPressSnapshot bad = OkSnapshot() with { State = (int)ServoDriverState.StandbyAuto, NgCode = 51 };

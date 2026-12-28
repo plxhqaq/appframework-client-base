@@ -15,6 +15,7 @@
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}">
     <UserControl.Resources>
         <converter:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+        <converter:BooleanToVisibilityConverter x:Key="Boolean2VisibilityConverter"/>
 
         <!-- 信息字段：标签（触摸屏下限 15px，避免现场隔手套看不清） -->
         <Style x:Key="InfoFieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
@@ -222,22 +223,11 @@
 
             <Border Grid.Column="0" Margin="0,0,8,0" Padding="12,6" CornerRadius="6" VerticalAlignment="Stretch"
                     Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-                <Grid VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.6*"/>
-                        <ColumnDefinition Width="0.8*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                        <TextBlock Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
-                                   Style="{StaticResource InfoFieldLabelStyle}"/>
-                        <TextBlock Text="{Binding CurrentSerialText}" Style="{StaticResource InfoFieldValueStyle}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding [HIP_ElapsedLabel], Source={x:Static lang:LanguageManager.Instance}}"
-                                   Style="{StaticResource InfoFieldLabelStyle}"/>
-                        <TextBlock Text="{Binding ElapsedText}" Style="{StaticResource InfoFieldValueStyle}"/>
-                    </StackPanel>
-                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding [STV_InfoSerial], Source={x:Static lang:LanguageManager.Instance}}"
+                               Style="{StaticResource InfoFieldLabelStyle}"/>
+                    <TextBlock Text="{Binding CurrentSerialText}" Style="{StaticResource InfoFieldValueStyle}"/>
+                </StackPanel>
             </Border>
 
             <!-- 主页只保留「报警清除」「复位回原」两个动作，均不设权限门控（操作员在 NG/异常后
@@ -287,7 +277,8 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,2">
+                <Grid Grid.Row="0" Margin="0,0,0,2"
+                      Visibility="{Binding HasTriggerInfo, Converter={StaticResource Boolean2VisibilityConverter}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -369,27 +360,24 @@
                                 <DataGridTextColumn Width="42"
                                                     Header="{Binding [SP_Col_No], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Binding="{Binding StepNumber}"/>
-                                <DataGridTextColumn Width="*" MinWidth="80"
+                                <DataGridTextColumn Width="*" MinWidth="70"
                                                     Header="{Binding [SP_Col_Name], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Binding="{Binding DisplayName}"/>
+                                <DataGridTextColumn Width="66"
+                                                    Header="{Binding [SP_Col_PressPosition], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding PressPositionText}"/>
                                 <DataGridTextColumn Width="78"
-                                                    Header="{Binding [SP_Col_Mode], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding ModeText}"/>
-                                <DataGridTextColumn Width="66"
-                                                    Header="{Binding [SP_Col_TargetPos], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding TargetPositionText}"/>
-                                <DataGridTextColumn Width="66"
-                                                    Header="{Binding [SP_Col_TargetPressure], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding TargetPressureText}"/>
+                                                    Header="{Binding [SP_Col_PressureMin], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding PressureMinText}"/>
+                                <DataGridTextColumn Width="78"
+                                                    Header="{Binding [SP_Col_PressureMax], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding PressureMaxText}"/>
+                                <DataGridTextColumn Width="86"
+                                                    Header="{Binding [SP_Col_HoldTime], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding HoldTimeText}"/>
                                 <DataGridTextColumn Width="78"
                                                     Header="{Binding [SP_Col_MaxPressure], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Binding="{Binding MaxPressureText}"/>
-                                <DataGridTextColumn Width="68"
-                                                    Header="{Binding [SP_Col_EndPos], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding EndPositionText}"/>
-                                <DataGridTextColumn Width="58"
-                                                    Header="{Binding [SP_Col_Elapsed], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding ElapsedText}"/>
                                 <DataGridTemplateColumn Width="54"
                                                         Header="{Binding [SP_Col_Result], Source={x:Static lang:LanguageManager.Instance}}">
                                     <DataGridTemplateColumn.CellTemplate>

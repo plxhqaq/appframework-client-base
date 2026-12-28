@@ -25,6 +25,9 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
     /// <summary>按地址动态给读值（返回 null 走默认值/序列）；用于模拟反馈迟迟不到等现场时序。</summary>
     public Func<string, object?>? ReadOverride { get; set; }
 
+    /// <summary>异步动态读值（返回 null 走默认值/序列）；用于模拟读值被其他并发流程释放的时序。</summary>
+    public Func<string, Task<object?>>? ReadOverrideAsync { get; set; }
+
     /// <summary>每次写入后的观察钩子（参数为地址与值）。</summary>
     public Action<string, object>? Written { get; set; }
 
@@ -57,24 +60,30 @@ internal sealed class FakePlcTransport : HardwareDeviceBase, IServoPressTranspor
     protected override Task OnDisconnectCoreAsync(CancellationToken cancellationToken)
         => Task.CompletedTask;
 
-    public Task<T> ReadAsync<T>(string address, CancellationToken cancellationToken = default)
+    public async Task<T> ReadAsync<T>(string address, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Reads.Add(address);
+        if (ReadOverrideAsync is { } readOverrideAsync
+            && await readOverrideAsync(address).ConfigureAwait(false) is { } asyncValue)
+        {
+            return (T)asyncValue;
+        }
+
         if (ReadOverride?.Invoke(address) is { } overrideValue)
         {
-            return Task.FromResult((T)overrideValue);
+            return (T)overrideValue;
         }
 
         if (_readSequences.TryGetValue(address, out Queue<object>? sequence) && sequence.Count > 0)
         {
-            return Task.FromResult((T)sequence.Dequeue());
+            return (T)sequence.Dequeue();
         }
 
         object value = _readyAddresses.Contains(address)
             ? (object)(ushort)1
             : _values.TryGetValue(address, out object? stored) ? stored : default(T)!;
-        return Task.FromResult((T)value);
+        return (T)value;
     }
 
     public Task WriteAsync<T>(string address, T value, CancellationToken cancellationToken = default)
@@ -147,6 +156,11 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
 
     public List<AdbDjiRegister> Reads { get; } = [];
 
+    public TimeSpan CommandInterval { get; set; } = TimeSpan.Zero;
+
+    /// <summary>每次写入后的观察钩子（参数为寄存器与值）。</summary>
+    public Action<AdbDjiRegister, int>? Written { get; set; }
+
     public bool ConnectResult { get; set; } = true;
 
     public bool ThrowOnEmptyRead { get; set; }
@@ -191,6 +205,7 @@ internal sealed class FakeBoardClient : IBoardCommunicationClient
     {
         cancellationToken.ThrowIfCancellationRequested();
         Writes.Add((register, value));
+        Written?.Invoke(register, value);
         return Task.CompletedTask;
     }
 }

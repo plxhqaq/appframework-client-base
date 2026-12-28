@@ -21,6 +21,7 @@ namespace AppFramework.View.SysUser
         public AvatarSettingsView(AvatarSettingsViewModel viewModel)
         {
             InitializeComponent();
+            AppFramework.UI.Controls.WindowWorkAreaFitter.Attach(this);
             ViewModel = viewModel;
             viewModel.CloseAction = () => Close();
 

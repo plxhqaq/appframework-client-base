@@ -10235,8 +10235,8 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_LoadSeconds" xml:space="preserve"><value>Load Read Duration (s)</value></data>
   <data name="RW_LayoutPause" xml:space="preserve"><value>Layout Settle Wait (s)</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>Takeback Settle Wait (s)</value></data>
-  <data name="RW_HeightReverse" xml:space="preserve"><value>Height forward extend duration (s)</value></data>
-  <data name="RW_LoadReverse" xml:space="preserve"><value>Load reverse retract duration (s)</value></data>
+  <data name="RW_HeightReverse" xml:space="preserve"><value>Forward extend duration (s)</value></data>
+  <data name="RW_LoadReverse" xml:space="preserve"><value>Reverse retract duration (s)</value></data>
   <data name="RW_StepTimeout" xml:space="preserve"><value>Per-step timeout (s, 0 = unlimited)</value></data>
   <data name="RW_PlcReadyTimeoutSeconds" xml:space="preserve"><value>PLC ready wait timeout (s)</value></data>
   <data name="RW_PlcReadyMaxAttempts" xml:space="preserve"><value>PLC ready max attempts (incl. first)</value></data>
@@ -10399,6 +10399,18 @@ License settings: System &amp; Help → About → License Information → Licens
   </data>
   <data name="SP_Col_Name" xml:space="preserve">
     <value>Name</value>
+  </data>
+  <data name="SP_Col_PressPosition" xml:space="preserve">
+    <value>Press position</value>
+  </data>
+  <data name="SP_Col_PressureMin" xml:space="preserve">
+    <value>Min pressure</value>
+  </data>
+  <data name="SP_Col_PressureMax" xml:space="preserve">
+    <value>Max pressure</value>
+  </data>
+  <data name="SP_Col_HoldTime" xml:space="preserve">
+    <value>Hold time</value>
   </data>
   <data name="SP_Col_Trigger" xml:space="preserve">
     <value>Trigger</value>
@@ -12284,7 +12296,7 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>Height: signalling measured position and waiting to arrive</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>Height: triggering camera measurement and waiting for feedback</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>Height: measured position back to home</value></data>
-  <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>Height: lifting cylinder (extension pressure)</value></data>
+  <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>Height: lifting cylinder (extended)</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>Height: lowering cylinder</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>Height: lifting cylinder (retracted)</value></data>
   <data name="RW_Log_HeightWaitFeedback" xml:space="preserve"><value>Height: waiting for PLC feedback ({0} s elapsed)</value></data>

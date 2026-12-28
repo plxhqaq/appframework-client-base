@@ -43,6 +43,7 @@ namespace AppFramework.UI.Controls
             // 加上 DefaultStyleKey 的主题查找读不到 App.Resources，导致派生窗体拿不到 Template→内容不呈现、整窗透明。
             // 显式把该样式以资源引用方式挂到每个实例（含派生类），即可命中 Template；派生窗体若自设 Style 仍以本地值优先。
             SetResourceReference(StyleProperty, typeof(AntWindow));
+            WindowWorkAreaFitter.Attach(this);
         }
 
         #region 附加属性

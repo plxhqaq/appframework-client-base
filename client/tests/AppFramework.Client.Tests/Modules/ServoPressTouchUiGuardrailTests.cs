@@ -245,10 +245,10 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.Contains("SP_Group_Basic", editor, StringComparison.Ordinal);
         Assert.Contains("SP_Group_CompleteOutput", editor, StringComparison.Ordinal);
         Assert.Contains("ModeGuideText", editor, StringComparison.Ordinal);
-        // 1280x720：弹窗近全屏开（1216x656），输入走「参数档」 48，底栏主操作保留 64 高
+        // 弹窗默认 1120x640 适配触屏工作区（不再用超屏的 1216x840），输入走「参数档」 48，底栏主操作保留 64 高
         Assert.Contains("SpSettingInputMinHeight", editor, StringComparison.Ordinal);
         Assert.Contains("SpTouchButtonMinHeight", editor, StringComparison.Ordinal);
-        Assert.Contains(@"Width=""1216"" Height=""840""", editor, StringComparison.Ordinal);
+        Assert.Contains(@"Width=""1120"" Height=""640"" MinWidth=""900"" MinHeight=""520""", editor, StringComparison.Ordinal);
         // 步序编辑必须提供压机/软件范围一致性提示与双向同步按钮
         Assert.Contains("JudgeSyncHint", editor, StringComparison.Ordinal);
         Assert.Contains("SyncStepToGraphCommand", editor, StringComparison.Ordinal);
@@ -502,6 +502,100 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.Contains("new(\"SP_Fig_CurrentFault\")", vm, StringComparison.Ordinal);
         Assert.Contains("Figures[6].Value = $\"{currentPressureText} {unit}\"", vm, StringComparison.Ordinal);
         Assert.Contains("Figures[13].Value = currentErrorText", vm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HomeView_ShowsStaticInspectionColumnsAndHasNoElapsedTimer()
+    {
+        string xaml = ReadUiViews("ServoPressStationView.xaml");
+        // 静态点检列：压接位置 / 压力下限 / 压力上限 / 保压时间 + 实测压力 + 结果
+        Assert.Contains("SP_Col_PressPosition", xaml, StringComparison.Ordinal);
+        Assert.Contains("Binding=\"{Binding PressPositionText}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("SP_Col_PressureMin", xaml, StringComparison.Ordinal);
+        Assert.Contains("Binding=\"{Binding PressureMinText}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("SP_Col_PressureMax", xaml, StringComparison.Ordinal);
+        Assert.Contains("Binding=\"{Binding PressureMaxText}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("SP_Col_HoldTime", xaml, StringComparison.Ordinal);
+        Assert.Contains("Binding=\"{Binding HoldTimeText}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Binding=\"{Binding MaxPressureText}\"", xaml, StringComparison.Ordinal);
+        // 不再显示指令模式 / 目标位置 / 目标压力 / 结束位置 / 耗时列，也不再展示已用时间
+        foreach (string removed in new[]
+        {
+            "SP_Col_Mode", "SP_Col_TargetPos", "SP_Col_TargetPressure", "SP_Col_EndPos", "SP_Col_Elapsed",
+            "Binding=\"{Binding ModeText}\"", "TargetPositionText", "TargetPressureText", "EndPositionText", "ElapsedText",
+            "HIP_ElapsedLabel"
+        })
+        {
+            Assert.DoesNotContain(removed, xaml, StringComparison.Ordinal);
+        }
+
+        string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
+        Assert.DoesNotContain("_elapsedTimer", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartElapsedTimer", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("ElapsedText", vm, StringComparison.Ordinal);
+
+        string rowVm = ReadUiViewModels("ServoPressLiveStepRowViewModel.cs");
+        Assert.Contains("PressPositionText", rowVm, StringComparison.Ordinal);
+        Assert.Contains("PressureMinText", rowVm, StringComparison.Ordinal);
+        Assert.Contains("PressureMaxText", rowVm, StringComparison.Ordinal);
+        Assert.Contains("HoldTimeText", rowVm, StringComparison.Ordinal);
+        Assert.DoesNotContain("ModeText", rowVm, StringComparison.Ordinal);
+        Assert.DoesNotContain("EndPositionText", rowVm, StringComparison.Ordinal);
+        Assert.DoesNotContain("ElapsedText", rowVm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HomeViewModel_PrepopulatesDataChainPlaceholderFromOutputNodes()
+    {
+        string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
+        Assert.Contains("RebuildDataChainPlaceholder()", vm, StringComparison.Ordinal);
+        // 与共享主页同口径：启用、未隐藏的 Output 节点按 SortNumber 升序占位
+        Assert.Contains("n.Kind == NodeKind.Output && n.Enabled && !n.IsHidden", vm, StringComparison.Ordinal);
+        Assert.Contains("OrderBy(n => n.SortNumber)", vm, StringComparison.Ordinal);
+        Assert.Contains("new ServoPressDataChainResultRowViewModel(node)", vm, StringComparison.Ordinal);
+        Assert.Contains("public ServoPressDataChainResultRowViewModel(GraphNode node)", vm, StringComparison.Ordinal);
+        Assert.Contains("ValueText = \"-\";", vm, StringComparison.Ordinal);
+        // 新测试开始 / 切换档案 / 档案重载 / 构造时都会重建占位
+        Assert.True(Regex.Matches(vm, @"RebuildDataChainPlaceholder\(\);").Count >= 4);
+        // 完成阶段仍以实际结果替换
+        Assert.Contains("new ServoPressDataChainResultRowViewModel(item)", vm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HomeView_CollapsesBlankTriggerRowAboveStatusCard()
+    {
+        string xaml = ReadUiViews("ServoPressStationView.xaml");
+        Assert.Contains("Visibility=\"{Binding HasTriggerInfo, Converter={StaticResource Boolean2VisibilityConverter}}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("converter:BooleanToVisibilityConverter x:Key=\"Boolean2VisibilityConverter\"", xaml, StringComparison.Ordinal);
+
+        string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
+        Assert.Contains("public bool HasTriggerInfo =>", vm, StringComparison.Ordinal);
+        Assert.Contains("!string.IsNullOrWhiteSpace(TriggerModeText) || !string.IsNullOrWhiteSpace(TriggerStatusText)", vm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Popups_UseWorkAreaFitterToKeepTitleBarOnScreen()
+    {
+        string fitter = ReadRepoFile(@"client\AppFramework.UI\Controls\WindowWorkAreaFitter.cs");
+        Assert.Contains("MonitorFromWindow", fitter, StringComparison.Ordinal);
+        Assert.Contains("GetMonitorInfo", fitter, StringComparison.Ordinal);
+        Assert.Contains("GetDpiForWindow", fitter, StringComparison.Ordinal);
+        Assert.Contains("SetWindowPos", fitter, StringComparison.Ordinal);
+        Assert.Contains("ClampPositionInWorkArea", fitter, StringComparison.Ordinal);
+
+        // AntWindow 派生弹窗自动挂载
+        Assert.Contains("WindowWorkAreaFitter.Attach(this);", ReadRepoFile(@"client\AppFramework.UI\Controls\AntWindow.xaml.cs"), StringComparison.Ordinal);
+        // 普通 Window 弹窗显式挂载
+        foreach (string path in new[]
+        {
+            @"client\AppFramework\View\Setting\ServerConnectionQuickWindow.xaml.cs",
+            @"client\AppFramework\View\Licensing\LicenseActivationWindow.xaml.cs",
+            @"client\AppFramework.UI\Controls\ProgramCrashTip.xaml.cs",
+            @"client\AppFramework\View\SysUser\AvatarSettingsView.xaml.cs",
+        })
+        {
+            Assert.Contains("WindowWorkAreaFitter.Attach(this);", ReadRepoFile(path), StringComparison.Ordinal);
+        }
     }
 
     [Fact]

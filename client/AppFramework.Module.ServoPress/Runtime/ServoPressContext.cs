@@ -228,11 +228,6 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     /// <summary>本次测试完成时间（结果收尾时刻；持久化按其落库与分目录）</summary>
     public DateTime? TestFinishedAt { get; set; }
 
-    /// <summary>测试已用时长（未开始为 null）</summary>
-    public TimeSpan? TestElapsed => TestStartedAt is DateTime started
-        ? (TestFinishedAt ?? DateTime.Now) - started
-        : null;
-
     /// <summary>
     /// 错误信息（PLC 未连接/下发失败/故障码/超时等）。非空写入即上报 <see cref="ErrorReported"/>
     /// （供组合根桥接居中弹窗）；设 null（各状态复位）不触发。

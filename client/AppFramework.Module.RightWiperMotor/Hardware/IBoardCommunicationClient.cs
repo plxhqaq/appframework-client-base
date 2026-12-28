@@ -25,6 +25,9 @@ public interface IBoardCommunicationClient
     /// <summary>单条主板命令的外层看门狗上限（Android 设备硬件设置可调）。</summary>
     TimeSpan CommandWatchdog => TimeSpan.FromSeconds(60);
 
+    /// <summary>相邻两条主板命令的最小间隔（Android 设备硬件设置可调；从上一条反馈返回起算）。</summary>
+    TimeSpan CommandInterval => TimeSpan.Zero;
+
     Task<bool> ConnectAsync(CancellationToken cancellationToken = default);
 
     Task<int> ReadInt32Async(AdbDjiRegister register, CancellationToken cancellationToken = default);

@@ -2,8 +2,9 @@
 //  文件：ServoPressResultEvaluator.cs
 //  说明：伺服压机结果评估（替代旧 ServoPressResultComposer）。
 //        规则（审计确认）：
-//          1) 压机侧结果优先：压机 NG/异常 → 最终 NG/异常，数据链仍计算并保存测量值，
-//             但不启用软件范围判定（ItemResults 的 IsJudged=false）；另加一条判定项“压机判定”供展示/上传；
+//          1) 压机侧结果优先：压机 NG/异常（含任何未识别故障码、报警输出/报警灯、故障状态）
+//             → 最终 NG/异常，数据链仍计算并保存测量值，但不启用软件范围判定
+//             （ItemResults 的 IsJudged=false）；另加一条判定项“压机判定”供展示/上传；
 //          2) 压机 OK 才执行数据链范围判定：最终结果=数据链 OverallOk；无判定范围时按 OK 处理；
 //          3) 数据链输入统一基准单位：PressCurve（X=位置mm，Y=压力kg，Time=ms）、
 //             MaxPressure / FinalPressure（稳态标量，kg）；
@@ -60,6 +61,11 @@ public static class ServoPressResultEvaluator
 
         if (!string.IsNullOrWhiteSpace(abortReason))
         {
+            if (snapshot.IsFaultState || snapshot.IsAlarmOutput || snapshot.IsAlarmLamp)
+            {
+                reason = code != 0 ? $"{abortReason}；{FormatNgCode(code)}" : abortReason;
+                return ServoPressPressResult.Abnormal;
+            }
             if (state == (int)ServoDriverState.ProductNg || snapshot.IsNgSignal)
             {
                 reason = code != 0 ? $"{abortReason}；{FormatNgCode(code)}" : abortReason;
@@ -73,9 +79,15 @@ public static class ServoPressResultEvaluator
             or (int)ServoDriverState.EmergencyStop
             or (int)ServoDriverState.LightCurtainTrigger
             or (int)ServoDriverState.ServoError
+            || snapshot.IsAlarmOutput
+            || snapshot.IsAlarmLamp
             || AbnormalNgCodes.Contains(code))
         {
-            reason = code != 0 ? FormatNgCode(code) : FormatState(state);
+            reason = code != 0
+                ? FormatNgCode(code)
+                : snapshot.IsAlarmOutput || snapshot.IsAlarmLamp
+                    ? "压机报警信号有效"
+                    : FormatState(state);
             return ServoPressPressResult.Abnormal;
         }
 
@@ -83,6 +95,13 @@ public static class ServoPressResultEvaluator
         {
             reason = code != 0 ? FormatNgCode(code) : FormatState(state);
             return ServoPressPressResult.Ng;
+        }
+
+        // 未收录的非零故障码同样视为压机异常，禁止落入 OK 后由软件判定放行
+        if (code != 0)
+        {
+            reason = FormatNgCode(code);
+            return ServoPressPressResult.Abnormal;
         }
 
         reason = string.Empty;

@@ -313,6 +313,8 @@ namespace AppFramework.UI.Controls
                 this.Owner = Application.Current.MainWindow;
             }
 
+            WindowWorkAreaFitter.Attach(this);
+
             // 添加动画效果（关闭动画时不淡入，直接以不透明呈现）
             this.Loaded += (sender, e) =>
             {

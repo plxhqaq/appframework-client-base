@@ -10756,8 +10756,8 @@
   <data name="RW_LoadSeconds" xml:space="preserve"><value>负载读取时长（s）</value></data>
   <data name="RW_LayoutPause" xml:space="preserve"><value>外摆到位等待（s）</value></data>
   <data name="RW_TakebackPause" xml:space="preserve"><value>收回到位等待（s）</value></data>
-  <data name="RW_HeightReverse" xml:space="preserve"><value>测高正转伸出时长（s）</value></data>
-  <data name="RW_LoadReverse" xml:space="preserve"><value>负载反转缩回时长（s）</value></data>
+  <data name="RW_HeightReverse" xml:space="preserve"><value>正转伸出时长（s）</value></data>
+  <data name="RW_LoadReverse" xml:space="preserve"><value>反转缩回时长（s）</value></data>
   <data name="RW_StepTimeout" xml:space="preserve"><value>单步流程超时（s，0=不限）</value></data>
   <data name="RW_PlcReadyTimeoutSeconds" xml:space="preserve"><value>PLC 就绪等待超时（s）</value></data>
   <data name="RW_PlcReadyMaxAttempts" xml:space="preserve"><value>PLC 就绪最大尝试次数（含首次）</value></data>
@@ -10920,6 +10920,18 @@
   </data>
   <data name="SP_Col_Name" xml:space="preserve">
     <value>名称</value>
+  </data>
+  <data name="SP_Col_PressPosition" xml:space="preserve">
+    <value>压接位置</value>
+  </data>
+  <data name="SP_Col_PressureMin" xml:space="preserve">
+    <value>压力下限</value>
+  </data>
+  <data name="SP_Col_PressureMax" xml:space="preserve">
+    <value>压力上限</value>
+  </data>
+  <data name="SP_Col_HoldTime" xml:space="preserve">
+    <value>保压时间</value>
   </data>
   <data name="SP_Col_Trigger" xml:space="preserve">
     <value>触发条件</value>
@@ -12805,7 +12817,7 @@
   <data name="RW_Log_HeightPositionReach" xml:space="preserve"><value>测高：发送测高位信号并等待到位</value></data>
   <data name="RW_Log_HeightCameraTrigger" xml:space="preserve"><value>测高：触发拍照位测高并等待反馈</value></data>
   <data name="RW_Log_HeightPositionReset" xml:space="preserve"><value>测高：测高位回初始位</value></data>
-  <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>测高：抬升气缸（伸出加压）</value></data>
+  <data name="RW_Log_HeightCylinderUpExtend" xml:space="preserve"><value>测高：抬升气缸（伸出到位）</value></data>
   <data name="RW_Log_HeightCylinderDownRetract" xml:space="preserve"><value>测高：下降气缸</value></data>
   <data name="RW_Log_HeightCylinderUpRetracted" xml:space="preserve"><value>测高：抬升气缸（缩回到位）</value></data>
   <data name="RW_Log_HeightWaitFeedback" xml:space="preserve"><value>测高：等待 PLC 反馈（已等待 {0} 秒）</value></data>

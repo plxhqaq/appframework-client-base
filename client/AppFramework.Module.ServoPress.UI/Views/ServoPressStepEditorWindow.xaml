@@ -11,9 +11,9 @@
              xmlns:vm="clr-namespace:AppFramework.Module.ServoPress.UI.ViewModels"
              mc:Ignorable="d"
              FontSize="{Binding BodyFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
-             d:DesignHeight="840" d:DesignWidth="1216"
+             d:DesignHeight="640" d:DesignWidth="1120"
              d:DataContext="{d:DesignInstance vm:ServoPressStepRowViewModel}"
-             Width="1216" Height="840" MinWidth="1024" MinHeight="640"
+             Width="1120" Height="640" MinWidth="900" MinHeight="520"
              WindowStartupLocation="CenterOwner"
              ShowTitle="False"
              ResizeMode="CanResize"
@@ -25,9 +25,9 @@
          （显隐判据全部来自 ServoPressStepFieldRules，XAML 不写任何模式常量）；
          ④ 同名寄存器随模式改名（下压/速度限制/回退速度、恒压限制/PID 保压/锁轴等待时间、
          时间到达/压力到达）；⑤ 底部区分硬错误（阻断确定）与缺省值提醒（只提示）。
-         屏幅 1280x720：弹窗按 1216x656（近全屏）开，六组分左（①②③）/右（④⑤⑥）两栏，
-         组内走「参数档」 48 高输入 + 三列密排，目标不滚动就看完当前模式的生效项
-         （仅压力+PID 等最重模式才需要少量滚动）。
+         默认 1120x640（适配 1280x720 触屏工作区，超界由 WindowWorkAreaFitter 按屏幕再夹），
+         六组分左（①②③）/右（④⑤⑥）两栏，组内走「参数档」 48 高输入 + 三列密排，
+         目标不滚动就看完当前模式的生效项（仅压力+PID 等最重模式才需要少量滚动）。
          版式统一 LabelPlacement="Top"（标签在输入框左上方）；底栏确认/取消仍用大触控按钮（高 64）。
          ========================================================================== -->
     <controls:AntWindow.Resources>
@@ -39,16 +39,16 @@
         </Style>
         <Style TargetType="{x:Type controls:LabeledField}" BasedOn="{StaticResource FldTopStyle}"/>
 
-        <!-- 字段宽度：弹窗左右两栏，每栏卡片内宽约 555（1216 窗宽 - 边距 - 两栏 - 卡内边距）。
-             窄栏 170（一排行三，给字段多的 ②③：3×(170+10)=540）与半栏 265（一排行二，
-             给短标题长值的 ①⑤⑥：2×(265+10)=550）；WrapPanel 会跳过 Collapsed 子项，折叠项不占位、行自动重排。
+        <!-- 字段宽度：弹窗左右两栏，每栏卡片内宽约 512（1120 窗宽 - 边距 - 两栏 - 卡内边距）。
+             窄栏 158（一排行三，给字段多的 ②③：3×(158+10)=504）与半栏 240（一排行二，
+             给短标题长值的 ①⑤⑥：2×(240+10)=500）；WrapPanel 会跳过 Collapsed 子项，折叠项不占位、行自动重排。
              宽度不得超预算，否则第三个/第二个字段会被 WrapPanel 推下换行，多占一行高度。 -->
         <Style x:Key="ColFieldStyle" TargetType="{x:Type controls:LabeledField}" BasedOn="{StaticResource FldTopStyle}">
-            <Setter Property="Width" Value="170"/>
+            <Setter Property="Width" Value="158"/>
             <Setter Property="Margin" Value="{StaticResource SpFieldGapMargin}"/>
         </Style>
         <Style x:Key="ColFieldHalfStyle" TargetType="{x:Type controls:LabeledField}" BasedOn="{StaticResource FldTopStyle}">
-            <Setter Property="Width" Value="265"/>
+            <Setter Property="Width" Value="240"/>
             <Setter Property="Margin" Value="{StaticResource SpFieldGapMargin}"/>
         </Style>
         <!-- 填满均分格子的字段（④ 时/分/秒/毫四等分）：不设定宽，宽度交给 UniformGrid -->

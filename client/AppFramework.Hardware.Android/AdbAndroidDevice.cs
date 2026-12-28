@@ -55,6 +55,9 @@ public sealed class AdbAndroidDevice : HardwareDeviceBase, IAndroidBoardDevice
     public TimeSpan CommandWatchdog => _options.CommandWatchdog;
 
     /// <inheritdoc />
+    public TimeSpan CommandInterval => TimeSpan.FromMilliseconds(_options.DefaultIntervalMs);
+
+    /// <inheritdoc />
     public Task<string> ExecuteAdbAsync(
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken = default)

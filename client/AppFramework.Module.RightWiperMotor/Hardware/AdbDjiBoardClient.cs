@@ -53,6 +53,9 @@ public sealed class AdbDjiBoardClient : IBoardCommunicationClient
     /// <inheritdoc />
     public TimeSpan CommandWatchdog => Volatile.Read(ref _androidDevice)?.CommandWatchdog ?? DefaultCommandWatchdog;
 
+    /// <inheritdoc />
+    public TimeSpan CommandInterval => Volatile.Read(ref _androidDevice)?.CommandInterval ?? TimeSpan.Zero;
+
     /// <summary>硬件热重载后切换到注册表中的新设备实例（null = 当前无绑定设备）。</summary>
     public void Rebind(IAndroidDevice? androidDevice)
         => Volatile.Write(ref _androidDevice, androidDevice);
