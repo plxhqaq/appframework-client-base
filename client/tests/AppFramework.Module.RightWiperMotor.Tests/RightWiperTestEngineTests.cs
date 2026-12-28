@@ -739,13 +739,21 @@ public sealed class RightWiperTestEngineTests
             Assert.Equal(string.Empty, context.SerialNumber);
             Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
 
-            // 关闭弹窗后工位应已复位：下一次 PLC 启动信号（Start=1）直接开始新流程，无需重启软件。
+            // 关闭弹窗后若 PLC 仍保持 Start=1，重新扫码不得立即触发校验，须等 PLC 复位后再由启动沿触发。
             releasePrompt.Set();
             await promptClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.SubmitSerialNumberAsync("SN-002");
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Null(context.CurrentSnapshot);
+
+            // 待机轮询观察到 PLC Start=0（复位）后，下一次 Start 0→1 上升沿才校验并开始新流程。
+            plc.Set(context.Addresses.Start, (ushort)0);
+            await context.PollIdleAsync();
             TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             context.ResultUpdated += (_, _) => resultReady.TrySetResult();
             plc.Set(context.Addresses.Start, (ushort)1);
-            await context.SubmitSerialNumberAsync("SN-002");
             await context.PollIdleAsync();
             await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
@@ -798,14 +806,24 @@ public sealed class RightWiperTestEngineTests
             Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
             Assert.Contains(moduleId, validatedModules);
 
-            // 点掉弹窗后直接等待下一次 PLC 启动信号即可开始新流程，不重启软件也不要求重新观察 Start=0。
+            // 点掉弹窗后 PLC 尚未复位时，重新扫码只挂码，不得立即触发校验。
             releasePrompt.Set();
             await promptClosed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.SubmitSerialNumberAsync("SN-GOOD");
+            await context.PollIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.DoesNotContain("SN-GOOD", validatedModules);
+
+            // 即使当前无本地码且未开自动扫码，待机轮询仍须在 Start=0 时复位上升沿锁存；
+            // 下一次 Start 0→1 才重新校验并开始新流程。
+            plc.Set(context.Addresses.Start, (ushort)0);
+            await context.PollIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.DoesNotContain("SN-GOOD", validatedModules);
             TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             context.ResultUpdated += (_, _) => resultReady.TrySetResult();
             plc.Set(context.Addresses.Start, (ushort)1);
-            await context.SubmitSerialNumberAsync("SN-GOOD");
-            await context.PollIdleAsync();
+            await context.PollIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
             await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
             Assert.Equal("SN-GOOD", context.CurrentSnapshot?.SerialNumber);

@@ -9,6 +9,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
              xmlns:vm="clr-namespace:AppFramework.Module.InternalResistance.UI.ViewModels"
+             VerticalContentAlignment="Stretch"
              mc:Ignorable="d"
              d:DesignHeight="620" d:DesignWidth="640"
              d:DataContext="{d:DesignInstance Type=vm:InternalResistanceStationViewModel, IsDesignTimeCreatable=False}"
@@ -63,7 +64,7 @@
         </Style>
     </UserControl.Resources>
     <!-- 卡片背景 RegionBrush 随明暗主题切换；Margin 与共享主页一致（间隙由 HomeView 外边距控制） -->
-    <controls:StationCard Margin="2" VerticalAlignment="Top">
+    <controls:StationCard Margin="2">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

@@ -253,19 +253,13 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
     public async Task PollIdleAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsIdle)
+        if (!IsIdle || !_plcClient.IsConnected)
         {
             return;
         }
 
-        bool hasLocalCode = !string.IsNullOrWhiteSpace(_pendingBarcode) || !string.IsNullOrWhiteSpace(SerialNumber);
-        bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
-        if ((!hasLocalCode && !hasPreemptiveScan && !AutoScanOnStart) || !_plcClient.IsConnected)
-        {
-            return;
-        }
-
-        // 与老程序 StateStop/StateScan 一致：先收到 PLC 侧启动信号（Start=1），才消费已扫条码或触发自动扫码。
+        // 待机期持续跟踪 PLC 启动信号电平：即使当前无码且未开自动扫码，也要在 Start!=1 时
+        // 清除上升沿锁存，确保 PLC 真实复位后下一次 Start 0→1 才能再次触发校验/自动扫码。
         ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
         if (start != 1)
         {
@@ -273,11 +267,16 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             return;
         }
 
-        // 自动扫码只在启动信号上升沿发起一轮，避免 PLC 保持高电平时超时后反复重扫；
-        // 校验失败向 PLC 反馈 Start=0 后会复位启动沿锁存，下一次 PLC 启动信号（Start=1）即可开始新流程。
         bool risingEdge = !Volatile.Read(ref _startSignalHigh);
         Volatile.Write(ref _startSignalHigh, true);
         if (!risingEdge)
+        {
+            return;
+        }
+
+        bool hasLocalCode = !string.IsNullOrWhiteSpace(_pendingBarcode) || !string.IsNullOrWhiteSpace(SerialNumber);
+        bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
+        if (!hasLocalCode && !hasPreemptiveScan && !AutoScanOnStart)
         {
             return;
         }
@@ -446,12 +445,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
                 "RightWiperMotor",
                 category: LogCategory.Device);
         }
-        finally
-        {
-            // 已向 PLC 反馈 Start=0 视为本次启动信号处理结束：复位启动沿锁存，
-            // 等待下一次 PLC 启动信号，避免下一次 Start=1 被旧锁存误判为非上升沿而永远无法开测。
-            Volatile.Write(ref _startSignalHigh, false);
-        }
+        // 不在此处提前清上升沿锁存：必须由待机轮询真实读到 PLC Start!=1
+        // 才确认本轮启动信号已复位，避免失败后 PLC 仍保持 Start=1 时再次扫码被误当新周期立即校验。
     }
 
     public Task SubmitSerialNumberAsync(string barcode, CancellationToken cancellationToken = default)

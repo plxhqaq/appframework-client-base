@@ -9,6 +9,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
              xmlns:vm="clr-namespace:AppFramework.Module.HipotTest.UI.ViewModels"
+             VerticalContentAlignment="Stretch"
              mc:Ignorable="d"
              d:DesignHeight="620" d:DesignWidth="640"
              d:DataContext="{d:DesignInstance Type=vm:HipotTestStationViewModel, IsDesignTimeCreatable=False}"

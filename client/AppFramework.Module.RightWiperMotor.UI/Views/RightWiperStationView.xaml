@@ -9,6 +9,7 @@
              xmlns:stylemanager="clr-namespace:AppFramework.Resources.StyleManager;assembly=AppFramework.Resources"
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
              xmlns:vm="clr-namespace:AppFramework.Module.RightWiperMotor.UI.ViewModels"
+             VerticalContentAlignment="Stretch"
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="460"
              d:DataContext="{d:DesignInstance Type=vm:RightWiperStationViewModel, IsDesignTimeCreatable=False}"
