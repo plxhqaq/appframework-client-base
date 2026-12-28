@@ -47,4 +47,92 @@ public interface IServoPressTransport : IHardwareDevice
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>地址到值的映射，读取失败的地址不包含在结果中</returns>
     Task<IReadOnlyDictionary<string, object>> ReadManyAsync(IEnumerable<string> addresses, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 连续块读取（Modbus 0x03，一次事务）：默认实现退化为逐寄存器读，专用 RTU 传输覆盖为单帧块读。
+    /// </summary>
+    /// <param name="startRegister">起始保持寄存器地址（十进制）</param>
+    /// <param name="count">寄存器数量（1..125）</param>
+    /// <param name="priority">调度优先级</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task<ushort[]> ReadHoldingRegistersAsync(
+        int startRegister,
+        int count,
+        ServoPressRequestPriority priority = ServoPressRequestPriority.Normal,
+        CancellationToken cancellationToken = default)
+    {
+        if (count is < 1 or > 125)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "Modbus 单次连续读寄存器数量必须为 1..125");
+        }
+
+        ushort[] result = new ushort[count];
+        for (int i = 0; i < count; i++)
+        {
+            result[i] = ReadAsync<ushort>((startRegister + i).ToString(), cancellationToken).GetAwaiter().GetResult();
+        }
+
+        return Task.FromResult(result);
+    }
+
+    /// <summary>
+    /// 连续块写入（Modbus 0x10，一次事务）：默认实现退化为逐寄存器写，专用 RTU 传输覆盖为单帧块写。
+    /// </summary>
+    /// <param name="startRegister">起始保持寄存器地址（十进制）</param>
+    /// <param name="values">待写寄存器值（1..123）</param>
+    /// <param name="priority">调度优先级（命令/触发默认 High）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task WriteHoldingRegistersAsync(
+        int startRegister,
+        IReadOnlyList<ushort> values,
+        ServoPressRequestPriority priority = ServoPressRequestPriority.High,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        if (values.Count is < 1 or > 123)
+        {
+            throw new ArgumentOutOfRangeException(nameof(values), "Modbus 单次连续写寄存器数量必须为 1..123");
+        }
+
+        for (int i = 0; i < values.Count; i++)
+        {
+            WriteAsync<ushort>((startRegister + i).ToString(), values[i], cancellationToken).GetAwaiter().GetResult();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>链路统计（RTT/完成事务/超时/CRC/重试）；不支持统计的传输返回默认值。</summary>
+    Task<ServoPressLinkStatistics> GetStatisticsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ServoPressLinkStatistics.Empty);
+
+    /// <summary>
+    /// 应用软件侧通讯超时/重试配置（支持热更新；不支持实现的传输忽略）。
+    /// 供硬件设置修改单事务响应超时/重试次数后即时生效。
+    /// </summary>
+    void ApplyTimingOptions(int responseTimeoutMs, int retryCount)
+    {
+    }
+}
+
+/// <summary>压机 Modbus 请求优先级（数字越小越优先；写命令可插队在读事务之间）。</summary>
+public enum ServoPressRequestPriority
+{
+    High = 0,
+    Normal = 1,
+    Low = 2
+}
+
+/// <summary>压机链路统计信息（调试页显示）。</summary>
+public sealed record ServoPressLinkStatistics(
+    double LastRoundTripMs,
+    double AverageRoundTripMs,
+    long CompletedTransactions,
+    long TimeoutCount,
+    long CrcErrorCount,
+    long RetryCount,
+    DateTimeOffset? LastSuccessAt)
+{
+    public static ServoPressLinkStatistics Empty { get; } =
+        new(0, 0, 0, 0, 0, 0, null);
 }

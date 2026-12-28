@@ -10,7 +10,6 @@
 
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.Plugins;
 using AppFramework.Hardware.PLC.ServoPress;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,11 +38,50 @@ public sealed class XinjeHpfServoPressPlugin : IServoPressPluginDescriptor
     public string DisplayNameKey => "HSW_PluginXinjeHpfServoPress";
 
     /// <summary>
-    /// 连接参数元数据与 RTU PLC 完全同构（物理链路即一条 RTU 串口）：
-    /// 转调而非复制，保证设置页字段与运行时解析始终一致。
+    /// 连接参数元数据与 RTU PLC 同构（物理链路即一条 RTU 串口），并追加压机专用
+    /// “接口类型”项：默认 RS485，RS232 为厂商内置调试接口可配置。
     /// </summary>
-    public IReadOnlyList<ConnectionPropertyDescriptor> ConnectionProperties
-        => ModbusRtuPlcPlugin.Instance.ConnectionProperties;
+    public IReadOnlyList<ConnectionPropertyDescriptor> ConnectionProperties { get; } = BuildConnectionProperties();
+
+    private static IReadOnlyList<ConnectionPropertyDescriptor> BuildConnectionProperties()
+    {
+        List<ConnectionPropertyDescriptor> list =
+        [
+            .. ModbusRtuPlcPlugin.Instance.ConnectionProperties.Where(p => p.Key is
+                "PortName" or "BaudRate" or "DataBits" or "Parity" or "StopBits" or "Station" or "ConnectTimeoutMs" or "RtsEnable" or "HeartbeatAddress"),
+            new ConnectionPropertyDescriptor
+            {
+                Key = "ReceiveTimeoutMs",
+                DisplayNameKey = "HSW_ReceiveTimeout",
+                Kind = PropertyEditorKind.Integer,
+                DefaultValue = "300",
+                Min = 100,
+                Max = 2000
+            },
+            new ConnectionPropertyDescriptor
+            {
+                Key = "RetryCount",
+                DisplayNameKey = "HSW_ServoPressRetryCount",
+                Kind = PropertyEditorKind.Integer,
+                DefaultValue = "2",
+                Min = 0,
+                Max = 5
+            },
+            new ConnectionPropertyDescriptor
+            {
+                Key = "InterfaceType",
+                DisplayNameKey = "HSW_ServoPressInterfaceType",
+                Kind = PropertyEditorKind.Choice,
+                DefaultValue = "RS485",
+                ChoicesProvider = static () =>
+                [
+                    new ChoiceOption("RS485", "RS485"),
+                    new ChoiceOption("RS232", "RS232")
+                ]
+            }
+        ];
+        return list;
+    }
 
     /// <summary>类型级基础设施（串口通讯依赖）与 RTU PLC 共用，转调即可。</summary>
     /// <remarks>
@@ -59,25 +97,20 @@ public sealed class XinjeHpfServoPressPlugin : IServoPressPluginDescriptor
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(config);
 
-        // 连接参数逐字段语义与 RTU PLC 一致，故借道 RTU 插件构造内层客户端；
-        // TypeId 固定为 ModbusRtu（路由到 RTU 工厂），Name 沿用压机实例名。
-        var plcConfig = new PlcConnectionConfig
+        // 专用 Modbus-RTU 帧引擎 + 优先级调度（连续块读/写，无 HSL 20ms 发送静默）
+        XinjeHpfServoPressOptions options = XinjeHpfServoPressOptions.FromSettings(config.Name, config.Settings);
+        XinjeHpfServoPressTransport transport = new(options)
         {
-            Name = config.Name,
-            TypeId = HardwareDeviceTypes.ModbusRtu,
-            Settings = config.Settings,
             AutoStart = config.AutoStart,
             AutoReconnect = config.AutoReconnect,
             ReconnectIntervalSeconds = config.ReconnectIntervalSeconds
         };
 
-        IPlcClient client = ModbusRtuPlcPlugin.Instance.CreatePlc(services, plcConfig);
-
         return new ServoPressDevice(
             config.Name,
             config.TypeId,
             DisplayNameKey,
-            client,
+            transport,
             config.ParametersJson);
     }
 }
