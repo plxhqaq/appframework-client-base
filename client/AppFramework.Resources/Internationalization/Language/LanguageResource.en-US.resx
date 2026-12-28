@@ -2829,6 +2829,14 @@
     <value>Receive Timeout (ms)</value>
     <comment>Hardware Settings View - Receive timeout ms</comment>
   </data>
+  <data name="HSW_ServoPressRetryCount" xml:space="preserve">
+    <value>Read Retry Count</value>
+    <comment>Hardware Settings View - Servo press read retry count</comment>
+  </data>
+  <data name="HSW_ServoPressInterfaceType" xml:space="preserve">
+    <value>Interface Type</value>
+    <comment>Hardware Settings View - Servo press interface type</comment>
+  </data>
   <data name="HSW_CollectorSettings" xml:space="preserve">
     <value>Collectors</value>
     <comment>Hardware Settings View - Collectors tab header</comment>
@@ -12585,4 +12593,13 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="PCT_KeyFramesLabel" xml:space="preserve"><value>Key stack frames</value></data>
   <data name="PCT_ReportUnavailable" xml:space="preserve"><value>Not generated (write failed)</value></data>
   <data name="PCT_RecentLogsHintDetail" xml:space="preserve"><value>The crash report includes the last 100 log entries for context</value></data>
+  <data name="SP_DataSource_PressCurve" xml:space="preserve">
+    <value>Real-time Press Curve</value>
+  </data>
+  <data name="SP_DataSource_MaxPressure" xml:space="preserve">
+    <value>Max Pressure (Steady)</value>
+  </data>
+  <data name="SP_DataSource_FinalPressure" xml:space="preserve">
+    <value>Final Pressure (Steady)</value>
+  </data>
 </root>

@@ -1,374 +1,771 @@
 // ============================================================================
 //  文件：ServoPressStationSettingsPanelViewModel.cs
-//  说明：伺服压机硬件实例参数面板 ViewModel（文档中各种设置全部在此编辑）。
-//
-//  职责（需求4：参数从工位段下沉到伺服压机硬件实例）：
-//    · 实现宿主 IHardwareParametersPanel：把硬件实例的 ParametersJson 反序列化为
-//      ServoPressStationSection 供面板编辑，保存时序列化回去（宿主只搬运字符串，
-//      不引用本模块任何类型）；
-//    · 提供本模块专属参数（采样/IO/系统/校正/补偿/触发）与校验。
-//
-//  硬件绑定行（PLC 类型/扫码枪/工位号）已不在本面板：伺服压机是独立硬件，
-//  连接参数由硬件实例自己的 SettingsEditors 渲染，工位侧只记录「用哪台压机」。
-//
-//  为何放非 UI 工程：模块逻辑工程无 WPF 依赖，面板 VM 可被模块单测直接引用。
-//  脏标记：面板 XAML 绑定的都是 Section.* 嵌套属性（避免为 50 个字段各写一层代理），
-//  由 View 在 LostFocus / 选择变更时调用 MarkChanged() 统一上报，口径单一不遗漏。
+//  说明：伺服压机硬件实例参数面板 ViewModel（9 页签，参数表 + 审计补入项全覆盖）。
+//        实现 IHardwareParametersPanel，把 ServoPressInstanceConfig.ParametersJson 反序列化为
+//        ServoPressStationSection；所有寄存器设置项由 ServoPressRegisterCatalog 生成行 VM，
+//        保证「每个 UI 字段都有功能码/地址/默认值/范围」且不再出现假设置：
+//          1 连接/采集与单位；2 机械与回原；3 传感器与压力；4 限位与安全；
+//          5 IO 映射；6 补偿与物料检测（PA 位置补偿 10 组 + P5-91 物料检测）；
+//          7 触发与软件触发；8 位置全闭环；9 压力校正（G1 20 点）。
+//        步序（H 区）不在此面板：步序属于档案段，随档案在档案设置页编辑。
 // ============================================================================
 
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using AppFramework.Core.Internationalization;
+using System.Windows.Input;
+using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.PLC.ServoPress;
+using AppFramework.Module.ServoPress.Runtime;
+using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 
 namespace AppFramework.Module.ServoPress.Setting;
 
-/// <summary>
-/// 伺服压机硬件实例参数面板 ViewModel：模块专属参数（六个分组）自行渲染，
-/// 序列化为一份可独立反序列化的 JSON 存进 <c>ServoPressInstanceConfig.ParametersJson</c>。
-/// </summary>
-public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyChanged, IHardwareParametersPanel
+/// <summary>单个寄存器参数行（按显示单位格式化/解析，压力类随显示单位动态换算）。</summary>
+public sealed class ServoPressSettingRowViewModel : INotifyPropertyChanged
 {
-    private Action? _changed;
-    private ServoPressStationSection _section = ServoPressStationSection.CreateDefault();
+    private readonly ServoPressStationSection _section;
+    private readonly Action _onChanged;
+    private readonly bool _hexDisplay;
+    private string _text;
+    private string? _parseError;
 
-    /// <inheritdoc />
+    public ServoPressSettingRowViewModel(
+        ServoPressRegisterDescriptor descriptor,
+        ServoPressStationSection section,
+        Action onChanged,
+        bool hexDisplay = false)
+    {
+        Descriptor = descriptor;
+        _section = section;
+        _onChanged = onChanged;
+        _hexDisplay = hexDisplay;
+        _text = Format();
+    }
+
+    public ServoPressRegisterDescriptor Descriptor { get; }
+    public string Code => Descriptor.Code;
+    public string DisplayName => Descriptor.DisplayName;
+    public bool RequiresPowerCycle => ServoPressRegisterCatalog.RequiresPowerCycle(Descriptor);
+    public string Description =>
+        (string.IsNullOrWhiteSpace(Descriptor.Description) ? Descriptor.Unit : Descriptor.Description)
+        + (RequiresPowerCycle ? "【修改后需断电重启生效】" : string.Empty);
+    public string UnitLabel => Descriptor.IsPressure ? _section.UnitConverter.UnitName : Descriptor.Unit switch { "0.01mm" => "mm", "0.1mm/s" => "mm/s", _ => Descriptor.Unit };
+    public string AddressLabel => $"{(Descriptor.Address):X4}/{Descriptor.Address}";
+    public string RangeLabel => $"{Descriptor.MinValue}..{Descriptor.MaxValue}";
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>设备级参数段（面板六个页签全部绑定到本对象的属性）</summary>
+    public string? ParseError
+    {
+        get => _parseError;
+        private set
+        {
+            if (_parseError == value) return;
+            _parseError = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ValueText
+    {
+        get => _text;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (_text == text) return;
+            if (TryParse(text, out long raw, out string? error))
+            {
+                _section.SetPressValue(Descriptor.Code, raw);
+                ParseError = null;
+                _text = Format();
+                OnPropertyChanged();
+                _onChanged();
+            }
+            else
+            {
+                _text = text;
+                ParseError = error;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool IsValid => ParseError is null;
+
+    public void Refresh()
+    {
+        _text = ParseError is null ? Format() : _text;
+        OnPropertyChanged(nameof(ValueText));
+        OnPropertyChanged(nameof(UnitLabel));
+    }
+
+    private string Format()
+    {
+        ServoPressRegisterDescriptor d = Descriptor;
+        long raw = _section.GetPressValue(d.Code);
+        if (_hexDisplay)
+        {
+            return $"0x{raw:X2}";
+        }
+
+        if (d.IsPressure)
+        {
+            return _section.UnitConverter.FormatFromKg(raw);
+        }
+
+        if (d.Scale != 1.0)
+        {
+            double value = raw * d.Scale;
+            int decimals = d.Scale >= 0.1 ? 1 : 2;
+            return value.ToString("F" + decimals);
+        }
+
+        return raw.ToString();
+    }
+
+    private bool TryParse(string text, out long raw, out string? error)
+    {
+        raw = 0;
+        error = null;
+        text = text.Trim();
+        if (text.Length == 0)
+        {
+            error = $"{DisplayName} 不能为空";
+            return false;
+        }
+
+        ServoPressRegisterDescriptor d = Descriptor;
+        double value;
+        if (_hexDisplay)
+        {
+            string s = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? text[2..] : text;
+            if (!long.TryParse(s, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out long hex))
+            {
+                error = $"{DisplayName} 需要十六进制值（00..FF）";
+                return false;
+            }
+            raw = hex;
+        }
+        else if (!double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) || !double.IsFinite(value))
+        {
+            error = $"{DisplayName} 需要数值";
+            return false;
+        }
+        else if (d.IsPressure)
+        {
+            raw = (long)Math.Round(_section.UnitConverter.ToKg(value), MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            raw = (long)Math.Round(value / d.Scale, MidpointRounding.AwayFromZero);
+        }
+
+        if (raw < d.MinValue || raw > d.MaxValue)
+        {
+            error = $"{DisplayName} 超出范围 {d.MinValue}..{d.MaxValue}（{d.Unit}）";
+            return false;
+        }
+
+        return true;
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>压力校正点行（20 点：设定压力/实测压力，内部 kg，界面显示单位）。</summary>
+public sealed class ServoPressCalibrationRowViewModel : INotifyPropertyChanged
+{
+    private readonly ServoPressStationSection _section;
+    private readonly Action _onChanged;
+    private string _setText;
+    private string _actualText;
+    private string? _error;
+
+    public ServoPressCalibrationRowViewModel(int index, ServoPressStationSection section, Action onChanged)
+    {
+        Index = index;
+        _section = section;
+        _onChanged = onChanged;
+        (int set, int actual) = section.GetCalibrationPoint(index - 1);
+        _setText = section.UnitConverter.FormatFromKg(set);
+        _actualText = section.UnitConverter.FormatFromKg(actual);
+    }
+
+    public int Index { get; }
+    public int DisplayIndex => Index;
+    public string UnitLabel => _section.UnitConverter.UnitName;
+    public string? Error { get => _error; private set { if (_error != value) { _error = value; OnPropertyChanged(); } } }
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string SetPressureText
+    {
+        get => _setText;
+        set
+        {
+            if (_setText == value) return;
+            if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double display) && double.IsFinite(display))
+            {
+                int kg = ServoPressUnitConverter.ToPressIntegerKg(_section.UnitConverter.ToKg(display));
+                _section.SetCalibrationPoint(Index - 1, kg, _section.GetCalibrationPoint(Index - 1).ActualPressureKg);
+                _setText = value ?? string.Empty;
+                Error = null;
+                OnPropertyChanged();
+                _onChanged();
+            }
+            else
+            {
+                _setText = value ?? string.Empty;
+                Error = "需要数值";
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string ActualPressureText
+    {
+        get => _actualText;
+        set
+        {
+            if (_actualText == value) return;
+            if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double display) && double.IsFinite(display))
+            {
+                int kg = ServoPressUnitConverter.ToPressIntegerKg(_section.UnitConverter.ToKg(display));
+                (int set, _) = _section.GetCalibrationPoint(Index - 1);
+                _section.SetCalibrationPoint(Index - 1, set, kg);
+                _actualText = value ?? string.Empty;
+                Error = null;
+                OnPropertyChanged();
+                _onChanged();
+            }
+            else
+            {
+                _actualText = value ?? string.Empty;
+                Error = "需要数值";
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool IsValid => Error is null;
+
+    public void Refresh()
+    {
+        (int set, int actual) = _section.GetCalibrationPoint(Index - 1);
+        _setText = _section.UnitConverter.FormatFromKg(set);
+        _actualText = _section.UnitConverter.FormatFromKg(actual);
+        OnPropertyChanged(nameof(SetPressureText));
+        OnPropertyChanged(nameof(ActualPressureText));
+        OnPropertyChanged(nameof(UnitLabel));
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>位置补偿行（10 组：压力阈值显示单位 + 位置补偿值 mm）。</summary>
+public sealed class ServoPressCompensationRowViewModel : INotifyPropertyChanged
+{
+    private readonly ServoPressStationSection _section;
+    private readonly Action _onChanged;
+    private string _thresholdText;
+    private string _positionText;
+    private string? _error;
+
+    public ServoPressCompensationRowViewModel(int index, ServoPressStationSection section, Action onChanged)
+    {
+        Index = index;
+        _section = section;
+        _onChanged = onChanged;
+        (int threshold, int pos) = section.GetCompensationPoint(index);
+        _thresholdText = section.UnitConverter.FormatFromKg(threshold);
+        _positionText = (pos / 100.0).ToString("F2");
+    }
+
+    public int Index { get; }
+    public string ThresholdUnitLabel => _section.UnitConverter.UnitName;
+    public string? Error { get => _error; private set { if (_error != value) { _error = value; OnPropertyChanged(); } } }
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string ThresholdText
+    {
+        get => _thresholdText;
+        set
+        {
+            if (_thresholdText == value) return;
+            if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double display) && double.IsFinite(display))
+            {
+                int kg = ServoPressUnitConverter.ToPressIntegerKg(_section.UnitConverter.ToKg(display));
+                (_, int pos) = _section.GetCompensationPoint(Index);
+                _section.SetCompensationPoint(Index, kg, pos);
+                _thresholdText = value ?? string.Empty;
+                Error = null;
+                OnPropertyChanged();
+                _onChanged();
+            }
+            else
+            {
+                _thresholdText = value ?? string.Empty;
+                Error = "需要数值";
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string PositionValueText
+    {
+        get => _positionText;
+        set
+        {
+            if (_positionText == value) return;
+            if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double mm) && double.IsFinite(mm))
+            {
+                int hundredth = (int)Math.Round(mm * 100.0, MidpointRounding.AwayFromZero);
+                (int threshold, _) = _section.GetCompensationPoint(Index);
+                _section.SetCompensationPoint(Index, threshold, hundredth);
+                _positionText = value ?? string.Empty;
+                Error = null;
+                OnPropertyChanged();
+                _onChanged();
+            }
+            else
+            {
+                _positionText = value ?? string.Empty;
+                Error = "需要数值";
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool IsValid => Error is null;
+
+    public void Refresh()
+    {
+        (int threshold, int pos) = _section.GetCompensationPoint(Index);
+        _thresholdText = _section.UnitConverter.FormatFromKg(threshold);
+        _positionText = (pos / 100.0).ToString("F2");
+        OnPropertyChanged(nameof(ThresholdText));
+        OnPropertyChanged(nameof(PositionValueText));
+        OnPropertyChanged(nameof(ThresholdUnitLabel));
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>伺服压机硬件实例参数面板 ViewModel（9 页签）。</summary>
+public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyChanged, IHardwareParametersPanel, IHardwareDeviceAwarePanel
+{
+    private Action? _changed;
+    private Func<IHardwareDevice?>? _deviceResolver;
+    private readonly ServoPressParameterWriter _pressWriter = new();
+    private string _pressStatusText = "读取/写入压机需压机在线；写入前校验并回读。";
+    private bool _pressBusy;
+    private ServoPressStationSection _section = ServoPressStationSection.CreateDefault();
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public ServoPressStationSection Section
     {
         get => _section;
         private set
         {
             _section = value;
-            Raise(nameof(Section));
+            OnPropertyChanged();
         }
     }
 
-    /// <summary>只读状态：压力单位选项（面板下拉用）</summary>
-    public static IReadOnlyList<ServoPressureUnit> PressureUnits { get; } = Enum.GetValues<ServoPressureUnit>();
-
-    /// <summary>只读状态：NG 后动作选项</summary>
-    public static IReadOnlyList<ServoAfterNgAction> AfterNgActions { get; } = Enum.GetValues<ServoAfterNgAction>();
-
-    /// <summary>只读状态：光幕后任务动作选项</summary>
-    public static IReadOnlyList<ServoTaskAfterGratingAction> TaskAfterGratingActions { get; } =
-        Enum.GetValues<ServoTaskAfterGratingAction>();
-
-    /// <summary>只读状态：光幕后回原动作选项</summary>
-    public static IReadOnlyList<ServoBackAfterGratingAction> BackAfterGratingActions { get; } =
-        Enum.GetValues<ServoBackAfterGratingAction>();
-
-    /// <summary>只读状态：启动触发源选项</summary>
-    public static IReadOnlyList<ServoRunTriggerSource> TriggerSources { get; } = Enum.GetValues<ServoRunTriggerSource>();
-
-    // ===== 枚举字段的可绑定代理 =====
-    // hc:ComboBox.SelectedIndex 只吃 int，且显示文字需本地化；故为 5 个枚举字段各暴露
-    // 一个「索引代理」+ 一份「显示文字列表」（索引 = 枚举值，与 PLC 寄存器取值一致）。
-
-    /// <summary>压力单位显示文字（索引 = 枚举值）</summary>
-    public IReadOnlyList<string> PressureUnitTexts { get; } =
-        [.. Enum.GetValues<ServoPressureUnit>().Select(unit => unit.ToUnitText())];
-
-    /// <summary>NG 后动作显示文字（索引 = 枚举值）</summary>
-    public IReadOnlyList<string> AfterNgActionTexts { get; } =
-        [.. Enum.GetValues<ServoAfterNgAction>().Select(action => action.ToDisplayText())];
-
-    /// <summary>光幕后任务动作显示文字（索引 = 枚举值）</summary>
-    public IReadOnlyList<string> TaskAfterGratingActionTexts { get; } =
-        [.. Enum.GetValues<ServoTaskAfterGratingAction>().Select(action => action.ToDisplayText())];
-
-    /// <summary>光幕后回原动作显示文字（索引 = 枚举值）</summary>
-    public IReadOnlyList<string> BackAfterGratingActionTexts { get; } =
-        [.. Enum.GetValues<ServoBackAfterGratingAction>().Select(action => action.ToDisplayText())];
-
-    /// <summary>启动触发源显示文字（索引 = 枚举值）</summary>
-    public IReadOnlyList<string> RunTriggerSourceTexts { get; } =
+    // ===== 选项列表（索引=枚举值/寄存器值） =====
+    public IReadOnlyList<string> PressureUnitModeOptions { get; } = ["kg", "N", "自定义"];
+    public IReadOnlyList<string> InterfaceOptions { get; } = ["RS485", "RS232"];
+    public IReadOnlyList<string> TriggerModeOptions { get; } = ["软件触发（默认）", "混合触发", "IO 触发"];
+    public IReadOnlyList<string> TriggerLogicOptions { get; } = ["普通触发（启动运行）", "双 IO 触发（启动运行 + 第二触发点）"];
+    public IReadOnlyList<string> SecondTriggerSourceOptions { get; } = ["功能输入位 U5-17", "物理输入端子 U5-15"];
+    public IReadOnlyList<string> AfterCompletedOptions { get; } = ["不自动动作（操作员复位）", "自动复位回原"];
+    public IReadOnlyList<string> FunctionalInputBitOptions { get; } =
     [
-        LanguageManager.Instance["SP_Trigger_SoftwareF3"],
-        LanguageManager.Instance["SP_Trigger_PanelP5"],
+        "0 伺服使能", "1 启动运行", "2 暂停", "3 急停", "4 复位回原", "5 手自动切换", "6 正向点动",
+        "7 反向点动", "8 安全光幕", "9 原点信号（默认）", "10 上限位", "11 下限位", "12 报警清除", "13 物料检测"
     ];
 
-    // ===== 需求6：文档「有功能说明」的枚举/开关参数的选项文字 =====
-    // 索引即 PLC 寄存器取值（0..N），故下拉 SelectedIndex 可直接双向绑到 Section 的 int 字段；
-    // 无功能说明的保留地址不在此列（不建下拉/开关）。
+    // ===== 9 页签寄存器行集合 =====
+    public ObservableCollection<ServoPressSettingRowViewModel> MechanicalRows { get; } = [];
+    public ObservableCollection<ServoPressSettingRowViewModel> SensorRows { get; } = [];
+    public ObservableCollection<ServoPressSettingRowViewModel> LimitRows { get; } = [];
+    public ObservableCollection<ServoPressSettingRowViewModel> IoRows { get; } = [];
+    public ObservableCollection<ServoPressSettingRowViewModel> TriggerRows { get; } = [];
+    public ObservableCollection<ServoPressSettingRowViewModel> ClosedLoopRows { get; } = [];
+    public ObservableCollection<ServoPressCalibrationRowViewModel> CalibrationRows { get; } = [];
+    public ObservableCollection<ServoPressCompensationRowViewModel> CompensationRows { get; } = [];
 
-    /// <summary>取一组资源键的当前文字（构造期固化，与既有 *_Texts 选项列表口径一致）</summary>
-    private static IReadOnlyList<string> Opt(params string[] keys) =>
-        [.. keys.Select(key => LanguageManager.Instance[key])];
+    private readonly List<ServoPressSettingRowViewModel> _allRows = [];
+    private readonly List<ServoPressCalibrationRowViewModel> _calibration = [];
+    private readonly List<ServoPressCompensationRowViewModel> _compensation = [];
 
-    /// <summary>输出信号有效电平（0 = 高有效 / 1 = 低有效）</summary>
-    public IReadOnlyList<string> OutputActiveLevelOptions { get; } =
-        Opt("SP_Enum_Level_High", "SP_Enum_Level_Low");
+    // ===== 1 连接/采集与单位（软件侧） =====
+    public int PrimaryInterfaceIndex { get => (int)Section.PrimaryInterface; set { Section.PrimaryInterface = (ServoPressInterfaceType)Math.Clamp(value, 0, 1); Dirty(); } }
+    public bool SecondaryPortEnabled { get => Section.SecondaryPortEnabled; set { Section.SecondaryPortEnabled = value; Dirty(); } }
+    public int SecondaryInterfaceIndex { get => (int)Section.SecondaryInterface; set { Section.SecondaryInterface = (ServoPressInterfaceType)Math.Clamp(value, 0, 1); Dirty(); } }
+    public string SecondaryPortName { get => Section.SecondaryPortName; set { Section.SecondaryPortName = value ?? string.Empty; Dirty(); } }
+    public int SignalPollIntervalMs { get => Section.SignalPollIntervalMs; set { Section.SignalPollIntervalMs = Math.Clamp(value, 10, 1000); Dirty(); } }
+    public int CurveSampleRateHz { get => Section.CurveSampleRateHz; set { Section.CurveSampleRateHz = Math.Clamp(value, 1, 250); Dirty(); } }
+    public int IdlePollIntervalMs { get => Section.IdlePollIntervalMs; set { Section.IdlePollIntervalMs = Math.Clamp(value, 50, 2000); Dirty(); } }
+    public int ArmedPollIntervalMs { get => Section.ArmedPollIntervalMs; set { Section.ArmedPollIntervalMs = Math.Clamp(value, 10, 500); Dirty(); } }
+    public int ResultSettleMs { get => Section.ResultSettleMs; set { Section.ResultSettleMs = Math.Clamp(value, 0, 5000); Dirty(); } }
+    public int ResultSettleTimeoutMs { get => Section.ResultSettleTimeoutMs; set { Section.ResultSettleTimeoutMs = Math.Clamp(value, 100, 30000); Dirty(); } }
+    public int SignalDebounceMs { get => Section.SignalDebounceMs; set { Section.SignalDebounceMs = Math.Clamp(value, 0, 2000); Dirty(); } }
+    public int ResponseTimeoutMs { get => Section.ResponseTimeoutMs; set { Section.ResponseTimeoutMs = Math.Clamp(value, 50, 2000); Dirty(); } }
+    public int RetryCount { get => Section.RetryCount; set { Section.RetryCount = Math.Clamp(value, 0, 5); Dirty(); } }
+    public int EnableDisableTimeoutMs { get => Section.EnableDisableTimeoutMs; set { Section.EnableDisableTimeoutMs = Math.Clamp(value, 200, 10000); Dirty(); } }
+    public int OfflineFailureThreshold { get => Section.OfflineFailureThreshold; set { Section.OfflineFailureThreshold = Math.Clamp(value, 1, 20); Dirty(); } }
+    public int CurvePointLimit { get => Section.CurvePointLimit; set { Section.CurvePointLimit = Math.Clamp(value, 1000, 1000000); Dirty(); } }
+    public int PressureDecimals { get => Section.PressureDecimals; set { Section.PressureDecimals = Math.Clamp(value, 0, 6); Dirty(); RefreshUnits(); } }
+    public int PositionDecimals { get => Section.PositionDecimals; set { Section.PositionDecimals = Math.Clamp(value, 0, 6); Dirty(); } }
 
-    /// <summary>传感器安装方向（0 = 正装 / 1 = 反装）</summary>
-    public IReadOnlyList<string> SensorInstallDirectionOptions { get; } =
-        Opt("SP_Enum_SensorForward", "SP_Enum_SensorReverse");
-
-    /// <summary>软/硬限位保护动作（0 = 报警停机 / 1 = 反向退出）</summary>
-    public IReadOnlyList<string> LimitActionOptions { get; } =
-        Opt("SP_Enum_LimitAlarmStop", "SP_Enum_LimitReverseExit");
-
-    /// <summary>光幕信号动作（0 = 不启用 / 1 = 报警停机）</summary>
-    public IReadOnlyList<string> LightCurtainActionOptions { get; } =
-        Opt("SP_Enum_GratingOff", "SP_Enum_GratingAlarmStop");
-
-    /// <summary>急停触发并复位后动作（0 = 停机待复位 / 1 = 自动回原）</summary>
-    public IReadOnlyList<string> EmergencyStopActionOptions { get; } =
-        Opt("SP_Enum_EStopWaitReset", "SP_Enum_EStopAutoOrigin");
-
-    /// <summary>光栅计数方向（0 = 正向 / 1 = 反向）</summary>
-    public IReadOnlyList<string> GratingDirectionOptions { get; } =
-        Opt("SP_Enum_DirForward", "SP_Enum_DirReverse");
-
-    /// <summary>光栅偏差保护动作（0 = 报警停机 / 1 = 忽略）</summary>
-    public IReadOnlyList<string> GratingDeviationActionOptions { get; } =
-        Opt("SP_Enum_DevAlarmStop", "SP_Enum_DevIgnore");
-
-    /// <summary>P0-03 使能模式（0 = 不使能 / 1 = IO 使能 / 2 = 软件使能）</summary>
-    public IReadOnlyList<string> EnableModeOptions { get; } =
-        Opt("SP_Enum_EnableNone", "SP_Enum_EnableIo", "SP_Enum_EnableSoft");
-
-    /// <summary>P0-05 旋转方向（0 = 正转 / 1 = 反转；改后需断电复位）</summary>
-    public IReadOnlyList<string> RotateDirectionOptions { get; } =
-        Opt("SP_Enum_RotateForward", "SP_Enum_RotateReverse");
-
-    /// <summary>G0-02 运行指令触发方式（0 = IO / 1 = 通讯 / 2 = 混合）</summary>
-    public IReadOnlyList<string> RunInstructionSourceOptions { get; } =
-        Opt("SP_Enum_RunInstrIo", "SP_Enum_RunInstrComm", "SP_Enum_RunInstrMix");
-
-    /// <summary>P0-05 改后需断电复位的提示（作 LabeledField.Detail 落在下拉下方）</summary>
-    public string RotateDirectionNote { get; } = LanguageManager.Instance["SP_Detail_NeedPowerOff"];
-
-    /// <summary>压力单位选择索引（0 = N）</summary>
-    public int PressureUnitIndex
+    public int PressureUnitModeIndex
     {
-        get => (int)Section.PressureUnit;
-        set => SetEnum(
-            Section.PressureUnit,
-            (ServoPressureUnit)Math.Clamp(value, 0, PressureUnitTexts.Count - 1),
-            unit => Section.PressureUnit = unit);
+        get => (int)Section.PressureUnitMode;
+        set
+        {
+            Section.PressureUnitMode = (ServoPressureUnitMode)Math.Clamp(value, 0, 2);
+            OnPropertyChanged(nameof(IsCustomUnit));
+            Dirty();
+            RefreshUnits();
+        }
     }
 
-    /// <summary>NG 后动作选择索引</summary>
-    public int AfterNgActionIndex
+    public bool IsCustomUnit => Section.PressureUnitMode == ServoPressureUnitMode.Custom;
+    public string CustomPressureUnitName { get => Section.CustomPressureUnitName; set { Section.CustomPressureUnitName = value ?? string.Empty; Dirty(); RefreshUnits(); } }
+    public double CustomPressureUnitFactor { get => Section.CustomPressureUnitFactor; set { Section.CustomPressureUnitFactor = value > 0 ? value : 1.0; Dirty(); RefreshUnits(); } }
+    public string UnitPreviewText
     {
-        get => (int)Section.AfterNgAction;
-        set => SetEnum(
-            Section.AfterNgAction,
-            (ServoAfterNgAction)Math.Clamp(value, 0, AfterNgActionTexts.Count - 1),
-            action => Section.AfterNgAction = action);
+        get
+        {
+            ServoPressUnitConverter c = Section.UnitConverter;
+            return $"1 kg = {c.FactorFromKg:F6} {c.UnitName}；1000 kg = {c.FromKg(1000):F3} {c.UnitName}";
+        }
     }
 
-    /// <summary>光幕后任务动作选择索引</summary>
-    public int TaskAfterGratingActionIndex
+    // ===== 7 触发与软件触发 =====
+    /// <summary>切换离开软件触发模式前的确认回调（由 View 注入弹窗；返回 false 则保持原模式）。</summary>
+    public Func<ServoPressTriggerMode, bool>? ConfirmTriggerModeChange { get; set; }
+
+    public int TriggerModeIndex
     {
-        get => (int)Section.TaskAfterGratingAction;
-        set => SetEnum(
-            Section.TaskAfterGratingAction,
-            (ServoTaskAfterGratingAction)Math.Clamp(value, 0, TaskAfterGratingActionTexts.Count - 1),
-            action => Section.TaskAfterGratingAction = action);
+        get => (int)Section.TriggerMode;
+        set
+        {
+            ServoPressTriggerMode next = (ServoPressTriggerMode)Math.Clamp(value, 0, 2);
+            if (next == Section.TriggerMode)
+            {
+                OnPropertyChanged();
+                return;
+            }
+
+            if (next != ServoPressTriggerMode.Software && Section.TriggerMode == ServoPressTriggerMode.Software
+                && ConfirmTriggerModeChange is { } confirm && !confirm(next))
+            {
+                OnPropertyChanged(); // 回读原索引
+                return;
+            }
+
+            Section.TriggerMode = next;
+            Section.SyncTriggerModeRegisters();
+            Dirty();
+            RefreshTriggerRows();
+            OnPropertyChanged(nameof(IsSoftwareTriggerMode));
+            OnPropertyChanged(nameof(TriggerModeWarningText));
+            OnPropertyChanged(nameof(IsDualIo));
+        }
     }
 
-    /// <summary>光幕后回原动作选择索引</summary>
-    public int BackAfterGratingActionIndex
+    public bool IsSoftwareTriggerMode => Section.TriggerMode == ServoPressTriggerMode.Software;
+
+    /// <summary>非软件触发模式不支持项常显提示（空串=软件触发模式）。</summary>
+    public string TriggerModeWarningText => Section.TriggerMode == ServoPressTriggerMode.Software
+        ? string.Empty
+        : Section.TriggerMode == ServoPressTriggerMode.Hybrid
+            ? "当前为混合触发：物理 IO 也可直接启动，以下功能不可保证/不支持——序列号先校验后测试、MES 开工许可门控、软件双 IO 逻辑、软件按步序触发推进、软件暂停/跳步联锁。"
+            : "当前为 IO 触发：物理 IO 直接启动压机，以下功能不支持——序列号先校验后测试、MES 开工许可门控、软件双 IO 逻辑、软件按步序触发推进、软件 F 参数运行触发/暂停/跳步（急停仍有效）。";
+
+    public int TriggerLogicIndex { get => (int)Section.TriggerLogic; set { Section.TriggerLogic = (ServoPressSoftwareTriggerLogic)Math.Clamp(value, 0, 1); OnPropertyChanged(nameof(IsDualIo)); Dirty(); } }
+    public bool IsDualIo => Section.TriggerLogic == ServoPressSoftwareTriggerLogic.DualIo;
+    public int SecondTriggerSourceIndex { get => (int)Section.SecondTriggerSource; set { Section.SecondTriggerSource = (ServoPressSecondTriggerSource)Math.Clamp(value, 0, 1); OnPropertyChanged(nameof(IsFunctionalSecond)); Dirty(); } }
+    public bool IsFunctionalSecond => Section.SecondTriggerSource == ServoPressSecondTriggerSource.FunctionalInput;
+    public int SecondTriggerFunctionalBit { get => Section.SecondTriggerFunctionalBit; set { Section.SecondTriggerFunctionalBit = Math.Clamp(value, 0, 13); Dirty(); } }
+    public int SecondTriggerRawInputIndex { get => Section.SecondTriggerRawInputIndex; set { Section.SecondTriggerRawInputIndex = Math.Clamp(value, 1, 12); Dirty(); } }
+    public int TriggerDebounceMs { get => Section.TriggerDebounceMs; set { Section.TriggerDebounceMs = Math.Clamp(value, 0, 2000); Dirty(); } }
+    public int DualIoTimingWindowMs { get => Section.DualIoTimingWindowMs; set { Section.DualIoTimingWindowMs = Math.Clamp(value, 0, 5000); Dirty(); } }
+    public int TriggerPulseMs { get => Section.TriggerPulseMs; set { Section.TriggerPulseMs = Math.Clamp(value, 10, 1000); Dirty(); } }
+    public int TriggerConfirmTimeoutMs { get => Section.TriggerConfirmTimeoutMs; set { Section.TriggerConfirmTimeoutMs = Math.Clamp(value, 100, 10000); Dirty(); } }
+    public int TriggerArmTimeoutMs { get => Section.TriggerArmTimeoutMs; set { Section.TriggerArmTimeoutMs = Math.Clamp(value, 0, 3600000); Dirty(); } }
+    public bool RequireSerialNumberBeforeStart { get => Section.RequireSerialNumberBeforeStart; set { Section.RequireSerialNumberBeforeStart = value; Dirty(); } }
+    public int AfterCompletedActionIndex { get => (int)Section.AfterCompletedAction; set { Section.AfterCompletedAction = (ServoPressAfterCompletedAction)Math.Clamp(value, 0, 1); Dirty(); } }
+
+    // ===== 6 补偿与物料检测 =====
+    public bool PositionCompensationEnabled { get => Section.PositionCompensationEnabled; set { Section.PositionCompensationEnabled = value; Dirty(); } }
+    public bool MaterialInspectionEnabled { get => Section.MaterialInspectionEnabled; set { Section.MaterialInspectionEnabled = value; OnPropertyChanged(nameof(MaterialInspectionHex)); Dirty(); RefreshMaterialIoRow(); } }
+    public bool MaterialInspectionReverse { get => Section.MaterialInspectionReverse; set { Section.MaterialInspectionReverse = value; OnPropertyChanged(nameof(MaterialInspectionHex)); Dirty(); RefreshMaterialIoRow(); } }
+    public int MaterialInspectionTerminal { get => Section.MaterialInspectionTerminal; set { Section.MaterialInspectionTerminal = value; OnPropertyChanged(nameof(MaterialInspectionHex)); Dirty(); RefreshMaterialIoRow(); } }
+    public string MaterialInspectionHex => $"P5-91 = 0x{Section.MaterialInspectionRaw:X2}（00 禁用；Si3 正逻辑 03 / 负逻辑 13）";
+
+    // ===== 9 压力校正 =====
+    public bool CalibrationEnabled { get => Section.CalibrationEnabled; set { Section.CalibrationEnabled = value; Dirty(); } }
+
+    // ===== 压机在线读取/写入 =====
+    public ICommand ReadFromPressCommand { get; }
+    public ICommand WriteToPressCommand { get; }
+    public bool IsPressBusy { get => _pressBusy; private set { if (_pressBusy != value) { _pressBusy = value; OnPropertyChanged(); } } }
+    public string PressStatusText { get => _pressStatusText; private set { if (_pressStatusText != value) { _pressStatusText = value; OnPropertyChanged(); } } }
+
+    public void BindDeviceResolver(Func<IHardwareDevice?> resolver)
     {
-        get => (int)Section.BackAfterGratingAction;
-        set => SetEnum(
-            Section.BackAfterGratingAction,
-            (ServoBackAfterGratingAction)Math.Clamp(value, 0, BackAfterGratingActionTexts.Count - 1),
-            action => Section.BackAfterGratingAction = action);
+        _deviceResolver = resolver;
+        PressStatusText = resolver() is IServoPressDevice { Transport.IsConnected: true }
+            ? "压机在线：可从压机读取参数，或把当前修改写入压机并回读校验。"
+            : "压机未连接/未注册：仍可编辑并保存到本机配置。";
     }
 
-    /// <summary>启动触发源选择索引（0 = F3-00 软件触发，1 = P5-80 面板输入）</summary>
-    public int RunTriggerSourceIndex
+    private IServoPressTransport? ResolveOnlineTransport()
     {
-        get => (int)Section.RunTriggerSource;
-        set => SetEnum(
-            Section.RunTriggerSource,
-            (ServoRunTriggerSource)Math.Clamp(value, 0, RunTriggerSourceTexts.Count - 1),
-            source => Section.RunTriggerSource = source);
+        IServoPressDevice? device = _deviceResolver?.Invoke() as IServoPressDevice;
+        return device?.Transport is { IsConnected: true } transport ? transport : null;
     }
 
-    // ===== 需求6：0/1 数值寄存器 → 开关（SettingSwitchStyle）的布尔代理 =====
-    // 寄存器仍按 0/1 存储（不改属性名、保持序列化兼容），仅面板以开关呈现。
-
-    /// <summary>位置全闭环使能（G0-70：false = 半闭环 / true = 全闭环光栅尺）</summary>
-    public bool ClosedLoopEnabled
+    public async Task ReadFromPressAsync()
     {
-        get => Section.ClosedLoopEnable == 1;
-        set => SetFlag(value, v => Section.ClosedLoopEnable = v ? 1 : 0);
+        if (IsPressBusy) return;
+        IServoPressTransport? transport = ResolveOnlineTransport();
+        if (transport is null) { PressStatusText = "压机未连接，无法读取"; return; }
+        transport.ApplyTimingOptions(Section.ResponseTimeoutMs, Section.RetryCount);
+        IsPressBusy = true;
+        try
+        {
+            IReadOnlyList<string> errors = await _pressWriter.ReadDeviceSettingsAsync(transport, Section, null).ConfigureAwait(false);
+            RebuildRows();
+            RaiseAll();
+            RefreshUnits();
+            _changed?.Invoke();
+            PressStatusText = errors.Count == 0
+                ? $"已从压机读取全部参数（{DateTime.Now:HH:mm:ss}）"
+                : $"读取部分失败：{string.Join("；", errors.Take(3))}";
+        }
+        catch (Exception ex)
+        {
+            PressStatusText = $"读取失败：{ex.Message}";
+        }
+        finally { IsPressBusy = false; }
     }
 
-    /// <summary>光幕信号使能（P5-77）</summary>
-    public bool LightCurtainEnabled
+    public async Task WriteToPressAsync()
     {
-        get => Section.LightCurtainEnable == 1;
-        set => SetFlag(value, v => Section.LightCurtainEnable = v ? 1 : 0);
+        if (IsPressBusy) return;
+        IServoPressTransport? transport = ResolveOnlineTransport();
+        if (transport is null) { PressStatusText = "压机未连接，无法写入"; return; }
+        IReadOnlyList<string> errors = Validate();
+        if (errors.Count > 0)
+        {
+            PressStatusText = "校验未通过，未写入：" + string.Join("；", errors.Take(3));
+            return;
+        }
+        transport.ApplyTimingOptions(Section.ResponseTimeoutMs, Section.RetryCount);
+        IsPressBusy = true;
+        try
+        {
+            ServoPressDownloadReport report = await _pressWriter.WriteDeviceSettingsAsync(transport, Section, null, force: false).ConfigureAwait(false);
+            if (!report.Succeeded)
+            {
+                PressStatusText = "写入失败：" + string.Join("；", report.Errors.Take(3))
+                    + (report.ServoDisabledForWrite ? "（写入前已自动断开压机使能，当前保持断开）" : string.Empty);
+                return;
+            }
+            IReadOnlyList<string> mismatches = await _pressWriter.VerifyDeviceSettingsAsync(transport, Section, null).ConfigureAwait(false);
+            string status = mismatches.Count == 0
+                ? $"已写入压机并回读一致（写入 {report.Registers} 个寄存器，{DateTime.Now:HH:mm:ss}）"
+                : $"写入完成但回读不一致：{string.Join("；", mismatches.Take(3))}";
+            if (report.ServoDisabledForWrite)
+            {
+                status += report.ServoEnableRestored
+                    ? "；写前已自动断开使能，写后已恢复软件使能"
+                    : report.RequiresPowerCycle
+                        ? "；写前已自动断开使能，当前保持断开，请断电重启后再使能"
+                        : "；写前已自动断开使能，当前保持断开";
+            }
+            if (report.RequiresPowerCycle)
+            {
+                string names = string.Join("、", report.PowerCycleCodes.Select(code =>
+                {
+                    ServoPressRegisterDescriptor? d = ServoPressRegisterCatalog.Find(code);
+                    return d is null ? code : $"{code} {d.DisplayName}";
+                }));
+                status += $"；以下参数需断电重启后生效：{names}";
+            }
+            PressStatusText = status;
+        }
+        catch (Exception ex)
+        {
+            PressStatusText = $"写入失败：{ex.Message}";
+        }
+        finally { IsPressBusy = false; }
     }
 
-    /// <summary>急停信号使能（P5-78）</summary>
-    public bool EmergencyStopEnabled
+    // ===== 生命周期/校验 =====
+
+    public ServoPressStationSettingsPanelViewModel()
     {
-        get => Section.EmergencyStopEnable == 1;
-        set => SetFlag(value, v => Section.EmergencyStopEnable = v ? 1 : 0);
+        ReadFromPressCommand = new AsyncPanelCommand(ReadFromPressAsync);
+        WriteToPressCommand = new AsyncPanelCommand(WriteToPressAsync);
     }
 
-    /// <summary>零漂上电自动校正使能（G0-78）</summary>
-    public bool ZeroDriftAutoCorrectEnabled
-    {
-        get => Section.ZeroDriftAutoCorrect == 1;
-        set => SetFlag(value, v => Section.ZeroDriftAutoCorrect = v ? 1 : 0);
-    }
-
-    /// <summary>G0-03 双 IO 触发使能（寄存器值 0/1）</summary>
-    public bool DoubleIOTestEnable
-    {
-        get => Section.G0_03 == 1;
-        set => SetFlag(value, v => Section.G0_03 = v ? 1 : 0);
-    }
-
-    /// <inheritdoc />
-    /// <remarks><paramref name="parametersJson"/> 为空（硬件实例首次创建/旧配置无参数）
-    /// 时回退出厂默认，不阻断设置页打开。</remarks>
     public void Load(string parametersJson, Action changed)
     {
         _changed = changed;
-
-        ServoPressStationSection section = Parse(parametersJson);
-        section.NormalizeCalibrationPoints();
-        section.NormalizeCompensationPoints();
-        Section = section;
-
-        RaiseEnumProxies();
+        _pressWriter.ResetCache();
+        Section = Parse(parametersJson);
+        Section.Normalize();
+        RebuildRows();
+        RaiseAll();
     }
 
-    /// <inheritdoc />
     public string WriteTo()
     {
-        Section.NormalizeCalibrationPoints();
-        Section.NormalizeCompensationPoints();
+        Section.Normalize();
         return JsonSerializer.Serialize(Section);
     }
 
-    /// <inheritdoc />
-    /// <remarks>UI 控件的上下限已挡掉绝大多数越界；此处兜住程序化赋值/损坏配置，
-    /// 返回的错误文案由宿主聚合后阻断保存。</remarks>
     public IReadOnlyList<string> Validate()
     {
         List<string> errors = [];
-
-        if (Section.PollIntervalMs < 50 || Section.PollIntervalMs > 2000)
+        foreach (ServoPressSettingRowViewModel row in _allRows)
         {
-            errors.Add(RangeError(nameof(Section.PollIntervalMs), "HSW_ServoPress_PollInterval"));
+            if (!row.IsValid && row.ParseError is { } err) errors.Add($"{row.Code} {row.DisplayName}：{err}");
         }
-        if (Section.SlowPollIntervalMs < Section.PollIntervalMs)
+        foreach (ServoPressCalibrationRowViewModel row in _calibration)
         {
-            errors.Add(LanguageManager.Instance["SP_Err_SlowPollLessThanFast"]);
+            if (!row.IsValid && row.Error is { } err) errors.Add($"校正点 {row.Index}：{err}");
         }
-        if (Section.ReceiveTimeoutMs < 100 || Section.ReceiveTimeoutMs > 60000)
+        foreach (ServoPressCompensationRowViewModel row in _compensation)
         {
-            errors.Add(RangeError(nameof(Section.ReceiveTimeoutMs), "HSW_ServoPress_ReceiveTimeout"));
+            if (!row.IsValid && row.Error is { } err) errors.Add($"位置补偿 {row.Index}：{err}");
         }
-        if (Section.CurvePointLimit < 1000)
-        {
-            errors.Add(RangeError(nameof(Section.CurvePointLimit), "HSW_ServoPress_CurvePointLimit"));
-        }
-        if (Section.JogSpeed <= 0)
-        {
-            errors.Add(RangeError(nameof(Section.JogSpeed), "HSW_ServoPress_JogSpeed"));
-        }
-        if (Section.SoftLimitLower > Section.SoftLimitUpper)
-        {
-            errors.Add(LanguageManager.Instance["SP_Err_SoftLimitOrder"]);
-        }
-        if (Section.SensorRatedVoltage == Section.SensorNoLoadVoltage)
-        {
-            // 两点相同会导致压力换算除零，PLC 侧压力恒 0
-            errors.Add(LanguageManager.Instance["SP_Err_SensorVoltageEqual"]);
-        }
-        if (Section.CalibrationEnabled && !IsCalibrationMonotonic(out string calibrationError))
-        {
-            errors.Add(calibrationError);
-        }
-        if (Section.MaterialInspectionEnabled && Section.MaterialInspectionThreshold <= 0)
-        {
-            errors.Add(RangeError(nameof(Section.MaterialInspectionThreshold), "HSW_ServoPress_MaterialThreshold"));
-        }
-
+        errors.AddRange(Section.Validate());
         return errors;
     }
 
-    /// <summary>供面板在任意编辑动作后统一上报「已修改」（View 的 LostFocus/选择变更统一调用）</summary>
     public void MarkChanged() => _changed?.Invoke();
 
-    /// <summary>开关代理写入：值变化才落段（0/1）并通知面板</summary>
-    private void SetFlag(bool value, Action<bool> assign, [CallerMemberName] string? propertyName = null)
+    private void Dirty()
     {
-        assign(value);
-        Raise(propertyName);
-        MarkChanged();
+        _changed?.Invoke();
+        OnPropertyChanged();
     }
 
-    /// <summary>枚举代理写入：值变化才落段并通知面板</summary>
-    private void SetEnum<TEnum>(TEnum current, TEnum value, Action<TEnum> assign, [CallerMemberName] string? propertyName = null)
-        where TEnum : struct, Enum
+    private void OnUnitChanged()
     {
-        if (EqualityComparer<TEnum>.Default.Equals(current, value))
-        {
-            return;
-        }
-
-        assign(value);
-        Raise(propertyName);
-        MarkChanged();
+        RefreshUnits();
     }
 
-    /// <summary>
-    /// 校正点单调性校验：设定压力低 &lt; 高、实测压力低 &lt; 高，且设定压力随点序号递增
-    /// （与 PLC 侧线性插值口径一致；非单调会让分段换算出现负斜率）。
-    /// </summary>
-    private bool IsCalibrationMonotonic(out string error)
+    private void RefreshUnits()
     {
-        error = string.Empty;
-        List<ServoPressCalibrationPoint> points = Section.CalibrationPoints;
-        int previousLow = int.MinValue;
+        ServoPressUnitContext.Update(Section);
+        foreach (ServoPressSettingRowViewModel row in _allRows) row.Refresh();
+        foreach (ServoPressCalibrationRowViewModel row in _calibration) row.Refresh();
+        foreach (ServoPressCompensationRowViewModel row in _compensation) row.Refresh();
+        OnPropertyChanged(nameof(UnitPreviewText));
+    }
 
-        for (int i = 0; i < points.Count; i++)
+    private void RefreshTriggerRows()
+    {
+        foreach (ServoPressSettingRowViewModel row in TriggerRows) row.Refresh();
+    }
+
+    private void RefreshMaterialIoRow()
+    {
+        ServoPressSettingRowViewModel? row = IoRows.FirstOrDefault(r => r.Code == "P5-91");
+        row?.Refresh();
+    }
+
+    private void RebuildRows()
+    {
+        MechanicalRows.Clear(); SensorRows.Clear(); LimitRows.Clear(); IoRows.Clear();
+        TriggerRows.Clear(); ClosedLoopRows.Clear(); CalibrationRows.Clear(); CompensationRows.Clear();
+        _allRows.Clear(); _calibration.Clear(); _compensation.Clear();
+
+        foreach (ServoPressRegisterDescriptor d in ServoPressRegisterCatalog.All)
         {
-            ServoPressCalibrationPoint point = points[i];
-            if (point.SetPressureLow > point.SetPressureHigh)
+            if (d.Code is "G0-02") continue; // 运行指令触发方式由软件触发模式联动，不直接手改
+            if (d.Category == ServoPressSettingCategory.Calibration)
             {
-                error = string.Format(LanguageManager.Instance["SP_Err_CalibrationOrder"], i + 1);
-                return false;
+                if (d.Code == "G1-00") continue; // 校正使能单独开关
+                continue;
+            }
+            if (d.Category == ServoPressSettingCategory.CompensationMaterial)
+            {
+                if (d.Code == "PA-00") continue; // 位置补偿开关单独开关
+                continue;
             }
 
-            if (point.SetPressureLow < previousLow)
+            bool hex = d.Category == ServoPressSettingCategory.IoMapping;
+            ServoPressSettingRowViewModel row = new(d, Section, Dirty, hex);
+            _allRows.Add(row);
+            switch (d.Category)
             {
-                error = string.Format(LanguageManager.Instance["SP_Err_CalibrationAscending"], i + 1);
-                return false;
+                case ServoPressSettingCategory.MechanicalHoming: MechanicalRows.Add(row); break;
+                case ServoPressSettingCategory.SensorPressure: SensorRows.Add(row); break;
+                case ServoPressSettingCategory.LimitSafety: LimitRows.Add(row); break;
+                case ServoPressSettingCategory.IoMapping: IoRows.Add(row); break;
+                case ServoPressSettingCategory.Trigger: TriggerRows.Add(row); break;
+                case ServoPressSettingCategory.ClosedLoop: ClosedLoopRows.Add(row); break;
             }
-
-            previousLow = point.SetPressureLow;
         }
 
-        return true;
+        for (int i = 1; i <= ServoPressPlcAddresses.CalibrationPointCount; i++)
+        {
+            ServoPressCalibrationRowViewModel row = new(i, Section, Dirty);
+            CalibrationRows.Add(row);
+            _calibration.Add(row);
+        }
+
+        for (int i = 1; i <= ServoPressPlcAddresses.CompensationPointCount; i++)
+        {
+            ServoPressCompensationRowViewModel row = new(i, Section, Dirty);
+            CompensationRows.Add(row);
+            _compensation.Add(row);
+        }
     }
 
-    /// <summary>解析模块段：空串/缺失/损坏(json 非法) 一律回退出厂默认，不阻断设置页打开。</summary>
+    private void RaiseAll()
+    {
+        foreach (string prop in new[]
+        {
+            nameof(Section), nameof(PrimaryInterfaceIndex), nameof(SecondaryPortEnabled), nameof(SecondaryInterfaceIndex),
+            nameof(SecondaryPortName), nameof(SignalPollIntervalMs), nameof(CurveSampleRateHz), nameof(IdlePollIntervalMs),
+            nameof(ArmedPollIntervalMs), nameof(ResultSettleMs), nameof(ResultSettleTimeoutMs), nameof(SignalDebounceMs),
+            nameof(ResponseTimeoutMs), nameof(RetryCount), nameof(EnableDisableTimeoutMs), nameof(OfflineFailureThreshold),
+            nameof(CurvePointLimit), nameof(PressureDecimals), nameof(PositionDecimals),
+            nameof(PressureUnitModeIndex), nameof(IsCustomUnit), nameof(CustomPressureUnitName), nameof(CustomPressureUnitFactor),
+            nameof(UnitPreviewText), nameof(TriggerModeIndex), nameof(IsSoftwareTriggerMode), nameof(TriggerModeWarningText), nameof(TriggerLogicIndex), nameof(IsDualIo),
+            nameof(SecondTriggerSourceIndex), nameof(IsFunctionalSecond), nameof(SecondTriggerFunctionalBit),
+            nameof(SecondTriggerRawInputIndex), nameof(TriggerDebounceMs), nameof(DualIoTimingWindowMs),
+            nameof(TriggerPulseMs), nameof(TriggerConfirmTimeoutMs), nameof(TriggerArmTimeoutMs),
+            nameof(RequireSerialNumberBeforeStart), nameof(AfterCompletedActionIndex), nameof(PositionCompensationEnabled),
+            nameof(MaterialInspectionEnabled), nameof(MaterialInspectionReverse), nameof(MaterialInspectionTerminal),
+            nameof(MaterialInspectionHex), nameof(CalibrationEnabled)
+        })
+        {
+            OnPropertyChanged(prop);
+        }
+    }
+
     private static ServoPressStationSection Parse(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return ServoPressStationSection.CreateDefault();
-        }
-
+        if (string.IsNullOrWhiteSpace(json)) return ServoPressStationSection.CreateDefault();
         try
         {
-            return JsonSerializer.Deserialize<ServoPressStationSection>(json)
-                ?? ServoPressStationSection.CreateDefault();
+            return JsonSerializer.Deserialize<ServoPressStationSection>(json) ?? ServoPressStationSection.CreateDefault();
         }
         catch (JsonException)
         {
@@ -376,27 +773,19 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
         }
     }
 
-    /// <summary>通知全部枚举代理（换段后索引需重算）</summary>
-    private void RaiseEnumProxies()
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    private sealed class AsyncPanelCommand : ICommand
     {
-        Raise(nameof(PressureUnitIndex));
-        Raise(nameof(AfterNgActionIndex));
-        Raise(nameof(TaskAfterGratingActionIndex));
-        Raise(nameof(BackAfterGratingActionIndex));
-        Raise(nameof(RunTriggerSourceIndex));
-        Raise(nameof(ClosedLoopEnabled));
-        Raise(nameof(LightCurtainEnabled));
-        Raise(nameof(EmergencyStopEnabled));
-        Raise(nameof(ZeroDriftAutoCorrectEnabled));
-        Raise(nameof(DoubleIOTestEnable));
+        private readonly Func<Task> _execute;
+        public AsyncPanelCommand(Func<Task> execute) => _execute = execute;
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public async void Execute(object? parameter)
+        {
+            try { await _execute().ConfigureAwait(true); }
+            catch { /* 面板命令内部已捕获并显示状态 */ }
+        }
     }
-
-    /// <summary>拼装一条越界提示（字段名走本地化，属性名保留便于现场定位）。</summary>
-    private static string RangeError(string propertyName, string fieldKey) => string.Format(
-        LanguageManager.Instance["HSW_ModulePanelRangeError"],
-        LanguageManager.Instance[fieldKey],
-        propertyName);
-
-    private void Raise([CallerMemberName] string? propertyName = null) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }

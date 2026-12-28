@@ -3330,6 +3330,14 @@
     <value>接收超时（ms）</value>
     <comment>Hardware Settings View - Receive timeout ms</comment>
   </data>
+  <data name="HSW_ServoPressRetryCount" xml:space="preserve">
+    <value>读取重试次数</value>
+    <comment>Hardware Settings View - Servo press read retry count</comment>
+  </data>
+  <data name="HSW_ServoPressInterfaceType" xml:space="preserve">
+    <value>接口类型</value>
+    <comment>Hardware Settings View - Servo press interface type</comment>
+  </data>
   <data name="HSW_CollectorSettings" xml:space="preserve">
     <value>数据采集器</value>
     <comment>Hardware Settings View - Collectors tab header</comment>
@@ -13106,4 +13114,13 @@
   <data name="PCT_KeyFramesLabel" xml:space="preserve"><value>关键调用栈</value></data>
   <data name="PCT_ReportUnavailable" xml:space="preserve"><value>未生成（写入失败）</value></data>
   <data name="PCT_RecentLogsHintDetail" xml:space="preserve"><value>崩溃报告中已附带最近 100 条日志上下文</value></data>
+  <data name="SP_DataSource_PressCurve" xml:space="preserve">
+    <value>实时压装曲线</value>
+  </data>
+  <data name="SP_DataSource_MaxPressure" xml:space="preserve">
+    <value>最大压力（稳态）</value>
+  </data>
+  <data name="SP_DataSource_FinalPressure" xml:space="preserve">
+    <value>最后压力（稳态）</value>
+  </data>
 </root>

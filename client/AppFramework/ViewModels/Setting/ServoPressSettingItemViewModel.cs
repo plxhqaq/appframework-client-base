@@ -171,6 +171,10 @@ namespace AppFramework.ViewModels.Setting
             }
 
             panel.Load(_parametersJson, changed);
+            if (panel is IHardwareDeviceAwarePanel deviceAware)
+            {
+                deviceAware.BindDeviceResolver(() => _host.ResolveServoPressDevice(Name));
+            }
             ParametersPanel = panel;
         }
 

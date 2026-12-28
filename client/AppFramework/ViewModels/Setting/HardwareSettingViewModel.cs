@@ -9,6 +9,7 @@ using AppFramework.Core.Share.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Entity.SysUserManage.Base;
 using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.Android;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
@@ -966,6 +967,18 @@ namespace AppFramework.ViewModels.Setting
         /// 按类型查找伺服压机参数面板（模块贡献面）：遍历已注册模块描述符，
         /// 由模块自行判定「本类别 + 本类型」是否归它管；无模块贡献时返回 null（宿主不渲染参数区）。
         /// </summary>
+        /// <summary>按实例名从统一硬件注册表解析当前伺服压机设备（供参数面板从压机读取/写入压机）。</summary>
+        internal IHardwareDevice? ResolveServoPressDevice(string instanceName)
+        {
+            if (_services?.GetService(typeof(IHardwareRegistry)) is not IHardwareRegistry registry
+                || string.IsNullOrWhiteSpace(instanceName))
+            {
+                return null;
+            }
+
+            return registry.Get(HardwareCategory.ServoPress, instanceName);
+        }
+
         internal IHardwareParametersPanel? CreateServoPressParametersPanel(string typeId)
         {
             if (_moduleRegistry is null || _services is null)

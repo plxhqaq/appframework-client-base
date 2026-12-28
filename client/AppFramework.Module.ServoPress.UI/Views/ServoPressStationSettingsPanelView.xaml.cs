@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Setting;
 using HpUpDown = HandyControl.Controls.NumericUpDown;
 
@@ -27,6 +28,25 @@ namespace AppFramework.Module.ServoPress.UI.Views
         public ServoPressStationSettingsPanelView()
         {
             InitializeComponent();
+            DataContextChanged += OnDataContextChanged;
+        }
+
+        private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (DataContext is ServoPressStationSettingsPanelViewModel vm)
+            {
+                vm.ConfirmTriggerModeChange = mode =>
+                {
+                    string target = mode == ServoPressTriggerMode.Hybrid ? "混合触发" : "IO 触发";
+                    string message = $"切换到“{target}”后，物理 IO 可直接启动压机，以下功能将不再支持/不可保证：\n"
+                        + "1. 序列号先校验后测试与 MES 开工许可门控；\n"
+                        + "2. 软件双 IO 触发逻辑（启动+第二触发点）；\n"
+                        + "3. 软件按步序触发推进与软件暂停/跳步；\n"
+                        + "4. 触发前软件联锁（急停硬件信号仍始终有效）。\n\n"
+                        + "确认切换吗？";
+                    return System.Windows.MessageBox.Show(message, "切换触发模式提示", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.Yes;
+                };
+            }
         }
 
         /// <summary>
