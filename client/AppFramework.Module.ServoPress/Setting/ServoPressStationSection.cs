@@ -31,16 +31,6 @@ public sealed class ServoPressStationSection
     // 1. 连接、采集与单位（软件侧）
     // ========================================================================
 
-    /// <summary>主接口类型：默认 RS485；RS232 为厂商内置调试接口可配置。</summary>
-    public ServoPressInterfaceType PrimaryInterface { get; set; } = ServoPressInterfaceType.Rs485;
-
-    /// <summary>可选副串口（默认关闭；开启后用于曲线/结果等低频事务分流）。</summary>
-    public bool SecondaryPortEnabled { get; set; }
-
-    public ServoPressInterfaceType SecondaryInterface { get; set; } = ServoPressInterfaceType.Rs232;
-
-    public string SecondaryPortName { get; set; } = string.Empty;
-
     /// <summary>运行态实时快照周期(ms)：默认 20ms = 50Hz。</summary>
     public int SignalPollIntervalMs { get; set; } = 20;
 
@@ -129,6 +119,12 @@ public sealed class ServoPressStationSection
     /// <summary>测试完成后的自动动作（默认不自动回原，操作员在主页复位）。</summary>
     public ServoPressAfterCompletedAction AfterCompletedAction { get; set; } = ServoPressAfterCompletedAction.None;
 
+    /// <summary>运行结束后是否延迟自动执行一次零漂校正（F3-09）。</summary>
+    public bool AutoZeroDriftEnabled { get; set; }
+
+    /// <summary>运行结束后自动零漂校正的延迟时间(ms)，默认 3000。</summary>
+    public int AutoZeroDriftDelayMs { get; set; } = 3000;
+
     // ========================================================================
     // 3. 压机参数（寄存器工程整数，按功能码 Key）
     // ========================================================================
@@ -185,6 +181,7 @@ public sealed class ServoPressStationSection
         TriggerPulseMs = Math.Clamp(TriggerPulseMs, 10, 1000);
         TriggerConfirmTimeoutMs = Math.Clamp(TriggerConfirmTimeoutMs, 100, 10000);
         TriggerArmTimeoutMs = Math.Clamp(TriggerArmTimeoutMs, 0, 3600000);
+        AutoZeroDriftDelayMs = Math.Clamp(AutoZeroDriftDelayMs, 0, 600000);
         if (PressureUnitMode == ServoPressureUnitMode.Custom)
         {
             if (string.IsNullOrWhiteSpace(CustomPressureUnitName))

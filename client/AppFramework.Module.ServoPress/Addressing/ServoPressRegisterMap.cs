@@ -12,7 +12,7 @@
 
 namespace AppFramework.Module.ServoPress.Addressing;
 
-/// <summary>硬件设置页签分类（与 9 页签 UI 一一对应）。</summary>
+/// <summary>硬件设置寄存器分类（硬件设置页按 6 页签归并展示）。</summary>
 public enum ServoPressSettingCategory
 {
     ConnectionAcquisitionUnit = 0,

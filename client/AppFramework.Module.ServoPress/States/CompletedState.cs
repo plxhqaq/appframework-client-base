@@ -5,7 +5,9 @@
 //          1) 结果块稳态读取（窗口 500ms/超时 5s，连续两次一致）；失败降级软件采样；
 //          2) 数据链评估（压机侧结果优先；压机 OK 才启用软件范围判定；显示单位投影）；
 //          3) 写入 Context.LastEvaluation / CurrentResult / 测试完成时间；
-//        驻留期间无行为，等待主页“报警清除/复位回原”或清码复位回 Wait。
+//        驻留期间：若启用“运行结束后延迟自动零漂校正”，延迟到点后执行一次零漂校正
+//        （F3-09 脉冲）；离开完成态/停机时由状态机取消，不再发脉冲。
+//        其余时间无行为，等待主页“报警清除/复位回原”或清码复位回 Wait。
 // ============================================================================
 
 using System.Diagnostics;
@@ -132,6 +134,44 @@ public sealed class CompletedState : ServoPressStateBase
             "ServoPress", category: LogCategory.Test);
     }
 
-    public override Task ExecuteAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
+    public override async Task ExecuteAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
+    {
+        ServoPressStationSection station = Context.StationSection;
+        if (!station.AutoZeroDriftEnabled)
+        {
+            return;
+        }
+
+        int delayMs = Math.Clamp(station.AutoZeroDriftDelayMs, 0, 600000);
+        try
+        {
+            if (delayMs > 0)
+            {
+                await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            IServoPressTransport? transport = Context.Transport;
+            if (transport is null || !transport.IsConnected)
+            {
+                AppLogger.Warn($"[{Context.StationName}] 运行结束后自动零漂校正已跳过：压机未连接", "ServoPress", category: LogCategory.Test);
+                return;
+            }
+
+            await ServoPressCommandExecutor.ZeroDriftCorrectionAsync(transport, station, cancellationToken).ConfigureAwait(false);
+            AppLogger.Info($"[{Context.StationName}] 运行结束 {delayMs}ms 后已自动执行零漂校正", "ServoPress", category: LogCategory.Test);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // 离开完成态/停机属正常取消
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn($"[{Context.StationName}] 运行结束后自动零漂校正失败：{ex.Message}", "ServoPress", category: LogCategory.Test);
+        }
+    }
 }

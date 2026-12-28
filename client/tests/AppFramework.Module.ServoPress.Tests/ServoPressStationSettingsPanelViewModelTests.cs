@@ -1,6 +1,6 @@
 // ============================================================================
 //  文件：ServoPressStationSettingsPanelViewModelTests.cs
-//  说明：9 页签参数面板 VM 测试：全参数行覆盖、默认值、单位换算、位置补偿/物料检测、
+//  说明：6 页签参数面板 VM 测试：全参数行覆盖、默认值、单位换算、位置补偿/物料检测、
 //        触发模式联动、校验；确保无“假设置”（每项来自寄存器清单且有范围）。
 // ============================================================================
 
@@ -198,6 +198,157 @@ public sealed class ServoPressStationSettingsPanelViewModelTests
         ServoPressStationSettingsPanelViewModel vm = new();
         vm.Load("{}", () => { });
         Assert.Empty(vm.Validate());
+    }
+
+    [Fact]
+    public void SoftwareSettingRows_BindAllSoftwareSettingsAndConditionalEnabledStates()
+    {
+        ServoPressStationSettingsPanelViewModel vm = new();
+        int changes = 0;
+        vm.Load(string.Empty, () => changes++);
+
+        Assert.Equal(12, vm.ConnectionSettingRows.Count);
+        Assert.Equal(5, vm.UnitSettingRows.Count);
+        Assert.Equal(12, vm.TriggerSettingRows.Count);
+        Assert.Equal(2, vm.AutoZeroSettingRows.Count);
+        Assert.Single(vm.CompensationToggleRows);
+        Assert.Equal(3, vm.MaterialInspectionRows.Count);
+        Assert.Single(vm.CalibrationToggleRows);
+        Assert.All(vm.ConnectionSettingRows, r =>
+        {
+            Assert.True(r.ShowNumber);
+            Assert.False(r.ShowText);
+            Assert.True(r.IsValid);
+        });
+
+        ServoPressSoftwareSettingRowViewModel poll = vm.ConnectionSettingRows.Single(r => r.DisplayName == "运行态信号轮询周期");
+        Assert.Equal(20, poll.NumberValue);
+        poll.NumberValue = 40;
+        Assert.Equal(40, vm.SignalPollIntervalMs);
+        ServoPressSoftwareSettingRowViewModel debounce = vm.ConnectionSettingRows.Single(r => r.DisplayName == "交互信号防抖");
+        Assert.Equal(100, debounce.NumberValue);
+        debounce.NumberValue = 150;
+        Assert.Equal(150, vm.SignalDebounceMs);
+        ServoPressSoftwareSettingRowViewModel timeout = vm.ConnectionSettingRows.Single(r => r.DisplayName == "断使能等待超时");
+        timeout.NumberValue = 2500;
+        Assert.Equal(2500, vm.EnableDisableTimeoutMs);
+
+        // 单位：自定义名称/系数仅在“自定义”模式下可用
+        ServoPressSoftwareSettingRowViewModel unitMode = vm.UnitSettingRows.Single(r => r.DisplayName == "显示单位");
+        ServoPressSoftwareSettingRowViewModel customName = vm.UnitSettingRows.Single(r => r.DisplayName == "自定义单位名称");
+        ServoPressSoftwareSettingRowViewModel customFactor = vm.UnitSettingRows.Single(r => r.DisplayName == "自定义单位换算系数");
+        Assert.True(unitMode.ShowCombo);
+        Assert.False(customName.IsEnabled);
+        Assert.False(customFactor.IsEnabled);
+        unitMode.SelectedOptionValue = (int)ServoPressureUnitMode.Custom;
+        Assert.True(vm.IsCustomUnit);
+        Assert.True(customName.IsEnabled);
+        Assert.True(customFactor.IsEnabled);
+        customName.ValueText = "kN";
+        customFactor.NumberValue = 0.01;
+        Assert.Equal("kN", vm.CustomPressureUnitName);
+        Assert.Equal(0.01, vm.CustomPressureUnitFactor, 8);
+
+        // 触发：双 IO 选项随触发逻辑联动；第二触发点来源联动功能位/物理端子
+        ServoPressSoftwareSettingRowViewModel source = vm.TriggerSettingRows.Single(r => r.DisplayName == "双 IO 第二触发点来源");
+        ServoPressSoftwareSettingRowViewModel bit = vm.TriggerSettingRows.Single(r => r.DisplayName == "第二触发点功能输入位");
+        ServoPressSoftwareSettingRowViewModel terminal = vm.TriggerSettingRows.Single(r => r.DisplayName == "第二触发点物理端子");
+        Assert.False(source.IsEnabled);
+        Assert.False(bit.IsEnabled);
+        Assert.False(terminal.IsEnabled);
+        vm.TriggerLogicIndex = (int)ServoPressSoftwareTriggerLogic.DualIo;
+        Assert.True(source.IsEnabled);
+        Assert.True(bit.IsEnabled);
+        Assert.False(terminal.IsEnabled);
+        source.SelectedOptionValue = (long)ServoPressSecondTriggerSource.RawInput;
+        Assert.False(bit.IsEnabled);
+        Assert.True(terminal.IsEnabled);
+        terminal.NumberValue = 6;
+        Assert.Equal(6, vm.SecondTriggerRawInputIndex);
+
+        // 序列号门控仅在软件触发模式可用
+        ServoPressSoftwareSettingRowViewModel requireSn = vm.TriggerSettingRows.Single(r => r.DisplayName == "软件触发前校验序列号");
+        Assert.True(requireSn.ShowSwitch);
+        Assert.True(requireSn.IsEnabled);
+        vm.TriggerModeIndex = (int)ServoPressTriggerMode.Hybrid;
+        Assert.False(requireSn.IsEnabled);
+        vm.TriggerModeIndex = (int)ServoPressTriggerMode.Software;
+        Assert.True(requireSn.IsEnabled);
+
+        // 自动零漂校正：延迟时间仅在开启后可用
+        ServoPressSoftwareSettingRowViewModel autoEnabled = vm.AutoZeroSettingRows.Single(r => r.Code == "F3-09" && r.ShowSwitch);
+        ServoPressSoftwareSettingRowViewModel autoDelay = vm.AutoZeroSettingRows.Single(r => r.Code == "F3-09" && r.ShowNumber);
+        Assert.False(autoEnabled.BoolValue);
+        Assert.False(autoDelay.IsEnabled);
+        autoEnabled.BoolValue = true;
+        Assert.True(vm.AutoZeroDriftEnabled);
+        Assert.True(autoDelay.IsEnabled);
+        autoDelay.NumberValue = 5000;
+        Assert.Equal(5000, vm.AutoZeroDriftDelayMs);
+
+        // 补偿/物料/校正开关
+        ServoPressSoftwareSettingRowViewModel comp = vm.CompensationToggleRows.Single();
+        comp.BoolValue = true;
+        Assert.True(vm.PositionCompensationEnabled);
+        ServoPressSoftwareSettingRowViewModel material = vm.MaterialInspectionRows.Single(r => r.DisplayName == "启用物料检测");
+        material.BoolValue = true;
+        Assert.True(vm.MaterialInspectionEnabled);
+        Assert.Equal(0x03, vm.Section.MaterialInspectionRaw);
+        vm.CalibrationToggleRows.Single().BoolValue = true;
+        Assert.True(vm.CalibrationEnabled);
+        Assert.True(changes > 0);
+    }
+
+    [Fact]
+    public void CompensationAndCalibrationRows_NumericApiRoundTrip()
+    {
+        ServoPressStationSettingsPanelViewModel vm = new();
+        vm.Load(string.Empty, () => { });
+        vm.PressureUnitModeIndex = (int)ServoPressureUnitMode.Kilogram;
+        vm.PositionCompensationEnabled = true;
+        vm.CompensationRows[0].ThresholdValue = 1500;
+        vm.CompensationRows[0].PositionValue = 0.25;
+        vm.CompensationRows[9].ThresholdValue = 3000;
+        vm.CompensationRows[9].PositionValue = -0.40;
+        Assert.Equal(1500, vm.CompensationRows[0].ThresholdValue);
+        Assert.Equal(0.25, vm.CompensationRows[0].PositionValue, 2);
+        Assert.Equal((1500, 25), vm.Section.GetCompensationPoint(1));
+        Assert.Equal((3000, -40), vm.Section.GetCompensationPoint(10));
+
+        vm.CalibrationEnabled = true;
+        vm.PressureUnitModeIndex = (int)ServoPressureUnitMode.Newton;
+        vm.CalibrationRows[0].SetPressureValue = 9806.65; // ≈ 1000 kg
+        vm.CalibrationRows[0].ActualPressureValue = 9900;
+        Assert.Equal(1000, vm.Section.GetCalibrationPoint(0).SetPressureKg);
+        Assert.Equal(1010, vm.Section.GetCalibrationPoint(0).ActualPressureKg);
+        Assert.Equal(9806.65, vm.CalibrationRows[0].SetPressureValue, 3);
+        Assert.True(vm.CalibrationRows[0].IsValid);
+        Assert.Equal(2, ServoPressCompensationRowViewModel.PositionDecimalsValue);
+    }
+
+    [Fact]
+    public void AutoZeroDriftSettings_DefaultClampAndJsonRoundTrip()
+    {
+        ServoPressStationSettingsPanelViewModel vm = new();
+        vm.Load("{}", () => { });
+        Assert.False(vm.AutoZeroDriftEnabled);
+        Assert.Equal(3000, vm.AutoZeroDriftDelayMs);
+
+        vm.AutoZeroDriftEnabled = true;
+        vm.AutoZeroDriftDelayMs = -100;
+        Assert.Equal(0, vm.AutoZeroDriftDelayMs);
+        vm.AutoZeroDriftDelayMs = 99999999;
+        Assert.Equal(600000, vm.AutoZeroDriftDelayMs);
+        vm.AutoZeroDriftDelayMs = 4500;
+
+        string json = vm.WriteTo();
+        ServoPressStationSettingsPanelViewModel vm2 = new();
+        vm2.Load(json, () => { });
+        Assert.True(vm2.AutoZeroDriftEnabled);
+        Assert.Equal(4500, vm2.AutoZeroDriftDelayMs);
+        Assert.True(vm2.AutoZeroSettingRows.Single(r => r.ShowSwitch).BoolValue);
+        Assert.Equal(4500, vm2.AutoZeroSettingRows.Single(r => r.ShowNumber).NumberValue);
+        Assert.True(vm2.AutoZeroSettingRows.Single(r => r.ShowNumber).IsEnabled);
     }
 
     [Fact]

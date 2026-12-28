@@ -35,6 +35,16 @@ namespace AppFramework.UI.Controls
             set => SetValue(LabelProperty, value);
         }
 
+        public static readonly DependencyProperty LabelMinHeightProperty = DependencyProperty.Register(
+            nameof(LabelMinHeight), typeof(double), typeof(LabeledField), new PropertyMetadata(0d));
+
+        /// <summary>Top 版式标签区最小高度（默认 0=按内容）；多列字段需要统一输入框高度时设为两行标签高度。</summary>
+        public double LabelMinHeight
+        {
+            get => (double)GetValue(LabelMinHeightProperty);
+            set => SetValue(LabelMinHeightProperty, value);
+        }
+
         public static readonly DependencyProperty LabelWidthProperty = DependencyProperty.Register(
             nameof(LabelWidth), typeof(GridLength), typeof(LabeledField), new PropertyMetadata(new GridLength(160)));
 

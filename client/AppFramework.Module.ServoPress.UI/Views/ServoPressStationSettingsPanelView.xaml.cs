@@ -65,15 +65,15 @@ namespace AppFramework.Module.ServoPress.UI.Views
         }
 
         /// <summary>
-        /// 滚轮穿透：鼠标悬停在「未获得键盘焦点」的数值输入框（hc:NumericUpDown）上时，
-        /// 数值框默认会在 OnMouseWheel 里吞掉滚轮去改值（其内部 TextBox 聚焦判定），导致外层
-        /// 设置区 ScrollViewer 无法用滚轮翻页。这里在隧道阶段拦截该情形：手动滚动最近的祖先
-        /// ScrollViewer 并置 Handled，滚轮意图用于翻页而非改值。若数值框已聚焦（用户显式要调值）
-        /// 或指针不在数值框上，则保持系统默认行为（改值 / 自然滚动），不做干预。
+        /// 滚轮穿透补充：鼠标悬停在「未获得键盘焦点」的数值输入框（hc:NumericUpDown）上时，
+        /// 数值框默认会在 OnMouseWheel 里吞掉滚轮去改值。这里在隧道阶段拦截该情形：
+        /// 优先滚动鼠标所在的可滚动内层 ScrollViewer，内层到头后再滚外层设置区，并置 Handled；
+        /// 数值框已聚焦时保持系统默认行为（用户显式调值）。其余区域的边界穿透由
+        /// ScrollWheelRouter.RouteToParent 处理。
         /// </summary>
         private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (e.OriginalSource is not DependencyObject source)
+            if (e.OriginalSource is not DependencyObject source || e.Delta == 0)
             {
                 return;
             }
@@ -84,26 +84,64 @@ namespace AppFramework.Module.ServoPress.UI.Views
                 return;
             }
 
-            ScrollViewer? scroller = FindAncestor<ScrollViewer>(upDown);
-            if (scroller is null || scroller.ComputedVerticalScrollBarVisibility != Visibility.Visible)
+            ScrollViewer? scroller = FindScrollableAncestor(source, e.Delta);
+            if (scroller is not null)
             {
-                return;
+                scroller.ScrollToVerticalOffset(scroller.VerticalOffset - e.Delta);
             }
-
-            scroller.ScrollToVerticalOffset(scroller.VerticalOffset - e.Delta);
             e.Handled = true;
         }
 
+        private static ScrollViewer? FindScrollableAncestor(DependencyObject source, int delta)
+        {
+            for (DependencyObject? current = source; current is not null; current = GetParent(current))
+            {
+                if (current is ScrollViewer viewer && CanScroll(viewer, delta))
+                {
+                    return viewer;
+                }
+            }
+            return null;
+        }
+
+        private static bool CanScroll(ScrollViewer viewer, int delta)
+        {
+            if (viewer.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled || viewer.ScrollableHeight <= 0)
+            {
+                return false;
+            }
+            return delta < 0
+                ? viewer.VerticalOffset < viewer.ScrollableHeight - 0.1
+                : viewer.VerticalOffset > 0.1;
+        }
+
         /// <summary>沿可视树向上查找首个 <typeparamref name="T"/> 祖先（含自身），无则返回 null。</summary>
-        private static T? FindAncestor<T>(DependencyObject current)
+        private static T? FindAncestor<T>(DependencyObject source)
             where T : DependencyObject
         {
-            while (current is not null and not T)
+            for (DependencyObject? current = source; current is not null; current = GetParent(current))
             {
-                current = VisualTreeHelper.GetParent(current);
+                if (current is T match)
+                {
+                    return match;
+                }
             }
 
-            return current as T;
+            return null;
+        }
+
+        private static DependencyObject? GetParent(DependencyObject current)
+        {
+            if (current is Visual)
+            {
+                DependencyObject? visualParent = VisualTreeHelper.GetParent(current);
+                if (visualParent is not null)
+                {
+                    return visualParent;
+                }
+            }
+
+            return LogicalTreeHelper.GetParent(current);
         }
     }
 }

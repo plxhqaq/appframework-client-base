@@ -1,9 +1,9 @@
 <!-- ============================================================================
-     伺服压机硬件实例参数面板（9 页签，参数表 + 审计补入项全覆盖）
-     页签：1 连接/采集与单位 · 2 机械与回原 · 3 传感器与压力 · 4 限位与安全
-           · 5 IO 映射 · 6 补偿与物料检测 · 7 触发与软件触发 · 8 位置全闭环 · 9 压力校正
+     伺服压机硬件实例参数面板（6 页签，一行一项统一版式）
+     页签：1 采集单位 · 2 机械安全 · 3 IO映射 · 4 触发控制 · 5 补偿检测 · 6 闭环校正
      步序（H 区）属于档案段，在档案设置页编辑，不在此面板。
      所有寄存器行由 ServoPressRegisterCatalog 生成（每个字段有功能码/地址/范围）。
+     连接参数的副串口设置在上方硬件实例「接口类型」设置下方编辑，不在此面板重复。
      ============================================================================ -->
 <UserControl x:Class="AppFramework.Module.ServoPress.UI.Views.ServoPressStationSettingsPanelView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,6 +16,7 @@
              xmlns:converter="clr-namespace:AppFramework.UI.Converter;assembly=AppFramework.UI"
              mc:Ignorable="d"
              d:DesignHeight="900" d:DesignWidth="1100"
+             PreviewMouseWheel="OnPreviewMouseWheel"
              LostFocus="OnFieldLostFocus">
 
     <UserControl.Resources>
@@ -24,10 +25,6 @@
         <Style x:Key="SpTabItemStyle" TargetType="TabItem" BasedOn="{StaticResource TabItemSliding}">
             <Setter Property="MinHeight" Value="{StaticResource SpTabHeaderMinHeight}"/>
             <Setter Property="Padding" Value="12,0"/>
-        </Style>
-
-        <Style TargetType="{x:Type ui:LabeledField}" BasedOn="{StaticResource {x:Type ui:LabeledField}}">
-            <Setter Property="LabelPlacement" Value="Top"/>
         </Style>
 
         <Style x:Key="FieldBoxStyle" TargetType="TextBox" BasedOn="{StaticResource SettingTextBoxStyle}">
@@ -59,7 +56,7 @@
         </Style>
 
         <Style x:Key="CardStyle" TargetType="Border" BasedOn="{StaticResource SettingCardStyle}">
-            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Padding" Value="12,10"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
@@ -82,7 +79,24 @@
                         <TextBlock Style="{StaticResource HintStyle}" Text="{Binding Description}"/>
                         <TextBlock Style="{StaticResource HintStyle}" Foreground="{DynamicResource DangerBrush}" Text="{Binding ParseError}"/>
                     </StackPanel>
-                    <TextBox Grid.Column="1" Style="{StaticResource FieldBoxStyle}" Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                    <Grid Grid.Column="1" VerticalAlignment="Center" IsEnabled="{Binding IsEnabled}">
+                        <hc:NumericUpDown Visibility="{Binding ShowNumber, Converter={StaticResource BoolToVis}}"
+                                          Style="{StaticResource FieldNumberStyle}"
+                                          Minimum="{Binding NumberMinimum}" Maximum="{Binding NumberMaximum}"
+                                          DecimalPlaces="{Binding NumberDecimals}" Increment="{Binding NumberIncrement}"
+                                          Value="{Binding NumberValue, Mode=TwoWay}"/>
+                        <ComboBox Visibility="{Binding ShowCombo, Converter={StaticResource BoolToVis}}"
+                                  Style="{StaticResource FieldComboStyle}"
+                                  ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedOptionValue, Mode=TwoWay}"/>
+                        <ToggleButton Visibility="{Binding ShowSwitch, Converter={StaticResource BoolToVis}}"
+                                      Style="{StaticResource SettingSwitchStyle}"
+                                      IsChecked="{Binding BoolValue, Mode=TwoWay}"
+                                      HorizontalAlignment="Left"/>
+                        <TextBox Visibility="{Binding ShowText, Converter={StaticResource BoolToVis}}"
+                                 Style="{StaticResource FieldBoxStyle}"
+                                 Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                    </Grid>
                     <StackPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock FontSize="15" Text="{Binding UnitLabel}"/>
                         <TextBlock Style="{StaticResource HintStyle}" Text="{Binding Code}"/>
@@ -92,17 +106,14 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <Border Grid.Row="0" Style="{StaticResource CardStyle}">
+    <Grid ui:ScrollWheelRouter.RouteToParent="True">
+        <ui:CollapsibleSettingCard Style="{StaticResource CardStyle}">
+            <ui:CollapsibleSettingCard.Header>
+                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="伺服压机硬件参数"/>
+            </ui:CollapsibleSettingCard.Header>
             <StackPanel>
-                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="伺服压机硬件参数（9 页签）"/>
                 <TextBlock Style="{StaticResource HintStyle}"
-                           Text="修改后由宿主硬件设置页保存；连接参数中的 COM 口/波特率/站号在压机实例连接参数区编辑。步序属于档案，请到档案设置页编辑。"/>
+                           Text="修改后由宿主硬件设置页保存；连接参数中的 COM 口/波特率/站号在压机实例连接参数区编辑，副串口设置位于上方接口类型下方。步序属于档案，请到档案设置页编辑。"/>
                 <TextBlock Style="{StaticResource HintStyle}" Foreground="{DynamicResource WarningBrush}"
                            Text="写入安全：设备参数写入前会自动检查并断开软件使能（IO 使能模式需先断开外部使能），非重启类参数写入成功后自动恢复使能；写入步序参数不需要断使能。P0-05 旋转方向、G0-72 外部光栅尺计数方向修改后需断电重启才生效。"/>
                 <WrapPanel Margin="0,6,0,0">
@@ -112,316 +123,170 @@
                             Content="写入压机并回读校验" Command="{Binding WriteToPressCommand}"/>
                 </WrapPanel>
                 <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Text="{Binding PressStatusText}"/>
-            </StackPanel>
-        </Border>
 
-        <TabControl Grid.Row="1" Style="{StaticResource TabControlSliding}"
-                    ItemContainerStyle="{StaticResource SpTabItemStyle}"
-                    BorderBrush="{DynamicResource SplitBrush}" BorderThickness="0,1,0,0">
-            <!-- 1 连接、采集与单位 -->
-            <TabItem Header="连接·采集·单位">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="4,8,4,8">
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
+                <TabControl Style="{StaticResource TabControlSliding}"
+                            ItemContainerStyle="{StaticResource SpTabItemStyle}"
+                            BorderBrush="Transparent" BorderThickness="0" Padding="0">
+                    <!-- 1 采集单位 -->
+                    <TabItem Header="采集单位">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,8,0,8">
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="采集与连接（软件侧）"/>
-                                <WrapPanel>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="主接口类型（默认 RS485）" LabelPlacement="Top">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding InterfaceOptions}" SelectedIndex="{Binding PrimaryInterfaceIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="运行态信号周期(ms，50Hz=20)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="10" Maximum="1000" DecimalPlaces="0" Increment="5" Value="{Binding SignalPollIntervalMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="曲线目标采样率(Hz，默认100)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="1" Maximum="250" DecimalPlaces="0" Increment="5" Value="{Binding CurveSampleRateHz, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="待机轮询周期(ms)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="50" Maximum="2000" DecimalPlaces="0" Increment="50" Value="{Binding IdlePollIntervalMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="武装轮询周期(ms)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="10" Maximum="500" DecimalPlaces="0" Increment="1" Value="{Binding ArmedPollIntervalMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="结果稳态窗口(ms，默认500)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="5000" DecimalPlaces="0" Increment="50" Value="{Binding ResultSettleMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="稳态读取超时(ms，默认5000)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="100" Maximum="30000" DecimalPlaces="0" Increment="100" Value="{Binding ResultSettleTimeoutMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="交互信号防抖(ms，默认100)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="2000" DecimalPlaces="0" Increment="10" Value="{Binding SignalDebounceMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="单事务响应超时(ms)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="50" Maximum="2000" DecimalPlaces="0" Increment="10" Value="{Binding ResponseTimeoutMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="幂等读重试次数" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="5" DecimalPlaces="0" Increment="1" Value="{Binding RetryCount, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="断使能等待超时(ms，默认2000)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="200" Maximum="10000" DecimalPlaces="0" Increment="100" Value="{Binding EnableDisableTimeoutMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="连续失败离线阈值" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="1" Maximum="20" DecimalPlaces="0" Increment="1" Value="{Binding OfflineFailureThreshold, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="曲线原始点上限" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="1000" Maximum="1000000" DecimalPlaces="0" Increment="1000" Value="{Binding CurvePointLimit, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                </WrapPanel>
-                                <CheckBox Margin="0,4,0,4" FontSize="16" Content="启用可选副串口（默认关闭；分流曲线/结果等低频事务）" IsChecked="{Binding SecondaryPortEnabled, Mode=TwoWay}"/>
-                                <WrapPanel>
-                                    <ui:LabeledField Width="200" Margin="0,0,12,8" Label="副串口接口类型" LabelPlacement="Top" IsEnabled="{Binding SecondaryPortEnabled}">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding InterfaceOptions}" SelectedIndex="{Binding SecondaryInterfaceIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="副串口名（如 COM2）" LabelPlacement="Top" IsEnabled="{Binding SecondaryPortEnabled}">
-                                        <TextBox Style="{StaticResource FieldBoxStyle}" Text="{Binding SecondaryPortName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                                    </ui:LabeledField>
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
+                                <TextBlock Style="{StaticResource HintStyle}"
+                                           Text="副串口启用/类型/端口名已移至上方硬件实例“接口类型”设置下方。"/>
+                                <ItemsControl ItemsSource="{Binding ConnectionSettingRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
 
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="压力显示单位（内部基准 kg）"/>
-                                <WrapPanel>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="显示单位" LabelPlacement="Top">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding PressureUnitModeOptions}" SelectedIndex="{Binding PressureUnitModeIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="260" Margin="0,0,12,8" Label="自定义单位名称" LabelPlacement="Top" IsEnabled="{Binding IsCustomUnit}">
-                                        <TextBox Style="{StaticResource FieldBoxStyle}" Text="{Binding CustomPressureUnitName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="260" Margin="0,0,12,8" Label="转换系数（1 kg = ? 自定义单位）" LabelPlacement="Top" IsEnabled="{Binding IsCustomUnit}">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0.000001" Maximum="1000000" DecimalPlaces="6" Increment="0.1" Value="{Binding CustomPressureUnitFactor, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="200" Margin="0,0,12,8" Label="压力显示小数位" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="6" DecimalPlaces="0" Increment="1" Value="{Binding PressureDecimals, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="200" Margin="0,0,12,8" Label="位置显示小数位" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="6" DecimalPlaces="0" Increment="1" Value="{Binding PositionDecimals, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                </WrapPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="压力显示单位（内部基准 kg）"/>
+                                <ItemsControl ItemsSource="{Binding UnitSettingRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
                                 <TextBlock Style="{StaticResource HintStyle}" Text="{Binding UnitPreviewText}"/>
                                 <TextBlock Style="{StaticResource HintStyle}" Text="N 固定换算：1 kg = 9.80665 N；自定义单位值为 kg × 系数。压机寄存器始终按 kg/kgf 读写。"/>
                             </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+                        </ScrollViewer>
+                    </TabItem>
+                    <!-- 2 机械安全 -->
+                    <TabItem Header="机械安全">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,8,0,8">
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="机械 / 回原（P0/P9/G0）"/>
+                                <TextBlock Style="{StaticResource HintStyle}" Text="提示：写入前需断开压机使能（程序自动处理软件使能模式）；旋转方向（P0-05）修改后需断电重启生效；未列出的保留地址不写入。"/>
+                                <ItemsControl ItemsSource="{Binding MechanicalRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="传感器与压力保护"/>
+                                <ItemsControl ItemsSource="{Binding SensorRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="限位与安全动作"/>
+                                <ItemsControl ItemsSource="{Binding LimitRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <!-- 3 IO映射 -->
+                    <TabItem Header="IO映射">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,8,0,8">
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="P5 IO 映射（HEX 编码）"/>
+                                <TextBlock Style="{StaticResource HintStyle}"
+                                           Text="输入：00 禁用；01..0C = Si1..Si12 正逻辑；11..1C = Si1..Si12 负逻辑；10 始终有效。输出：00 禁用；01..08 = SO1..SO8 正逻辑；11..18 负逻辑；10 始终有效。按 HEX 输入（如 0x03）；物料检测 P5-91 也可在“补偿检测”页编辑。"/>
+                                <ItemsControl ItemsSource="{Binding IoRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <!-- 4 触发控制 -->
+                    <TabItem Header="触发控制">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,8,0,8">
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="触发模式与软件触发"/>
+                                <TextBlock Style="{StaticResource HintStyle}"
+                                           Text="软件触发模式写 G0-02=1、G0-03=0；混合=2；IO=0。双 IO 默认监测启动运行 + 原点信号，第二触发点可改为功能输入位或闲置物理 SI 端子。"/>
+                                <ItemsControl ItemsSource="{Binding TriggerSettingRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <TextBlock Margin="0,2,0,4" TextWrapping="Wrap" Foreground="{DynamicResource DarkDangerBrush}" Text="{Binding TriggerModeWarningText}"/>
 
-            <!-- 2 机械与回原 -->
-            <TabItem Header="机械与回原">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="机械 / 回原（P0/P9/G0）"/>
-                            <TextBlock Style="{StaticResource HintStyle}" Text="提示：写入前需断开压机使能（程序自动处理软件使能模式）；旋转方向（P0-05）修改后需断电重启生效；未列出的保留地址不写入。"/>
-                            <ItemsControl ItemsSource="{Binding MechanicalRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 3 传感器与压力 -->
-            <TabItem Header="传感器与压力">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="传感器与压力保护"/>
-                            <ItemsControl ItemsSource="{Binding SensorRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 4 限位与安全 -->
-            <TabItem Header="限位与安全">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="限位与安全动作"/>
-                            <ItemsControl ItemsSource="{Binding LimitRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 5 IO 映射 -->
-            <TabItem Header="IO 映射">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="P5 IO 映射（HEX 编码）"/>
-                            <TextBlock Style="{StaticResource HintStyle}"
-                                       Text="输入：00 禁用；01..0C = Si1..Si12 正逻辑；11..1C = Si1..Si12 负逻辑；10 始终有效。输出：00 禁用；01..08 = SO1..SO8 正逻辑；11..18 负逻辑；10 始终有效。按 HEX 输入（如 0x03）；物料检测 P5-91 也可在“补偿与物料检测”页语义化编辑。"/>
-                            <ItemsControl ItemsSource="{Binding IoRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 6 补偿与物料检测 -->
-            <TabItem Header="补偿·物料检测">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="4,8,4,8">
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="触发相关寄存器（G0-03 硬件双 IO / G0-05 模拟量采样频率）"/>
+                                <ItemsControl ItemsSource="{Binding TriggerRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <!-- 5 补偿检测 -->
+                    <TabItem Header="补偿检测">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,8,0,8">
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="位置补偿（PA-00 开关 2560 + 10 组 int32）"/>
-                                <CheckBox Margin="0,0,0,6" FontSize="16" Content="启用位置补偿（PA-00=1）" IsChecked="{Binding PositionCompensationEnabled, Mode=TwoWay}"/>
-                                <TextBlock Style="{StaticResource HintStyle}" Text="压力阈值：单位 kgf（按显示单位输入，内部 kg 整数）；位置补偿值：寄存器 0.01mm，界面按 mm 两位小数输入。地址：阈值 2561+4(n-1)，补偿值 2563+4(n-1)。"/>
+                                <ItemsControl ItemsSource="{Binding CompensationToggleRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <TextBlock Style="{StaticResource HintStyle}"
+                                           Text="压力阈值：单位 kgf（按显示单位输入，内部 kg 整数）；位置补偿值：寄存器 0.01mm，界面按 mm 两位小数输入。地址：阈值 2561+4(n-1)，补偿值 2563+4(n-1)。"/>
                                 <ItemsControl ItemsSource="{Binding CompensationRows}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Style="{StaticResource RegRowStyle}">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="90"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="2*"/>
+                                                        <ColumnDefinition Width="1.4*"/>
+                                                        <ColumnDefinition Width="1.4*"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding Index, StringFormat=第 {0} 组}"/>
-                                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding DisplayName}" TextWrapping="Wrap"/>
+                                                        <TextBlock Style="{StaticResource HintStyle}" Text="{Binding Description}"/>
+                                                        <TextBlock Style="{StaticResource HintStyle}" Foreground="{DynamicResource DangerBrush}" Text="{Binding Error}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center">
                                                         <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{Binding ThresholdUnitLabel, StringFormat=压力阈值（{0}）}"/>
-                                                        <TextBox Style="{StaticResource FieldBoxStyle}" Text="{Binding ThresholdText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}"
+                                                                          Minimum="{Binding ThresholdMinimum}" Maximum="{Binding ThresholdMaximum}"
+                                                                          DecimalPlaces="{Binding ThresholdDecimals}" Increment="{Binding ThresholdIncrement}"
+                                                                          Value="{Binding ThresholdValue, Mode=TwoWay}"/>
                                                     </StackPanel>
-                                                    <StackPanel Grid.Column="2">
+                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                         <TextBlock Style="{StaticResource FieldLabelStyle}" Text="位置补偿值（mm）"/>
-                                                        <TextBox Style="{StaticResource FieldBoxStyle}" Text="{Binding PositionValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}"
+                                                                          Minimum="{Binding PositionMinimum}" Maximum="{Binding PositionMaximum}"
+                                                                          DecimalPlaces="2" Increment="0.01"
+                                                                          Value="{Binding PositionValue, Mode=TwoWay}"/>
                                                     </StackPanel>
-                                                    <TextBlock Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource HintStyle}" Foreground="{DynamicResource DangerBrush}" Text="{Binding Error}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="物料检测（P5-91 地址 1371 / 0x55B）"/>
+                                <TextBlock Style="{StaticResource HintStyle}" Text="{Binding MaterialInspectionHex}"/>
+                                <ItemsControl ItemsSource="{Binding MaterialInspectionRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <TextBlock Style="{StaticResource HintStyle}" Text="老程序约定：禁用 0x00；启用 Si3 正逻辑 0x03、负逻辑 0x13。U5-17 bit13 为物料检测输入功能状态，NG/故障码 51 为无物料。"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <!-- 6 闭环校正 -->
+                    <TabItem Header="闭环校正">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,8,0,8">
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="位置全闭环（G0-70..79）"/>
+                                <TextBlock Style="{StaticResource HintStyle}" Text="全闭环使用外部光栅尺/磁栅尺；更换/开启后需重新原点开关回原；外部光栅尺计数方向（G0-72）修改后需断电重启生效。"/>
+                                <ItemsControl ItemsSource="{Binding ClosedLoopRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="运行结束后自动零漂校正"/>
+                                <TextBlock Style="{StaticResource HintStyle}"
+                                           Text="测试完成进入完成态后，延迟指定时间自动执行一次零漂校正（F3-09）；离开完成态或停机时自动取消。"/>
+                                <ItemsControl ItemsSource="{Binding AutoZeroSettingRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="压力传感器插补校正（G1 区：20 点 × 设定/实测 int32 kgf）"/>
+                                <TextBlock Style="{StaticResource HintStyle}" Text="启用前要求 20 点设定压力从小到大排列、最后一点 ≥ 传感器额定压力，并先完成零漂校正。按当前显示单位输入，内部 kg 整数。"/>
+                                <ItemsControl ItemsSource="{Binding CalibrationToggleRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+                                <ItemsControl ItemsSource="{Binding CalibrationRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource RegRowStyle}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="2*"/>
+                                                        <ColumnDefinition Width="1.4*"/>
+                                                        <ColumnDefinition Width="1.4*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding DisplayName}" TextWrapping="Wrap"/>
+                                                        <TextBlock Style="{StaticResource HintStyle}" Text="{Binding Description}"/>
+                                                        <TextBlock Style="{StaticResource HintStyle}" Foreground="{DynamicResource DangerBrush}" Text="{Binding Error}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{Binding UnitLabel, StringFormat=设定压力（{0}）}"/>
+                                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}"
+                                                                          Minimum="{Binding SetPressureMinimum}" Maximum="{Binding SetPressureMaximum}"
+                                                                          DecimalPlaces="{Binding PressureDecimals}" Increment="{Binding PressureIncrement}"
+                                                                          Value="{Binding SetPressureValue, Mode=TwoWay}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{Binding UnitLabel, StringFormat=实测压力（{0}）}"/>
+                                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}"
+                                                                          Minimum="{Binding ActualPressureMinimum}" Maximum="{Binding ActualPressureMaximum}"
+                                                                          DecimalPlaces="{Binding PressureDecimals}" Increment="{Binding PressureIncrement}"
+                                                                          Value="{Binding ActualPressureValue, Mode=TwoWay}"/>
+                                                    </StackPanel>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="物料检测（P5-91 地址 1371 / 0x55B）"/>
-                                <WrapPanel>
-                                    <CheckBox Margin="0,0,20,8" FontSize="16" Content="启用物料检测" IsChecked="{Binding MaterialInspectionEnabled, Mode=TwoWay}"/>
-                                    <CheckBox Margin="0,0,20,8" FontSize="16" Content="逻辑取反（负逻辑/常闭）" IsChecked="{Binding MaterialInspectionReverse, Mode=TwoWay}"/>
-                                    <StackPanel Margin="0,0,12,8">
-                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="输入端子 Si1..Si12（默认 Si3）"/>
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Width="150" Minimum="1" Maximum="12" DecimalPlaces="0" Increment="1" Value="{Binding MaterialInspectionTerminal, Mode=TwoWay}"/>
-                                    </StackPanel>
-                                </WrapPanel>
-                                <TextBlock Style="{StaticResource HintStyle}" Text="{Binding MaterialInspectionHex}"/>
-                                <TextBlock Style="{StaticResource HintStyle}" Text="老程序约定：禁用 0x00；启用 Si3 正逻辑 0x03、负逻辑 0x13。U5-17 bit13 为物料检测输入功能状态，NG/故障码 51 为无物料。"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 7 触发与软件触发 -->
-            <TabItem Header="触发·软件触发">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="4,8,4,8">
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="触发模式与软件触发"/>
-                                <WrapPanel>
-                                    <ui:LabeledField Width="300" Margin="0,0,12,8" Label="触发模式（G0-02 自动联动）" LabelPlacement="Top">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding TriggerModeOptions}" SelectedIndex="{Binding TriggerModeIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="340" Margin="0,0,12,8" Label="软件触发逻辑" LabelPlacement="Top">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding TriggerLogicOptions}" SelectedIndex="{Binding TriggerLogicIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="双 IO 第二触发点来源" LabelPlacement="Top" IsEnabled="{Binding IsDualIo}">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding SecondTriggerSourceOptions}" SelectedIndex="{Binding SecondTriggerSourceIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="300" Margin="0,0,12,8" Label="第二触发点功能输入位（默认 9=原点信号）" LabelPlacement="Top" IsEnabled="{Binding IsDualIo}">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding FunctionalInputBitOptions}" SelectedIndex="{Binding SecondTriggerFunctionalBit, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="第二触发点物理端子 SI1..SI12（来源=物理端子时生效）" LabelPlacement="Top" IsEnabled="{Binding IsDualIo}">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="1" Maximum="12" DecimalPlaces="0" Increment="1" Value="{Binding SecondTriggerRawInputIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="220" Margin="0,0,12,8" Label="软件触发输入防抖(ms，默认100)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="2000" DecimalPlaces="0" Increment="10" Value="{Binding TriggerDebounceMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="210" Margin="0,0,12,8" Label="双 IO 同步窗口(ms)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="5000" DecimalPlaces="0" Increment="50" Value="{Binding DualIoTimingWindowMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="210" Margin="0,0,12,8" Label="F3/F4 触发脉宽(ms)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="10" Maximum="1000" DecimalPlaces="0" Increment="10" Value="{Binding TriggerPulseMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="触发确认超时(ms)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="100" Maximum="10000" DecimalPlaces="0" Increment="100" Value="{Binding TriggerConfirmTimeoutMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="240" Margin="0,0,12,8" Label="武装等待超时(ms，0=不限)" LabelPlacement="Top">
-                                        <hc:NumericUpDown Style="{StaticResource FieldNumberStyle}" Minimum="0" Maximum="3600000" DecimalPlaces="0" Increment="1000" Value="{Binding TriggerArmTimeoutMs, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                    <ui:LabeledField Width="300" Margin="0,0,12,8" Label="测试完成后动作" LabelPlacement="Top">
-                                        <ComboBox Style="{StaticResource FieldComboStyle}" ItemsSource="{Binding AfterCompletedOptions}" SelectedIndex="{Binding AfterCompletedActionIndex, Mode=TwoWay}"/>
-                                    </ui:LabeledField>
-                                </WrapPanel>
-                                <CheckBox Margin="0,4,0,4" FontSize="16" Content="软件触发前必须校验序列号（切混合/IO 触发时不支持，界面会提示）"
-                                          IsChecked="{Binding RequireSerialNumberBeforeStart, Mode=TwoWay}" IsEnabled="{Binding IsSoftwareTriggerMode}"/>
-                                <TextBlock Margin="0,2,0,4" TextWrapping="Wrap" Foreground="{DynamicResource DarkDangerBrush}" Text="{Binding TriggerModeWarningText}"/>
-                                <TextBlock Style="{StaticResource HintStyle}" Text="软件触发模式写 G0-02=1、G0-03=0；混合=2；IO=0。双 IO 默认监测启动运行 + 原点信号（原硬件设计由正向点动改为原点信号），第二触发点可改为功能输入位或闲置物理 SI 端子。"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="触发相关寄存器（G0-03 硬件双 IO / G0-05 模拟量采样频率）"/>
-                                <ItemsControl ItemsSource="{Binding TriggerRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 8 位置全闭环 -->
-            <TabItem Header="位置全闭环">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="位置全闭环（G0-70..79）"/>
-                            <TextBlock Style="{StaticResource HintStyle}" Text="全闭环使用外部光栅尺/磁栅尺；更换/开启后需重新原点开关回原；外部光栅尺计数方向（G0-72）修改后需断电重启生效。"/>
-                            <ItemsControl ItemsSource="{Binding ClosedLoopRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 9 压力校正 -->
-            <TabItem Header="压力校正">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SettingCardTitleStyle}" Text="压力传感器插补校正（G1 区：20 点 × 设定/实测 int32 kgf）"/>
-                            <CheckBox Margin="0,0,0,6" FontSize="16" Content="启用传感器插补校准（G1-00=1）" IsChecked="{Binding CalibrationEnabled, Mode=TwoWay}"/>
-                            <TextBlock Style="{StaticResource HintStyle}" Text="启用前要求 20 点设定压力从小到大排列、最后一点 ≥ 传感器额定压力，并先完成零漂校正。按当前显示单位输入，内部 kg 整数。" />
-                            <ItemsControl ItemsSource="{Binding CalibrationRows}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource RegRowStyle}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="90"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding Index, StringFormat=第 {0} 点}"/>
-                                                <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{Binding UnitLabel, StringFormat=设定压力（{0}）}"/>
-                                                    <TextBox Style="{StaticResource FieldBoxStyle}" Text="{Binding SetPressureText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="2">
-                                                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{Binding UnitLabel, StringFormat=实测压力（{0}）}"/>
-                                                    <TextBox Style="{StaticResource FieldBoxStyle}" Text="{Binding ActualPressureText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource HintStyle}" Foreground="{DynamicResource DangerBrush}" Text="{Binding Error}"/>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </ScrollViewer>
-            </TabItem>
-        </TabControl>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+            </StackPanel>
+        </ui:CollapsibleSettingCard>
     </Grid>
 </UserControl>

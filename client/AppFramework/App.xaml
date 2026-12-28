@@ -543,6 +543,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="{TemplateBinding Label}"
+                                           MinHeight="{TemplateBinding LabelMinHeight}"
                                            HorizontalAlignment="Left" VerticalAlignment="Bottom" TextWrapping="Wrap"
                                            Margin="0,0,0,3" Opacity="0.75" ui:AutoTrimTooltipBehavior.Enable="True"/>
                                 <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}"
