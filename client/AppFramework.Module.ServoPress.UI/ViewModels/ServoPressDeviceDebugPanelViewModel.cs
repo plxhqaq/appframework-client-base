@@ -103,7 +103,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         #region 实时状态（卡片 A：12 格读数）
 
-        /// <summary>卡片 A 的 12 格读数（固定顺序，界面按 UniformGrid 3 列排布）</summary>
+        /// <summary>卡片 A 的 12 格读数（固定顺序，界面按 UniformGrid 4 列排列）</summary>
         public IReadOnlyList<ServoPressDebugItemViewModel> RealtimeItems { get; }
 
         /// <summary>PLC 连接状态文本（标题行徽标：名称 + 已连接/未连接）</summary>

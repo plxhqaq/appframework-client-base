@@ -73,9 +73,12 @@ public sealed class ServoPressTouchUiGuardrailTests
     {
         string xaml = ReadUiViews("ServoPressDeviceDebugPanelView.xaml");
 
-        // 实时数据 3 列卡片 + 手动按钮 2 列（照扭力调试页口径）
-        Assert.Contains(@"<UniformGrid Columns=""3""", xaml, StringComparison.Ordinal);
+        // 实时数据 4 列紧凑只读卡片（12 格 -> 3 行，压缩高度让手动按钮留在首屏）+ 手动按钮 2 列
+        Assert.Contains(@"<UniformGrid Columns=""4""", xaml, StringComparison.Ordinal);
         Assert.Contains(@"<UniformGrid Grid.Row=""2"" Columns=""2""", xaml, StringComparison.Ordinal);
+        Assert.Contains("SpDebugReadoutValueFontSize", xaml, StringComparison.Ordinal);
+        Assert.Contains("SpDebugReadoutLabelFontSize", xaml, StringComparison.Ordinal);
+        Assert.Contains("SpCardPaddingCompact", xaml, StringComparison.Ordinal);
         // 照扭力加权限门控：无 DeviceDebugOperate 权限时手动区整体禁用
         Assert.Contains("DataContext.CanDebugOperate", xaml, StringComparison.Ordinal);
         // 手动按钮必须走宿主大触控按钮样式（56 高 + 按压动画），再抬到 64
@@ -95,6 +98,9 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.Matches(new Regex(@"x:Key=""SpSettingInputMinHeight"">\s*56\s*<"), xaml);
         Assert.Matches(new Regex(@"x:Key=""SpTouchToolButtonMinHeight"">\s*56\s*<"), xaml);
         Assert.Matches(new Regex(@"x:Key=""SpTabHeaderMinHeight"">\s*56\s*<"), xaml);
+        // 只读实时读数走紧凑档（20px 值 / 12px 标签，完整可读即可，不占触控按钮空间）
+        Assert.Matches(new Regex(@"x:Key=""SpDebugReadoutValueFontSize"">\s*20\s*<"), xaml);
+        Assert.Matches(new Regex(@"x:Key=""SpDebugReadoutLabelFontSize"">\s*12\s*<"), xaml);
     }
 
     [Fact]

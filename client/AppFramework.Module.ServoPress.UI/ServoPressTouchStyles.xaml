@@ -38,6 +38,10 @@
     <sys:Double x:Key="SpTouchValueFontSize">28</sys:Double>
     <sys:Double x:Key="SpTouchLabelFontSize">15</sys:Double>
 
+    <!-- 调试页只读实时读数（非触控目标，紧凑档：压缩高度让下方手动按钮留在首屏） -->
+    <sys:Double x:Key="SpDebugReadoutValueFontSize">20</sys:Double>
+    <sys:Double x:Key="SpDebugReadoutLabelFontSize">12</sys:Double>
+
     <!-- 卡片容器（主页外框与调试页每张小卡片共用） -->
     <CornerRadius x:Key="SpCardCornerRadius">10</CornerRadius>
     <Thickness x:Key="SpCardPadding">12</Thickness>

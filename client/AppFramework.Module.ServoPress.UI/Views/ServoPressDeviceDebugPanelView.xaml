@@ -15,7 +15,7 @@
     <!-- 设备调试卡片：宿主「设备调试」页按工位创建，DataContext 即
          ServoPressDeviceDebugPanelViewModel（实现 IDeviceDebugStationPanel）。
          布局照 PLC 通用调试页：整张卡片 + 内部纵向两块小卡片
-           A 实时数据（12 格读数，3 列）/ B 手动操作（8 个按钮，2 列）。
+           A 实时数据（12 格读数，4 列紧凑只读）/ B 手动操作（8 个按钮，2 列）。
          单步触发、寄存器读写与响应回显由设备功能页（通用 PLC 功能页）提供，此处不再重复。
          手动操作区经最近祖先 ItemsControl（宿主页）的 DataContext.CanDebugOperate 门控，
          与扭力一致：无该权限时整块禁用，实时数据仍可查看。 -->
@@ -34,22 +34,22 @@
         <Style x:Key="SpCardTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="{StaticResource SpTouchLabelFontSize}"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
 
-        <!-- 读数标签（15px 次要色） -->
+        <!-- 读数标签（12px 次要色；只读紧凑档） -->
         <Style x:Key="SpItemLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-            <Setter Property="FontSize" Value="{StaticResource SpTouchLabelFontSize}"/>
+            <Setter Property="FontSize" Value="{StaticResource SpDebugReadoutLabelFontSize}"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
 
-        <!-- 读数值（24px 粗体；告警态转危险色） -->
+        <!-- 读数值（20px 粗体；告警态转危险色；长值换行保证完整可读） -->
         <Style x:Key="SpItemValueStyle" TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="{StaticResource SpTouchValueFontSize}"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="FontSize" Value="{StaticResource SpDebugReadoutValueFontSize}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsAlert}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
@@ -75,7 +75,7 @@
             </Grid.RowDefinitions>
 
             <!-- 标题行：工位名 + 连接状态徽标 -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
                 <TextBlock Text="{Binding StationName}" FontWeight="Bold"
                            FontSize="{StaticResource SpTouchValueFontSize}" VerticalAlignment="Center"
                            Style="{StaticResource AntTextBlockBaseStyle}"/>
@@ -93,26 +93,27 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- ================= 卡片 A：实时数据（12 格读数，3 列） ================= -->
-                    <Border Grid.Row="0" Style="{StaticResource SpCardBorderStyle}">
+                    <!-- ================= 卡片 A：实时数据（12 格只读读数，4 列紧凑排布） ================= -->
+                    <Border Grid.Row="0" Style="{StaticResource SpCardBorderStyle}"
+                            Padding="{StaticResource SpCardPaddingCompact}" Margin="6,6,6,0">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SpCardTitleStyle}"
                                        Text="{Binding [SP_Dbg_CardRealtime], Source={x:Static lang:LanguageManager.Instance}}"/>
                             <ItemsControl ItemsSource="{Binding RealtimeItems}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="3"/>
+                                        <UniformGrid Columns="4"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:ServoPressDebugItemViewModel}">
-                                        <Border BorderThickness="1" CornerRadius="8" Padding="8" Margin="4"
+                                        <Border BorderThickness="1" CornerRadius="6" Padding="4,2" Margin="2"
                                                 BorderBrush="{DynamicResource BorderBrush}"
                                                 Background="{DynamicResource SecondaryRegionBrush}">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Label}" Style="{StaticResource SpItemLabelStyle}"/>
                                                 <TextBlock Text="{Binding DisplayText}" Style="{StaticResource SpItemValueStyle}"
-                                                           Margin="0,4,0,0" ToolTip="{Binding DisplayText}"/>
+                                                           Margin="0,1,0,0" ToolTip="{Binding DisplayText}"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
