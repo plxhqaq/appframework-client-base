@@ -2837,6 +2837,18 @@
     <value>Interface Type</value>
     <comment>Hardware Settings View - Servo press interface type</comment>
   </data>
+  <data name="HSW_ServoPressSecondaryPortEnabled" xml:space="preserve">
+    <value>Enable Secondary Port</value>
+    <comment>Hardware Settings View - Servo press secondary port enabled</comment>
+  </data>
+  <data name="HSW_ServoPressSecondaryInterfaceType" xml:space="preserve">
+    <value>Secondary Port Type</value>
+    <comment>Hardware Settings View - Servo press secondary interface type</comment>
+  </data>
+  <data name="HSW_ServoPressSecondaryPortName" xml:space="preserve">
+    <value>Secondary Port Name</value>
+    <comment>Hardware Settings View - Servo press secondary port name</comment>
+  </data>
   <data name="HSW_CollectorSettings" xml:space="preserve">
     <value>Collectors</value>
     <comment>Hardware Settings View - Collectors tab header</comment>
@@ -10372,8 +10384,15 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="SP_Curve_YAxis" xml:space="preserve">
     <value>Pressure</value>
   </data>
+  <data name="SP_Section_DataChainResult" xml:space="preserve">
+    <value>Data chain results</value>
+    <comment>ServoPress station view - data chain results section</comment>
+  </data>
   <data name="SP_Section_Steps" xml:space="preserve">
     <value>Step list</value>
+  </data>
+  <data name="SP_Section_RangeBindings" xml:space="preserve">
+    <value>Range bindings</value>
   </data>
   <data name="SP_Col_No" xml:space="preserve">
     <value>No.</value>
@@ -10515,6 +10534,12 @@ License settings: System &amp; Help → About → License Information → Licens
   </data>
   <data name="SP_Fig_CurrentPosition" xml:space="preserve">
     <value>Current position</value>
+  </data>
+  <data name="SP_Fig_RealtimePressure" xml:space="preserve">
+    <value>Live pressure</value>
+  </data>
+  <data name="SP_Fig_CurrentFault" xml:space="preserve">
+    <value>Current fault</value>
   </data>
   <data name="SP_Connected" xml:space="preserve">
     <value>Connected</value>

@@ -3338,6 +3338,18 @@
     <value>接口类型</value>
     <comment>Hardware Settings View - Servo press interface type</comment>
   </data>
+  <data name="HSW_ServoPressSecondaryPortEnabled" xml:space="preserve">
+    <value>启用副串口</value>
+    <comment>Hardware Settings View - Servo press secondary port enabled</comment>
+  </data>
+  <data name="HSW_ServoPressSecondaryInterfaceType" xml:space="preserve">
+    <value>副串口类型</value>
+    <comment>Hardware Settings View - Servo press secondary interface type</comment>
+  </data>
+  <data name="HSW_ServoPressSecondaryPortName" xml:space="preserve">
+    <value>副串口名称</value>
+    <comment>Hardware Settings View - Servo press secondary port name</comment>
+  </data>
   <data name="HSW_CollectorSettings" xml:space="preserve">
     <value>数据采集器</value>
     <comment>Hardware Settings View - Collectors tab header</comment>
@@ -10893,8 +10905,15 @@
   <data name="SP_Curve_YAxis" xml:space="preserve">
     <value>压力</value>
   </data>
+  <data name="SP_Section_DataChainResult" xml:space="preserve">
+    <value>数据链结果</value>
+    <comment>ServoPress station view - data chain results section</comment>
+  </data>
   <data name="SP_Section_Steps" xml:space="preserve">
     <value>步序列表</value>
+  </data>
+  <data name="SP_Section_RangeBindings" xml:space="preserve">
+    <value>绑定范围</value>
   </data>
   <data name="SP_Col_No" xml:space="preserve">
     <value>序号</value>
@@ -11036,6 +11055,12 @@
   </data>
   <data name="SP_Fig_CurrentPosition" xml:space="preserve">
     <value>当前位置</value>
+  </data>
+  <data name="SP_Fig_RealtimePressure" xml:space="preserve">
+    <value>实时压力</value>
+  </data>
+  <data name="SP_Fig_CurrentFault" xml:space="preserve">
+    <value>当前故障</value>
   </data>
   <data name="SP_Connected" xml:space="preserve">
     <value>已连接</value>

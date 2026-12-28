@@ -110,15 +110,17 @@ public sealed class ServoPressTouchUiGuardrailTests
     }
 
     [Fact]
-    public void HardwareParametersPanel_UsesApplicationTabBaseWithVisibleBorder()
+    public void HardwareParametersPanel_UsesCollapsibleCardAndBorderlessTabControl()
     {
-        // 需求3：页签区「分界不足、边界模糊」的根因是裸 TabControl；必须走应用页签基座
-        //（墨条 + 页签栏下 1px 分割线），并被包进一张带描边的卡里
+        // 需求4：6 页签整体放入可折叠卡片内部，页签自身不再画外框
         string xaml = ReadUiViews("ServoPressStationSettingsPanelView.xaml");
+        Assert.Contains("<ui:CollapsibleSettingCard", xaml, StringComparison.Ordinal);
+        Assert.Contains("Style=\"{StaticResource CardStyle}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Style=\"{StaticResource TabControlSliding}\"", xaml, StringComparison.Ordinal);
         // TabControlSliding 自带 ItemContainerStyle，隐式 TabItem 样式不生效 —— 抬高页签头必须显式传入
         Assert.Contains("ItemContainerStyle=\"{StaticResource SpTabItemStyle}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("BorderThickness=\"0,1,0,0\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("BorderThickness=\"0\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("BorderThickness=\"0,1,0,0\"", xaml, StringComparison.Ordinal);
         // 【红线】页签头样式不得设继承型文本属性（会沿逻辑树渗进整页内容）
         Regex tabItemStyle = new(@"x:Key=""SpTabItemStyle""[\s\S]*?</Style>");
         Match headerStyle = Regex.Match(xaml, tabItemStyle.ToString());
@@ -130,25 +132,32 @@ public sealed class ServoPressTouchUiGuardrailTests
     }
 
     [Fact]
-    public void HardwareParametersPanel_UsesTopLabelPlacementAndNoFixedLabelColumn()
+    public void HardwareParametersPanel_UsesUnifiedOneRowPerSettingTemplate()
     {
-        // 需求3：硬件页标签也要落在输入框左上角；定宽左标签列（LabelWidth=210）会把 1280 屏的输入区挤窄
+        // 需求2：6 页签统一走 RegisterRowTemplate「一行一项」；文本/数值/开关/下拉由行 VM 控制
         string xaml = ReadUiViews("ServoPressStationSettingsPanelView.xaml");
-        Assert.Matches(new Regex(@"Property=""LabelPlacement""\s+Value=""Top"""), xaml);
+        Assert.Contains("x:Key=\"RegisterRowTemplate\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ShowText", xaml, StringComparison.Ordinal);
+        Assert.Contains("IsEnabled=\"{Binding IsEnabled}\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("LabelWidth=", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void CompensationAndCalibrationTables_AreTouchTablesInOrder()
+    public void CompensationAndCalibrationTables_AreNumericRowsInOrder()
     {
-        // 位置补偿 10 组 / 校正 20 点：行顺序即寄存器顺序，不得排序；每格输入 56 高触屏框
+        // 位置补偿 10 组 / 校正 20 点：行顺序即寄存器顺序，不得排序；改用数值输入框避免文本校验参差
         string xaml = ReadUiViews("ServoPressStationSettingsPanelView.xaml");
         Assert.Contains("ItemsSource=\"{Binding CompensationRows}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding CalibrationRows}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("ThresholdText", xaml, StringComparison.Ordinal);
-        Assert.Contains("PositionValueText", xaml, StringComparison.Ordinal);
-        Assert.Contains("SetPressureText", xaml, StringComparison.Ordinal);
-        Assert.Contains("ActualPressureText", xaml, StringComparison.Ordinal);
+        Assert.Contains("ThresholdValue", xaml, StringComparison.Ordinal);
+        Assert.Contains("PositionValue", xaml, StringComparison.Ordinal);
+        Assert.Contains("SetPressureValue", xaml, StringComparison.Ordinal);
+        Assert.Contains("ActualPressureValue", xaml, StringComparison.Ordinal);
+        Assert.Contains("<hc:NumericUpDown", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ThresholdText", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("PositionValueText", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetPressureText", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ActualPressureText", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("<DataGrid", xaml, StringComparison.Ordinal); // 触屏不用 DataGrid 排序/双击
     }
 
@@ -258,6 +267,72 @@ public sealed class ServoPressTouchUiGuardrailTests
     }
 
     [Fact]
+    public void ProfileStepList_UsesUniformFullWidthAlignedRows()
+    {
+        // 需求1：步序列表改为等宽满行 Grid（固定列宽 + 自适应星号列），不得回退为定宽换行卡片
+        string list = ReadUiViews("ServoPressProfileSectionEditorView.xaml");
+        Assert.Contains("x:Key=\"StepRowStyle\"", list, StringComparison.Ordinal);
+        Assert.DoesNotContain("StepCardStyle", list, StringComparison.Ordinal);
+        Assert.DoesNotContain("CardCellStyle", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"Width=""320""", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"Width=""92""", list, StringComparison.Ordinal);
+        Assert.Contains(@"<Border Style=""{StaticResource StepRowStyle}""", list, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProfileEditor_OrdersCollapsibleCardsAndUsesAdaptiveInputs()
+    {
+        string list = ReadUiViews("ServoPressProfileSectionEditorView.xaml");
+        // 卡片顺序：步序列表 → 绑定范围 → 档案设置，且三张卡均为可折叠卡
+        int stepsCard = list.IndexOf("SP_Section_Steps", StringComparison.Ordinal);
+        int rangeCard = list.IndexOf("SP_Section_RangeBindings", StringComparison.Ordinal);
+        int profileCard = list.IndexOf("SP_Group_Profile", StringComparison.Ordinal);
+        Assert.True(stepsCard >= 0 && rangeCard > stepsCard && profileCard > rangeCard);
+        Assert.True(Regex.Matches(list, "<ui:CollapsibleSettingCard ").Count >= 3);
+
+        // 绑定行/档案设置输入不再写死像素宽，改由星号列占满一行
+        Assert.DoesNotContain(@"Width=""190""", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"Width=""210""", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"Width=""130""", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"Width=""260""", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"Width=""330""", list, StringComparison.Ordinal);
+        Assert.Contains("Grid.ColumnDefinitions", list, StringComparison.Ordinal);
+        Assert.Contains("<ColumnDefinition Width=\"2*\"/>", list, StringComparison.Ordinal);
+        Assert.Contains("ProfileComboStyle", list, StringComparison.Ordinal);
+        Assert.Contains("ProfileNumberStyle", list, StringComparison.Ordinal);
+        Assert.Contains("ProfileTextBoxStyle", list, StringComparison.Ordinal);
+
+        // 选中态背景画在行 Border 自身上（ListBoxItem 容器不再叠加选中背景层）
+        Assert.Contains("x:Key=\"StepListItemStyle\"", list, StringComparison.Ordinal);
+        Assert.Contains("ItemContainerStyle=\"{StaticResource StepListItemStyle}\"", list, StringComparison.Ordinal);
+        Assert.Contains("<Trigger Property=\"IsSelected\" Value=\"True\">", list, StringComparison.Ordinal);
+        Assert.Contains(@"<Setter Property=""Background"" Value=""{DynamicResource PrimaryBgBrush}""/>", list, StringComparison.Ordinal);
+        Assert.DoesNotContain("<Setter Property=\"BorderThickness\" Value=\"2\"/>", list, StringComparison.Ordinal);
+
+        // 默认只展开步序列表：绑定范围与档案设置默认折叠，给步序留出可视高度
+        Assert.Equal(2, Regex.Matches(list, "IsExpanded=\"False\"").Count);
+        Assert.Contains("x:Name=\"StepListCard\" Grid.Row=\"0\" Style=", list, StringComparison.Ordinal);
+
+        // 步序列表必须有可用纵向滚动条（容器受限时标准 ScrollViewer 自动出现滑块）
+        Assert.Contains("x:Key=\"StepListBoxStyle\"", list, StringComparison.Ordinal);
+        Assert.Contains("BasedOn=\"{StaticResource AppListBoxStyle}\"", list, StringComparison.Ordinal);
+        Assert.Contains("Style=\"{StaticResource StepListBoxStyle}\"", list, StringComparison.Ordinal);
+        Assert.Contains("VerticalScrollBarVisibility=\"{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}\"", list, StringComparison.Ordinal);
+        Assert.Contains("ScrollViewer.VerticalScrollBarVisibility=\"Auto\"", list, StringComparison.Ordinal);
+
+        // 步序操作按钮走与档案管理顶部一致的 ElementGroup + 图标按钮，主操作/删除带颜色
+        Assert.Contains("<hc:ElementGroup Grid.Row=\"1\"", list, StringComparison.Ordinal);
+        Assert.Equal(7, Regex.Matches(list, "<ui:IconButtonControl IconGlyph=").Count);
+        foreach (string glyph in new[] { "e65a", "e7e5", "e66e", "e6a8", "e6c2", "e6c1", "e685" })
+        {
+            Assert.Contains($"IconGlyph=\"&#x{glyph};\"", list, StringComparison.Ordinal);
+        }
+        Assert.Contains("Style=\"{StaticResource SettingPrimaryButtonStyle}\"", list, StringComparison.Ordinal);
+        Assert.Contains("Style=\"{StaticResource SettingDangerButtonStyle}\"", list, StringComparison.Ordinal);
+        Assert.DoesNotContain("<WrapPanel Grid.Row=\"1\"", list, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StepEditor_VisibilityComesFromRulesNotXamlTriggers()
     {
         // 显隐判据的唯一事实源是逻辑层矩阵：行代理引用 rules，XAML 只绑 Show* 布尔
@@ -314,27 +389,41 @@ public sealed class ServoPressTouchUiGuardrailTests
     }
 
     [Fact]
-    public void SettingsView_HasNineTabsIncludingCompensationAndCalibration()
+    public void SettingsView_HasCompactTabsIncludingCompensationAndCalibration()
     {
-        // 9 页签：连接采集单位/机械回原/传感器压力/限位安全/IO映射/补偿物料检测/触发/全闭环/校正
+        // 小分辨率下页签不得超过 6 个且标题统一为四字，避免页签栏显示不全
         string xaml = ReadUiViews("ServoPressStationSettingsPanelView.xaml");
-        int tabs = Regex.Matches(xaml, @"<TabItem\s+Header=").Count;
-        Assert.Equal(9, tabs);
-        Assert.Contains("补偿·物料检测", xaml, StringComparison.Ordinal);
-        Assert.Contains("MaterialInspectionEnabled", xaml, StringComparison.Ordinal);
+        MatchCollection headerMatches = Regex.Matches(xaml, @"<TabItem\s+Header=""([^""]+)""");
+        Assert.Equal(6, headerMatches.Count);
+        List<string> headers = [];
+        foreach (Match match in headerMatches)
+        {
+            headers.Add(match.Groups[1].Value);
+        }
+        Assert.Equal("采集单位,机械安全,IO映射,触发控制,补偿检测,闭环校正", string.Join(",", headers));
+        Assert.All(headers, header => Assert.True(header.Length <= 4, $"页签标题过长：{header}"));
+        // 卡片标题不再暴露页签数量
+        Assert.DoesNotContain("9 页签", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("9页签", xaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"伺服压机硬件参数\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("CompensationToggleRows", xaml, StringComparison.Ordinal);
+        Assert.Contains("MaterialInspectionRows", xaml, StringComparison.Ordinal);
         Assert.Contains("CompensationRows", xaml, StringComparison.Ordinal);
+        Assert.Contains("CalibrationToggleRows", xaml, StringComparison.Ordinal);
         Assert.Contains("CalibrationRows", xaml, StringComparison.Ordinal);
-        Assert.Contains("PositionCompensationEnabled", xaml, StringComparison.Ordinal);
+
+        string settingsVm = ReadRepoFile(@"client\AppFramework.Module.ServoPress\Setting\ServoPressStationSettingsPanelViewModel.cs");
+        Assert.Contains("MaterialInspectionEnabled", settingsVm, StringComparison.Ordinal);
+        Assert.Contains("PositionCompensationEnabled", settingsVm, StringComparison.Ordinal);
     }
 
     [Fact]
     public void SettingsView_ExposesDebounceTimeoutAndWriteSafetyHints()
     {
         string xaml = ReadUiViews("ServoPressStationSettingsPanelView.xaml");
-        Assert.Contains("SignalDebounceMs", xaml, StringComparison.Ordinal);
-        Assert.Contains("EnableDisableTimeoutMs", xaml, StringComparison.Ordinal);
-        Assert.Contains("OfflineFailureThreshold", xaml, StringComparison.Ordinal);
-        Assert.Contains("TriggerDebounceMs", xaml, StringComparison.Ordinal);
+        Assert.Contains("ConnectionSettingRows", xaml, StringComparison.Ordinal);
+        Assert.Contains("TriggerSettingRows", xaml, StringComparison.Ordinal);
+        Assert.Contains("AutoZeroSettingRows", xaml, StringComparison.Ordinal);
         Assert.Contains("断电重启", xaml, StringComparison.Ordinal);
         Assert.Contains("P0-05", xaml, StringComparison.Ordinal);
         Assert.Contains("G0-72", xaml, StringComparison.Ordinal);
@@ -343,16 +432,29 @@ public sealed class ServoPressTouchUiGuardrailTests
         string settingsVm = ReadRepoFile(@"client\AppFramework.Module.ServoPress\Setting\ServoPressStationSettingsPanelViewModel.cs");
         Assert.Contains("EnableDisableTimeoutMs", settingsVm, StringComparison.Ordinal);
         Assert.Contains("SignalDebounceMs", settingsVm, StringComparison.Ordinal);
+        Assert.Contains("TriggerDebounceMs", settingsVm, StringComparison.Ordinal);
+        Assert.Contains("AutoZeroDriftEnabled", settingsVm, StringComparison.Ordinal);
+        Assert.Contains("AutoZeroDriftDelayMs", settingsVm, StringComparison.Ordinal);
         Assert.Contains("RequiresPowerCycle", settingsVm, StringComparison.Ordinal);
         Assert.Contains("断电重启", settingsVm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HardwareParametersPanel_HasNoPrimaryOrSecondaryPortFieldsInTabs()
+    {
+        // 需求3：主接口类型/副串口都归上方连接区，参数页签内不得重复出现
+        string xaml = ReadUiViews("ServoPressStationSettingsPanelView.xaml");
+        Assert.DoesNotContain("PrimaryInterface", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecondaryPortEnabled", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecondaryInterfaceType", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecondaryPortName", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
     public void HomeView_ShowsRealtimePressureAndError_WithPermissionFreeResetAndHomeButtons()
     {
         string xaml = ReadUiViews("ServoPressStationView.xaml");
-        Assert.Contains("CurrentPressureText", xaml, StringComparison.Ordinal);
-        Assert.Contains("CurrentErrorText", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding Figures}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("ResetAlarmCommand", xaml, StringComparison.Ordinal);
         Assert.Contains("HomeReturnCommand", xaml, StringComparison.Ordinal);
         // 主页两个按钮不得绑定 CanDebugOperate / 权限门控（仅允许按运行状态 HomeActionsEnabled 禁用）
@@ -366,6 +468,40 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.Contains("HomeReturnFromHomeAsync", vm, StringComparison.Ordinal);
         Assert.Contains("CurrentPressureText", vm, StringComparison.Ordinal);
         Assert.Contains("CurrentErrorText", vm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HomeView_CompactsTopBarAndPlacesPressureFaultAtStatusRowRight()
+    {
+        string xaml = ReadUiViews("ServoPressStationView.xaml");
+        // 低频的档案切换与手动码不占两行高度：顶栏只保留单行输入控件
+        Assert.DoesNotContain("FontSize=\"40\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("TriggerModeHintStyle", xaml, StringComparison.Ordinal);
+        Assert.Contains("Grid.Column=\"3\" Width=\"180\"", xaml, StringComparison.Ordinal);
+        // 实时压力/当前故障不再单独定制右侧块，而是与其它关键项同一样式，占 7 列 x 2 行网格的第 7 列
+        Assert.Contains("UniformGrid Columns=\"7\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Text=\"实时压力\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Text=\"当前故障\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Grid.Column=\"1\" Margin=\"14,0,0,0\" Padding=\"14,0,0,0\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding Figures}\"", xaml, StringComparison.Ordinal);
+        // 两个快捷按钮移到序列号/总结果行，独立夹在两张卡片中间
+        Assert.Contains("Grid.Column=\"1\" Margin=\"0,0,8,0\" VerticalAlignment=\"Stretch\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Grid.Column=\"2\" Margin=\"0,0,8,0\" VerticalAlignment=\"Stretch\"", xaml, StringComparison.Ordinal);
+
+        // 主页表格只读 + 紧凑行高/表头高：4-6 步序与 1 条数据链结果需一屏完整显示
+        Assert.Contains("<Setter Property=\"RowHeight\" Value=\"28\"/>", xaml, StringComparison.Ordinal);
+        Assert.Contains("<Setter Property=\"ColumnHeaderHeight\" Value=\"28\"/>", xaml, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(xaml, "Style=\"{StaticResource HomeTableStyle}\"").Count);
+        Assert.Equal(2, Regex.Matches(xaml, "IsReadOnly=\"True\"").Count);
+
+        string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
+        // 普通软件触发不再显示“软件触发 · 普通（启动运行）”提示
+        Assert.DoesNotContain("软件触发 · 普通（启动运行）", vm, StringComparison.Ordinal);
+        // 第 7 列上下两格：索引 6 = 实时压力、索引 13 = 当前故障
+        Assert.Contains("new(\"SP_Fig_RealtimePressure\")", vm, StringComparison.Ordinal);
+        Assert.Contains("new(\"SP_Fig_CurrentFault\")", vm, StringComparison.Ordinal);
+        Assert.Contains("Figures[6].Value = $\"{currentPressureText} {unit}\"", vm, StringComparison.Ordinal);
+        Assert.Contains("Figures[13].Value = currentErrorText", vm, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -414,6 +550,8 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.DoesNotContain("EnsureDefaultRangeSyncBinding", vm, StringComparison.Ordinal);
         Assert.DoesNotContain("默认绑定", vm, StringComparison.Ordinal);
         Assert.DoesNotContain("自动建立", vm, StringComparison.Ordinal);
+        // 绑定摘要不再拼接每条节点/步序明细，只保留条数与简短口径（避免顶部黄字越加越长）
+        Assert.DoesNotContain("string.Join(\"；\", parts)", vm, StringComparison.Ordinal);
     }
 
     [Fact]
