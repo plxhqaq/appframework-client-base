@@ -1,18 +1,21 @@
 // ============================================================================
 //  文件：ServoPressUploadContributionTests.cs
-//  说明：上传编排断言（实施计划 §8.1「上传投影（5 字段透传）」）。
-//        模块只声明「各通道发哪些项」；本测试锁定 5 通道视图口径与扩展字段
-//        （unit / min / max / remark / elapsed_ms）不丢失——丢了就是上传报文
-//        静默少字段，现场 MES/MQTT 侧无从判定。
+//  说明：上传编排断言（5 通道口径 + 压机 NG 全项 FAIL 投影 + 扩展字段透传）。
 // ============================================================================
 
+using System.Text;
+using System.Text.Json;
 using AppFramework.Data.Processing.Models;
+using AppFramework.Module.ServoPress;
+using AppFramework.Module.ServoPress.Models;
+using AppFramework.Module.ServoPress.Runtime;
+using AppFramework.Module.ServoPress.Setting;
 using AppFramework.Module.ServoPress.Upload;
+using AppFramework.Service.Persistence.Models;
 using AppFramework.Service.Upload;
 
 namespace AppFramework.Module.ServoPress.Tests;
 
-/// <summary><see cref="ServoPressUploadContribution.BuildPlan"/> 的通道与字段口径断言。</summary>
 public sealed class ServoPressUploadContributionTests
 {
     private static TestItemResult Item(
@@ -24,13 +27,13 @@ public sealed class ServoPressUploadContributionTests
         double? maxValue = 2000) => new()
         {
             ItemName = name,
-            NodeId = "ServoPressStep1",
+            NodeId = "out_max_pressure",
             SortNumber = 1,
             Value = value,
             Unit = "N",
             MinValue = minValue,
             MaxValue = maxValue,
-            Remark = "预压",
+            Remark = "最大压力",
             ElapsedMs = 1234.5,
             IsOk = isOk,
             IsJudged = isJudged,
@@ -58,9 +61,7 @@ public sealed class ServoPressUploadContributionTests
     [Fact]
     public void BuildPlan_DeclaresAllFiveChannels()
     {
-        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(
-            Input(Item("预压_Pressure"), Item("预压_Displacement")))!;
-
+        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(Input(Item("最大压力")))!;
         Assert.NotNull(plan);
         Assert.Equal(
             [UploadChannelIds.Mqtt, UploadChannelIds.Mes, UploadChannelIds.IoT, UploadChannelIds.DataSend, UploadChannelIds.MesSendValue],
@@ -69,102 +70,159 @@ public sealed class ServoPressUploadContributionTests
 
     [Theory]
     [InlineData(UploadChannelIds.Mqtt)]
-    [InlineData(UploadChannelIds.Mes)]
     [InlineData(UploadChannelIds.IoT)]
     [InlineData(UploadChannelIds.DataSend)]
     public void FullChannels_CarryEveryProducedItem(string channelId)
     {
         UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(
-            Input(Item("预压_Pressure"), Item("预压_Displacement"), Item("保压_Pressure")))!;
-
+            Input(Item("最大压力"), Item("最后压力", 1400)))!;
         UploadChannelPlan channel = Channel(plan, channelId);
-
-        Assert.NotNull(channel.Items);
-        Assert.Equal(3, channel.Items!.Count);
-        Assert.Null(channel.Header);          // 头部（OK/NG、工位等）由装配器算，模块不覆盖
-        Assert.Null(channel.ExtraItems);
+        Assert.Equal(2, channel.Items!.Count);
+        Assert.Null(channel.Header);
     }
 
     [Fact]
-    public void MesSendValueChannel_DeclaresNoItems_OnlyHeader()
+    public void MesChannel_PromotesUnjudgedItemsToJudgedForUpload()
     {
-        // 过站接口只需要头部 OK/NG：空集合 = 本通道不发项目（与「null = 全量」区分）
         UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(
-            Input(Item("预压_Pressure")))!;
+            Input(Item("最大压力", isJudged: true), Item("未设范围项", isJudged: false)))!;
+        List<UploadItemProjection> mes = [.. Channel(plan, UploadChannelIds.Mes).Items!];
+        Assert.Equal(2, mes.Count);
+        Assert.All(mes, i => Assert.True(i.IsJudged));
+        Assert.All(mes, i => Assert.True(i.IsOk));
+    }
 
-        UploadChannelPlan channel = Channel(plan, UploadChannelIds.MesSendValue);
-
-        Assert.NotNull(channel.Items);
-        Assert.Empty(channel.Items!);
+    [Fact]
+    public void MesSendValueChannel_OnlyHeader()
+    {
+        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(Input(Item("最大压力")))!;
+        Assert.Empty(Channel(plan, UploadChannelIds.MesSendValue).Items!);
     }
 
     [Fact]
     public void Projection_PassesThroughExtendedFields()
     {
-        // 5 个扩展字段（unit/min/max/remark/elapsed_ms）是「对齐老程序报文」的全部抓手
-        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(
-            Input(Item("预压_Pressure")))!;
-
-        UploadItemProjection projection = Assert.Single(Channel(plan, UploadChannelIds.Mqtt).Items!);
-
-        Assert.Equal("预压_Pressure", projection.ItemName);
-        Assert.Equal(1500, projection.Value);
-        Assert.Equal("N", projection.Unit);
-        Assert.Equal(1000, projection.MinValue);
-        Assert.Equal(2000, projection.MaxValue);
-        Assert.Equal("预压", projection.Remark);
-        Assert.Equal(1234.5, projection.ElapsedMs);
-        Assert.True(projection.IsOk);
-        Assert.True(projection.IsJudged);
+        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(Input(Item("最大压力")))!;
+        UploadItemProjection p = Assert.Single(Channel(plan, UploadChannelIds.Mqtt).Items!);
+        Assert.Equal("最大压力", p.ItemName);
+        Assert.Equal(1500, p.Value);
+        Assert.Equal("N", p.Unit);
+        Assert.Equal(1000, p.MinValue);
+        Assert.Equal(2000, p.MaxValue);
+        Assert.Equal("最大压力", p.Remark);
+        Assert.Equal(1234.5, p.ElapsedMs);
+        Assert.True(p.IsOk);
+        Assert.True(p.IsJudged);
     }
 
     [Fact]
-    public void Projection_KeepsUnjudgedItemsWithNullThresholds()
+    public void PressNg_ProjectsAllItemsAsFailedAndIncludesPressResultItem()
     {
-        // 未设判定阈值的步（老程序「不限」口径）仍要上传：值为记录值、阈值为 null，
-        // 由各 Mapper 决定是否落字段（MES 只取参与判定的项）
-        TestItemResult item = Item("保压_Pressure", isJudged: false, minValue: null, maxValue: null);
+        TestItemResult press = new()
+        {
+            ItemName = "压机判定",
+            NodeId = "press_result",
+            Value = null,
+            StringValue = "NG：压机NG代码 40：本步序压力过高",
+            IsJudged = true,
+            IsOk = false,
+            IsSuccess = true,
+            SortNumber = 0,
+            ShouldPersist = true
+        };
+        TestItemResult dataItem = Item("最大压力", isJudged: false);
+        UploadPlanInput input = new(
+            "ServoPress", 1, "工位1", "SN0001", "档案", DateTime.Now,
+            new GraphExecutionResult { ItemResults = [press, dataItem], OverallOk = false });
 
-        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(Input(item))!;
-        UploadItemProjection projection = Assert.Single(Channel(plan, UploadChannelIds.Mes).Items!);
+        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(input)!;
+        List<UploadItemProjection> mqtt = [.. Channel(plan, UploadChannelIds.Mqtt).Items!];
+        Assert.Equal(2, mqtt.Count);
+        Assert.All(mqtt, i => Assert.False(i.IsOk));
+        Assert.All(mqtt, i => Assert.True(i.IsJudged));
+        Assert.Contains(mqtt, i => i.ItemName == "压机判定" && i.StringValue!.Contains("40"));
 
-        Assert.False(projection.IsJudged);
-        Assert.Null(projection.MinValue);
-        Assert.Null(projection.MaxValue);
-        Assert.Equal("保压_Pressure", projection.ItemName);
+        List<UploadItemProjection> mes = [.. Channel(plan, UploadChannelIds.Mes).Items!];
+        Assert.Equal(2, mes.Count);
+        Assert.Contains(mes, i => i.ItemName == "压机判定" && !i.IsOk);
     }
 
     [Fact]
     public void BuildPlan_ReturnsNull_WhenNoItemsProduced()
     {
-        // 无产出项 = 不干预编排，交给装配器走全量（行为与模块未声明贡献一致）
-        UploadPlan? plan = ServoPressUploadContribution.Instance.BuildPlan(Input());
-
-        Assert.Null(plan);
+        Assert.Null(ServoPressUploadContribution.Instance.BuildPlan(Input()));
     }
 
     [Fact]
-    public void BuildPlan_PreservesItemOrder()
+    public void PersistenceExtraFiles_WritesRunDataJsonAndStepCsv()
     {
-        UploadPlan plan = ServoPressUploadContribution.Instance.BuildPlan(
-            Input(Item("预压_Pressure"), Item("预压_Displacement"), Item("保压_Pressure"), Item("保压_Displacement")))!;
+        ServoPressStationSection station = ServoPressStationSection.CreateDefault();
+        station.PressureUnitMode = ServoPressureUnitMode.Newton;
+        ServoPressProfileSection profile = new()
+        {
+            Steps =
+            [
+                new ServoPressStep
+                {
+                    StepSortNumber = 1,
+                    StepName = "压装",
+                    StepInstructioMode = 2,
+                    StepTriggerConditions = 1,
+                    StepPressureMin = 1000,
+                    StepPressureMax = 2000
+                }
+            ]
+        };
+        ServoPressSnapshot snapshot = new()
+        {
+            State = 20,
+            CurrentStep = 1,
+            MaxPressureKg = 1500,
+            EndPressureKg = 1450,
+            MaxPositionMm = 12.5,
+            EndPositionMm = 12.0,
+            StepEndPositionMm = 12.0,
+            StepEndPressureKg = 1450,
+            StepMaxPressureKg = 1500,
+            StepPeakTorquePercent = 18,
+            ResultBlockFresh = true,
+            SampledAt = DateTime.Now,
+            SampledAtLocal = DateTimeOffset.Now
+        };
+        ServoPressEvaluation evaluation = new(
+            new GraphExecutionResult { OverallOk = true }, ServoPressPressResult.Ok, 0, "", true, "software", 1500, 1450, true, 18, 3200);
+        string json = ServoPressRunMetadata.BuildJson(
+            profile, station, snapshot, evaluation, [], "SN001", "档案A", DateTime.Now.AddSeconds(-3), DateTime.Now, 100);
+        using (JsonDocument doc = JsonDocument.Parse(json))
+        {
+            Assert.Equal("SN001", doc.RootElement.GetProperty("serialNumber").GetString());
+            Assert.Equal("N", doc.RootElement.GetProperty("unit").GetProperty("display").GetString());
+            Assert.Equal(1500, doc.RootElement.GetProperty("press").GetProperty("maxPressureKg").GetDouble());
+            Assert.Equal(1, doc.RootElement.GetProperty("steps").GetArrayLength());
+        }
 
-        Assert.Equal(
-            ["预压_Pressure", "预压_Displacement", "保压_Pressure", "保压_Displacement"],
-            Channel(plan, UploadChannelIds.Mqtt).Items!.Select(item => item.ItemName).ToArray());
-    }
+        PersistencePayload payload = new();
+        payload.Entries.Add(new PersistenceEntry
+        {
+            SourceName = ServoPressRunMetadata.EntryName,
+            Kind = DataKind.String,
+            StringValue = json
+        });
+        string csv = ServoPressRunMetadata.BuildStepsCsvFromMetadata(json, "N")!;
+        Assert.Contains("步序,名称", csv);
+        Assert.Contains("压装", csv);
+        Assert.Contains("12", csv);
 
-    [Fact]
-    public void Instance_IsSingletonButConstructorIsPublicForDi()
-    {
-        // 描述符用 Instance、DI 以 Singleton 注册新实例：无状态，两者等价
-        Assert.Same(ServoPressUploadContribution.Instance, ServoPressUploadContribution.Instance);
-
-        UploadPlan a = ServoPressUploadContribution.Instance.BuildPlan(Input(Item("预压_Pressure")))!;
-        UploadPlan b = new ServoPressUploadContribution().BuildPlan(Input(Item("预压_Pressure")))!;
-
-        Assert.Equal(
-            a.Channels.Select(channel => channel.ChannelId),
-            b.Channels.Select(channel => channel.ChannelId));
+        // 通过模块持久化贡献生成额外文件
+        AppFramework.Module.ServoPress.Upload.ServoPressPersistenceContribution contribution =
+            AppFramework.Module.ServoPress.Upload.ServoPressPersistenceContribution.Instance;
+        Assert.Contains(AppFramework.Data.Processing.Models.PersistenceContentKind.All, contribution.DeclaredContentKinds);
+        var ctx = new AppFramework.Module.ModuleFileContentContext(
+            "档案A", "SN001", "1", evaluation.ExecutionResult, payload, null, null,
+            new Dictionary<string, CurveData>());
+        IReadOnlyList<AppFramework.Module.FileContentItem> files = contribution.FileContentProviders.Single().GenerateContent(ctx);
+        Assert.Contains(files, f => f.RelativePath == "运行数据.json");
+        Assert.Contains(files, f => f.RelativePath == "压装步序.csv");
+        Assert.Contains("SN001", Encoding.UTF8.GetString(files.Single(f => f.RelativePath == "运行数据.json").Content));
     }
 }

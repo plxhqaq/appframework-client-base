@@ -40,7 +40,10 @@ namespace AppFramework.Service.Persistence.Writers
                 writer.WriteLine(WriterHelpers.BuildCsvLine(["Time", "X", "Y"]));
                 for (int i = 0; i < curve.Count; i++)
                 {
-                    writer.WriteLine(WriterHelpers.BuildCsvLine([string.Empty, WriterHelpers.FormatDouble(curve.X[i]), WriterHelpers.FormatDouble(curve.Y[i])]));
+                    string time = curve.Time is not null && i < curve.Time.Length
+                        ? WriterHelpers.FormatDouble(curve.Time[i])
+                        : string.Empty;
+                    writer.WriteLine(WriterHelpers.BuildCsvLine([time, WriterHelpers.FormatDouble(curve.X[i]), WriterHelpers.FormatDouble(curve.Y[i])]));
                 }
             });
         }

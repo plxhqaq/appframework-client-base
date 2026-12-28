@@ -46,37 +46,37 @@ public sealed class ServoPressStep
     public int StepCompletionOutputSignal { get; set; }
 
     /// <summary>光幕信号使能（H+9；0=不启用，1=启用）</summary>
-    public int StepLightCurtainSignalEnable { get; set; }
+    public int StepLightCurtainSignalEnable { get; set; } = 1;
 
     /// <summary>位置模式（H+10；0=绝对，1=相对）</summary>
     public int StepPositiosMode { get; set; }
 
-    /// <summary>目标位置（H+11/+12，32 位；0.001mm 定点）</summary>
+    /// <summary>目标位置（H+11/+12，32 位；寄存器 0.01mm 定点，界面 mm）</summary>
     public int StepTargetPositios { get; set; }
 
-    /// <summary>速度限制（H+15）</summary>
-    public int StepSpeedLimit { get; set; } = 1;
+    /// <summary>速度/速度限制（H+15；寄存器 0.1mm/s）</summary>
+    public int StepSpeedLimit { get; set; } = 100;
 
-    /// <summary>加速时间（H+16）</summary>
-    public int StepAccelerationTime { get; set; } = 1;
+    /// <summary>加速时间（H+16；ms）</summary>
+    public int StepAccelerationTime { get; set; } = 50;
 
-    /// <summary>减速时间（H+17）</summary>
-    public int StepDecelerationTime { get; set; } = 1;
+    /// <summary>减速时间（H+17；ms）</summary>
+    public int StepDecelerationTime { get; set; } = 50;
 
     /// <summary>目标压力（H+20/+21，32 位）</summary>
     public int StepTargetPressure { get; set; }
 
     /// <summary>PID 比例增益（H+22）</summary>
-    public int StepPidProportionalGain { get; set; }
+    public int StepPidProportionalGain { get; set; } = 50;
 
     /// <summary>PID 积分增益（H+23）</summary>
-    public int StepPidIntegralGain { get; set; }
+    public int StepPidIntegralGain { get; set; } = 50;
 
     /// <summary>PID 微分增益（H+24）</summary>
-    public int StepPidDifferentialGain { get; set; }
+    public int StepPidDifferentialGain { get; set; } = 0;
 
     /// <summary>PID 系数（H+26）</summary>
-    public int StepPidCoefficient { get; set; }
+    public int StepPidCoefficient { get; set; } = 100;
 
     /// <summary>保压/等待时间——小时（H+36）</summary>
     public int StepTimeHours { get; set; }
@@ -90,10 +90,10 @@ public sealed class ServoPressStep
     /// <summary>保压/等待时间——毫秒（H+39，0..999）</summary>
     public int StepTimeMilliseconds { get; set; }
 
-    /// <summary>判定位置下限（H+40/+41，32 位；默认 0 = 不限）</summary>
+    /// <summary>判定位置下限（H+40/+41，32 位；寄存器 0.01mm）</summary>
     public int StepPositiosMin { get; set; }
 
-    /// <summary>判定位置上限（H+42/+43，32 位；默认 999999 = 不限）</summary>
+    /// <summary>判定位置上限（H+42/+43，32 位；寄存器 0.01mm；默认 999999 = 不限）</summary>
     public int StepPositiosMax { get; set; } = 999999;
 
     /// <summary>判定压力下限（H+44/+45，32 位；默认 -10 = 不限）</summary>
@@ -101,6 +101,77 @@ public sealed class ServoPressStep
 
     /// <summary>判定压力上限（H+46/+47，32 位；默认 999999 = 不限）</summary>
     public int StepPressureMax { get; set; } = 999999;
+
+    /// <summary>目标位置（mm 显示值 = 寄存器 0.01mm / 100）。</summary>
+    public double TargetPositionMm => StepTargetPositios / 100.0;
+
+    /// <summary>速度/速度限制（mm/s 显示值 = 寄存器 0.1mm/s / 10）。</summary>
+    public double SpeedMmPerSec => StepSpeedLimit / 10.0;
+
+    /// <summary>位置下限/上限（mm）。</summary>
+    public double PositionMinMm => StepPositiosMin / 100.0;
+    public double PositionMaxMm => StepPositiosMax / 100.0;
+
+    /// <summary>取当前生效模式的步序字段值；未知字段抛异常。</summary>
+    public long GetStepFieldValue(int offset) => offset switch
+    {
+        0 => StepTriggerConditions,
+        1 => StepInstructioMode,
+        2 => StepCompletionConditions,
+        8 => StepCompletionOutputSignal,
+        9 => StepLightCurtainSignalEnable,
+        10 => StepPositiosMode,
+        11 => StepTargetPositios,
+        15 => StepSpeedLimit,
+        16 => StepAccelerationTime,
+        17 => StepDecelerationTime,
+        20 => StepTargetPressure,
+        22 => StepPidProportionalGain,
+        23 => StepPidIntegralGain,
+        24 => StepPidDifferentialGain,
+        26 => StepPidCoefficient,
+        36 => StepTimeHours,
+        37 => StepTimeMinutes,
+        38 => StepTimeSeconds,
+        39 => StepTimeMilliseconds,
+        40 => StepPositiosMin,
+        42 => StepPositiosMax,
+        44 => StepPressureMin,
+        46 => StepPressureMax,
+        _ => throw new KeyNotFoundException($"未知步序字段偏移：{offset}")
+    };
+
+    /// <summary>按字段偏移写入步序字段值。</summary>
+    public void SetStepFieldValue(int offset, int value)
+    {
+        switch (offset)
+        {
+            case 0: StepTriggerConditions = value; break;
+            case 1: StepInstructioMode = value; break;
+            case 2: StepCompletionConditions = value; break;
+            case 8: StepCompletionOutputSignal = value; break;
+            case 9: StepLightCurtainSignalEnable = value; break;
+            case 10: StepPositiosMode = value; break;
+            case 11: StepTargetPositios = value; break;
+            case 15: StepSpeedLimit = Math.Clamp(value, 1, 65535); break;
+            case 16: StepAccelerationTime = Math.Clamp(value, 1, 65535); break;
+            case 17: StepDecelerationTime = Math.Clamp(value, 1, 65535); break;
+            case 20: StepTargetPressure = value; break;
+            case 22: StepPidProportionalGain = Math.Clamp(value, 0, 65535); break;
+            case 23: StepPidIntegralGain = Math.Clamp(value, 0, 65535); break;
+            case 24: StepPidDifferentialGain = Math.Clamp(value, 0, 65535); break;
+            case 26: StepPidCoefficient = Math.Clamp(value, 0, 65535); break;
+            case 36: StepTimeHours = Math.Clamp(value, 0, 65535); break;
+            case 37: StepTimeMinutes = Math.Clamp(value, 0, 59); break;
+            case 38: StepTimeSeconds = Math.Clamp(value, 0, 59); break;
+            case 39: StepTimeMilliseconds = Math.Clamp(value, 0, 999); break;
+            case 40: StepPositiosMin = value; break;
+            case 42: StepPositiosMax = value; break;
+            case 44: StepPressureMin = value; break;
+            case 46: StepPressureMax = value; break;
+            default: throw new KeyNotFoundException($"未知步序字段偏移：{offset}");
+        }
+    }
 
     /// <summary>步序耗时（小时:分:秒.毫秒）总毫秒数</summary>
     public int TimeTotalMs => (((StepTimeHours * 60) + StepTimeMinutes) * 60 + StepTimeSeconds) * 1000 + StepTimeMilliseconds;
@@ -152,36 +223,4 @@ public sealed class ServoPressStep
         StepPressureMin = source.StepPressureMin;
         StepPressureMax = source.StepPressureMax;
     }
-}
-
-/// <summary>传感器校正点（G1 区，20 点 × 4 寄存器：设定压力低/高、实测压力低/高）</summary>
-public sealed class ServoPressCalibrationPoint
-{
-    /// <summary>设定压力低端</summary>
-    [ConfigRange(-32768, 32767)]
-    public int SetPressureLow { get; set; }
-
-    /// <summary>设定压力高端</summary>
-    [ConfigRange(-32768, 32767)]
-    public int SetPressureHigh { get; set; }
-
-    /// <summary>实测压力低端</summary>
-    [ConfigRange(-32768, 32767)]
-    public int ActualPressureLow { get; set; }
-
-    /// <summary>实测压力高端</summary>
-    [ConfigRange(-32768, 32767)]
-    public int ActualPressureHigh { get; set; }
-}
-
-/// <summary>位置补偿点（压力阈值 → 位置系数，10 组）</summary>
-public sealed class ServoPressCompensationPoint
-{
-    /// <summary>压力阈值</summary>
-    [ConfigRange(-32768, 32767)]
-    public int PressureThreshold { get; set; }
-
-    /// <summary>位置补偿系数（×0.001）</summary>
-    [ConfigRange(-32768, 32767)]
-    public int PositionCoefficient { get; set; }
 }

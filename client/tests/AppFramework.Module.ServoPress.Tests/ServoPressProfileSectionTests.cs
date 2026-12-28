@@ -32,9 +32,9 @@ public sealed class ServoPressProfileSectionTests
         {
             Steps =
             [
-                new ServoPressStep { StepSortNumber = 3, StepName = "C" },
-                new ServoPressStep { StepSortNumber = 1, StepName = "A" },
-                new ServoPressStep { StepSortNumber = 2, StepName = "B" },
+                new ServoPressStep { StepSortNumber = 3, StepName = "C", StepInstructioMode = (int)ServoStepInstructionMode.PositionMode },
+                new ServoPressStep { StepSortNumber = 1, StepName = "A", StepInstructioMode = (int)ServoStepInstructionMode.PositionMode },
+                new ServoPressStep { StepSortNumber = 2, StepName = "B", StepInstructioMode = (int)ServoStepInstructionMode.PositionMode },
             ],
         };
 
@@ -136,11 +136,85 @@ public sealed class ServoPressProfileSectionTests
         ServoPressProfileSection section = new();
         for (int i = 1; i <= ServoPressStep.MaxSteps; i++)
         {
-            section.Steps.Add(new ServoPressStep { StepSortNumber = i, StepName = $"步序{i}" });
+            section.Steps.Add(new ServoPressStep { StepSortNumber = i, StepName = $"步序{i}", StepInstructioMode = (int)ServoStepInstructionMode.PositionMode });
         }
 
         Assert.Equal(64, section.ActiveSteps.Count);
         Assert.Equal(1, section.ActiveSteps[0].StepSortNumber);
         Assert.Equal(64, section.ActiveSteps[^1].StepSortNumber);
+    }
+
+    [Fact]
+    public void Validate_RequiresSignalFirstAndEndLast()
+    {
+        ServoPressProfileSection section = new()
+        {
+            Steps =
+            [
+                new ServoPressStep { StepSortNumber = 1, StepInstructioMode = (int)ServoStepInstructionMode.PositionMode, StepTriggerConditions = 0 },
+                new ServoPressStep { StepSortNumber = 2, StepInstructioMode = (int)ServoStepInstructionMode.PositionMode, StepTriggerConditions = 0 },
+            ]
+        };
+        IReadOnlyList<string> errors = section.Validate();
+        Assert.Contains(errors, e => e.Contains("第 1 步", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("最后一条", StringComparison.Ordinal));
+
+        section.Steps[0].StepTriggerConditions = 1;
+        section.Steps[^1].StepInstructioMode = (int)ServoStepInstructionMode.EndToOriginal;
+        Assert.Empty(section.Validate());
+    }
+
+    [Fact]
+    public void Validate_DetectsEmptyOrDiscontinuousOrBadLimits()
+    {
+        Assert.NotEmpty(new ServoPressProfileSection().Validate());
+
+        ServoPressProfileSection section = new()
+        {
+            Steps =
+            [
+                new ServoPressStep { StepSortNumber = 1, StepInstructioMode = 2, StepTriggerConditions = 1, StepPressureMin = 200, StepPressureMax = 100 },
+                new ServoPressStep { StepSortNumber = 3, StepInstructioMode = 5, StepTriggerConditions = 0 },
+            ]
+        };
+        IReadOnlyList<string> errors = section.Validate();
+        Assert.Contains(errors, e => e.Contains("连续", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("位置最小值", StringComparison.Ordinal) || e.Contains("压力最小值", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RangeSyncBinding_IsExplicitOnly_AndValidateChecksStepAndTarget()
+    {
+        ServoPressProfileSection profile = new()
+        {
+            Steps =
+            [
+                new ServoPressStep { StepSortNumber = 1, StepInstructioMode = 2, StepTriggerConditions = 1, StepTargetPressure = 150, StepPressureMin = 100, StepPressureMax = 200 },
+                new ServoPressStep { StepSortNumber = 2, StepInstructioMode = 5, StepTriggerConditions = 0 },
+            ]
+        };
+
+        // 不再自动/默认建立绑定：新档案无任何范围同步绑定
+        Assert.Empty(profile.RangeSyncBindings);
+        Assert.Null(typeof(ServoPressProfileSection).GetMethod("EnsureDefaultRangeSyncBinding"));
+
+        PressureRangeSyncBinding binding = new()
+        {
+            OutputNodeId = "out_max_pressure",
+            StepNumber = 1,
+            Target = PressureRangeSyncBinding.TargetMaxPressure,
+        };
+        profile.RangeSyncBindings.Add(binding);
+        Assert.Empty(profile.Validate());
+
+        profile.RenumberSteps();
+        Assert.Equal(1, binding.StepNumber);
+
+        binding.StepNumber = 9;
+        Assert.Contains(profile.Validate(), e => e.Contains("范围同步绑定的步序 9 不存在", StringComparison.Ordinal));
+
+        binding.StepNumber = 1;
+        binding.Target = "InvalidTarget";
+        Assert.Contains(profile.Validate(), e => e.Contains("范围同步绑定的目标输入源非法", StringComparison.Ordinal));
     }
 }

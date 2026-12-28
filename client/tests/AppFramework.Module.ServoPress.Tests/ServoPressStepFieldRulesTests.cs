@@ -292,6 +292,10 @@ public sealed class ServoPressStepFieldRulesTests
             {
                 StepSpeedLimit = 10,
                 StepTargetPressure = 1500,
+                StepPidProportionalGain = 0,
+                StepPidIntegralGain = 0,
+                StepPidDifferentialGain = 0,
+                StepPidCoefficient = 0,
             }));
 
         // PID 任一项非 0 即视为已设
