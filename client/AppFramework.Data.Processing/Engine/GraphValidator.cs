@@ -387,8 +387,9 @@ namespace AppFramework.Data.Processing.Engine
                 (NodeKind.Correction, NodeKind.Algorithm) => true,
                 (NodeKind.Correction, NodeKind.Output) => true,
                 (NodeKind.Correction, NodeKind.Persistence) => true,
-                // 仅算法 → 输出（后处理输出必须在算法处理之后）
+                // 算法 → 输出；数据源 → 输出仅当源为标量值（类型约束在 ValidateDetailed 拦截曲线源直连输出）
                 (NodeKind.Algorithm, NodeKind.Output) => true,
+                (NodeKind.Source, NodeKind.Output) => true,
                 // 数据源/输入适配器/算法/校正/后处理输出 → 后处理输出（界面显示类处理，可串链）
                 (NodeKind.Source, NodeKind.PostOutput) => true,
                 (NodeKind.InputAdapter, NodeKind.PostOutput) => true,

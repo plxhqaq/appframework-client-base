@@ -48,8 +48,8 @@ namespace AppFramework.Data.Processing.Engine
             switch (node.Kind)
             {
                 case NodeKind.Source:
-                    // 数据源产出输入曲线
-                    return DataKind.Curve;
+                    // 数据源：旧档案/未声明 SourceKind 时回退曲线；标量源显式声明 Value
+                    return node.SourceKind is DataKind.None or DataKind.Dynamic ? DataKind.Curve : node.SourceKind;
 
                 case NodeKind.Output:
                     // 输出节点产出测试项结果（仅可连接数据持久化节点）

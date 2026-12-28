@@ -1671,14 +1671,20 @@ namespace AppFramework.ViewModels.Archive
         /// <summary>构造数据源节点（Go/Back/Total 绑定）</summary>
         private GraphNode CreateSourceNode(string inputKey)
         {
+            DataKind sourceKind = ResolveSourceKind(inputKey);
             return new GraphNode
             {
                 Id = GenerateNodeId(),
                 Kind = NodeKind.Source,
                 Name = GetUniqueNodeName(NodeKind.Source, inputKey),
-                InputKey = inputKey
+                InputKey = inputKey,
+                SourceKind = sourceKind == DataKind.Curve ? DataKind.None : sourceKind
             };
         }
+
+        /// <summary>按模块声明的数据源描述符解析产出类型（找不到/曲线回退 Curve）。</summary>
+        internal DataKind ResolveSourceKind(string? inputKey) =>
+            _dataSources.FirstOrDefault(s => string.Equals(s.Key, inputKey, StringComparison.Ordinal))?.Kind ?? DataKind.Curve;
 
         /// <summary>按工具构造节点（Kind 由分区决定；默认参数按目录初始化）</summary>
         private GraphNode CreateNodeFromTool(ToolOptionViewModel option)

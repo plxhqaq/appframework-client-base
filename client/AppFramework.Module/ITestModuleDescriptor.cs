@@ -385,5 +385,6 @@ namespace AppFramework.Module
     /// <param name="DisplayNameResKey">显示名国际化资源键（无则回退 ARC_Curve{Key}）</param>
     /// <param name="DefaultColorHex">默认曲线颜色（"#RRGGBB"）</param>
     /// <param name="IsDefault">是否为默认数据源（新建源节点默认选中）</param>
-    public sealed record DataSourceDescriptor(string Key, string DisplayNameResKey, string DefaultColorHex, bool IsDefault);
+    /// <param name="Kind">数据源产出类型：Curve=曲线（默认，兼容旧模块）；Value=标量稳态值；其余类型暂不支持</param>
+    public sealed record DataSourceDescriptor(string Key, string DisplayNameResKey, string DefaultColorHex, bool IsDefault, DataKind Kind = DataKind.Curve);
 }

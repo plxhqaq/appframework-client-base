@@ -20,7 +20,8 @@ public sealed class GraphConnectionRulesTests
     [InlineData(NodeKind.Source, NodeKind.Algorithm, true)]
     [InlineData(NodeKind.InputAdapter, NodeKind.Algorithm, true)]
     [InlineData(NodeKind.Algorithm, NodeKind.Algorithm, true)]
-    [InlineData(NodeKind.Algorithm, NodeKind.Output, true)]           // 输出仅接算法
+    [InlineData(NodeKind.Algorithm, NodeKind.Output, true)]           // 输出接算法
+    [InlineData(NodeKind.Source, NodeKind.Output, true)]              // 标量数据源可直连输出（曲线源由类型校验拦截）
     [InlineData(NodeKind.Correction, NodeKind.Output, true)]
     [InlineData(NodeKind.Correction, NodeKind.Algorithm, true)]
     [InlineData(NodeKind.PostOutput, NodeKind.Output, true)]
@@ -28,7 +29,6 @@ public sealed class GraphConnectionRulesTests
     [InlineData(NodeKind.Output, NodeKind.Persistence, true)]         // 持久化为终点
     // 拦截：反向 / 越级 / 终点出边
     [InlineData(NodeKind.Output, NodeKind.Algorithm, false)]          // 输出不能回流算法
-    [InlineData(NodeKind.Source, NodeKind.Output, false)]             // 输出仅允许算法/校正/后处理上游
     [InlineData(NodeKind.Persistence, NodeKind.Algorithm, false)]     // 持久化是终点，无出边
     [InlineData(NodeKind.Algorithm, NodeKind.InputAdapter, false)]    // 适配器只在算法之前
     [InlineData(NodeKind.Source, NodeKind.Source, false)]

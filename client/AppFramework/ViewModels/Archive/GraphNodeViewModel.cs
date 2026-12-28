@@ -244,6 +244,8 @@ namespace AppFramework.ViewModels.Archive
                     return;
                 }
                 Node.InputKey = value;
+                DataKind kind = _owner.ResolveSourceKind(value);
+                Node.SourceKind = kind == DataKind.Curve ? DataKind.None : kind;
                 this.RaisePropertyChanged(nameof(InputKey));
                 NotifyDirty();
             }

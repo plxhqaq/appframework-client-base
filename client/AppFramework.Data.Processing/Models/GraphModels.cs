@@ -296,6 +296,14 @@ namespace AppFramework.Data.Processing.Models
         public string? InputKey { get; set; }
 
         /// <summary>
+        /// 数据源节点产出类型（仅 Source 节点有效）：Curve=曲线（旧档案缺省/None 回退）；
+        /// Value=标量稳态值（伺服压机 MaxPressure/FinalPressure 等）。
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        [JsonConverter(typeof(JsonStringEnumConverter))]
+        public DataKind SourceKind { get; set; }
+
+        /// <summary>
         /// 直接上游节点 Id 列表（即入边；多个上游表示并联汇聚）
         /// </summary>
         public List<string> InputIds { get; set; } = [];

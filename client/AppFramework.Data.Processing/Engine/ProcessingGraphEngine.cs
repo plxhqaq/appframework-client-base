@@ -32,11 +32,23 @@ namespace AppFramework.Data.Processing.Engine
             ProcessingGraphDefinition graph,
             IReadOnlyDictionary<string, CurveData> inputCurves,
             CancellationToken cancellationToken = default)
+            => Execute(graph, GraphInputSet.FromCurves(inputCurves), cancellationToken);
+
+        /// <summary>
+        /// 执行数据链图（曲线 + 标量稳态值统一输入集合；Source 按 InputKey 产出 Curve 或 Value）。
+        /// </summary>
+        public GraphExecutionResult Execute(
+            ProcessingGraphDefinition graph,
+            GraphInputSet inputSet,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(graph);
+            ArgumentNullException.ThrowIfNull(inputSet);
+            IReadOnlyDictionary<string, CurveData> inputCurves = inputSet.Curves;
+            IReadOnlyDictionary<string, double> inputValues = inputSet.Values;
 
-            // 输入曲线全部为空时直接返回空曲线标记（采集未产出数据的跳过语义）
-            if (inputCurves.Count == 0 || inputCurves.Values.All(c => c.IsEmpty))
+            // 输入全部为空时直接返回空曲线标记（采集未产出数据的跳过语义）
+            if (inputSet.IsEmpty)
             {
                 return GraphExecutionResult.Empty();
             }
@@ -121,13 +133,19 @@ namespace AppFramework.Data.Processing.Engine
                 {
                     case NodeKind.Source:
                         {
-                            // 数据源：按 InputKey 从输入曲线集合取曲线
+                            // 数据源：按 InputKey 先取曲线，再取标量稳态值（SourceKind 决定编辑/校验类型）
                             string key = node.InputKey ?? string.Empty;
                             if (inputCurves.TryGetValue(key, out CurveData? curve) && curve is not null && !curve.IsEmpty)
                             {
-                                NodeOutput output = new() { Curve = curve };
-                                outputs[node.Id] = output;
-                                nodeResults.Add(CreateNodeResult(node, isSuccess: true, error: null, output));
+                                NodeOutput curveOutput = new() { Curve = curve };
+                                outputs[node.Id] = curveOutput;
+                                nodeResults.Add(CreateNodeResult(node, isSuccess: true, error: null, curveOutput));
+                            }
+                            else if (inputValues.TryGetValue(key, out double scalar))
+                            {
+                                NodeOutput valueOutput = new() { Value = scalar };
+                                outputs[node.Id] = valueOutput;
+                                nodeResults.Add(CreateNodeResult(node, isSuccess: true, error: null, valueOutput));
                             }
                             else
                             {
