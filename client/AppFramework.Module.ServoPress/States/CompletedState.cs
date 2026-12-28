@@ -1,71 +1,137 @@
 // ============================================================================
 //  文件：CompletedState.cs
-//  说明：测试完成状态（结果驻留）。进入时由 ServoPressResultComposer 把
-//        「档案步序 + 逐步切片 + 曲线原始点」合成为数据链统一结果
-//        （每步 压力/位移 两个测试项 + 总结果 + 曲线持久化请求）写入上下文；
-//        驻留期间无行为，待清码（Completed --Reset--> Wait）或下一轮启动时刷新。
-//        与 Hipot 一致：不自动复位（结果常驻供主页与持久化消费）。
+//  说明：测试完成状态（结果驻留）。
+//        进入时：
+//          1) 结果块稳态读取（窗口 500ms/超时 5s，连续两次一致）；失败降级软件采样；
+//          2) 数据链评估（压机侧结果优先；压机 OK 才启用软件范围判定；显示单位投影）；
+//          3) 写入 Context.LastEvaluation / CurrentResult / 测试完成时间；
+//        驻留期间无行为，等待主页“报警清除/复位回原”或清码复位回 Wait。
 // ============================================================================
 
+using System.Diagnostics;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
+using AppFramework.Data.Processing.Engine;
+using AppFramework.Data.Processing.Registry;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
+using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;
+using AppFramework.Module.ServoPress.Setting;
 
 namespace AppFramework.Module.ServoPress.States;
 
-/// <summary>
-/// 测试完成状态：合成结果并驻留。
-/// </summary>
 public sealed class CompletedState : ServoPressStateBase
 {
-    /// <param name="context">工位上下文</param>
     public CompletedState(ServoPressContext context) : base(context)
     {
     }
 
-    /// <inheritdoc />
     public override string Name => ServoPressStates.Completed;
 
-    /// <inheritdoc />
-    public override Task OnEnterAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
+    public override async Task OnEnterAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
     {
+        ServoPressStationSection station = Context.StationSection;
         ServoPressSnapshot snapshot = Context.LatestSnapshot;
+        IServoPressTransport? transport = Context.Transport;
 
-        // PLC 侧 NG 判定：NG 信号置位 / 伺服状态=30 产品NG / 本轮有错误信息（故障·超时）
-        bool plcNg = snapshot.NgSignal != 0
-            || snapshot.State == (int)ServoDriverState.ProductNg
-            || !string.IsNullOrWhiteSpace(Context.ErrorMessage);
+        // 1) 结果稳态读取（默认窗口 500ms / 超时 5s；连续两次关键值一致才接受）
+        if (transport is not null && transport.IsConnected && Context.Sampler.CurvePointCount >= 0)
+        {
+            try
+            {
+                snapshot = await Context.Sampler.PollResultAsync(transport, cancellationToken).ConfigureAwait(false);
+                Stopwatch sw = Stopwatch.StartNew();
+                int settleMs = Math.Clamp(station.ResultSettleMs, 0, 5000);
+                int timeoutMs = Math.Clamp(station.ResultSettleTimeoutMs, 100, 30000);
+                double prevMax = snapshot.MaxPressureKg;
+                double prevEnd = snapshot.EndPressureKg;
+                double prevMaxPos = snapshot.MaxPositionMm;
+                double prevEndPos = snapshot.EndPositionMm;
+                bool stable = settleMs == 0;
 
-        (double[] x, double[] y) curve = Context.Sampler.GetCurveSnapshot();
-        GraphExecutionResult result = ServoPressResultComposer.Compose(
-            Context.RunSettings,
-            Context.Sampler.StepSamples,
+                while (!stable && sw.ElapsedMilliseconds < timeoutMs)
+                {
+                    int delay = Math.Min(settleMs, (int)Math.Max(10, timeoutMs - sw.ElapsedMilliseconds));
+                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                    snapshot = await Context.Sampler.PollResultAsync(transport, cancellationToken).ConfigureAwait(false);
+                    stable = snapshot.MaxPressureKg == prevMax
+                        && snapshot.EndPressureKg == prevEnd
+                        && snapshot.MaxPositionMm == prevMaxPos
+                        && snapshot.EndPositionMm == prevEndPos;
+                    prevMax = snapshot.MaxPressureKg;
+                    prevEnd = snapshot.EndPressureKg;
+                    prevMaxPos = snapshot.MaxPositionMm;
+                    prevEndPos = snapshot.EndPositionMm;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn($"[{Context.StationName}] 结果稳态读取失败，降级使用软件采样：{ex.Message}", "ServoPress", category: LogCategory.Test);
+                snapshot = Context.LatestSnapshot;
+            }
+        }
+
+        // 2) 数据链评估
+        ProcessingGraphEngine engine = Context.GraphEngine ?? new ProcessingGraphEngine(new DataProcessingToolRegistry());
+        ServoPressProfileSection? profile = Context.RunSettings;
+        CurveData curve = Context.Sampler.GetCurveData();
+        ServoPressEvaluation evaluation = ServoPressResultEvaluator.Evaluate(
+            engine,
+            Context.Profile?.DataGraph,
+            profile,
             curve,
-            Context.StationSection,
-            plcNg);
+            snapshot,
+            Context.Sampler.StepSamples,
+            station,
+            Context.AbortReason);
 
-        Context.CurrentResult = result;
+        Context.TestFinishedAt = DateTime.Now;
+        Context.TestStartedAt ??= Context.TestFinishedAt;
+        Context.LastEvaluation = evaluation;
+        Context.TriggerStatusText = evaluation.PressResult switch
+        {
+            ServoPressPressResult.Ok => evaluation.SoftwareJudgmentApplied ? "软件数据链判定完成" : "压机 OK",
+            ServoPressPressResult.Ng => $"压机 NG：{evaluation.PressReason}",
+            _ => $"压机异常：{evaluation.PressReason}"
+        };
+        // 运行元数据（供持久化贡献写出 运行数据.json / 压装步序.csv）
+        string metadataJson = ServoPressRunMetadata.BuildJson(
+            profile,
+            station,
+            snapshot,
+            evaluation,
+            Context.Sampler.StepSamples,
+            Context.SerialNumber,
+            Context.ProfileName,
+            Context.TestStartedAt ?? Context.TestFinishedAt ?? DateTime.Now,
+            Context.TestFinishedAt ?? DateTime.Now,
+            curve.Count);
+        foreach (PersistenceRequest request in evaluation.ExecutionResult.PersistenceRequests)
+        {
+            request.Entries.Add(new PersistenceEntry
+            {
+                SourceName = ServoPressRunMetadata.EntryName,
+                Kind = DataKind.String,
+                StringValue = metadataJson
+            });
+        }
 
-        TimeSpan elapsed = Context.TestStartedAt is { } started && Context.TestFinishedAt is { } finished
-            ? finished - started
-            : TimeSpan.Zero;
+        Context.CurrentResult = evaluation.ExecutionResult;
+
         AppLogger.Info(
-            $"[{Context.StationName}] 测试完成：总结果 {(result.OverallOk ? "OK" : "NG")}"
-            + $"（条码 {Context.SerialNumber ?? "-"}，档案 {Context.ProfileName ?? "-"}，"
-            + $"步序 {Context.Sampler.StepSamples.Count} 个，曲线点 {curve.x.Length} 个，"
-            + $"耗时 {elapsed.TotalSeconds:F1}s）",
+            $"[{Context.StationName}] 测试完成：总结果 {(evaluation.ExecutionResult.OverallOk ? "OK" : "NG")}"
+            + $"（压机={evaluation.PressResult}，判定来源={evaluation.JudgeSource}，NG码={evaluation.NgCode}，"
+            + $"条码 {Context.SerialNumber ?? "-"}，曲线点 {curve.Count}，峰值压力 {evaluation.MaxPressureKg:F0}kg / 结束压力 {evaluation.FinalPressureKg:F0}kg，"
+            + $"稳态来源={(evaluation.StableValuesFromPressRegisters ? "压机结果块" : "软件采样降级")}）",
             "ServoPress", category: LogCategory.Test);
-
-        return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
     public override Task ExecuteAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
-    {
-        // 结果驻留：无驻留行为，等待清码/复位事件（Completed --Reset--> Wait）
-        return Task.CompletedTask;
-    }
+        => Task.CompletedTask;
 }

@@ -8,6 +8,7 @@
 // ============================================================================
 
 using AppFramework.Core.Config.Service;
+using AppFramework.Data.Processing.Engine;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Configuration;
 using AppFramework.Hardware.PLC.Abstractions;
@@ -35,6 +36,7 @@ public sealed class ServoPressStateMachineFactory
     private readonly IConfigManager _configManager;
     private readonly IScanExternalValidation? _externalValidation;
     private readonly IRetestLimitGate? _retestLimitGate;
+    private readonly ProcessingGraphEngine? _graphEngine;
 
     /// <param name="profileManager">测试档案管理器</param>
     /// <param name="stateMachineManager">状态机管理器</param>
@@ -47,7 +49,8 @@ public sealed class ServoPressStateMachineFactory
         IPlcManager plcManager,
         IConfigManager configManager,
         IScanExternalValidation? externalValidation = null,
-        IRetestLimitGate? retestLimitGate = null)
+        IRetestLimitGate? retestLimitGate = null,
+        ProcessingGraphEngine? graphEngine = null)
     {
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
@@ -55,6 +58,7 @@ public sealed class ServoPressStateMachineFactory
         _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
         _externalValidation = externalValidation;
         _retestLimitGate = retestLimitGate;
+        _graphEngine = graphEngine;
     }
 
     /// <summary>
@@ -92,6 +96,7 @@ public sealed class ServoPressStateMachineFactory
             Profile = profile,
             ExternalValidation = _externalValidation,
             RetestLimitGate = _retestLimitGate,
+            GraphEngine = _graphEngine,
         };
 
         // 装地址权限表：模块声明的读写白名单（表外地址由网关默认放行，保留调试入口）

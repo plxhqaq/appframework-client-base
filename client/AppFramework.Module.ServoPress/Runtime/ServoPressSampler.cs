@@ -1,78 +1,54 @@
 // ============================================================================
 //  文件：ServoPressSampler.cs
-//  说明：伺服压机采样器（每工位一份，线程安全）。
-//        RTU 串行瓶颈下的双档轮询：
-//          · 快档（默认 100ms）：伺服状态 5377、当前步序 5378、当前压力 5383、当前位置 5381；
-//          · 慢档（默认 500ms）：故障码 5380、实时电压 5385、当前速度 5386、
-//            光栅脉冲 5466、曲线采集信号 5426、历史故障 5427、终点/最大压力等结果字。
-//        每次采样把两档数据合并成不可变快照（快档只刷新快字段，慢字段沿用上次值），
-//        并按「当前步序」变化逐步切片：结算上一步（最大压力/结束位置/耗时）后开新步；
-//        同时把 (位置, 压力) 原始点写入曲线环形缓冲（超上限丢弃最早点并记一次 Warn）。
+//  说明：伺服压机采样器（连续块读 + 正确单位解码 + 逐步/曲线缓冲）。
+//        · 快照块 A：0x1500..0x1513 共 20 寄存器，一次 Modbus 0x03 事务；
+//        · 曲线微块 C：0x1505..0x150A 共 6 寄存器（高曲线频率时补采）；
+//        · 结果块 B：0x1514..0x1542 共 47 寄存器（结束稳态/步摘要）；
+//        位置寄存器 0.01mm → mm，压力 kg，速度 0.1mm/s → mm/s，电压 mV。
 // ============================================================================
 
+using System.Diagnostics;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
+using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.ServoPress.Addressing;
 
 namespace AppFramework.Module.ServoPress.Runtime;
 
-/// <summary>
-/// 伺服压机采样器：双档轮询 + 逐步切片 + 曲线原始点缓冲。
-/// 状态机在 Running 驻留期间循环调用 <see cref="PollFastAsync"/>（慢档由
-/// <see cref="ShouldPollSlow"/> 判定到期后调用 <see cref="PollSlowAsync"/>）。
-/// </summary>
+/// <summary>伺服压机采样器：块读解码 + 逐步切片 + 曲线原始点缓冲（线程安全）。</summary>
 public sealed class ServoPressSampler
 {
     private readonly object _gate = new();
     private readonly List<ServoPressStepSample> _stepSamples = [];
     private readonly List<ServoPressCurvePoint> _curvePoints = [];
-
+    private readonly ServoPressSignalDebouncer _signalDebouncer = new();
     private ServoPressSnapshot _current = ServoPressSnapshot.Empty;
     private ServoPressStepSample? _openStep;
     private int _curvePointLimit = 200000;
     private bool _capturing;
     private bool _truncationWarned;
     private DateTime _lastSlowPollUtc = DateTime.MinValue;
+    private long _captureStartTicks;
 
-    /// <summary>当前快照（无采样时为 <see cref="ServoPressSnapshot.Empty"/>）</summary>
     public ServoPressSnapshot Current
     {
-        get
-        {
-            lock (_gate)
-            {
-                return _current;
-            }
-        }
+        get { lock (_gate) return _current; }
     }
 
-    /// <summary>逐步切片快照（按出现顺序；最后一步可能仍在进行中）</summary>
+    /// <summary>交互信号防抖(ms)；默认 100ms，由设备设置段同步。</summary>
+    public int SignalDebounceMs { get; set; } = 100;
+
     public IReadOnlyList<ServoPressStepSample> StepSamples
     {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _stepSamples];
-            }
-        }
+        get { lock (_gate) return [.. _stepSamples]; }
     }
 
-    /// <summary>曲线原始点数</summary>
     public int CurvePointCount
     {
-        get
-        {
-            lock (_gate)
-            {
-                return _curvePoints.Count;
-            }
-        }
+        get { lock (_gate) return _curvePoints.Count; }
     }
 
-    /// <summary>重置采样状态（新一轮测试开始时调用）</summary>
-    /// <param name="curvePointLimit">曲线点上限（&lt;= 0 时按 200000）</param>
     public void Reset(int curvePointLimit)
     {
         lock (_gate)
@@ -81,6 +57,7 @@ public sealed class ServoPressSampler
             _curvePoints.Clear();
             _openStep = null;
             _current = ServoPressSnapshot.Empty;
+            _signalDebouncer.Reset();
             _capturing = false;
             _truncationWarned = false;
             _lastSlowPollUtc = DateTime.MinValue;
@@ -88,17 +65,16 @@ public sealed class ServoPressSampler
         }
     }
 
-    /// <summary>开始逐步切片与曲线采集（进入 Running 时调用）</summary>
     public void BeginCapture()
     {
         lock (_gate)
         {
             _capturing = true;
             _openStep = null;
+            _captureStartTicks = Stopwatch.GetTimestamp();
         }
     }
 
-    /// <summary>结束采集：封存当前步（离开 Running 时调用）</summary>
     public void EndCapture()
     {
         lock (_gate)
@@ -109,8 +85,6 @@ public sealed class ServoPressSampler
         }
     }
 
-    /// <summary>慢档是否到期（由 <paramref name="intervalMs"/> 决定；首次总为 true）</summary>
-    /// <param name="intervalMs">慢档间隔（ms）</param>
     public bool ShouldPollSlow(int intervalMs)
     {
         lock (_gate)
@@ -119,114 +93,194 @@ public sealed class ServoPressSampler
         }
     }
 
-    /// <summary>
-    /// 快档采样：状态/步序（一次多地址读）+ 压力/位置（32 位各一次读），合并慢字段后
-    /// 产出新快照，并按步序变化切片、追加曲线点。
-    /// </summary>
-    /// <param name="plc">工位 PLC 客户端</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    public async Task<ServoPressSnapshot> PollFastAsync(IServoPressTransport plc, CancellationToken cancellationToken = default)
+    // ---- 解码（public static 便于单测） ----
+
+    /// <summary>解码快照块 A（0x1500..0x1513，20 寄存器）。</summary>
+    public static ServoPressSnapshot DecodeSnapshotBlock(ReadOnlySpan<ushort> regs)
     {
-        ArgumentNullException.ThrowIfNull(plc);
+        if (regs.Length < ServoPressPlcAddresses.SnapshotBlockLength)
+        {
+            throw new ArgumentException($"快照块需要 {ServoPressPlcAddresses.SnapshotBlockLength} 个寄存器，实际 {regs.Length}", nameof(regs));
+        }
 
-        // 状态/步序/三个结果信号一次多地址读（RTU 串行下尽可能合并事务）
-        IReadOnlyDictionary<string, object> flags = await plc.ReadManyAsync(
-            [
-                ServoPressPlcAddresses.ServoState,
-                ServoPressPlcAddresses.CurrentStep,
-                ServoPressPlcAddresses.ActionCompleteSignal,
-                ServoPressPlcAddresses.ResultOkSignal,
-                ServoPressPlcAddresses.ResultNgSignal,
-            ],
+        return new ServoPressSnapshot
+        {
+            EnableState = regs[0],
+            State = regs[1],
+            CurrentStep = regs[2],
+            TriggerWindow = regs[3],
+            NgCode = regs[4],
+            PositionMm = (int)ServoPressRtuCodecBridge.Int32(regs[5], regs[6]) / 100.0,
+            PressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[7], regs[8]),
+            VoltageMv = unchecked((short)regs[9]),
+            SpeedMmPerSec = unchecked((short)regs[10]) / 10.0,
+            InflectionPositionMm = (int)ServoPressRtuCodecBridge.Int32(regs[11], regs[12]) / 100.0,
+            InflectionPressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[13], regs[14]),
+            InputPortBits = regs[15],
+            OutputPortBits = regs[16],
+            FunctionInputBits = regs[17],
+            OutputFunctionPortBits = regs[18],
+            OutputFunctionStateBits = regs[19],
+            SampledAt = DateTime.Now,
+            SampledAtLocal = DateTimeOffset.Now,
+        };
+    }
+
+    /// <summary>把结果块 B（0x1514..0x1542，47 寄存器）解码合并到快照。</summary>
+    public static ServoPressSnapshot ApplyResultBlock(ServoPressSnapshot baseSnapshot, ReadOnlySpan<ushort> regs)
+    {
+        if (regs.Length < ServoPressPlcAddresses.ResultBlockLength)
+        {
+            throw new ArgumentException($"结果块需要 {ServoPressPlcAddresses.ResultBlockLength} 个寄存器，实际 {regs.Length}", nameof(regs));
+        }
+
+        int[] faults = new int[10];
+        for (int i = 0; i < 10; i++)
+        {
+            faults[i] = regs[31 + i];
+        }
+
+        ulong completeBits = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            completeBits |= (ulong)regs[41 + i] << (16 * i);
+        }
+
+        return baseSnapshot with
+        {
+            EndPositionMm = (int)ServoPressRtuCodecBridge.Int32(regs[0], regs[1]) / 100.0,
+            EndPressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[2], regs[3]),
+            MaxPositionMm = (int)ServoPressRtuCodecBridge.Int32(regs[4], regs[5]) / 100.0,
+            MaxPressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[6], regs[7]),
+            PeakTorquePercent = unchecked((short)regs[8]),
+            TaskDurationMs = CombineTimeMs(regs[9], regs[10], regs[11], regs[12]),
+            StepEndPositionMm = (int)ServoPressRtuCodecBridge.Int32(regs[13], regs[14]) / 100.0,
+            StepEndPressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[15], regs[16]),
+            StepMaxPositionMm = (int)ServoPressRtuCodecBridge.Int32(regs[17], regs[18]) / 100.0,
+            StepMaxPressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[19], regs[20]),
+            StepPeakTorquePercent = unchecked((short)regs[21]),
+            StepDurationMs = CombineTimeMs(regs[22], regs[23], regs[24], regs[25]),
+            StepRemainingMs = CombineTimeMs(regs[26], regs[27], regs[28], regs[29]),
+            CurveCaptureSignal = regs[30],
+            HistoryFaultCodes = faults,
+            StepCompleteBitmap = completeBits,
+            SoftwareEnableState = regs[45],
+            CurveCaptureDownSignal = regs[46],
+            ResultBlockFresh = true,
+        };
+    }
+
+    private static long CombineTimeMs(ushort h, ushort min, ushort s, ushort ms) =>
+        (long)h * 3600000L + (long)min * 60000L + (long)s * 1000L + ms;
+
+    // ---- 块采样 ----
+
+    /// <summary>读快照块 A（20 寄存器，一次块读）并更新当前快照/曲线。</summary>
+    public async Task<ServoPressSnapshot> PollSnapshotAsync(IServoPressTransport transport, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        ushort[] regs = await transport.ReadHoldingRegistersAsync(
+            ServoPressPlcAddresses.SnapshotBlockStart,
+            ServoPressPlcAddresses.SnapshotBlockLength,
+            ServoPressRequestPriority.Normal,
             cancellationToken).ConfigureAwait(false);
-
-        int state = ToInt(flags, ServoPressPlcAddresses.ServoState);
-        int step = ToInt(flags, ServoPressPlcAddresses.CurrentStep);
-        int pressure = await plc.ReadAsync<int>(ServoPressPlcAddresses.CurrentPressure, cancellationToken).ConfigureAwait(false);
-        int position = await plc.ReadAsync<int>(ServoPressPlcAddresses.CurrentPosition, cancellationToken).ConfigureAwait(false);
-
+        ServoPressSnapshot decoded = DecodeSnapshotBlock(regs);
         lock (_gate)
         {
-            ServoPressSnapshot previous = _current;
-            _current = previous with
+            // 保留最近一次结果块字段（快照块不含结果区）
+            decoded = decoded with
             {
-                State = state,
-                CurrentStep = step,
-                PressureRaw = pressure,
-                PositionRaw = position,
-                ActionCompleteSignal = ToInt(flags, ServoPressPlcAddresses.ActionCompleteSignal),
-                OkSignal = ToInt(flags, ServoPressPlcAddresses.ResultOkSignal),
-                NgSignal = ToInt(flags, ServoPressPlcAddresses.ResultNgSignal),
-                SampledAt = DateTime.Now,
+                EndPositionMm = _current.EndPositionMm,
+                EndPressureKg = _current.EndPressureKg,
+                MaxPositionMm = _current.MaxPositionMm,
+                MaxPressureKg = _current.MaxPressureKg,
+                PeakTorquePercent = _current.PeakTorquePercent,
+                TaskDurationMs = _current.TaskDurationMs,
+                StepEndPositionMm = _current.StepEndPositionMm,
+                StepEndPressureKg = _current.StepEndPressureKg,
+                StepMaxPositionMm = _current.StepMaxPositionMm,
+                StepMaxPressureKg = _current.StepMaxPressureKg,
+                StepPeakTorquePercent = _current.StepPeakTorquePercent,
+                StepDurationMs = _current.StepDurationMs,
+                StepRemainingMs = _current.StepRemainingMs,
+                CurveCaptureSignal = _current.CurveCaptureSignal,
+                HistoryFaultCodes = _current.HistoryFaultCodes,
+                StepCompleteBitmap = _current.StepCompleteBitmap,
+                SoftwareEnableState = _current.SoftwareEnableState,
+                CurveCaptureDownSignal = _current.CurveCaptureDownSignal,
+                ResultBlockFresh = _current.ResultBlockFresh,
             };
-
+            decoded = _signalDebouncer.Apply(decoded, SignalDebounceMs, decoded.SampledAtLocal);
+            _current = decoded;
             if (_capturing)
             {
-                ObserveLocked(step, pressure, position);
+                ObserveLocked(decoded.CurrentStep, decoded.PressureKg, decoded.PositionMm, decoded.SampledAtLocal);
             }
-
             return _current;
         }
     }
 
-    /// <summary>
-    /// 慢档采样：故障码/电压/速度/采集信号/历史故障（一次多地址读）+ 光栅脉冲（64 位）
-    /// + 终点/最大压力结果字，合并进当前快照（快字段保持最近一次快档值）。
-    /// </summary>
-    /// <param name="plc">工位 PLC 客户端</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    public async Task<ServoPressSnapshot> PollSlowAsync(IServoPressTransport plc, CancellationToken cancellationToken = default)
+    /// <summary>读曲线微块 C（0x1505..0x150A，6 寄存器）并追加曲线点（步/状态沿用当前快照）。</summary>
+    public async Task<ServoPressSnapshot> PollCurveAsync(IServoPressTransport transport, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(plc);
-
-        IReadOnlyDictionary<string, object> regs = await plc.ReadManyAsync(
-            [
-                ServoPressPlcAddresses.FaultCode,
-                ServoPressPlcAddresses.RealTimeVoltage,
-                ServoPressPlcAddresses.CurrentSpeed,
-                ServoPressPlcAddresses.CurveAcquisitionSignal,
-                ServoPressPlcAddresses.HistoryFaultCode,
-                ServoPressPlcAddresses.ServoEnable,
-                ServoPressPlcAddresses.DigitalInput,
-                ServoPressPlcAddresses.DigitalOutput,
-                ServoPressPlcAddresses.FunctionInput,
-            ],
+        ArgumentNullException.ThrowIfNull(transport);
+        ushort[] regs = await transport.ReadHoldingRegistersAsync(
+            ServoPressPlcAddresses.CurveBlockStart,
+            ServoPressPlcAddresses.CurveBlockLength,
+            ServoPressRequestPriority.Normal,
             cancellationToken).ConfigureAwait(false);
-
-        long rasterPulse = await plc.ReadAsync<long>(ServoPressPlcAddresses.RasterRulerPulse, cancellationToken).ConfigureAwait(false);
-        int endPressure = await plc.ReadAsync<int>(ServoPressPlcAddresses.EndPressure, cancellationToken).ConfigureAwait(false);
-        int endPressurePosition = await plc.ReadAsync<int>(ServoPressPlcAddresses.EndPressurePosition, cancellationToken).ConfigureAwait(false);
-        int maxPressure = await plc.ReadAsync<int>(ServoPressPlcAddresses.MaxPressure, cancellationToken).ConfigureAwait(false);
-        int maxPressurePosition = await plc.ReadAsync<int>(ServoPressPlcAddresses.MaxPressurePosition, cancellationToken).ConfigureAwait(false);
-
+        double positionMm = (int)ServoPressRtuCodecBridge.Int32(regs[0], regs[1]) / 100.0;
+        double pressureKg = (int)ServoPressRtuCodecBridge.Int32(regs[2], regs[3]);
+        short voltageMv = unchecked((short)regs[4]);
+        double speedMmPerSec = unchecked((short)regs[5]) / 10.0;
         lock (_gate)
         {
+            DateTimeOffset now = DateTimeOffset.Now;
             _current = _current with
             {
-                FaultCode = ToInt(regs, ServoPressPlcAddresses.FaultCode),
-                VoltageRaw = (short)ToInt(regs, ServoPressPlcAddresses.RealTimeVoltage),
-                SpeedRaw = (short)ToInt(regs, ServoPressPlcAddresses.CurrentSpeed),
-                CurveSignal = ToInt(regs, ServoPressPlcAddresses.CurveAcquisitionSignal),
-                HistoryFaultCode = ToInt(regs, ServoPressPlcAddresses.HistoryFaultCode),
-                RasterPulse = rasterPulse,
-                ServoEnableState = ToInt(regs, ServoPressPlcAddresses.ServoEnable),
-                DigitalInput = ToInt(regs, ServoPressPlcAddresses.DigitalInput),
-                DigitalOutput = ToInt(regs, ServoPressPlcAddresses.DigitalOutput),
-                FunctionInput = ToInt(regs, ServoPressPlcAddresses.FunctionInput),
-                EndPressureRaw = endPressure,
-                EndPressurePositionRaw = endPressurePosition,
-                MaxPressureRaw = maxPressure,
-                MaxPressurePositionRaw = maxPressurePosition,
-                SampledAt = DateTime.Now,
+                PositionMm = positionMm,
+                PressureKg = pressureKg,
+                VoltageMv = voltageMv,
+                SpeedMmPerSec = speedMmPerSec,
+                SampledAt = now.LocalDateTime,
+                SampledAtLocal = now,
             };
+            if (_capturing)
+            {
+                ObserveLocked(_current.CurrentStep, pressureKg, positionMm, now);
+            }
+            return _current;
+        }
+    }
+
+    /// <summary>读结果块 B（47 寄存器）并合并到快照（结束稳态/步摘要/历史故障/步完成位）。</summary>
+    public async Task<ServoPressSnapshot> PollResultAsync(IServoPressTransport transport, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        ushort[] regs = await transport.ReadHoldingRegistersAsync(
+            ServoPressPlcAddresses.ResultBlockStart,
+            ServoPressPlcAddresses.ResultBlockLength,
+            ServoPressRequestPriority.Normal,
+            cancellationToken).ConfigureAwait(false);
+        lock (_gate)
+        {
+            _current = ApplyResultBlock(_current, regs);
             _lastSlowPollUtc = DateTime.UtcNow;
             return _current;
         }
     }
 
-    /// <summary>
-    /// 曲线原始点快照（X = 位置 mm、Y = 压力），供实时曲线显示与结果合成落库。
-    /// </summary>
+    // ---- 兼容旧调用（新运行时用上面块方法） ----
+
+    public Task<ServoPressSnapshot> PollFastAsync(IServoPressTransport plc, CancellationToken cancellationToken = default)
+        => PollSnapshotAsync(plc, cancellationToken);
+
+    public Task<ServoPressSnapshot> PollSlowAsync(IServoPressTransport plc, CancellationToken cancellationToken = default)
+        => PollResultAsync(plc, cancellationToken);
+
+    // ---- 曲线/步序数据 ----
+
+    /// <summary>曲线快照（X=位置 mm，Y=压力 kg）。</summary>
     public (double[] X, double[] Y) GetCurveSnapshot()
     {
         lock (_gate)
@@ -238,35 +292,47 @@ public sealed class ServoPressSampler
                 x[i] = _curvePoints[i].X;
                 y[i] = _curvePoints[i].Y;
             }
-
             return (x, y);
         }
     }
 
-    /// <summary>
-    /// 逐步切片 + 曲线点追加（锁内调用）：步序变化时封旧步开新步；
-    /// 曲线点超上限时丢弃最早点（只 Warn 一次，避免刷屏）。
-    /// </summary>
-    private void ObserveLocked(int step, int pressure, int position)
+    /// <summary>曲线数据（含相对时间 ms，供数据链/结果持久化）。</summary>
+    public CurveData GetCurveData()
     {
-        // 曲线点：位置换算 mm，压力保留 PLC 定点原始值（与判定阈值同口径）
+        lock (_gate)
+        {
+            double[] x = new double[_curvePoints.Count];
+            double[] y = new double[_curvePoints.Count];
+            double[] t = new double[_curvePoints.Count];
+            for (int i = 0; i < _curvePoints.Count; i++)
+            {
+                x[i] = _curvePoints[i].X;
+                y[i] = _curvePoints[i].Y;
+                t[i] = _curvePoints[i].TimeMs;
+            }
+            return new CurveData(x, y, t);
+        }
+    }
+
+    private void ObserveLocked(int step, double pressureKg, double positionMm, DateTimeOffset sampledAt)
+    {
         if (_curvePoints.Count >= _curvePointLimit)
         {
             _curvePoints.RemoveAt(0);
             if (!_truncationWarned)
             {
                 _truncationWarned = true;
-                AppLogger.Warn(
-                    $"曲线原始点达到上限 {_curvePointLimit}，后续丢弃最早采样点（本轮曲线尾部仍完整）",
-                    "ServoPress", category: LogCategory.Test);
+                AppLogger.Warn($"曲线原始点达到上限 {_curvePointLimit}，后续丢弃最早采样点（本轮曲线尾部仍完整）", "ServoPress", category: LogCategory.Test);
             }
         }
 
-        _curvePoints.Add(new ServoPressCurvePoint(position / 1000.0, pressure, DateTime.Now));
+        double relativeMs = _captureStartTicks > 0
+            ? (Stopwatch.GetTimestamp() - _captureStartTicks) * 1000.0 / Stopwatch.Frequency
+            : 0;
+        _curvePoints.Add(new ServoPressCurvePoint(positionMm, pressureKg, relativeMs, sampledAt.LocalDateTime));
 
         if (step <= 0)
         {
-            // 未运行时（0）不切片，避免把待机噪声记成步骤
             return;
         }
 
@@ -277,21 +343,12 @@ public sealed class ServoPressSampler
             _stepSamples.Add(_openStep);
         }
 
-        _openStep.Observe(pressure, position);
+        _openStep.Observe(pressureKg, positionMm);
     }
+}
 
-    /// <summary>从多地址读结果里取整数值（缺失地址按 0；兼容 ushort/short/int/uint 装箱）</summary>
-    private static int ToInt(IReadOnlyDictionary<string, object> values, string address) =>
-        values.TryGetValue(address, out object? raw) && raw is not null
-            ? raw switch
-            {
-                ushort u => u,
-                short s => s,
-                int i => i,
-                uint ui => unchecked((int)ui),
-                long l => unchecked((int)l),
-                bool b => b ? 1 : 0,
-                _ => Convert.ToInt32(raw),
-            }
-            : 0;
+/// <summary>模块内 32 位字序组合（避免循环引用硬件层编码器；低字在前）。</summary>
+internal static class ServoPressRtuCodecBridge
+{
+    public static long Int32(ushort low, ushort high) => unchecked((int)((uint)low | ((uint)high << 16)));
 }

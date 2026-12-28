@@ -18,6 +18,7 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
+using AppFramework.Data.Processing.Engine;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
@@ -57,7 +58,9 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     private readonly object _sectionLock = new();
 
     private ServoPressStationSection? _stationSection;
+    private string? _loadedStationJson;
     private IServoPressDevice? _servoPressDevice;
+    private IServoPressTransport? _transport;
     private IPlcClient? _plcClient;
     private PlcAccessGuard? _plcAccessGuard;
     private int _addressesStationNumber;
@@ -67,6 +70,8 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     private GraphExecutionResult? _currentResult;
     private volatile bool _preemptiveArmed;
     private IPreemptiveClaimSource? _preemptiveClaimSource;
+    private long _lastIdlePollTimestamp;
+    private int _idlePollBusy;
 
     /// <param name="stationNumber">工位号（从 1 开始）</param>
     /// <param name="stationName">工位名称（状态机名称）</param>
@@ -100,7 +105,17 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
         _addressesStationNumber = stationNumber;
 
         _servoPressDevice = ResolveServoPress();
-        _plcClient = _servoPressDevice?.Transport as IPlcClient ?? ResolvePlc();
+        if (_servoPressDevice is not null)
+        {
+            // 压机专用传输（XinjeHpfServoPressTransport）不再要求实现 IPlcClient
+            _transport = _servoPressDevice.Transport;
+            _plcClient = _transport as IPlcClient;
+        }
+        else
+        {
+            _plcClient = ResolvePlc();
+            _transport = _plcClient;
+        }
     }
 
     #region 工位与档案信息
@@ -129,6 +144,21 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     /// <summary>当前测试档案（工厂创建时加载，档案切换时刷新）</summary>
     public TestProfile? Profile { get; set; }
 
+    /// <summary>数据链执行引擎（组合根注入；测试可传自定义/空注册表引擎）。</summary>
+    public ProcessingGraphEngine? GraphEngine { get; init; }
+
+    /// <summary>最近一次结果评估（压机侧结果/NG 码/判定来源/稳态来源等）。</summary>
+    public ServoPressEvaluation? LastEvaluation { get; set; }
+
+    /// <summary>运行期中止原因（超时/通讯中断/触发失败/用户终止；压机 NG 由快照判定，不写此项）。</summary>
+    public string? AbortReason { get; set; }
+
+    /// <summary>档案是否已成功下发并校验（武装前置条件）。</summary>
+    public bool ProfileDownloaded { get; set; }
+
+    /// <summary>当前触发联锁/等待提示（主页/调试页显示）。</summary>
+    public string TriggerStatusText { get; set; } = string.Empty;
+
     /// <summary>
     /// 外部准入校验（组合根注入；null = 未接入集成层，序列号校验只走本地档案规则）。
     /// 端点选择由本模块描述符的绑定声明决定（Mes 过漏站 TestPermit193），由工厂在创建上下文时写入。
@@ -155,7 +185,13 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
         {
             lock (_sectionLock)
             {
-                return _stationSection ??= LoadStationSection();
+                string? currentJson = _servoPressDevice?.ParametersJson;
+                if (_stationSection is null || !ReferenceEquals(currentJson, _loadedStationJson))
+                {
+                    _stationSection = LoadStationSection();
+                    _loadedStationJson = currentJson;
+                }
+                return _stationSection;
             }
         }
     }
@@ -215,7 +251,7 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     }
 
     /// <summary>步骤间/采样轮询间隔(ms)（取工位设置段，缺省 100）</summary>
-    public int PollIntervalMs => Math.Max(20, StationSection.PollIntervalMs);
+    public int PollIntervalMs => Math.Max(5, StationSection.SignalPollIntervalMs);
 
     #endregion
 
@@ -234,7 +270,7 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     /// 采样器/参数下发器/状态机/调试页一律经此取用，不再直接依赖 <c>IPlcClient</c>；
     /// 装地址权限表时同样命中 <see cref="PlcAccessGuard"/> 白名单校验。
     /// </summary>
-    public IServoPressTransport? Transport => _plcClient;
+    public IServoPressTransport? Transport => _transport ?? _plcClient;
 
     /// <summary>
     /// 模块侧声明的 PLC 地址权限表（可空：不声明 = 读写直通）。
@@ -253,6 +289,10 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
             IPlcClient inner = _plcAccessGuard ?? _plcClient;
             _plcAccessGuard = new PlcAccessGuard(inner, value);
             _plcClient = _plcAccessGuard;
+            if (_servoPressDevice is null)
+            {
+                _transport = _plcClient;
+            }
         }
     }
 
@@ -269,6 +309,10 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
         else
         {
             _plcClient = plcClient;
+        }
+        if (_servoPressDevice is null)
+        {
+            _transport = _plcClient;
         }
     }
 
@@ -336,6 +380,7 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
         lock (_sectionLock)
         {
             _stationSection = null;
+            _loadedStationJson = null;
         }
     }
 
@@ -351,13 +396,23 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
 
             if (string.IsNullOrWhiteSpace(json))
             {
-                return ServoPressStationSection.CreateDefault();
+                ServoPressStationSection defaults = ServoPressStationSection.CreateDefault();
+                ServoPressUnitContext.Update(defaults);
+                ApplySectionRuntime(defaults);
+                return defaults;
             }
 
             ServoPressStationSection section = JsonSerializer.Deserialize<ServoPressStationSection>(json)
                 ?? ServoPressStationSection.CreateDefault();
-            section.NormalizeCalibrationPoints();
-            section.NormalizeCompensationPoints();
+            if (section.SchemaVersion < 2)
+            {
+                AppLogger.Warn(
+                    $"[{StationName}] 检测到旧版（v{section.SchemaVersion}）压机参数，按 v2 参数表默认重建；旧值不自动写入压机，请从压机读取确认",
+                    "ServoPress", category: LogCategory.Config);
+            }
+            section.Normalize();
+            ServoPressUnitContext.Update(section);
+            ApplySectionRuntime(section);
             return section;
         }
         catch (JsonException ex)
@@ -365,15 +420,26 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
             AppLogger.Warn(
                 $"[{StationName}] 工位设置段 JSON 解析失败，按默认值运行：{ex.Message}",
                 "ServoPress", category: LogCategory.Config);
-            return ServoPressStationSection.CreateDefault();
+            ServoPressStationSection defaults = ServoPressStationSection.CreateDefault();
+            ApplySectionRuntime(defaults);
+            return defaults;
         }
         catch (Exception ex)
         {
             AppLogger.Warn(
                 $"[{StationName}] 读取工位设置段失败，按默认值运行：{ex.Message}",
                 "ServoPress", category: LogCategory.Config);
-            return ServoPressStationSection.CreateDefault();
+            ServoPressStationSection defaults = ServoPressStationSection.CreateDefault();
+            ApplySectionRuntime(defaults);
+            return defaults;
         }
+    }
+
+    /// <summary>把设备段中的采样防抖与通讯超时/重试应用到运行时。</summary>
+    private void ApplySectionRuntime(ServoPressStationSection section)
+    {
+        Sampler.SignalDebounceMs = Math.Clamp(section.SignalDebounceMs, 0, 2000);
+        Transport?.ApplyTimingOptions(section.ResponseTimeoutMs, section.RetryCount);
     }
 
     #endregion
@@ -421,15 +487,23 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
 
     void IScanStepHost.SetError(string? message) => ErrorMessage = message;
 
-    string? IScanStepHost.ValidateProfileRule(string barcode) =>
-        ScanCodeValidationService.MatchesProfileRule(
+    string? IScanStepHost.ValidateProfileRule(string barcode)
+    {
+        string rule = !string.IsNullOrWhiteSpace(Profile?.CodeRule)
+            ? Profile!.CodeRule
+            : RunSettings?.SerialNumberPattern ?? string.Empty;
+        bool useRegex = !string.IsNullOrWhiteSpace(Profile?.CodeRule)
+            ? Profile!.CodeRuleRegularExpressionEnable
+            : true;
+        return ScanCodeValidationService.MatchesProfileRule(
             barcode,
-            RunSettings?.SerialNumberPattern,
-            useRegex: true,
+            rule,
+            useRegex: useRegex,
             StationName,
             ModuleIdValue)
             ? null
             : ScanCodeValidationService.FormatProfileRuleFailure(StationNumber, barcode);
+    }
 
     string IScanStepHost.FormatScanTimeoutMessage()
         => ScanCodeValidationService.FormatScanTimeout(StationNumber, ScanTimeoutMs);
@@ -481,6 +555,96 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
         Sampler.Reset(StationSection.CurvePointLimit);
         Sampler.BeginCapture();
         DownloadProgress = null;
+        AbortReason = null;
+        LastEvaluation = null;
+        TestFinishedAt = null;
+    }
+
+    /// <summary>准备新一轮（仅清空采样缓冲，不开始曲线捕获；档案下发完成/等待触发时调用）。</summary>
+    public void PrepareNewRun()
+    {
+        Sampler.Reset(StationSection.CurvePointLimit);
+        AbortReason = null;
+        LastEvaluation = null;
+        TestStartedAt = null;
+        TestFinishedAt = null;
+        TriggerStatusText = string.Empty;
+    }
+
+    /// <summary>标记档案已下发/回读成功。</summary>
+    public void MarkProfileDownloaded() => ProfileDownloaded = true;
+
+    /// <summary>
+    /// 主页“报警清除”（操作员免权限）：写 F0-00 脉冲；若处于 Completed（如产品 NG 结果驻留），
+    /// 同步复位状态机回 Wait 并清条码，便于直接进行下一轮。
+    /// </summary>
+    public async Task<bool> ClearAlarmFromHomeAsync(CancellationToken cancellationToken = default)
+    {
+        IServoPressTransport? transport = Transport;
+        if (transport is null)
+        {
+            ErrorMessage = LanguageManager.Instance["SP_Err_PlcNotConnected"];
+            return false;
+        }
+
+        try
+        {
+            await ServoPressCommandExecutor.ClearAlarmAsync(transport, StationSection, cancellationToken).ConfigureAwait(false);
+            ResetCompletedCycleIfNeeded();
+            TriggerStatusText = "已发送报警清除";
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"报警清除失败：{ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 主页“复位回原”（操作员免权限）：写 F3-04 脉冲；若处于 Completed，同步复位状态机回 Wait 并清条码。
+    /// </summary>
+    public async Task<bool> HomeReturnFromHomeAsync(CancellationToken cancellationToken = default)
+    {
+        IServoPressTransport? transport = Transport;
+        if (transport is null)
+        {
+            ErrorMessage = LanguageManager.Instance["SP_Err_PlcNotConnected"];
+            return false;
+        }
+
+        try
+        {
+            await ServoPressCommandExecutor.HomeReturnAsync(transport, StationSection, cancellationToken).ConfigureAwait(false);
+            ResetCompletedCycleIfNeeded();
+            TriggerStatusText = "已发送复位回原";
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"复位回原失败：{ex.Message}";
+            return false;
+        }
+    }
+
+    private void ResetCompletedCycleIfNeeded()
+    {
+        if ((Machine?.CurrentState ?? string.Empty) != ServoPressStates.Completed)
+        {
+            return;
+        }
+
+        SerialNumber = null;
+        TakePendingBarcode();
+        _ = FireEventAsync(ServoPressEvents.Reset);
     }
 
     /// <summary>本轮结束收尾：封存最后一步并停止捕获（Running 退出时调用，幂等）</summary>
@@ -653,12 +817,53 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     }
 
     /// <inheritdoc />
-    public Task PollIdleAsync(CancellationToken cancellationToken)
+    public async Task PollIdleAsync(CancellationToken cancellationToken)
     {
-        // 待机期由扫码/UI 经 SubmitSerialNumberAsync 投递 Start 事件驱动；
-        // 本模块的运行触发由上位机在 Download 状态写入（8960/1360），
-        // 待机期无需轮询 PLC 状态位（现场按钮触发场景由 PLC 侧驱动屏幕，不进上位机状态机）。
-        return Task.CompletedTask;
+        // 待机/结果驻留期间按 IdlePollIntervalMs 轮询快照，供主页实时压力/错误信息显示（经防抖）；
+        // 采样运行态（Download/Running）由状态机独占轮询，这里不抢占总线。
+        if (IsTesting)
+        {
+            return;
+        }
+
+        IServoPressTransport? transport = Transport;
+        if (transport is null || !transport.IsConnected)
+        {
+            return;
+        }
+
+        int intervalMs = Math.Clamp(StationSection.IdlePollIntervalMs, 50, 2000);
+        long now = Environment.TickCount64;
+        if (now - Volatile.Read(ref _lastIdlePollTimestamp) < intervalMs)
+        {
+            return;
+        }
+        if (Interlocked.CompareExchange(ref _idlePollBusy, 1, 0) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (now - Volatile.Read(ref _lastIdlePollTimestamp) < intervalMs)
+            {
+                return;
+            }
+            Volatile.Write(ref _lastIdlePollTimestamp, now);
+            await Sampler.PollSnapshotAsync(transport, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Debug($"[{StationName}] 待机轮询失败：{ex.Message}", "ServoPress", category: LogCategory.Device);
+        }
+        finally
+        {
+            Volatile.Write(ref _idlePollBusy, 0);
+        }
     }
 
     /// <inheritdoc />
