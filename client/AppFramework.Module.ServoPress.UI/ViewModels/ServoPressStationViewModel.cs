@@ -16,6 +16,7 @@
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Threading;
 using AppFramework.Communication.Upload;
 using AppFramework.Communication.Upload.Models;
@@ -346,6 +347,9 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>步序行集合（按档案步序建立，实时刷新实测列）</summary>
         public ObservableCollection<ServoPressLiveStepRowViewModel> Steps { get; } = [];
 
+        /// <summary>本轮数据链结果（按 ItemResults 顺序展示，过滤隐藏项；新测试开始时清空）</summary>
+        public ObservableCollection<ServoPressDataChainResultRowViewModel> DataChainResults { get; } = [];
+
         /// <summary>当前步序号（无步序/未运行时 0）</summary>
         public int CurrentStepNumber => _snapshot.CurrentStep;
 
@@ -392,10 +396,14 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         #region 关键结果项（PLC 实时快照，不读数据链）
 
-        /// <summary>底部关键结果项（固定 12 项，每 200ms 刷新数值）</summary>
+        /// <summary>底部关键结果项（固定 14 项，每 200ms 刷新数值；7 列 × 2 行）</summary>
         public ObservableCollection<ServoPressFigureViewModel> Figures { get; } = [];
 
-        /// <summary>建立固定关键结果项（标签走资源键，语言切换时随刷新自动更新）</summary>
+        /// <summary>
+        /// 建立固定关键结果项（标签走资源键，语言切换时随刷新自动更新）。
+        /// 按 7 列 × 2 行存放：前 6 列保持原有 12 项上下配对，第 7 列上下两格
+        /// 分别是实时压力 / 当前故障，与同排其它关键项共用同一套标签/数值样式。
+        /// </summary>
         private void BuildFigures()
         {
             Figures.Add(new("SP_Fig_State"));
@@ -404,12 +412,14 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             Figures.Add(new("SP_Fig_MaxPressure"));
             Figures.Add(new("SP_Fig_MaxPressurePos"));
             Figures.Add(new("SP_Fig_EndPressure"));
+            Figures.Add(new("SP_Fig_RealtimePressure"));
             Figures.Add(new("SP_Fig_EndPressurePos"));
             Figures.Add(new("SP_Fig_RasterPulse"));
             Figures.Add(new("SP_Fig_Voltage"));
             Figures.Add(new("SP_Fig_Speed"));
             Figures.Add(new("SP_Fig_ServoEnable"));
             Figures.Add(new("SP_Fig_Io"));
+            Figures.Add(new("SP_Fig_CurrentFault"));
         }
 
         /// <summary>读取最新快照并刷新关键结果项/实时压力/错误信息/步序列表（UI 线程）</summary>
@@ -422,6 +432,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             string pressureFormat = "F" + Math.Clamp(station.PressureDecimals, 0, 6);
             string positionFormat = "F" + Math.Clamp(station.PositionDecimals, 0, 6);
 
+            string currentPressureText = _snapshot.HasData
+                ? converter.FormatFromKg(_snapshot.PressureKg)
+                : "--";
+            string currentErrorText = ResolveCurrentErrorText();
+
             Figures[0].Value = _snapshot.HasData
                 ? ((ServoDriverState)_snapshot.State).ToDisplayText()
                 : "—";
@@ -432,26 +447,26 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             Figures[3].Value = $"{converter.FormatFromKg(_snapshot.MaxPressureKg)} {unit}";
             Figures[4].Value = $"{_snapshot.MaxPositionMm.ToString(positionFormat)} mm";
             Figures[5].Value = $"{converter.FormatFromKg(_snapshot.EndPressureKg)} {unit}";
-            Figures[6].Value = $"{_snapshot.EndPositionMm.ToString(positionFormat)} mm";
-            Figures[7].Value = _snapshot.IsReady ? "Ready" : "—";
-            Figures[8].Value = $"{_snapshot.VoltageMv / 1000.0:F3} V";
-            Figures[9].Value = _snapshot.SpeedMmPerSec.ToString("F1") + " mm/s";
-            Figures[10].Value = _snapshot.EnableState != 0
+            Figures[6].Value = $"{currentPressureText} {unit}";
+            Figures[7].Value = $"{_snapshot.EndPositionMm.ToString(positionFormat)} mm";
+            Figures[8].Value = _snapshot.IsReady ? "Ready" : "—";
+            Figures[9].Value = $"{_snapshot.VoltageMv / 1000.0:F3} V";
+            Figures[10].Value = _snapshot.SpeedMmPerSec.ToString("F1") + " mm/s";
+            Figures[11].Value = _snapshot.EnableState != 0
                 ? LanguageManager.Instance["SP_Fig_ServoEnabled"]
                 : LanguageManager.Instance["SP_Fig_ServoDisabled"];
-            Figures[11].Value = $"IN 0x{_snapshot.InputPortBits:X4} / OUT 0x{_snapshot.OutputPortBits:X4}";
+            Figures[12].Value = $"IN 0x{_snapshot.InputPortBits:X4} / OUT 0x{_snapshot.OutputPortBits:X4}";
+            Figures[13].Value = currentErrorText;
 
-            // 主页大号实时压力 + 当前错误信息（操作员最关心）
-            CurrentPressureText = _snapshot.HasData
-                ? converter.FormatFromKg(_snapshot.PressureKg)
-                : "--";
+            // 保留单独属性供旧绑定/页面复用；主页展示统一走 Figures
+            CurrentPressureText = currentPressureText;
             CurrentPressureUnit = unit;
-            CurrentErrorText = ResolveCurrentErrorText();
+            CurrentErrorText = currentErrorText;
             TriggerModeText = station.TriggerMode switch
             {
                 ServoPressTriggerMode.Software => station.TriggerLogic == ServoPressSoftwareTriggerLogic.DualIo
                     ? "软件触发 · 双IO（启动+第二触发点）"
-                    : "软件触发 · 普通（启动运行）",
+                    : string.Empty,
                 ServoPressTriggerMode.Hybrid => "混合触发（不支持序列号先校验）",
                 _ => "IO 触发（不支持序列号先校验）"
             };
@@ -667,9 +682,10 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                         break;
 
                     case RuntimePhase.RunForward:
-                        // 新一轮测试开始：总结果复位、按新档案重建步序列表、启动已用时间计时
+                        // 新一轮测试开始：总结果复位、清空上一轮数据链结果、按新档案重建步序列表、启动计时
                         OverallIsOk = null;
                         UpdateOverallResultVisual();
+                        DataChainResults.Clear();
                         RebuildStepRows();
                         StartElapsedTimer();
                         break;
@@ -730,6 +746,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
             OverallIsOk = result.OverallOk;
             UpdateOverallResultVisual();
+            DataChainResults.Clear();
+            foreach (TestItemResult item in result.ItemResults.Where(item => !item.IsHidden).OrderBy(item => item.SortNumber))
+            {
+                DataChainResults.Add(new ServoPressDataChainResultRowViewModel(item));
+            }
         }
 
         #endregion
@@ -914,6 +935,63 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             _context.SerialNumberChanged -= OnSerialNumberChanged;
             LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
             _profileManager.ProfilesChanged -= OnProfilesChanged;
+        }
+    }
+
+    /// <summary>数据链结果行：名称 / 数值 / 判定（数据来自本轮 GraphExecutionResult.ItemResults）</summary>
+    public sealed class ServoPressDataChainResultRowViewModel
+    {
+        public ServoPressDataChainResultRowViewModel(TestItemResult item)
+        {
+            ItemName = string.IsNullOrWhiteSpace(item.ItemName) ? "-" : item.ItemName;
+            ValueText = FormatValue(item);
+            IsOk = !item.IsJudged || (item.IsSuccess && item.IsOk);
+            IsJudged = item.IsJudged;
+        }
+
+        public string ItemName { get; }
+
+        public string ValueText { get; }
+
+        public bool IsOk { get; }
+
+        public bool IsJudged { get; }
+
+        public string ResultText => IsOk ? (IsJudged ? "OK" : "N/A") : "NG";
+
+        private static string FormatValue(TestItemResult item)
+        {
+            if (!string.IsNullOrEmpty(item.StringValue))
+            {
+                return item.StringValue;
+            }
+
+            if (item.OutputAxis != OutputAxis.None)
+            {
+                List<string> parts = [];
+                if (item.OutputAxis is OutputAxis.X or OutputAxis.XAndY && item.XValue.HasValue)
+                {
+                    parts.Add($"{item.XLabel ?? "X"}: {item.XValue.Value.ToString("F3", CultureInfo.InvariantCulture)}");
+                }
+
+                if (item.OutputAxis is OutputAxis.Y or OutputAxis.XAndY && item.YValue.HasValue)
+                {
+                    parts.Add($"{item.YLabel ?? "Y"}: {item.YValue.Value.ToString("F3", CultureInfo.InvariantCulture)}");
+                }
+
+                if (parts.Count > 0)
+                {
+                    return string.Join(" / ", parts);
+                }
+            }
+
+            if (item.Value.HasValue)
+            {
+                string valueText = item.Value.Value.ToString("F3", CultureInfo.InvariantCulture);
+                return string.IsNullOrWhiteSpace(item.Unit) ? valueText : $"{valueText} {item.Unit}";
+            }
+
+            return "-";
         }
     }
 
