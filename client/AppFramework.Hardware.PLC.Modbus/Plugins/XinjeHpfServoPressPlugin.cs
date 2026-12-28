@@ -21,6 +21,15 @@ namespace AppFramework.Hardware.PLC.Modbus.Plugins;
 /// </summary>
 public sealed class XinjeHpfServoPressPlugin : IServoPressPluginDescriptor
 {
+    private static readonly ChoiceOption[] BoolChoices =
+    [
+        new("true", "ON"),
+        new("false", "OFF")
+    ];
+
+    private static readonly IReadOnlySet<string> TrueValues =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "true" };
+
     /// <summary>
     /// 插件单例（App 层插件清单挂接用）。必须保持在所有被实例初始化器按值引用的
     /// 静态字段之后——类型初始化按声明顺序执行，提前声明会让描述符捕获到 null。
@@ -78,6 +87,37 @@ public sealed class XinjeHpfServoPressPlugin : IServoPressPluginDescriptor
                     new ChoiceOption("RS485", "RS485"),
                     new ChoiceOption("RS232", "RS232")
                 ]
+            },
+            new ConnectionPropertyDescriptor
+            {
+                Key = "SecondaryPortEnabled",
+                DisplayNameKey = "HSW_ServoPressSecondaryPortEnabled",
+                Kind = PropertyEditorKind.Choice,
+                DefaultValue = "false",
+                ChoicesProvider = static () => BoolChoices
+            },
+            new ConnectionPropertyDescriptor
+            {
+                Key = "SecondaryInterfaceType",
+                DisplayNameKey = "HSW_ServoPressSecondaryInterfaceType",
+                Kind = PropertyEditorKind.Choice,
+                DefaultValue = "RS232",
+                ChoicesProvider = static () =>
+                [
+                    new ChoiceOption("RS232", "RS232"),
+                    new ChoiceOption("RS485", "RS485")
+                ],
+                VisibleWhenKey = "SecondaryPortEnabled",
+                VisibleWhenValues = TrueValues
+            },
+            new ConnectionPropertyDescriptor
+            {
+                Key = "SecondaryPortName",
+                DisplayNameKey = "HSW_ServoPressSecondaryPortName",
+                Kind = PropertyEditorKind.Text,
+                DefaultValue = "COM2",
+                VisibleWhenKey = "SecondaryPortEnabled",
+                VisibleWhenValues = TrueValues
             }
         ];
         return list;

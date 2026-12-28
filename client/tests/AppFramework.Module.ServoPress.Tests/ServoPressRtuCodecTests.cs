@@ -84,6 +84,9 @@ public sealed class ServoPressRtuCodecTests
         Assert.Equal(300, defaults.ResponseTimeoutMs);
         Assert.Equal(2, defaults.RetryCount);
         Assert.Equal("RS485", defaults.InterfaceType);
+        Assert.False(defaults.SecondaryPortEnabled);
+        Assert.Equal("RS232", defaults.SecondaryInterfaceType);
+        Assert.Equal("COM2", defaults.SecondaryPortName);
 
         XinjeHpfServoPressOptions parsed = XinjeHpfServoPressOptions.FromSettings("P2", new Dictionary<string, string>
         {
@@ -93,7 +96,10 @@ public sealed class ServoPressRtuCodecTests
             ["Station"] = "3",
             ["ReceiveTimeoutMs"] = "500",
             ["RetryCount"] = "4",
-            ["InterfaceType"] = "rs232"
+            ["InterfaceType"] = "rs232",
+            ["SecondaryPortEnabled"] = "true",
+            ["SecondaryInterfaceType"] = "rs485",
+            ["SecondaryPortName"] = " COM5 "
         });
         Assert.Equal("COM7", parsed.PortName);
         Assert.Equal(57600, parsed.BaudRate);
@@ -102,6 +108,9 @@ public sealed class ServoPressRtuCodecTests
         Assert.Equal(500, parsed.ResponseTimeoutMs);
         Assert.Equal(4, parsed.RetryCount);
         Assert.Equal("RS232", parsed.InterfaceType);
+        Assert.True(parsed.SecondaryPortEnabled);
+        Assert.Equal("RS485", parsed.SecondaryInterfaceType);
+        Assert.Equal("COM5", parsed.SecondaryPortName);
     }
 
     [Fact]
@@ -113,5 +122,26 @@ public sealed class ServoPressRtuCodecTests
         Assert.Equal("RS485", iface.DefaultValue);
         Assert.Contains(props, p => p.Key == "RetryCount");
         Assert.Contains(props, p => p.Key == "PortName" && p.DefaultValue == "COM1");
+
+        // 需求3：副串口设置紧跟在主「接口类型」之后，且依赖副串口开关显隐
+        int ifaceIndex = props.ToList().FindIndex(p => p.Key == "InterfaceType");
+        int enabledIndex = props.ToList().FindIndex(p => p.Key == "SecondaryPortEnabled");
+        int secondaryIfaceIndex = props.ToList().FindIndex(p => p.Key == "SecondaryInterfaceType");
+        int secondaryPortIndex = props.ToList().FindIndex(p => p.Key == "SecondaryPortName");
+        Assert.True(ifaceIndex >= 0 && enabledIndex == ifaceIndex + 1);
+        Assert.Equal(enabledIndex + 1, secondaryIfaceIndex);
+        Assert.Equal(secondaryIfaceIndex + 1, secondaryPortIndex);
+
+        AppFramework.Hardware.Abstractions.ConnectionPropertyDescriptor secondaryEnabled = props.Single(p => p.Key == "SecondaryPortEnabled");
+        Assert.Equal("false", secondaryEnabled.DefaultValue);
+        Assert.Equal(AppFramework.Hardware.Abstractions.PropertyEditorKind.Choice, secondaryEnabled.Kind);
+        AppFramework.Hardware.Abstractions.ConnectionPropertyDescriptor secondaryIface = props.Single(p => p.Key == "SecondaryInterfaceType");
+        Assert.Equal("RS232", secondaryIface.DefaultValue);
+        Assert.Equal("SecondaryPortEnabled", secondaryIface.VisibleWhenKey);
+        Assert.NotNull(secondaryIface.VisibleWhenValues);
+        Assert.Contains("true", secondaryIface.VisibleWhenValues!);
+        AppFramework.Hardware.Abstractions.ConnectionPropertyDescriptor secondaryPort = props.Single(p => p.Key == "SecondaryPortName");
+        Assert.Equal("COM2", secondaryPort.DefaultValue);
+        Assert.Equal("SecondaryPortEnabled", secondaryPort.VisibleWhenKey);
     }
 }

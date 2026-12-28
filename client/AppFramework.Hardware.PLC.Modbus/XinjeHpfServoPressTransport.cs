@@ -34,6 +34,9 @@ public sealed class XinjeHpfServoPressOptions
     public int ResponseTimeoutMs { get; set; } = 300;
     public int RetryCount { get; set; } = 2;
     public string InterfaceType { get; set; } = "RS485";
+    public bool SecondaryPortEnabled { get; set; }
+    public string SecondaryInterfaceType { get; set; } = "RS232";
+    public string SecondaryPortName { get; set; } = "COM2";
     public bool RtsEnable { get; set; }
 
     public static XinjeHpfServoPressOptions FromSettings(string name, IReadOnlyDictionary<string, string>? settings)
@@ -53,6 +56,9 @@ public sealed class XinjeHpfServoPressOptions
         if (settings.TryGetValue("RetryCount", out string? rc) && int.TryParse(rc, out int retry)) o.RetryCount = Math.Clamp(retry, 0, 5);
         if (settings.TryGetValue("RtsEnable", out string? rts) && bool.TryParse(rts, out bool rtsVal)) o.RtsEnable = rtsVal;
         if (settings.TryGetValue("InterfaceType", out string? iface) && !string.IsNullOrWhiteSpace(iface)) o.InterfaceType = iface.Trim().ToUpperInvariant();
+        if (settings.TryGetValue("SecondaryPortEnabled", out string? secEnabled) && bool.TryParse(secEnabled, out bool secEnabledVal)) o.SecondaryPortEnabled = secEnabledVal;
+        if (settings.TryGetValue("SecondaryInterfaceType", out string? secIface) && !string.IsNullOrWhiteSpace(secIface)) o.SecondaryInterfaceType = secIface.Trim().ToUpperInvariant();
+        if (settings.TryGetValue("SecondaryPortName", out string? secPort) && !string.IsNullOrWhiteSpace(secPort)) o.SecondaryPortName = secPort.Trim();
         return o;
     }
 
