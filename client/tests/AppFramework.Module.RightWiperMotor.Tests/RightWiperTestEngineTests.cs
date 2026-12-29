@@ -677,7 +677,7 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
-    public async Task PollIdle_PressStartThenScan_StartsWithoutWaitingForStartReset()
+    public async Task PollIdle_NoAutoScan_StartWithoutCode_ResetsStartAndIgnoresLateScanUntilNewStart()
     {
         FakePlcTransport plc = CreatePlc();
         await plc.ConnectAsync();
@@ -686,15 +686,23 @@ public sealed class RightWiperTestEngineTests
         await context.StateMachine.StartAsync(RightWiperStates.Wait);
         try
         {
-            // PLC 先按下启动并持续保持 Start=1，此时上位机无条码可校验。
+            // 未接入自动扫码且无序列号：误按启动必须写 Start=0 复位，不得保留本轮启动请求。
             plc.Set(context.Addresses.Start, (ushort)1);
             await context.PollIdleAsync();
             Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Equal(string.Empty, context.SerialNumber);
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
 
-            // 随后扫码：Start 仍保持 1，必须复用这轮启动请求完成校验并开测，不能卡死。
+            // 复位后再扫码（未按启动）：不得开测。
+            await context.SubmitSerialNumberAsync("SN-LATE");
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Null(context.CurrentSnapshot);
+
+            // 必须先扫码再按启动：新启动信号到达后才校验并开始测试。
             TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             context.ResultUpdated += (_, _) => resultReady.TrySetResult();
-            await context.SubmitSerialNumberAsync("SN-LATE");
+            plc.Set(context.Addresses.Start, (ushort)1);
             await context.PollIdleAsync();
             await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
 

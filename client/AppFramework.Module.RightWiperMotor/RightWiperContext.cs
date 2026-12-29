@@ -259,9 +259,9 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             return;
         }
 
-        // PLC 以高电平 1 保持启动请求，直到上位机写 2（进入测试）或 0（拒绝/复位）。
-        // Start!=1 表示 PLC 已复位；Start=1 但本请求尚未处理时，即使当前无码也要保留请求，
-        // 等扫码条码到达后再校验并开测（不能提前锁存把后续扫码吞掉）。
+        // PLC 以触发信号 1 请求启动，由上位机写 2（进入测试）或 0（拒绝/复位）应答。
+        // Start!=1 表示 PLC 已复位；Start=1 但本请求尚未处理时，仅接入自动扫码的工位保留请求
+        // 等待扫码枪出码，其余工位必须已有序列号，否则复位启动信号。
         ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
         if (start != 1)
         {
@@ -284,7 +284,16 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
         if (!hasLocalCode && !hasPreemptiveScan)
         {
-            if (!AutoScanOnStart || Volatile.Read(ref _autoScanRequested))
+            if (!AutoScanOnStart)
+            {
+                // 防呆：未接入自动扫码时必须先扫码再启动；误按启动且无序列号时复位 Start=0，
+                // 防止残留启动信号让后续扫码误触发本工位开测。
+                Volatile.Write(ref _startRequestHandled, true);
+                await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (Volatile.Read(ref _autoScanRequested))
             {
                 return;
             }
@@ -329,11 +338,20 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         }
 
         // 抢占领取失败后本地仍无码且开启自动扫码：进入等待扫码态，由扫码路由触发扫码枪。
-        if (AutoScanOnStart && !Volatile.Read(ref _autoScanRequested))
+        if (AutoScanOnStart)
         {
-            Volatile.Write(ref _autoScanRequested, true);
-            await StateMachine.TriggerEventAsync(RightWiperEvents.ScanCheck, cancellationToken).ConfigureAwait(false);
+            if (!Volatile.Read(ref _autoScanRequested))
+            {
+                Volatile.Write(ref _autoScanRequested, true);
+                await StateMachine.TriggerEventAsync(RightWiperEvents.ScanCheck, cancellationToken).ConfigureAwait(false);
+            }
+
+            return;
         }
+
+        // 抢占未领取到条码且未接入自动扫码：无序列号不允许启动，复位启动信号。
+        Volatile.Write(ref _startRequestHandled, true);
+        await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private void ResetStartRequestState()
