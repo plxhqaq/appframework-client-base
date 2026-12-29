@@ -2,10 +2,12 @@
 //  文件：ServoPressDeviceDebugPanelViewModel.cs
 //  说明：伺服压机设备调试工位卡片 ViewModel（实现宿主契约 IDeviceDebugStationPanel）。
 //        页面职责："显示各读取信息 + 各种手动按钮"，布局照扭力调试页做成卡片墙：
-//        · 卡片 A 实时数据：12 格读数（连接/状态/步序/压力/位置/速度/电压/光栅/
-//          使能/当前故障/历史故障/IO），200ms 刷新，record 指纹相等则整轮跳过；
-//        · 卡片 B 手动操作：伺服使能/报警清除/复位回原/手自动切换/正负点动/
-//          零点标定/零漂校正（主页已不再暴露这些能力）。
+//        · 卡片 A 实时数据：10 格读数（状态/步序/压力/位置/速度/使能/电压/光栅脉冲/
+//          故障/历史故障），5 列 × 2 行，200ms 刷新，record 指纹相等则整轮跳过；
+//          光栅脉冲格默认显示换算 mm 值，点击切换为原始脉冲值；
+//        · 卡片 B 手动操作：手自动切换/报警清除 → 复位回原/零漂校正 →
+//          正负点动 → 光栅尺清零/伺服使能（主页已不再暴露这些能力）；
+//        · 卡片 C IO 监控：SI1..SI12 与 SO1..SO8 状态灯（输入输出都监控）。
 //        单步触发、寄存器读写与响应回显由设备功能页（通用 PLC 功能页）提供，此处不再重复。
 // ============================================================================
 
@@ -39,10 +41,10 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         private string _connectionText = string.Empty;
         private int _jogSpeedValue;
+        private bool _rasterShowPulseRaw;
 
         #region 卡片 A 实时数据项（字段持有便于按名刷新，集合只作界面数据源）
 
-        private readonly ServoPressDebugItemViewModel _itemConnection = new("SP_Fig_Plc");
         private readonly ServoPressDebugItemViewModel _itemState = new("SP_Fig_State");
         private readonly ServoPressDebugItemViewModel _itemStep = new("SP_Fig_Step");
         private readonly ServoPressDebugItemViewModel _itemPressure = new("SP_Fig_CurrentPressure");
@@ -53,7 +55,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         private readonly ServoPressDebugItemViewModel _itemServoEnable = new("SP_Fig_ServoEnable");
         private readonly ServoPressDebugItemViewModel _itemFault = new("SP_Fig_Fault");
         private readonly ServoPressDebugItemViewModel _itemHistoryFault = new("SP_Fig_HistoryFault");
-        private readonly ServoPressDebugItemViewModel _itemIo = new("SP_Fig_Io");
 
         #endregion
 
@@ -71,25 +72,28 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             JogBackwardStartCommand = ReactiveCommand.CreateFromTask(() => StartJogAsync(positive: false));
             JogBackwardStopCommand = ReactiveCommand.CreateFromTask(() => StopJogAsync(positive: false));
             ZeroPointCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
-                "原点标定", plc => ServoPressCommandExecutor.OriginCalibrationAsync(plc, _context.StationSection)));
+                "光栅尺清零", plc => ServoPressCommandExecutor.OriginCalibrationAsync(plc, _context.StationSection)));
             ZeroDriftCommand = ReactiveCommand.CreateFromTask(() => ExecuteAsync(
                 "零漂校正", plc => ServoPressCommandExecutor.ZeroDriftCorrectionAsync(plc, _context.StationSection)));
 
             RealtimeItems =
             [
-                _itemConnection,
                 _itemState,
                 _itemStep,
                 _itemPressure,
                 _itemPosition,
                 _itemSpeed,
+                _itemServoEnable,
                 _itemVoltage,
                 _itemRasterPulse,
-                _itemServoEnable,
                 _itemFault,
                 _itemHistoryFault,
-                _itemIo,
             ];
+            _itemRasterPulse.EnableTap(ToggleRasterPulseDisplay);
+
+            InputLamps = [.. Enumerable.Range(1, 12).Select(i => new ServoPressIoLampViewModel($"SI{i}"))];
+            OutputLamps = [.. Enumerable.Range(1, 8).Select(i => new ServoPressIoLampViewModel($"SO{i}"))];
+
             _jogSpeedValue = context.StationSection.GetPressInt("G0-41");
 
             RefreshRealtime();
@@ -101,10 +105,16 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <inheritdoc />
         public int StationNumber => _context.StationNumber;
 
-        #region 实时状态（卡片 A：12 格读数）
+        #region 实时状态（卡片 A：10 格读数 + 卡片 C：IO 状态灯）
 
-        /// <summary>卡片 A 的 12 格读数（固定顺序，界面按 UniformGrid 4 列排列）</summary>
+        /// <summary>卡片 A 的 10 格读数（固定顺序，界面按 UniformGrid 5 列排列）</summary>
         public IReadOnlyList<ServoPressDebugItemViewModel> RealtimeItems { get; }
+
+        /// <summary>卡片 C 输入端子灯（SI1..SI12，取快照 U5-15 物理输入位）</summary>
+        public IReadOnlyList<ServoPressIoLampViewModel> InputLamps { get; }
+
+        /// <summary>卡片 C 输出端子灯（SO1..SO8，取快照 U5-16 物理输出位）</summary>
+        public IReadOnlyList<ServoPressIoLampViewModel> OutputLamps { get; }
 
         /// <summary>PLC 连接状态文本（标题行徽标：名称 + 已连接/未连接）</summary>
         public string ConnectionText
@@ -135,11 +145,12 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 Math.Round(snapshot.SpeedMmPerSec, 2),
                 snapshot.VoltageMv,
                 snapshot.EnableState,
+                snapshot.SoftwareEnableState,
+                snapshot.RasterPulse,
                 snapshot.NgCode,
                 snapshot.HistoryFaultCode,
                 snapshot.InputPortBits,
                 snapshot.OutputPortBits,
-                snapshot.IsReady,
                 _context.TriggerStatusText);
 
             if (key == _lastKey)
@@ -152,7 +163,6 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             string positionFormat = "F" + Math.Clamp(station.PositionDecimals, 0, 6);
 
             ConnectionText = connection;
-            _itemConnection.SetValue(_context.Transport?.Name ?? LanguageManager.Instance["SP_PlcNotBound"]);
             _itemState.SetValue(snapshot.HasData
                 ? $"{snapshot.State} · {((ServoDriverState)snapshot.State).ToDisplayText()}"
                 : "—");
@@ -170,7 +180,21 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             _itemVoltage.Unit = "V";
             _itemVoltage.SetValue((snapshot.VoltageMv / 1000.0).ToString("F3"));
 
-            _itemRasterPulse.SetValue(snapshot.IsReady ? "Ready" : "—");
+            // 光栅脉冲格：默认按 G0-71 分辨率换算成 mm，点击切换为原始脉冲值（ToolTip 提示可切换）
+            if (_rasterShowPulseRaw)
+            {
+                _itemRasterPulse.Unit = LanguageManager.Instance["SP_Dbg_UnitPulseRaw"];
+                _itemRasterPulse.SetValue(snapshot.HasData ? snapshot.RasterPulse.ToString() : "—");
+            }
+            else
+            {
+                _itemRasterPulse.Unit = "mm";
+                _itemRasterPulse.SetValue(snapshot.HasData
+                    ? (snapshot.RasterPulse / (double)RasterResolutionPulsesPerMm(station)).ToString(positionFormat)
+                    : "—");
+            }
+
+            _itemRasterPulse.SetHint(LanguageManager.Instance["SP_Dbg_RasterPulseHint"]);
             _itemServoEnable.SetValue(snapshot.EnableState != 0 || snapshot.SoftwareEnableState != 0
                 ? LanguageManager.Instance["SP_Fig_ServoEnabled"]
                 : LanguageManager.Instance["SP_Fig_ServoDisabled"]);
@@ -182,13 +206,37 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 ? "—"
                 : ServoPressEnumText.ToFaultDisplayText(snapshot.HistoryFaultCode));
 
-            _itemIo.SetValue($"IN 0x{snapshot.InputPortBits:X4} / OUT 0x{snapshot.OutputPortBits:X4}");
+            // 卡片 C IO 状态灯：输入 SI1..SI12 / 输出 SO1..SO8（指纹含两组位，变化才到这）
+            for (int i = 0; i < InputLamps.Count; i++)
+            {
+                InputLamps[i].SetOn((snapshot.InputPortBits & (1 << i)) != 0);
+            }
+
+            for (int i = 0; i < OutputLamps.Count; i++)
+            {
+                OutputLamps[i].SetOn((snapshot.OutputPortBits & (1 << i)) != 0);
+            }
+        }
+
+        /// <summary>切换光栅脉冲格显示模式（换算 mm ↔ 原始脉冲），清指纹让下一句立即重刷</summary>
+        private void ToggleRasterPulseDisplay()
+        {
+            _rasterShowPulseRaw = !_rasterShowPulseRaw;
+            _lastKey = default;
+            RefreshRealtime();
+        }
+
+        /// <summary>G0-71 外部光栅尺分辨率（脉冲/mm）；参数未加载或非正数时按目录默认 1000 兜底</summary>
+        private static int RasterResolutionPulsesPerMm(ServoPressStationSection station)
+        {
+            int resolution = station.ExternalRasterResolutionPulsesPerMm;
+            return resolution > 0 ? resolution : 1000;
         }
 
         /// <inheritdoc />
         public void RefreshTexts()
         {
-            // 文本全部按资源键实时取词：清指纹强制下一轮重算，并让 12 格标签重取词
+            // 文本全部按资源键实时取词：清指纹强制下一轮重算，并让 10 格标签重取词
             _lastKey = default;
             foreach (ServoPressDebugItemViewModel item in RealtimeItems)
             {
@@ -218,11 +266,12 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             double SpeedMmPerSec,
             short VoltageMv,
             int EnableState,
+            int SoftwareEnableState,
+            long RasterPulse,
             int NgCode,
             int HistoryFaultCode,
             int InputPortBits,
             int OutputPortBits,
-            bool IsReady,
             string TriggerStatus);
 
         #endregion
@@ -253,7 +302,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>反向点动松开</summary>
         public ReactiveCommand<RxVoid, RxVoid> JogBackwardStopCommand { get; }
 
-        /// <summary>原点标定（8968 脉冲）</summary>
+        /// <summary>光栅尺清零（F3-08，8968 脉冲；把当前光栅尺读数置零，非电机原点）</summary>
         public ReactiveCommand<RxVoid, RxVoid> ZeroPointCommand { get; }
 
         /// <summary>零漂校正（8969 脉冲）</summary>

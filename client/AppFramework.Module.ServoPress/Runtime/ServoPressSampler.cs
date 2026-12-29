@@ -173,9 +173,21 @@ public sealed class ServoPressSampler
     private static long CombineTimeMs(ushort h, ushort min, ushort s, ushort ms) =>
         (long)h * 3600000L + (long)min * 60000L + (long)s * 1000L + ms;
 
+    /// <summary>解码外部光栅尺脉冲（U5-90..93，int64，低字在前：字0/1=低 32 位，字2/3=高 32 位）。</summary>
+    public static long DecodeRasterPulse(ReadOnlySpan<ushort> regs)
+    {
+        if (regs.Length < ServoPressPlcAddresses.RasterPulseLength)
+        {
+            throw new ArgumentException($"光栅脉冲需要 {ServoPressPlcAddresses.RasterPulseLength} 个寄存器，实际 {regs.Length}", nameof(regs));
+        }
+
+        return (uint)ServoPressRtuCodecBridge.Int32(regs[0], regs[1])
+            | ((long)(uint)ServoPressRtuCodecBridge.Int32(regs[2], regs[3]) << 32);
+    }
+
     // ---- 块采样 ----
 
-    /// <summary>读快照块 A（20 寄存器，一次块读）并更新当前快照/曲线。</summary>
+    /// <summary>读快照块 A（20 寄存器，一次块读）并补读光栅脉冲（U5-90..93），更新当前快照/曲线。</summary>
     public async Task<ServoPressSnapshot> PollSnapshotAsync(IServoPressTransport transport, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(transport);
@@ -185,6 +197,26 @@ public sealed class ServoPressSampler
             ServoPressRequestPriority.Normal,
             cancellationToken).ConfigureAwait(false);
         ServoPressSnapshot decoded = DecodeSnapshotBlock(regs);
+
+        // 光栅尺脉冲（U5-90..93）在快照块 A 之外：单独补读一次；失败只保留旧值，不阻断快照更新
+        long? rasterPulse = null;
+        try
+        {
+            ushort[] pulseRegs = await transport.ReadHoldingRegistersAsync(
+                ServoPressPlcAddresses.RasterPulseRegister,
+                ServoPressPlcAddresses.RasterPulseLength,
+                ServoPressRequestPriority.Normal,
+                cancellationToken).ConfigureAwait(false);
+            rasterPulse = DecodeRasterPulse(pulseRegs);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+        }
+
         lock (_gate)
         {
             // 保留最近一次结果块字段（快照块不含结果区）
@@ -209,6 +241,7 @@ public sealed class ServoPressSampler
                 SoftwareEnableState = _current.SoftwareEnableState,
                 CurveCaptureDownSignal = _current.CurveCaptureDownSignal,
                 ResultBlockFresh = _current.ResultBlockFresh,
+                RasterPulse = rasterPulse ?? _current.RasterPulse,
             };
             decoded = _signalDebouncer.Apply(decoded, SignalDebounceMs, decoded.SampledAtLocal);
             _current = decoded;

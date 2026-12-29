@@ -48,6 +48,7 @@ public sealed record ServoPressSnapshot
     public ulong StepCompleteBitmap { get; init; }          // U5-61..64
     public int SoftwareEnableState { get; init; }           // U5-65
     public int CurveCaptureDownSignal { get; init; }        // U5-66
+    public long RasterPulse { get; init; }                  // U5-90..93 外部光栅尺脉冲 int64
 
     public DateTime SampledAt { get; init; } = DateTime.MinValue; // 本地采样时刻
     public DateTimeOffset SampledAtLocal { get; init; } = DateTimeOffset.MinValue; // 高精度采样时刻

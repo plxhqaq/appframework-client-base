@@ -14,8 +14,10 @@
              d:DataContext="{d:DesignInstance vm:ServoPressDeviceDebugPanelViewModel}">
     <!-- 设备调试卡片：宿主「设备调试」页按工位创建，DataContext 即
          ServoPressDeviceDebugPanelViewModel（实现 IDeviceDebugStationPanel）。
-         布局照 PLC 通用调试页：整张卡片 + 内部纵向两块小卡片
-           A 实时数据（12 格读数，4 列紧凑只读）/ B 手动操作（8 个按钮，2 列）。
+         布局照 PLC 通用调试页：整张卡片 + 内部纵向三块小卡片
+           A 实时数据（10 格读数，5 列 × 2 行紧凑只读，光栅脉冲格可点切换 mm/脉冲）
+           B 手动操作（8 个按钮，2 列 4 行）
+           C IO 监控（SI1..SI12 / SO1..SO8 状态灯，输入输出都监控）。
          单步触发、寄存器读写与响应回显由设备功能页（通用 PLC 功能页）提供，此处不再重复。
          手动操作区经最近祖先 ItemsControl（宿主页）的 DataContext.CanDebugOperate 门控，
          与扭力一致：无该权限时整块禁用，实时数据仍可查看。 -->
@@ -63,6 +65,25 @@
             <Setter Property="FontSize" Value="{StaticResource SpDebugButtonFontSize}"/>
             <Setter Property="Margin" Value="4"/>
         </Style>
+
+        <!-- IO 状态灯：灭=分隔灰，得电=成功色；输入/输出两个 ItemsControl 共用 -->
+        <DataTemplate x:Key="SpIoLampTemplate" DataType="{x:Type vm:ServoPressIoLampViewModel}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="1,2">
+                <Ellipse Width="12" Height="12" VerticalAlignment="Center">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource SplitBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <TextBlock Text="{Binding TerminalLabel}" Style="{StaticResource SpItemLabelStyle}" Margin="3,0,0,0"/>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Border BorderThickness="1" CornerRadius="{StaticResource SpCardCornerRadius}"
@@ -91,18 +112,19 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- ================= 卡片 A：实时数据（12 格只读读数，4 列紧凑排布） ================= -->
+                    <!-- ================= 卡片 A：实时数据（10 格只读读数，5 列 × 2 行紧凑排布） ================= -->
                     <Border Grid.Row="0" Style="{StaticResource SpCardBorderStyle}"
-                            Padding="{StaticResource SpCardPaddingCompact}" Margin="6,6,6,0">
+                            Padding="{StaticResource SpCardPaddingCompact}" Margin="0 0 0 5">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SpCardTitleStyle}"
                                        Text="{Binding [SP_Dbg_CardRealtime], Source={x:Static lang:LanguageManager.Instance}}"/>
                             <ItemsControl ItemsSource="{Binding RealtimeItems}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="4"/>
+                                        <UniformGrid Columns="5"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
@@ -110,10 +132,14 @@
                                         <Border BorderThickness="1" CornerRadius="6" Padding="4,2" Margin="2"
                                                 BorderBrush="{DynamicResource BorderBrush}"
                                                 Background="{DynamicResource SecondaryRegionBrush}">
+                                            <!-- 可点切换项（光栅脉冲）挂了 TapCommand；普通项命令为空，点击无副作用 -->
+                                            <Border.InputBindings>
+                                                <MouseBinding MouseAction="LeftClick" Command="{Binding TapCommand}"/>
+                                            </Border.InputBindings>
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Label}" Style="{StaticResource SpItemLabelStyle}"/>
                                                 <TextBlock Text="{Binding DisplayText}" Style="{StaticResource SpItemValueStyle}"
-                                                           Margin="0,1,0,0" ToolTip="{Binding DisplayText}"/>
+                                                           Margin="0,1,0,0" ToolTip="{Binding ToolTipText}"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -122,8 +148,8 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- ================= 卡片 B：手动操作（点动速度 + 8 个按钮，2 列） ================= -->
-                    <Border Grid.Row="1" Style="{StaticResource SpCardBorderStyle}">
+                    <!-- ================= 卡片 B：手动操作（点动速度 + 8 个按钮，2 列 4 行） ================= -->
+                    <Border Grid.Row="1" Style="{StaticResource SpCardBorderStyle}" Margin="0 5 0 0">
                         <Grid IsEnabled="{Binding DataContext.CanDebugOperate, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -144,24 +170,24 @@
                                                   Value="{Binding JogSpeedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </ui:LabeledField>
 
-                            <!-- 行优先两列：伺服使能/报警清除 → 复位回原/手自动切换 →
-                                 正向点动/反向点动 → 零点标定/零漂校正。
+                            <!-- 行优先两列：手自动切换/报警清除 → 复位回原/零漂校正 →
+                                 正向点动/反向点动 → 光栅尺清零/伺服使能。
                                  一次性动作走 Click 转发（避免 ReactiveCommand 执行期自动禁用
                                  触发 hover 淡入淡出重放），忙碌反馈由 ui:BusyFade 订阅命令；
                                  点动为按住生效、松开停止（Preview 事件 + 失去捕获兜底）。 -->
                             <UniformGrid Grid.Row="2" Columns="2">
-                                <Button Content="{Binding [SP_Btn_ServoEnable], Source={x:Static lang:LanguageManager.Instance}}"
+                                <Button Content="{Binding [SP_Btn_AutoManual], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
-                                        Click="OnServoEnableClick" ui:BusyFade.Command="{Binding ServoEnableCommand}"/>
+                                        Click="OnToggleAutoManualClick" ui:BusyFade.Command="{Binding ToggleAutoManualCommand}"/>
                                 <Button Content="{Binding [SP_Btn_ResetAlarm], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
                                         Click="OnResetAlarmClick" ui:BusyFade.Command="{Binding ResetAlarmCommand}"/>
                                 <Button Content="{Binding [SP_Btn_HomeReturn], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
                                         Click="OnHomeReturnClick" ui:BusyFade.Command="{Binding HomeReturnCommand}"/>
-                                <Button Content="{Binding [SP_Btn_AutoManual], Source={x:Static lang:LanguageManager.Instance}}"
+                                <Button Content="{Binding [SP_Btn_ZeroDrift], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
-                                        Click="OnToggleAutoManualClick" ui:BusyFade.Command="{Binding ToggleAutoManualCommand}"/>
+                                        Click="OnZeroDriftClick" ui:BusyFade.Command="{Binding ZeroDriftCommand}"/>
                                 <Button Content="{Binding [SP_Btn_JogForward], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
                                         PreviewMouseLeftButtonDown="OnJogForwardDown" PreviewMouseLeftButtonUp="OnJogForwardUp"
@@ -171,13 +197,42 @@
                                         PreviewMouseLeftButtonDown="OnJogBackwardDown" PreviewMouseLeftButtonUp="OnJogBackwardUp"
                                         LostMouseCapture="OnJogBackwardLostCapture"/>
                                 <Button Content="{Binding [SP_Btn_ZeroPoint], Source={x:Static lang:LanguageManager.Instance}}"
+                                        ToolTip="{Binding [SP_Dbg_ZeroPointHint], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
                                         Click="OnZeroPointClick" ui:BusyFade.Command="{Binding ZeroPointCommand}"/>
-                                <Button Content="{Binding [SP_Btn_ZeroDrift], Source={x:Static lang:LanguageManager.Instance}}"
+                                <Button Content="{Binding [SP_Btn_ServoEnable], Source={x:Static lang:LanguageManager.Instance}}"
                                         Style="{StaticResource SpTouchManualButtonStyle}"
-                                        Click="OnZeroDriftClick" ui:BusyFade.Command="{Binding ZeroDriftCommand}"/>
+                                        Click="OnServoEnableClick" ui:BusyFade.Command="{Binding ServoEnableCommand}"/>
                             </UniformGrid>
                         </Grid>
+                    </Border>
+
+                    <!-- ================= 卡片 C：IO 监控（输入 SI1..SI12 / 输出 SO1..SO8 状态灯） ================= -->
+                    <Border Grid.Row="2" Style="{StaticResource SpCardBorderStyle}" Margin="0 5 0 0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SpCardTitleStyle}"
+                                       Text="{Binding [SP_Dbg_CardIo], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <TextBlock Style="{StaticResource SpItemLabelStyle}" Margin="2,0,0,2"
+                                       Text="{Binding [SP_Dbg_IoInputs], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <ItemsControl ItemsSource="{Binding InputLamps}"
+                                          ItemTemplate="{StaticResource SpIoLampTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="12"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource SpItemLabelStyle}" Margin="2,4,0,2"
+                                       Text="{Binding [SP_Dbg_IoOutputs], Source={x:Static lang:LanguageManager.Instance}}"/>
+                            <ItemsControl ItemsSource="{Binding OutputLamps}"
+                                          ItemTemplate="{StaticResource SpIoLampTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="8"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
                     </Border>
                 </Grid>
             </ScrollViewer>

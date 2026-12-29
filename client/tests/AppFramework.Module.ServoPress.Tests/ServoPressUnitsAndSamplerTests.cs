@@ -104,6 +104,16 @@ public sealed class ServoPressUnitsAndSamplerTests
     }
 
     [Fact]
+    public void DecodeRasterPulse_CombinesLittleEndianInt64Words()
+    {
+        // U5-90..93 int64：低字在前，字0/1=低 32 位，字2/3=高 32 位
+        Assert.Equal(34400L, ServoPressSampler.DecodeRasterPulse([34400, 0, 0, 0]));
+        Assert.Equal((1L << 32) + 1, ServoPressSampler.DecodeRasterPulse([1, 0, 1, 0]));
+        Assert.Equal(-1L, ServoPressSampler.DecodeRasterPulse([ushort.MaxValue, ushort.MaxValue, ushort.MaxValue, ushort.MaxValue]));
+        Assert.Throws<ArgumentException>(() => ServoPressSampler.DecodeRasterPulse([1, 0, 1]));
+    }
+
+    [Fact]
     public void ApplyResultBlock_DecodesSteadyValuesTimesAndBitmaps()
     {
         ushort[] regs = new ushort[47];
@@ -163,6 +173,7 @@ public sealed class ServoPressUnitsAndSamplerTests
         SetInt32(snap, 7, 500);    // 500kg
         snap[10] = 100;            // 10.0mm/s
         fake.WithRegisters(5376, snap);
+        fake.WithRegisters(5466, 34400, 0, 0, 0); // U5-90..93 光栅脉冲 = 34400
         ServoPressSampler sampler = new();
         sampler.Reset(1000);
         sampler.BeginCapture();
@@ -170,8 +181,11 @@ public sealed class ServoPressUnitsAndSamplerTests
         ServoPressSnapshot s1 = await sampler.PollSnapshotAsync(fake);
         Assert.Equal(10.0, s1.PositionMm, 2);
         Assert.Equal(500.0, s1.PressureKg, 3);
-        Assert.Single(fake.ReadBlockLog);
+        Assert.Equal(34400L, s1.RasterPulse);
+        // 一轮快照 = 块 A + 光栅脉冲补读，共两笔事务
+        Assert.Equal(2, fake.ReadBlockLog.Count);
         Assert.Equal((5376, 20), fake.ReadBlockLog[0]);
+        Assert.Equal((5466, 4), fake.ReadBlockLog[1]);
 
         // 曲线微块 5381..5386: position 1001(10.01mm), pressure 510, voltage 5000, speed 101
         SetInt32(fake.Registers, 5381, 1001);

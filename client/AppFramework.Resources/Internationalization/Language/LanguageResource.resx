@@ -10979,7 +10979,7 @@
     <value>反点动</value>
   </data>
   <data name="SP_Btn_ZeroPoint" xml:space="preserve">
-    <value>原点标定</value>
+    <value>光栅尺清零</value>
   </data>
   <data name="SP_Btn_ZeroDrift" xml:space="preserve">
     <value>零漂校正</value>
@@ -11348,6 +11348,24 @@
   </data>
   <data name="SP_Dbg_JogSpeed" xml:space="preserve">
     <value>点动速度</value>
+  </data>
+  <data name="SP_Dbg_CardIo" xml:space="preserve">
+    <value>IO 监控</value>
+  </data>
+  <data name="SP_Dbg_IoInputs" xml:space="preserve">
+    <value>输入 SI1–SI12</value>
+  </data>
+  <data name="SP_Dbg_IoOutputs" xml:space="preserve">
+    <value>输出 SO1–SO8</value>
+  </data>
+  <data name="SP_Dbg_RasterPulseHint" xml:space="preserve">
+    <value>点击切换 mm/脉冲显示</value>
+  </data>
+  <data name="SP_Dbg_UnitPulseRaw" xml:space="preserve">
+    <value>脉冲</value>
+  </data>
+  <data name="SP_Dbg_ZeroPointHint" xml:space="preserve">
+    <value>把当前光栅尺读数置零（非电机原点）</value>
   </data>
   <data name="HSW_ServoPress_PollInterval" xml:space="preserve">
     <value>快档轮询间隔 (ms)</value>
@@ -11890,7 +11908,7 @@
     <value>最大压力位置</value>
   </data>
   <data name="ADDR_ServoPressOriginCalibration" xml:space="preserve">
-    <value>原点标定</value>
+    <value>光栅尺清零</value>
   </data>
   <data name="ADDR_ServoPressOriginMode" xml:space="preserve">
     <value>回原模式</value>

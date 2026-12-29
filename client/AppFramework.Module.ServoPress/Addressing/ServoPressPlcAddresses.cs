@@ -60,6 +60,8 @@ public static class ServoPressPlcAddresses
     public const int ResultBlockLength = 47;               // 0x1514..0x1542
     public const int EnableStateRegister = 5376;           // U5-00
     public const int SoftwareEnableStateRegister = 5441;   // U5-65
+    public const int RasterPulseRegister = 5466;           // U5-90..93 外部光栅尺脉冲 int64
+    public const int RasterPulseLength = 4;
     public const int EnableModeRegister = 3;               // P0-03
 
     // ---- 命令/触发（F0/F1/F3/F4；均为 16 位寄存器） ----

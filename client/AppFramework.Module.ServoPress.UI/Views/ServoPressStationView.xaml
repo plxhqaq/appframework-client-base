@@ -192,16 +192,16 @@
             </hc:ComboBox>
 
             <DockPanel Grid.Column="2" LastChildFill="True" VerticalAlignment="Center">
-                <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;" MinWidth="96"
+                <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe685;"
                         MinHeight="{StaticResource SpTouchInputMinHeight}" FontSize="{StaticResource SpTouchInputFontSize}"
                         VerticalAlignment="Stretch"
                         Content="{Binding [STV_ClearBarcode], Source={x:Static lang:LanguageManager.Instance}}"
                         Command="{Binding ClearBarcodeCommand}"
                         Style="{StaticResource SettingButtonStyle}"/>
                 <controls:IconButtonControl DockPanel.Dock="Right" IconGlyph="&#xe689;"
-                        MinWidth="110" MinHeight="{StaticResource SpTouchInputMinHeight}"
+                        MinHeight="{StaticResource SpTouchInputMinHeight}"
                         FontSize="{StaticResource SpTouchInputFontSize}"
-                        Margin="8,0" VerticalAlignment="Stretch"
+                        Margin="8,0,3,0" VerticalAlignment="Stretch"
                         Content="{Binding [STV_Confirm], Source={x:Static lang:LanguageManager.Instance}}"
                         Command="{Binding ConfirmBarcodeCommand}"
                         Style="{StaticResource ButtonPrimary}"/>
@@ -216,7 +216,7 @@
         <!-- 测试信息区：序列号 / 快捷按钮（独立夹在序列号与总结果之间） / 总结果色块 -->
         <Grid Grid.Row="1" Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="220"/>
+                <ColumnDefinition Width="*" MinWidth="330"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
@@ -245,7 +245,7 @@
                     Command="{Binding HomeReturnCommand}"
                     IsEnabled="{Binding HomeActionsEnabled}"/>
 
-            <Border Grid.Column="3" Width="180" VerticalAlignment="Stretch" CornerRadius="6"
+            <Border Grid.Column="3" Width="186" VerticalAlignment="Stretch" CornerRadius="6"
                     BorderThickness="1" BorderBrush="{DynamicResource SplitBrush}"
                     Background="{Binding OverallResultBackgroundBrush}"
                     ToolTip="{Binding [STV_TotalResult], Source={x:Static lang:LanguageManager.Instance}}">
@@ -268,8 +268,8 @@
             </Border>
         </Grid>
 
-        <!-- 伺服状态卡片：触发状态 + 关键结果项同一行；实时压力/当前故障作为第 7 列上下两格，
-             使用与伺服状态、当前步序完全相同的标签/数值样式 -->
+        <!-- 伺服状态卡片：触发状态 + 关键结果项同一行；关键结果精简为 5 列 × 2 行 10 项，
+             伺服状态合并显示使能，故障码显示其对应的故障信息文本 -->
         <Border Grid.Row="2" Margin="0,0,0,4" Padding="8,6" CornerRadius="6"
                 Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
             <Grid>
@@ -290,16 +290,16 @@
                                VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </Grid>
 
-                <!-- 关键结果项（全部取自 PLC 实时快照，不读数据链）：7 列 × 2 行 -->
+                <!-- 关键结果项（全部取自 PLC 实时快照，不读数据链）：5 列 × 2 行 -->
                 <ItemsControl Grid.Row="1" ItemsSource="{Binding Figures}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="7"/>
+                            <UniformGrid Columns="5"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:ServoPressFigureViewModel}">
-                            <StackPanel Margin="4,1">
+                            <StackPanel Margin="0">
                                 <TextBlock Text="{Binding Label}" Style="{StaticResource InfoFieldLabelStyle}"/>
                                 <TextBlock Text="{Binding Value}" Style="{StaticResource InfoFieldValueStyle}"/>
                             </StackPanel>
@@ -316,25 +316,14 @@
                 <ColumnDefinition Width="1.45*" MinWidth="380"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Margin="0,0,4,0" CornerRadius="6" Padding="5,4"
-                    Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Margin="2,0,0,2" FontWeight="Bold"
-                               Text="{Binding [SP_Curve_PressureDisplacement], Source={x:Static lang:LanguageManager.Instance}}"
-                               Style="{StaticResource AntTextBlockBaseStyle}"/>
-                    <!-- 曲线原始点由主页 VM 每 200ms 经后台代码推给控件（与历史记录同一份数据源） -->
-                    <controls:ScottPlotChartControl x:Name="Chart" Grid.Row="1" MinHeight="140"
-                                                    EnableContextMenu="True" EnableCrosshair="True" RenderIntervalMs="33"
-                                                    AutoFollowZoom="True"
-                                                    ChartTitle="{Binding [SP_Curve_PressureDisplacement], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    XAxisTitle="{Binding [SP_Curve_XAxis], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    YAxisTitle="{Binding [SP_Curve_YAxis], Source={x:Static lang:LanguageManager.Instance}}"/>
-                </Grid>
-            </Border>
+            <!-- 曲线不再套卡片外框：直接放图，绘图空间最大化（原始点由主页 VM 每 200ms
+                 经后台代码推给控件，与历史记录同一份数据源） -->
+            <controls:ScottPlotChartControl Grid.Column="0" x:Name="Chart" Margin="0,0,4,0" MinHeight="140"
+                                            EnableContextMenu="True" EnableCrosshair="True" RenderIntervalMs="33"
+                                            AutoFollowZoom="True"
+                                            ChartTitle="{Binding [SP_Curve_PressureDisplacement], Source={x:Static lang:LanguageManager.Instance}}"
+                                            XAxisTitle="{Binding [SP_Curve_XAxis], Source={x:Static lang:LanguageManager.Instance}}"
+                                            YAxisTitle="{Binding [SP_Curve_YAxis], Source={x:Static lang:LanguageManager.Instance}}"/>
 
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>

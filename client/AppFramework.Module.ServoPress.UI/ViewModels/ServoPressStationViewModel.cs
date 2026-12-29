@@ -5,8 +5,8 @@
 //          · 顶栏：工位名 / 状态徽标 / 档案下拉 / 条码输入 / 总结果色块 / 已用时间；
 //          · 中部左：步序列表（序号/名称/模式/目标/实测/结果）；
 //            中部右：实时压力-位移曲线（ScottPlotChartControl，原始点由采样器持有）；
-//          · 底部：关键结果项（伺服状态/当前步/故障码/最大压力及位置/终点压力及位置/
-//            光栅脉冲/电压/速度/使能/IO 位）——全部取自 PLC 实时快照，**不读数据链**；
+//          · 底部：关键结果项（伺服状态[合并使能]/当前步/实时压力/当前位置/实时速度/
+//            最大压力及位置/终点压力及位置/故障码）——全部取自 PLC 实时快照，**不读数据链**；
 //          · 快捷操作条：只留「报警清除」「复位回原」两个触摸大按钮；伺服使能/手自动
 //            切换/正负点动/零点标定/零漂校正/单步触发等手动能力全部迁至设备调试页
 //            （ServoPressDeviceDebugPanelView），主页不再暴露（语义方法同走压机传输网关）。
@@ -416,25 +416,22 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         /// <summary>
         /// 建立固定关键结果项（标签走资源键，语言切换时随刷新自动更新）。
-        /// 按 7 列 × 2 行存放：前 6 列保持原有 12 项上下配对，第 7 列上下两格
-        /// 分别是实时压力 / 当前故障，与同排其它关键项共用同一套标签/数值样式。
+        /// 按 5 列 × 2 行存放（精简为人工点检最关心的 10 项）：
+        ///   第一行 = 伺服状态（合并使能）/ 当前步序 / 实时压力 / 当前位置 / 实时速度，
+        ///   第二行 = 最大压力 / 最大压力位置 / 终点压力 / 终点压力位置 / 故障码（显示故障信息文本）。
         /// </summary>
         private void BuildFigures()
         {
             Figures.Add(new("SP_Fig_State"));
             Figures.Add(new("SP_Fig_Step"));
-            Figures.Add(new("SP_Fig_Fault"));
+            Figures.Add(new("SP_Fig_RealtimePressure"));
+            Figures.Add(new("SP_Fig_CurrentPosition"));
+            Figures.Add(new("SP_Fig_Speed"));
             Figures.Add(new("SP_Fig_MaxPressure"));
             Figures.Add(new("SP_Fig_MaxPressurePos"));
             Figures.Add(new("SP_Fig_EndPressure"));
-            Figures.Add(new("SP_Fig_RealtimePressure"));
             Figures.Add(new("SP_Fig_EndPressurePos"));
-            Figures.Add(new("SP_Fig_RasterPulse"));
-            Figures.Add(new("SP_Fig_Voltage"));
-            Figures.Add(new("SP_Fig_Speed"));
-            Figures.Add(new("SP_Fig_ServoEnable"));
-            Figures.Add(new("SP_Fig_Io"));
-            Figures.Add(new("SP_Fig_CurrentFault"));
+            Figures.Add(new("SP_Fig_Fault"));
         }
 
         /// <summary>读取最新快照并刷新关键结果项/实时压力/错误信息/步序列表（UI 线程）</summary>
@@ -452,26 +449,23 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 : "--";
             string currentErrorText = ResolveCurrentErrorText();
 
-            Figures[0].Value = _snapshot.HasData
-                ? ((ServoDriverState)_snapshot.State).ToDisplayText()
-                : "—";
-            Figures[1].Value = _snapshot.CurrentStep > 0 ? _snapshot.CurrentStep.ToString() : "—";
-            Figures[2].Value = _snapshot.NgCode == 0
-                ? "—"
-                : ServoPressEnumText.ToFaultDisplayText(_snapshot.NgCode);
-            Figures[3].Value = $"{converter.FormatFromKg(_snapshot.MaxPressureKg)} {unit}";
-            Figures[4].Value = $"{_snapshot.MaxPositionMm.ToString(positionFormat)} mm";
-            Figures[5].Value = $"{converter.FormatFromKg(_snapshot.EndPressureKg)} {unit}";
-            Figures[6].Value = $"{currentPressureText} {unit}";
-            Figures[7].Value = $"{_snapshot.EndPositionMm.ToString(positionFormat)} mm";
-            Figures[8].Value = _snapshot.IsReady ? "Ready" : "—";
-            Figures[9].Value = $"{_snapshot.VoltageMv / 1000.0:F3} V";
-            Figures[10].Value = _snapshot.SpeedMmPerSec.ToString("F1") + " mm/s";
-            Figures[11].Value = _snapshot.EnableState != 0
+            string enableText = _snapshot.EnableState != 0 || _snapshot.SoftwareEnableState != 0
                 ? LanguageManager.Instance["SP_Fig_ServoEnabled"]
                 : LanguageManager.Instance["SP_Fig_ServoDisabled"];
-            Figures[12].Value = $"IN 0x{_snapshot.InputPortBits:X4} / OUT 0x{_snapshot.OutputPortBits:X4}";
-            Figures[13].Value = currentErrorText;
+            Figures[0].Value = _snapshot.HasData
+                ? $"{((ServoDriverState)_snapshot.State).ToDisplayText()} · {enableText}"
+                : "—";
+            Figures[1].Value = _snapshot.CurrentStep > 0 ? _snapshot.CurrentStep.ToString() : "—";
+            Figures[2].Value = $"{currentPressureText} {unit}";
+            Figures[3].Value = _snapshot.HasData ? $"{_snapshot.PositionMm.ToString(positionFormat)} mm" : "—";
+            Figures[4].Value = _snapshot.HasData ? _snapshot.SpeedMmPerSec.ToString("F1") + " mm/s" : "—";
+            Figures[5].Value = $"{converter.FormatFromKg(_snapshot.MaxPressureKg)} {unit}";
+            Figures[6].Value = $"{_snapshot.MaxPositionMm.ToString(positionFormat)} mm";
+            Figures[7].Value = $"{converter.FormatFromKg(_snapshot.EndPressureKg)} {unit}";
+            Figures[8].Value = $"{_snapshot.EndPositionMm.ToString(positionFormat)} mm";
+            Figures[9].Value = _snapshot.NgCode == 0
+                ? "—"
+                : ServoPressEnumText.ToFaultDisplayText(_snapshot.NgCode);
 
             // 保留单独属性供旧绑定/页面复用；主页展示统一走 Figures
             CurrentPressureText = currentPressureText;

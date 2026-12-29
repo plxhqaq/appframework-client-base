@@ -73,9 +73,43 @@ public sealed class ServoPressTouchUiGuardrailTests
     {
         string xaml = ReadUiViews("ServoPressDeviceDebugPanelView.xaml");
 
-        // 实时数据 4 列紧凑只读卡片（12 格 -> 3 行，压缩高度让手动按钮留在首屏）+ 手动按钮 2 列
-        Assert.Contains(@"<UniformGrid Columns=""4""", xaml, StringComparison.Ordinal);
+        // 实时数据 5 列紧凑只读卡片（10 格 -> 2 行，信息+按钮+IO 灯一屏可见）+ 手动按钮 2 列 4 行
+        Assert.Contains(@"<UniformGrid Columns=""5""", xaml, StringComparison.Ordinal);
         Assert.Contains(@"<UniformGrid Grid.Row=""2"" Columns=""2""", xaml, StringComparison.Ordinal);
+        // 光栅脉冲格可点切换 mm/脉冲：MouseBinding 挂 TapCommand，ToolTip 走带切换提示的 ToolTipText
+        Assert.Contains(@"MouseBinding MouseAction=""LeftClick"" Command=""{Binding TapCommand}""", xaml, StringComparison.Ordinal);
+        Assert.Contains("ToolTip=\"{Binding ToolTipText}\"", xaml, StringComparison.Ordinal);
+        // IO 监控卡片：输入 SI1..SI12（12 列）+ 输出 SO1..SO8（8 列）状态灯
+        Assert.Contains("SP_Dbg_CardIo", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding InputLamps}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding OutputLamps}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains(@"<UniformGrid Columns=""12""", xaml, StringComparison.Ordinal);
+        Assert.Contains(@"<UniformGrid Columns=""8""", xaml, StringComparison.Ordinal);
+        // 手动按钮顺序：手自动/报警清除 → 复位回原/零漂 → 正/反点动 → 光栅尺清零/伺服使能
+        string[] buttonOrder =
+        [
+            "SP_Btn_AutoManual", "SP_Btn_ResetAlarm",
+            "SP_Btn_HomeReturn", "SP_Btn_ZeroDrift",
+            "SP_Btn_JogForward", "SP_Btn_JogBackward",
+            "SP_Btn_ZeroPoint", "SP_Btn_ServoEnable",
+        ];
+        int previousIndex = -1;
+        foreach (string key in buttonOrder)
+        {
+            int index = xaml.IndexOf(key, StringComparison.Ordinal);
+            Assert.True(index > previousIndex, $"手动按钮顺序缺少或乱序：{key}");
+            previousIndex = index;
+        }
+        // 光栅尺清零按钮带防误导 ToolTip
+        Assert.Contains("SP_Dbg_ZeroPointHint", xaml, StringComparison.Ordinal);
+        // 刷新指纹必须同时含硬件使能与软件使能、光栅脉冲，否则对应格文本变化不会触发刷新
+        string debugVm = ReadUiViewModels("ServoPressDeviceDebugPanelViewModel.cs");
+        Assert.Contains("snapshot.SoftwareEnableState,", debugVm, StringComparison.Ordinal);
+        Assert.Contains("snapshot.RasterPulse,", debugVm, StringComparison.Ordinal);
+        Assert.Contains("SP_Dbg_RasterPulseHint", debugVm, StringComparison.Ordinal);
+        // 旧「PLC 连接格 / IO 十六进制格 / Ready 占位脉冲格」不再出现（连接走标题徽标，IO 走状态灯卡片）
+        Assert.DoesNotContain("_itemConnection", debugVm, StringComparison.Ordinal);
+        Assert.DoesNotContain("_itemIo", debugVm, StringComparison.Ordinal);
         Assert.Contains("SpDebugReadoutValueFontSize", xaml, StringComparison.Ordinal);
         Assert.Contains("SpDebugReadoutLabelFontSize", xaml, StringComparison.Ordinal);
         Assert.Contains("SpCardPaddingCompact", xaml, StringComparison.Ordinal);
@@ -483,9 +517,11 @@ public sealed class ServoPressTouchUiGuardrailTests
         // 低频的档案切换与手动码不占两行高度：顶栏只保留单行输入控件
         Assert.DoesNotContain("FontSize=\"40\"", xaml, StringComparison.Ordinal);
         Assert.Contains("TriggerModeHintStyle", xaml, StringComparison.Ordinal);
-        Assert.Contains("Grid.Column=\"3\" Width=\"180\"", xaml, StringComparison.Ordinal);
-        // 实时压力/当前故障不再单独定制右侧块，而是与其它关键项同一样式，占 7 列 x 2 行网格的第 7 列
-        Assert.Contains("UniformGrid Columns=\"7\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Grid.Column=\"3\" Width=\"186\"", xaml, StringComparison.Ordinal);
+        // 关键结果精简为 5 列 x 2 行 10 项（伺服状态合并使能，故障码显示故障信息文本）
+        Assert.Contains("UniformGrid Columns=\"5\"", xaml, StringComparison.Ordinal);
+        // 曲线不再套卡片 Border：图表控件直接放列 0，最大化绘图空间
+        Assert.Contains("<controls:ScottPlotChartControl Grid.Column=\"0\" x:Name=\"Chart\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Text=\"实时压力\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Text=\"当前故障\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Grid.Column=\"1\" Margin=\"14,0,0,0\" Padding=\"14,0,0,0\"", xaml, StringComparison.Ordinal);
@@ -503,11 +539,19 @@ public sealed class ServoPressTouchUiGuardrailTests
         string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
         // 普通软件触发不再显示“软件触发 · 普通（启动运行）”提示
         Assert.DoesNotContain("软件触发 · 普通（启动运行）", vm, StringComparison.Ordinal);
-        // 第 7 列上下两格：索引 6 = 实时压力、索引 13 = 当前故障
+        // 10 项精简布局：状态合并使能、新增当前位置；电压/IO/独立使能/光栅/当前故障格删除
+        Assert.Equal(10, Regex.Matches(vm, "Figures\\.Add\\(new\\(\"").Count);
         Assert.Contains("new(\"SP_Fig_RealtimePressure\")", vm, StringComparison.Ordinal);
-        Assert.Contains("new(\"SP_Fig_CurrentFault\")", vm, StringComparison.Ordinal);
-        Assert.Contains("Figures[6].Value = $\"{currentPressureText} {unit}\"", vm, StringComparison.Ordinal);
-        Assert.Contains("Figures[13].Value = currentErrorText", vm, StringComparison.Ordinal);
+        Assert.Contains("new(\"SP_Fig_CurrentPosition\")", vm, StringComparison.Ordinal);
+        Assert.Contains("Figures[0].Value = _snapshot.HasData", vm, StringComparison.Ordinal);
+        Assert.Contains("_snapshot.EnableState != 0 || _snapshot.SoftwareEnableState != 0", vm, StringComparison.Ordinal);
+        Assert.Contains("Figures[2].Value = $\"{currentPressureText} {unit}\"", vm, StringComparison.Ordinal);
+        Assert.Contains("Figures[3].Value = _snapshot.HasData ? $\"{_snapshot.PositionMm.ToString(positionFormat)} mm\" : \"—\";", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(\"SP_Fig_Voltage\")", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(\"SP_Fig_Io\")", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(\"SP_Fig_CurrentFault\")", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(\"SP_Fig_RasterPulse\")", vm, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(\"SP_Fig_ServoEnable\")", vm, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -248,6 +248,7 @@ public sealed class ServoPressStationSection
     [JsonIgnore] public int TorqueLimitPercent => GetPressInt("G0-40");
     [JsonIgnore] public int RotationDirection => GetPressInt("P0-05");
     [JsonIgnore] public int EnableMode => GetPressInt("P0-03");
+    [JsonIgnore] public int ExternalRasterResolutionPulsesPerMm => GetPressInt("G0-71");
 
     // ---- 物料检测（P5-91 语义封装） ----
 

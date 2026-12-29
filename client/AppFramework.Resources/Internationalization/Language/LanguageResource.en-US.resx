@@ -10458,7 +10458,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Jog -</value>
   </data>
   <data name="SP_Btn_ZeroPoint" xml:space="preserve">
-    <value>Set zero</value>
+    <value>Raster zero</value>
   </data>
   <data name="SP_Btn_ZeroDrift" xml:space="preserve">
     <value>Zero-drift correct</value>
@@ -10827,6 +10827,24 @@ License settings: System &amp; Help → About → License Information → Licens
   </data>
   <data name="SP_Dbg_JogSpeed" xml:space="preserve">
     <value>Jog speed</value>
+  </data>
+  <data name="SP_Dbg_CardIo" xml:space="preserve">
+    <value>IO monitor</value>
+  </data>
+  <data name="SP_Dbg_IoInputs" xml:space="preserve">
+    <value>Inputs SI1–SI12</value>
+  </data>
+  <data name="SP_Dbg_IoOutputs" xml:space="preserve">
+    <value>Outputs SO1–SO8</value>
+  </data>
+  <data name="SP_Dbg_RasterPulseHint" xml:space="preserve">
+    <value>Tap to switch mm/pulse display</value>
+  </data>
+  <data name="SP_Dbg_UnitPulseRaw" xml:space="preserve">
+    <value>pulse</value>
+  </data>
+  <data name="SP_Dbg_ZeroPointHint" xml:space="preserve">
+    <value>Zeroes the current raster ruler reading (not the motor origin)</value>
   </data>
   <data name="HSW_ServoPress_PollInterval" xml:space="preserve">
     <value>Fast poll interval (ms)</value>
@@ -11369,7 +11387,7 @@ License settings: System &amp; Help → About → License Information → Licens
     <value>Max pressure position</value>
   </data>
   <data name="ADDR_ServoPressOriginCalibration" xml:space="preserve">
-    <value>Origin calibration</value>
+    <value>Raster ruler zero</value>
   </data>
   <data name="ADDR_ServoPressOriginMode" xml:space="preserve">
     <value>Return-to-origin mode</value>

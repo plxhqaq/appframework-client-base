@@ -2,7 +2,7 @@
 //  文件：ServoPressDeviceDebugPanelView.xaml.cs
 //  说明：伺服压机设备调试卡片的交互逻辑。视图只做两类事件转译：
 //        · 点动按钮的「按下启动 / 松开停止」纯鼠标语义；
-//        · 一次性动作按钮（使能/报警清除/回原/手自动/零点/零漂）的 Click 转发。
+//        · 一次性动作按钮（使能/报警清除/回原/手自动/光栅尺清零/零漂）的 Click 转发。
 //        命令本体与全部业务判定都在 ServoPressDeviceDebugPanelViewModel。
 //        一次性动作不用 Command 绑定而走 Click + command.Execute()：ReactiveCommand
 //        执行期会自动禁用，导致按钮 IsMouseOver 被重置、hover 淡入淡出重放（"闪一下"）；
@@ -68,7 +68,7 @@ namespace AppFramework.Module.ServoPress.UI.Views
         private void OnToggleAutoManualClick(object sender, RoutedEventArgs e)
             => ExecutePanelCommand(sender, vm => vm.ToggleAutoManualCommand);
 
-        /// <summary>原点标定</summary>
+        /// <summary>光栅尺清零（把当前光栅尺读数置零，非电机原点）</summary>
         private void OnZeroPointClick(object sender, RoutedEventArgs e)
             => ExecutePanelCommand(sender, vm => vm.ZeroPointCommand);
 
