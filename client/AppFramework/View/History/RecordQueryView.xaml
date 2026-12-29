@@ -68,6 +68,7 @@
                 <Setter Property="LabelPlacement" Value="Left"/>
                 <Setter Property="LabelWidth" Value="Auto"/>
                 <Setter Property="LabelSharedSizeGroup" Value="FilterLabel"/>
+                <Setter Property="Margin" Value="0 4"/>
             </Style>
 
             <!-- ===== 记录预览资源 ===== -->
@@ -276,7 +277,7 @@
                 </ToggleButton>
             </Grid>
             <hc:Card Grid.Column="2" VerticalAlignment="Center">
-                <Grid Margin="4,2" Grid.IsSharedSizeScope="True">
+                <Grid Margin="5 0" Grid.IsSharedSizeScope="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="16"/>
