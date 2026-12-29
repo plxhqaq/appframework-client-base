@@ -32,7 +32,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     private string? _pendingBarcode;
     private IPreemptiveClaimSource? _preemptiveClaimSource;
     private bool _preemptiveScanSignaled;
-    private bool _startSignalHigh;
+    private bool _startRequestHandled;
+    private bool _autoScanRequested;
     private string? _pendingWaitErrorMessage;
 
     public RightWiperContext(
@@ -258,25 +259,17 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             return;
         }
 
-        // 待机期持续跟踪 PLC 启动信号电平：即使当前无码且未开自动扫码，也要在 Start!=1 时
-        // 清除上升沿锁存，确保 PLC 真实复位后下一次 Start 0→1 才能再次触发校验/自动扫码。
+        // PLC 以高电平 1 保持启动请求，直到上位机写 2（进入测试）或 0（拒绝/复位）。
+        // Start!=1 表示 PLC 已复位；Start=1 但本请求尚未处理时，即使当前无码也要保留请求，
+        // 等扫码条码到达后再校验并开测（不能提前锁存把后续扫码吞掉）。
         ushort start = await _plcClient.ReadAsync<ushort>(Addresses.Start, cancellationToken).ConfigureAwait(false);
         if (start != 1)
         {
-            Volatile.Write(ref _startSignalHigh, false);
+            ResetStartRequestState();
             return;
         }
 
-        bool risingEdge = !Volatile.Read(ref _startSignalHigh);
-        Volatile.Write(ref _startSignalHigh, true);
-        if (!risingEdge)
-        {
-            return;
-        }
-
-        bool hasLocalCode = !string.IsNullOrWhiteSpace(_pendingBarcode) || !string.IsNullOrWhiteSpace(SerialNumber);
-        bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
-        if (!hasLocalCode && !hasPreemptiveScan && !AutoScanOnStart)
+        if (Volatile.Read(ref _startRequestHandled))
         {
             return;
         }
@@ -287,9 +280,25 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             SerialNumber = pending.Trim();
         }
 
-        // 本地已有码（手动设置未清空/已扫入）：启动信号直接开始测试，不触发扫码枪。
-        if (!string.IsNullOrWhiteSpace(SerialNumber))
+        bool hasLocalCode = !string.IsNullOrWhiteSpace(SerialNumber);
+        bool hasPreemptiveScan = _preemptiveClaimSource is not null && _preemptiveScanSignaled;
+        if (!hasLocalCode && !hasPreemptiveScan)
         {
+            if (!AutoScanOnStart || Volatile.Read(ref _autoScanRequested))
+            {
+                return;
+            }
+
+            // 自动扫码只在同一轮启动请求内发起一次；超时后仍保留请求，手动扫码到达时还能继续开测。
+            Volatile.Write(ref _autoScanRequested, true);
+            await StateMachine.TriggerEventAsync(RightWiperEvents.ScanCheck, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // 本地已有码（手动设置未清空/已扫入）：启动信号直接开始测试，不触发扫码枪。
+        if (hasLocalCode)
+        {
+            Volatile.Write(ref _startRequestHandled, true);
             if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
             {
                 RaiseErrorAsync(rejected.Reason);
@@ -306,6 +315,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             string? claimed = await _preemptiveClaimSource!.ClaimAsync().ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(claimed))
             {
+                Volatile.Write(ref _startRequestHandled, true);
                 SerialNumber = claimed.Trim();
                 if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
                 {
@@ -318,11 +328,18 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
             }
         }
 
-        // 本地无码且开启自动扫码：进入等待扫码态，由扫码路由触发扫码枪（成功即开始测试，超时回退待机）。
-        if (AutoScanOnStart)
+        // 抢占领取失败后本地仍无码且开启自动扫码：进入等待扫码态，由扫码路由触发扫码枪。
+        if (AutoScanOnStart && !Volatile.Read(ref _autoScanRequested))
         {
+            Volatile.Write(ref _autoScanRequested, true);
             await StateMachine.TriggerEventAsync(RightWiperEvents.ScanCheck, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private void ResetStartRequestState()
+    {
+        Volatile.Write(ref _startRequestHandled, false);
+        Volatile.Write(ref _autoScanRequested, false);
     }
 
     public async Task StartFromIdleAsync(CancellationToken cancellationToken = default)
@@ -339,6 +356,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
         if (!string.IsNullOrWhiteSpace(SerialNumber))
         {
+            Volatile.Write(ref _startRequestHandled, true);
             if (await ValidateScannedSerialAsync(SerialNumber, cancellationToken).ConfigureAwait(false) is { } rejected)
             {
                 RaiseErrorAsync(rejected.Reason);
@@ -426,12 +444,23 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         }
     }
 
-    /// <summary>校验不通过：清码并告知 PLC 不进入测试（Start=0），与老程序 StateScan 的失败分支一致。</summary>
+    /// <summary>校验不通过：清码并告知 PLC 不进入测试（Host 写 Start=0 复位本轮启动信号）。</summary>
     private async Task RejectScannedSerialAsync(CancellationToken cancellationToken)
     {
         _pendingBarcode = null;
         SerialNumber = string.Empty;
+        // 标记本轮启动请求已处理：向 PLC 写 0 后仍须等轮询真实读到 Start!=1 才接受新请求，
+        // 避免失败后 PLC 仍保持 Start=1 时重新扫码立即再次校验。
+        Volatile.Write(ref _startRequestHandled, true);
+        await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// 上位机代替 PLC 清零启动信号：PLC 以高电平 1 保持启动请求，校验拒绝、
+    /// 扫码超时、清码或未进入测试时都必须在返回待机前写 Start=0，否则残留的 1 会让下一次扫码误触发新周期。
+    /// </summary>
+    internal async Task ResetStartSignalAsync(CancellationToken cancellationToken = default)
+    {
         try
         {
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -441,12 +470,10 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             AppLogger.Warn(
-                $"[{StationName}] 扫码校验失败后通知 PLC 取消测试失败：{ex.Message}",
+                $"[{StationName}] 复位 PLC 启动信号失败：{ex.Message}",
                 "RightWiperMotor",
                 category: LogCategory.Device);
         }
-        // 不在此处提前清上升沿锁存：必须由待机轮询真实读到 PLC Start!=1
-        // 才确认本轮启动信号已复位，避免失败后 PLC 仍保持 Start=1 时再次扫码被误当新周期立即校验。
     }
 
     public Task SubmitSerialNumberAsync(string barcode, CancellationToken cancellationToken = default)
@@ -467,8 +494,14 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     public async Task ClearSerialNumberAndResetAsync(CancellationToken cancellationToken = default)
     {
         _pendingBarcode = null;
+        string state = StateMachine.CurrentState;
+        if (state is RightWiperStates.Wait or RightWiperStates.ScanCheck)
+        {
+            Volatile.Write(ref _startRequestHandled, true);
+            await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
+        }
 
-        if (StateMachine.CurrentState == RightWiperStates.ScanCheck)
+        if (state == RightWiperStates.ScanCheck)
         {
             SerialNumber = string.Empty;
             await StateMachine.TriggerEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
@@ -500,6 +533,7 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     async Task<ScanStepOutcome> IScanStepHost.OnScanVerifiedAsync(string barcode, CancellationToken cancellationToken)
     {
         BindSerialNumber(barcode);
+        Volatile.Write(ref _startRequestHandled, true);
         await FireEventAsync(RightWiperEvents.Start, cancellationToken).ConfigureAwait(false);
         return ScanStepOutcome.Completed;
     }
@@ -508,7 +542,10 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
     {
         if (isTimeout)
         {
-            // 超时只回退待机，不写 PLC Start=0（与旧 StateScan 一致）。
+            _pendingBarcode = null;
+            SerialNumber = string.Empty;
+            Volatile.Write(ref _startRequestHandled, true);
+            await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
             ReportProgress(reason);
             await FireEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
             return;
@@ -586,6 +623,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         {
             _pendingBarcode = null;
             SerialNumber = string.Empty;
+            Volatile.Write(ref _startRequestHandled, true);
+            await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
             await StateMachine.TriggerEventAsync(RightWiperEvents.Reset, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -594,6 +633,8 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
         {
             _pendingBarcode = null;
             SerialNumber = string.Empty;
+            Volatile.Write(ref _startRequestHandled, true);
+            await ResetStartSignalAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -729,6 +770,9 @@ public sealed class RightWiperContext : IStationRuntime, IAndroidBoardBinding, I
 
     internal void CompleteTest(RightWiperTestSnapshot snapshot)
     {
+        // 一轮测试已走到收尾（引擎已写 Start=0）：释放启动请求状态，下一轮 Start=1
+        // 即使未被轮询读到中间 0 也要作为新启动请求生效。
+        ResetStartRequestState();
         CurrentSnapshot = snapshot;
         if (ProfileSection is { } profile)
         {

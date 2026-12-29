@@ -105,8 +105,8 @@ public sealed class RightWiperVisionTestEngine : IRightWiperTestEngine
         try
         {
             Report(T("RW_Log_WriteStart"));
-            await WritePlcAsync(_addresses.Start, 2, cancellationToken).ConfigureAwait(false);
             started = true;
+            await WritePlcAsync(_addresses.Start, 2, cancellationToken).ConfigureAwait(false);
 
             Report(T("RW_Log_WaitBoard"));
             if (!await RunBoardCommandAsync(token => _board.ConnectAsync(token), cancellationToken).ConfigureAwait(false))

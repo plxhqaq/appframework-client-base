@@ -677,6 +677,73 @@ public sealed class RightWiperTestEngineTests
     }
 
     [Fact]
+    public async Task PollIdle_PressStartThenScan_StartsWithoutWaitingForStartReset()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.AutoScanOnStart = false;
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            // PLC 先按下启动并持续保持 Start=1，此时上位机无条码可校验。
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+
+            // 随后扫码：Start 仍保持 1，必须复用这轮启动请求完成校验并开测，不能卡死。
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+            await context.SubmitSerialNumberAsync("SN-LATE");
+            await context.PollIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+
+            Assert.Equal("SN-LATE", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PollIdle_AfterCompletedTest_SecondCycleStartsWithoutObservingStartZero()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.AutoScanOnStart = false;
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            await context.SubmitSerialNumberAsync("SN-ONE");
+            TaskCompletionSource firstReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => firstReady.TrySetResult();
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            await WaitForStateAsync(context, RightWiperStates.Wait);
+
+            // 测试完成由上位机写回 Start=0；若下一轮 Start=1 在轮询读到 0 之前到来，
+            // 仍须作为新启动请求触发，而不是被上一轮锁存吞掉。
+            TaskCompletionSource secondReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => secondReady.TrySetResult();
+            await context.SubmitSerialNumberAsync("SN-TWO");
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+
+            Assert.Equal("SN-TWO", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
     public async Task ScanCheck_Timeout_ReturnsToIdleAndClearsCode()
     {
         FakePlcTransport plc = CreatePlc();
@@ -691,10 +758,61 @@ public sealed class RightWiperTestEngineTests
             await context.PollIdleAsync();
             await WaitForStateAsync(context, RightWiperStates.ScanCheck);
 
-            // 扫码超时：回退待机并清空序列号，机构不得启动
+            // 扫码超时：上位机写 Start=0 复位本轮启动请求并回退待机，机构不得启动
             await WaitForStateAsync(context, RightWiperStates.Wait);
             Assert.Equal(string.Empty, context.SerialNumber);
             Assert.Null(context.CurrentSnapshot);
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
+
+            // 超时后 Start 已被清零，重新扫码但未按启动不得开测；重新 Start=1 后才启动新流程。
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+            await context.SubmitSerialNumberAsync("SN-AFTER-TIMEOUT");
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Null(context.CurrentSnapshot);
+
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.Equal("SN-AFTER-TIMEOUT", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ClearSerialNumber_WhileStartRequested_WritesStartZeroAndRequiresNewStart()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        RightWiperContext context = CreateStationContext(plc, CreateProfile());
+        context.AutoScanOnStart = false;
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+        try
+        {
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+
+            await context.ClearSerialNumberAndResetAsync();
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
+
+            TaskCompletionSource resultReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.ResultUpdated += (_, _) => resultReady.TrySetResult();
+            await context.SubmitSerialNumberAsync("SN-AFTER-CLEAR");
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Null(context.CurrentSnapshot);
+
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await resultReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.Equal("SN-AFTER-CLEAR", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
         }
         finally
         {
@@ -866,6 +984,76 @@ public sealed class RightWiperTestEngineTests
         finally
         {
             releasePrompt.Set();
+            await context.StateMachine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PollIdle_TestEntryFailure_ResetsStartAndNextScanWaitsForNewPlcStart()
+    {
+        FakePlcTransport plc = CreatePlc();
+        await plc.ConnectAsync();
+        List<string> validated = [];
+        DelegateScanExternalValidation validation = new((barcode, _) =>
+        {
+            validated.Add(barcode);
+            return null;
+        });
+        RightWiperContext context = CreateStationContext(plc, CreateProfile(), externalValidation: validation);
+        await context.StateMachine.StartAsync(RightWiperStates.Wait);
+
+        // 调试命令占住主板闸，使校验通过后的测试进入阶段失败（尚未写 Start=2）。
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task debug = context.ExecuteBoardDebugAsync(async (_, _) =>
+        {
+            await release.Task;
+            return 0;
+        });
+        TaskCompletionSource firstReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource secondReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.ResultUpdated += (_, _) =>
+        {
+            if (!firstReady.Task.IsCompleted)
+            {
+                firstReady.TrySetResult();
+            }
+            else
+            {
+                secondReady.TrySetResult();
+            }
+        };
+
+        try
+        {
+            await context.SubmitSerialNumberAsync("SN-ENTRY-FAIL");
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitForStateAsync(context, RightWiperStates.Wait);
+
+            // 进入测试失败时上位机必须自己把 Start 清回 0，避免残留 1 被下一次扫码复用。
+            Assert.Equal(["SN-ENTRY-FAIL"], validated);
+            Assert.Contains(plc.Writes, write => write.Address == context.Addresses.Start && write.Value is ushort value && value == 0);
+
+            await context.SubmitSerialNumberAsync("SN-WAIT-BUTTON");
+            await context.PollIdleAsync();
+            Assert.Equal(RightWiperStates.Wait, context.StateMachine.CurrentState);
+            Assert.Equal(["SN-ENTRY-FAIL"], validated);
+
+            release.TrySetResult();
+            await debug;
+            plc.Set(context.Addresses.Start, (ushort)1);
+            await context.PollIdleAsync();
+            await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+
+            Assert.Equal(["SN-ENTRY-FAIL", "SN-WAIT-BUTTON"], validated);
+            Assert.Equal("SN-WAIT-BUTTON", context.CurrentSnapshot?.SerialNumber);
+            Assert.True(context.CurrentSnapshot?.Completed);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await debug;
             await context.StateMachine.StopAsync();
         }
     }

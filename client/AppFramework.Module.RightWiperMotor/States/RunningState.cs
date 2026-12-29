@@ -51,6 +51,9 @@ public sealed class RunningState : RightWiperStateBase
                 "RightWiperMotor",
                 category: LogCategory.Device);
             snapshot = Context.RecordTestEntryFailure(ex.Message);
+            // 尚未进入测试引擎（档案缺失/主板被占用等）时引擎不会写 Start=2/0：
+            // 由上位机在这里把 PLC 启动信号清回 0，避免残留 Start=1 让下一次扫码无需按钮直接再校验。
+            await Context.ResetStartSignalAsync().ConfigureAwait(false);
         }
 
         Context.CompleteTest(snapshot);
