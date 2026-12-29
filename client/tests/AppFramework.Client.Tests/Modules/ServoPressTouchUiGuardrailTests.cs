@@ -592,10 +592,11 @@ public sealed class ServoPressTouchUiGuardrailTests
             xaml.IndexOf("SP_Section_DataChainResult", StringComparison.Ordinal) <
             xaml.IndexOf("SP_Section_Steps", StringComparison.Ordinal),
             "数据链结果卡应定义在步序卡之前");
+        // 手改后卡片不再套 Border，直接用 Grid 分行（数据链 0 / 步序 1）
         Assert.True(
-            xaml.IndexOf("<Border Grid.Row=\"0\"", StringComparison.Ordinal) <
-            xaml.IndexOf("<Border Grid.Row=\"1\" Margin=\"0,4,0,0\"", StringComparison.Ordinal),
-            "数据链 Border 应占 Grid.Row 0，步序 Border 占 Grid.Row 1");
+            xaml.IndexOf("<Grid Grid.Row=\"0\">", StringComparison.Ordinal) <
+            xaml.IndexOf("<Grid Grid.Row=\"1\">", StringComparison.Ordinal),
+            "数据链卡应占 Grid.Row 0，步序卡占 Grid.Row 1");
         Assert.Equal(2, Regex.Matches(xaml, "FontSize=\"\\{Binding CommentFontSize").Count);
 
         string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
@@ -813,6 +814,23 @@ public sealed class ServoPressTouchUiGuardrailTests
         string source = ReadRepoFile(@"client\AppFramework\ViewModels\Setting\StationSettingItemViewModel.cs");
         Assert.Contains("ShowsServoPress = capabilities?.AllowedServoPressTypeIds is { Count: > 0 };", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ShowsServoPress = capabilities?.AllowedServoPressTypeIds is null or", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ServoPressBranch_ExcludesGenericPlcTab()
+    {
+        // ModbusRtu 一旦回到压机分支的 PlcPlugins，ShowsPlcSettings（只看 Count>0）就会把无人使用的「PLC 连接」页签带回来。
+        string plugins = ReadRepoFile(@"client\AppFramework\Composition\HardwarePlugins.cs");
+        int rtu = plugins.IndexOf("ModbusRtuPlcPlugin.Instance", StringComparison.Ordinal);
+        Assert.True(rtu > 0);
+        int ifIdx = plugins.LastIndexOf("#if ", rtu, StringComparison.Ordinal);
+        string ifLine = plugins[ifIdx..plugins.IndexOf('\n', ifIdx)];
+        Assert.DoesNotContain("BRANCH_SERVOPRESS", ifLine, StringComparison.Ordinal);
+
+        // 安装清单压机硬件段若仍写 ModbusRtu：既漏登记压机插件 Id（每次启动走「回退全量」Error），又把通用 PLC 重新放进侧载集合。
+        string manifest = ReadRepoFile(@"client\installer\scripts\components.manifest.json");
+        Assert.Contains("\"hardwareIds\": [ \"XinjeHpfServoPress\"", manifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"hardwareIds\": [ \"ModbusRtu\"", manifest, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -45,6 +45,18 @@ public class InstallFamiliesTests
     }
 
     [Fact]
+    public void Families_ContainServoPress_WithXinjePluginAndNoGenericPlc()
+    {
+        // 压机分支没有通用 PLC：硬件段登记压机插件真身，「PLC 连接」页签才不会被插件清单带回来。
+        FamilyDef servopress = Manifest.Families.Single(f => f.Id == "servopress");
+        Assert.Equal("伺服压机测试", servopress.ProductName);
+        Assert.Equal(["ServoPress"], servopress.ModuleIds);
+        Assert.Contains("XinjeHpfServoPress", servopress.HardwareIds);
+        Assert.DoesNotContain("ModbusRtu", servopress.HardwareIds);
+        Assert.Contains("drv_usb485", servopress.RecommendedComponents);
+    }
+
+    [Fact]
     public void Families_ContainResistance_WithNoDriverComponents()
     {
         FamilyDef resistance = Manifest.Families.Single(f => f.Id == "resistance");

@@ -31,7 +31,7 @@
       "label": "伺服压机",
       "productName": "伺服压机测试",
       "moduleIds": [ "ServoPress" ],
-      "hardwareIds": [ "ModbusRtu", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
+      "hardwareIds": [ "XinjeHpfServoPress", "ScanUsb", "ScanSerial", "ScanEthernetClient", "ScanEthernetServer" ],
       "recommendedComponents": [ "drv_usb485", "drv_scanner" ]
     },
     {
