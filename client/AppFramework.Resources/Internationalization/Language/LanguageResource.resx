@@ -11334,29 +11334,53 @@
   <data name="SP_Dbg_Log" xml:space="preserve">
     <value>响应回显</value>
   </data>
-  <data name="SP_Dbg_CardRealtime" xml:space="preserve">
-    <value>实时数据</value>
-  </data>
-  <data name="SP_Dbg_CardManual" xml:space="preserve">
-    <value>手动操作</value>
-  </data>
-  <data name="SP_Dbg_CardRegister" xml:space="preserve">
-    <value>寄存器读写</value>
-  </data>
   <data name="SP_Dbg_StepNumber" xml:space="preserve">
     <value>步号</value>
   </data>
   <data name="SP_Dbg_JogSpeed" xml:space="preserve">
     <value>点动速度</value>
   </data>
-  <data name="SP_Dbg_CardIo" xml:space="preserve">
-    <value>IO 监控</value>
-  </data>
   <data name="SP_Dbg_IoInputs" xml:space="preserve">
     <value>输入 SI1–SI12</value>
   </data>
   <data name="SP_Dbg_IoOutputs" xml:space="preserve">
     <value>输出 SO1–SO8</value>
+  </data>
+  <data name="SP_Dbg_SiEnable" xml:space="preserve">
+    <value>伺服使能</value>
+  </data>
+  <data name="SP_Dbg_SiStart" xml:space="preserve">
+    <value>启动运行</value>
+  </data>
+  <data name="SP_Dbg_SiPause" xml:space="preserve">
+    <value>暂停信号</value>
+  </data>
+  <data name="SP_Dbg_SiEStop" xml:space="preserve">
+    <value>急停信号</value>
+  </data>
+  <data name="SP_Dbg_SiResetHome" xml:space="preserve">
+    <value>复位回原</value>
+  </data>
+  <data name="SP_Dbg_SiAutoManual" xml:space="preserve">
+    <value>手自动切换</value>
+  </data>
+  <data name="SP_Dbg_SiJogDown" xml:space="preserve">
+    <value>点动下行</value>
+  </data>
+  <data name="SP_Dbg_SiJogUp" xml:space="preserve">
+    <value>点动上行</value>
+  </data>
+  <data name="SP_Dbg_SiLightCurtain" xml:space="preserve">
+    <value>安全光幕</value>
+  </data>
+  <data name="SP_Dbg_SiOrigin" xml:space="preserve">
+    <value>原点输入</value>
+  </data>
+  <data name="SP_Dbg_SiUpperLimit" xml:space="preserve">
+    <value>上限位</value>
+  </data>
+  <data name="SP_Dbg_SiLowerLimit" xml:space="preserve">
+    <value>下限位</value>
   </data>
   <data name="SP_Dbg_RasterPulseHint" xml:space="preserve">
     <value>点击切换 mm/脉冲显示</value>

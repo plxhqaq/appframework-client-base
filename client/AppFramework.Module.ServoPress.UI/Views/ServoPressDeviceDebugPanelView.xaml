@@ -66,23 +66,10 @@
             <Setter Property="Margin" Value="4"/>
         </Style>
 
-        <!-- IO 状态灯：灭=分隔灰，得电=成功色；输入/输出两个 ItemsControl 共用 -->
+        <!-- IO 状态灯瓦片：复用框架通用控件 IoIndicator（大圆灯 + 端子号 + 功能描述，描述空自动塌陷） -->
         <DataTemplate x:Key="SpIoLampTemplate" DataType="{x:Type vm:ServoPressIoLampViewModel}">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="1,2">
-                <Ellipse Width="12" Height="12" VerticalAlignment="Center">
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                            <Setter Property="Fill" Value="{DynamicResource SplitBrush}"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsOn}" Value="True">
-                                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Ellipse.Style>
-                </Ellipse>
-                <TextBlock Text="{Binding TerminalLabel}" Style="{StaticResource SpItemLabelStyle}" Margin="3,0,0,0"/>
-            </StackPanel>
+            <ui:IoIndicator Terminal="{Binding TerminalLabel}" Description="{Binding Description}"
+                            IsOn="{Binding IsOn}" Margin="0,3"/>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -106,47 +93,58 @@
 
             <ScrollViewer x:Name="OuterScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <!-- MinHeight = 视口高度：内容不足时贴合视口，内容超出时出纵向滚动条，信息不丢失。 -->
-                <Grid MinHeight="{Binding ViewportHeight, ElementName=OuterScroll}"
-                      ui:ScrollWheelRouter.RouteToParent="True">
+                <Grid ui:ScrollWheelRouter.RouteToParent="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- ================= 卡片 A：实时数据（10 格只读读数，5 列 × 2 行紧凑排布） ================= -->
-                    <Border Grid.Row="0" Style="{StaticResource SpCardBorderStyle}"
-                            Padding="{StaticResource SpCardPaddingCompact}" Margin="0 0 0 5">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SpCardTitleStyle}"
-                                       Text="{Binding [SP_Dbg_CardRealtime], Source={x:Static lang:LanguageManager.Instance}}"/>
-                            <ItemsControl ItemsSource="{Binding RealtimeItems}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="5"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:ServoPressDebugItemViewModel}">
-                                        <Border BorderThickness="1" CornerRadius="6" Padding="4,2" Margin="2"
+                    <!-- ================= 卡片 A：实时数据（10 格只读读数，5 列 × 2 行；末列 2 倍宽放故障码/历史故障） ================= -->
+                    <StackPanel Grid.Row="0">
+                        <ItemsControl ItemsSource="{Binding RealtimeItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="2*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                    </Grid>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Grid.Row" Value="{Binding LayoutRow}"/>
+                                    <Setter Property="Grid.Column" Value="{Binding LayoutColumn}"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ServoPressDebugItemViewModel}">
+                                    <Border BorderThickness="1" CornerRadius="6" Padding="4,2" Margin="2"
                                                 BorderBrush="{DynamicResource BorderBrush}"
                                                 Background="{DynamicResource SecondaryRegionBrush}">
-                                            <!-- 可点切换项（光栅脉冲）挂了 TapCommand；普通项命令为空，点击无副作用 -->
-                                            <Border.InputBindings>
-                                                <MouseBinding MouseAction="LeftClick" Command="{Binding TapCommand}"/>
-                                            </Border.InputBindings>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Label}" Style="{StaticResource SpItemLabelStyle}"/>
-                                                <TextBlock Text="{Binding DisplayText}" Style="{StaticResource SpItemValueStyle}"
+                                        <!-- 可点切换项（光栅脉冲）挂了 TapCommand；普通项命令为空，点击无副作用 -->
+                                        <Border.InputBindings>
+                                            <MouseBinding MouseAction="LeftClick" Command="{Binding TapCommand}"/>
+                                        </Border.InputBindings>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource SpItemLabelStyle}"/>
+                                            <TextBlock Text="{Binding DisplayText}" Style="{StaticResource SpItemValueStyle}"
                                                            Margin="0,1,0,0" ToolTip="{Binding ToolTipText}"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
                     <!-- ================= 卡片 B：手动操作（点动速度 + 8 个按钮，2 列 4 行） ================= -->
                     <Border Grid.Row="1" Style="{StaticResource SpCardBorderStyle}" Margin="0 5 0 0">
@@ -157,15 +155,11 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Style="{StaticResource SpCardTitleStyle}"
-                                       Text="{Binding [SP_Dbg_CardManual], Source={x:Static lang:LanguageManager.Instance}}"/>
-
                             <!-- 点动速度：只改内存值，下一次「点动启动」时写入 JogSpeedWrite -->
                             <ui:LabeledField Grid.Row="1" LabelPlacement="Top" Margin="4,0,4,6"
                                              Label="{Binding [SP_Dbg_JogSpeed], Source={x:Static lang:LanguageManager.Instance}}">
                                 <hc:NumericUpDown Style="{StaticResource SettingNumberUpDownStyle}"
                                                   Minimum="0" Maximum="9999" Increment="1"
-                                                  MinHeight="{StaticResource SpTouchInputMinHeight}"
                                                   FontSize="{StaticResource SpTouchInputFontSize}"
                                                   Value="{Binding JogSpeedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </ui:LabeledField>
@@ -207,18 +201,16 @@
                         </Grid>
                     </Border>
 
-                    <!-- ================= 卡片 C：IO 监控（输入 SI1..SI12 / 输出 SO1..SO8 状态灯） ================= -->
+                    <!-- ================= 卡片 C：IO 监控（输入 SI1..SI12 六列两行 + 描述 / 输出 SO1..SO8 四列两行） ================= -->
                     <Border Grid.Row="2" Style="{StaticResource SpCardBorderStyle}" Margin="0 5 0 0">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SpCardTitleStyle}"
-                                       Text="{Binding [SP_Dbg_CardIo], Source={x:Static lang:LanguageManager.Instance}}"/>
                             <TextBlock Style="{StaticResource SpItemLabelStyle}" Margin="2,0,0,2"
                                        Text="{Binding [SP_Dbg_IoInputs], Source={x:Static lang:LanguageManager.Instance}}"/>
                             <ItemsControl ItemsSource="{Binding InputLamps}"
                                           ItemTemplate="{StaticResource SpIoLampTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="12"/>
+                                        <UniformGrid Columns="6"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
@@ -228,7 +220,7 @@
                                           ItemTemplate="{StaticResource SpIoLampTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="8"/>
+                                        <UniformGrid Columns="4"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>

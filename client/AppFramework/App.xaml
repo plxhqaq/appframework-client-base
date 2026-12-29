@@ -585,6 +585,47 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- ============ IoIndicator 通用 IO 状态灯（大圆灯 + 端子号 + 功能描述） ============
+                 得电=SuccessBrush、熄灭=SplitBrush，外圈得电时亮起浅色光晕；Description 为空自动塌陷。
+                 模块侧经 ItemsControl + UniformGrid 铺排复用，禁止再自绘 Ellipse 小灯。 -->
+            <Style TargetType="{x:Type ui:IoIndicator}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type ui:IoIndicator}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <Grid Width="28" Height="28" HorizontalAlignment="Center">
+                                    <Ellipse x:Name="LampGlow" Width="28" Height="28"
+                                             Fill="{DynamicResource LightSuccessBrush}" Opacity="0"/>
+                                    <Ellipse x:Name="Lamp" Width="20" Height="20"
+                                             Fill="{DynamicResource SplitBrush}"
+                                             Stroke="{DynamicResource BorderBrush}" StrokeThickness="1"/>
+                                </Grid>
+                                <TextBlock Text="{TemplateBinding Terminal}" HorizontalAlignment="Center"
+                                           FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"
+                                           Margin="0,2,0,0"/>
+                                <TextBlock x:Name="DescText" Text="{TemplateBinding Description}"
+                                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                           FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsOn" Value="True">
+                                    <Setter TargetName="Lamp" Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                                    <Setter TargetName="LampGlow" Property="Opacity" Value="0.35"/>
+                                </Trigger>
+                                <Trigger Property="Description" Value="{x:Null}">
+                                    <Setter TargetName="DescText" Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                                <Trigger Property="Description" Value="">
+                                    <Setter TargetName="DescText" Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- ============ 列表样式基座（列表三原则：1.列表项模板内禁止使用 TextBlockBaseStyle，
                  改用 ListItemTextBlockStyle，使文字随 ListBoxItem 选中态前景色继承变色；
                  2.列表容器必须选用 AppListBoxStyle/AppListBoxSmallStyle 提供默认前景；

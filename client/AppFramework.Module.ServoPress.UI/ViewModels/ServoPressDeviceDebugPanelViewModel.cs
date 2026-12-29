@@ -2,8 +2,8 @@
 //  文件：ServoPressDeviceDebugPanelViewModel.cs
 //  说明：伺服压机设备调试工位卡片 ViewModel（实现宿主契约 IDeviceDebugStationPanel）。
 //        页面职责："显示各读取信息 + 各种手动按钮"，布局照扭力调试页做成卡片墙：
-//        · 卡片 A 实时数据：10 格读数（状态/步序/压力/位置/速度/使能/电压/光栅脉冲/
-//          故障/历史故障），5 列 × 2 行，200ms 刷新，record 指纹相等则整轮跳过；
+//        · 卡片 A 实时数据：10 格读数（状态/步序/压力/位置/故障码/使能/电压/光栅脉冲/
+//          速度/历史故障），5 列 × 2 行、末列加宽容纳故障文本，200ms 刷新，record 指纹相等则整轮跳过；
 //          光栅脉冲格默认显示换算 mm 值，点击切换为原始脉冲值；
 //        · 卡片 B 手动操作：手自动切换/报警清除 → 复位回原/零漂校正 →
 //          正负点动 → 光栅尺清零/伺服使能（主页已不再暴露这些能力）；
@@ -82,16 +82,29 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 _itemStep,
                 _itemPressure,
                 _itemPosition,
-                _itemSpeed,
+                _itemFault,
                 _itemServoEnable,
                 _itemVoltage,
                 _itemRasterPulse,
-                _itemFault,
+                _itemSpeed,
                 _itemHistoryFault,
             ];
+            // 行主序编号 → 5 列 × 2 行单元格坐标（故障码/历史故障同处最右加宽列）
+            for (int i = 0; i < RealtimeItems.Count; i++)
+            {
+                RealtimeItems[i].LayoutRow = i / 5;
+                RealtimeItems[i].LayoutColumn = i % 5;
+            }
             _itemRasterPulse.EnableTap(ToggleRasterPulseDisplay);
 
-            InputLamps = [.. Enumerable.Range(1, 12).Select(i => new ServoPressIoLampViewModel($"SI{i}"))];
+            // SI1..SI12 功能描述 = P5-20/80..90 出厂输入功能映射预设（物料检测 P5-91 默认未映射，不占 SI 位）
+            string[] inputDescriptionKeys =
+            [
+                "SP_Dbg_SiEnable", "SP_Dbg_SiStart", "SP_Dbg_SiPause", "SP_Dbg_SiEStop",
+                "SP_Dbg_SiResetHome", "SP_Dbg_SiAutoManual", "SP_Dbg_SiJogDown", "SP_Dbg_SiJogUp",
+                "SP_Dbg_SiLightCurtain", "SP_Dbg_SiOrigin", "SP_Dbg_SiUpperLimit", "SP_Dbg_SiLowerLimit",
+            ];
+            InputLamps = [.. Enumerable.Range(1, 12).Select(i => new ServoPressIoLampViewModel($"SI{i}", inputDescriptionKeys[i - 1]))];
             OutputLamps = [.. Enumerable.Range(1, 8).Select(i => new ServoPressIoLampViewModel($"SO{i}"))];
 
             _jogSpeedValue = context.StationSection.GetPressInt("G0-41");
@@ -107,7 +120,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
         #region 实时状态（卡片 A：10 格读数 + 卡片 C：IO 状态灯）
 
-        /// <summary>卡片 A 的 10 格读数（固定顺序，界面按 UniformGrid 5 列排列）</summary>
+        /// <summary>卡片 A 的 10 格读数（固定顺序；界面按 5 列 × 2 行网格摆放，格坐标见 LayoutRow/LayoutColumn）</summary>
         public IReadOnlyList<ServoPressDebugItemViewModel> RealtimeItems { get; }
 
         /// <summary>卡片 C 输入端子灯（SI1..SI12，取快照 U5-15 物理输入位）</summary>
@@ -236,11 +249,15 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <inheritdoc />
         public void RefreshTexts()
         {
-            // 文本全部按资源键实时取词：清指纹强制下一轮重算，并让 10 格标签重取词
+            // 文本全部按资源键实时取词：清指纹强制下一轮重算，并让 10 格标签与输入灯描述重取词
             _lastKey = default;
             foreach (ServoPressDebugItemViewModel item in RealtimeItems)
             {
                 item.RefreshLabel();
+            }
+            foreach (ServoPressIoLampViewModel lamp in InputLamps)
+            {
+                lamp.RefreshText();
             }
 
             RefreshRealtime();

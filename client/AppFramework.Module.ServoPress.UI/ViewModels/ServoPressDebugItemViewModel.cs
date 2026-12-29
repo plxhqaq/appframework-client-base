@@ -40,6 +40,12 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>标签资源键</summary>
         public string LabelKey { get; }
 
+        /// <summary>读数格所在网格行（面板创建时按行主序写入，界面 ItemContainerStyle 消费）</summary>
+        public int LayoutRow { get; set; }
+
+        /// <summary>读数格所在网格列（末列加宽，故障码/历史故障占最右列）</summary>
+        public int LayoutColumn { get; set; }
+
         /// <summary>本地化标签（语言切换后由 <see cref="RefreshLabel"/> 重新取词）</summary>
         public string Label => LanguageManager.Instance[LabelKey];
 

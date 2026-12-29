@@ -90,6 +90,17 @@ public sealed class ServoPressStep
     /// <summary>保压/等待时间——毫秒（H+39，0..999）</summary>
     public int StepTimeMilliseconds { get; set; }
 
+    /// <summary>保压/等待时间的直觉显示（主页步序列宽放不下 HH:MM:SS.mmm 全长格式）</summary>
+    public string TimeDisplayText => FormatTimeDisplay(TimeTotalMs);
+
+    /// <summary>时长直觉格式：10 分钟内显示秒（0.1s 精度、整秒不带小数），1 小时内显示「分:秒」，更长按「时:分:秒」。</summary>
+    public static string FormatTimeDisplay(int totalMs) => totalMs switch
+    {
+        < 600_000 => $"{totalMs / 1000.0:0.#} s",
+        < 3_600_000 => $"{totalMs / 60_000}:{totalMs % 60_000 / 1000:00}",
+        _ => $"{totalMs / 3_600_000}:{totalMs % 3_600_000 / 60_000:00}:{totalMs % 60_000 / 1000:00}",
+    };
+
     /// <summary>判定位置下限（H+40/+41，32 位；寄存器 0.01mm）</summary>
     public int StepPositiosMin { get; set; }
 

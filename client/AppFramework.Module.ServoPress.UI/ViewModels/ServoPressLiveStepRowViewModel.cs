@@ -49,9 +49,8 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             ? $"{Converter.FormatPressKg(_step.StepPressureMax)} {Converter.UnitName}"
             : "—";
 
-        /// <summary>保压时间（步序静态设置时间）</summary>
-        public string HoldTimeText =>
-            $"{_step.StepTimeHours:00}:{_step.StepTimeMinutes:00}:{_step.StepTimeSeconds:00}.{_step.StepTimeMilliseconds:000}";
+        /// <summary>保压时间（直觉秒值显示，换算与格式化在步序模型 TimeDisplayText）</summary>
+        public string HoldTimeText => _step.TimeDisplayText;
 
         /// <summary>该步实测最大压力</summary>
         public string MaxPressureText

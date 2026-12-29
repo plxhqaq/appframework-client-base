@@ -10813,29 +10813,53 @@ License settings: System &amp; Help → About → License Information → Licens
   <data name="SP_Dbg_Log" xml:space="preserve">
     <value>Response log</value>
   </data>
-  <data name="SP_Dbg_CardRealtime" xml:space="preserve">
-    <value>Realtime data</value>
-  </data>
-  <data name="SP_Dbg_CardManual" xml:space="preserve">
-    <value>Manual operation</value>
-  </data>
-  <data name="SP_Dbg_CardRegister" xml:space="preserve">
-    <value>Register read/write</value>
-  </data>
   <data name="SP_Dbg_StepNumber" xml:space="preserve">
     <value>Step no.</value>
   </data>
   <data name="SP_Dbg_JogSpeed" xml:space="preserve">
     <value>Jog speed</value>
   </data>
-  <data name="SP_Dbg_CardIo" xml:space="preserve">
-    <value>IO monitor</value>
-  </data>
   <data name="SP_Dbg_IoInputs" xml:space="preserve">
     <value>Inputs SI1–SI12</value>
   </data>
   <data name="SP_Dbg_IoOutputs" xml:space="preserve">
     <value>Outputs SO1–SO8</value>
+  </data>
+  <data name="SP_Dbg_SiEnable" xml:space="preserve">
+    <value>Servo enable</value>
+  </data>
+  <data name="SP_Dbg_SiStart" xml:space="preserve">
+    <value>Start run</value>
+  </data>
+  <data name="SP_Dbg_SiPause" xml:space="preserve">
+    <value>Pause signal</value>
+  </data>
+  <data name="SP_Dbg_SiEStop" xml:space="preserve">
+    <value>E-stop signal</value>
+  </data>
+  <data name="SP_Dbg_SiResetHome" xml:space="preserve">
+    <value>Reset &amp; return home</value>
+  </data>
+  <data name="SP_Dbg_SiAutoManual" xml:space="preserve">
+    <value>Auto/manual toggle</value>
+  </data>
+  <data name="SP_Dbg_SiJogDown" xml:space="preserve">
+    <value>Jog down</value>
+  </data>
+  <data name="SP_Dbg_SiJogUp" xml:space="preserve">
+    <value>Jog up</value>
+  </data>
+  <data name="SP_Dbg_SiLightCurtain" xml:space="preserve">
+    <value>Safety light curtain</value>
+  </data>
+  <data name="SP_Dbg_SiOrigin" xml:space="preserve">
+    <value>Origin input</value>
+  </data>
+  <data name="SP_Dbg_SiUpperLimit" xml:space="preserve">
+    <value>Upper limit</value>
+  </data>
+  <data name="SP_Dbg_SiLowerLimit" xml:space="preserve">
+    <value>Lower limit</value>
   </data>
   <data name="SP_Dbg_RasterPulseHint" xml:space="preserve">
     <value>Tap to switch mm/pulse display</value>

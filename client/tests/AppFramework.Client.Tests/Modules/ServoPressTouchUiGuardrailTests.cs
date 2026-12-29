@@ -73,18 +73,27 @@ public sealed class ServoPressTouchUiGuardrailTests
     {
         string xaml = ReadUiViews("ServoPressDeviceDebugPanelView.xaml");
 
-        // 实时数据 5 列紧凑只读卡片（10 格 -> 2 行，信息+按钮+IO 灯一屏可见）+ 手动按钮 2 列 4 行
-        Assert.Contains(@"<UniformGrid Columns=""5""", xaml, StringComparison.Ordinal);
+        // 实时数据 10 格 -> 5 列 × 2 行网格：末列 2 倍宽（故障码/历史故障同处最右列），格坐标走 LayoutRow/LayoutColumn 绑定
+        Assert.Contains(@"<ColumnDefinition Width=""2*""/>", xaml, StringComparison.Ordinal);
+        Assert.Contains("Property=\"Grid.Row\" Value=\"{Binding LayoutRow}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Property=\"Grid.Column\" Value=\"{Binding LayoutColumn}\"", xaml, StringComparison.Ordinal);
+        // 触屏不便悬浮查看：读数值样式必须允许换行完整显示
+        Assert.Contains(@"TextWrapping"" Value=""Wrap""", xaml, StringComparison.Ordinal);
         Assert.Contains(@"<UniformGrid Grid.Row=""2"" Columns=""2""", xaml, StringComparison.Ordinal);
         // 光栅脉冲格可点切换 mm/脉冲：MouseBinding 挂 TapCommand，ToolTip 走带切换提示的 ToolTipText
         Assert.Contains(@"MouseBinding MouseAction=""LeftClick"" Command=""{Binding TapCommand}""", xaml, StringComparison.Ordinal);
         Assert.Contains("ToolTip=\"{Binding ToolTipText}\"", xaml, StringComparison.Ordinal);
-        // IO 监控卡片：输入 SI1..SI12（12 列）+ 输出 SO1..SO8（8 列）状态灯
-        Assert.Contains("SP_Dbg_CardIo", xaml, StringComparison.Ordinal);
+        // IO 监控卡片：复用框架通用 IoIndicator 大灯瓦片；输入 6 列×2 行（带 P5 预设功能描述）、输出 4 列×2 行
+        Assert.Contains("ui:IoIndicator", xaml, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding InputLamps}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding OutputLamps}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains(@"<UniformGrid Columns=""12""", xaml, StringComparison.Ordinal);
-        Assert.Contains(@"<UniformGrid Columns=""8""", xaml, StringComparison.Ordinal);
+        Assert.Contains(@"<UniformGrid Columns=""6""", xaml, StringComparison.Ordinal);
+        Assert.Contains(@"<UniformGrid Columns=""4""", xaml, StringComparison.Ordinal);
+        // 被隐藏的三张卡片标题文字连同资源键整体删除，且调试面板不再残留隐藏占位节点
+        Assert.DoesNotContain("SP_Dbg_Card", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Visibility=\"Collapsed\"", xaml, StringComparison.Ordinal);
+        string appXaml = ReadRepoFile(@"client\AppFramework\App.xaml");
+        Assert.Contains(@"<Style TargetType=""{x:Type ui:IoIndicator}""", appXaml, StringComparison.Ordinal);
         // 手动按钮顺序：手自动/报警清除 → 复位回原/零漂 → 正/反点动 → 光栅尺清零/伺服使能
         string[] buttonOrder =
         [
@@ -107,12 +116,34 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.Contains("snapshot.SoftwareEnableState,", debugVm, StringComparison.Ordinal);
         Assert.Contains("snapshot.RasterPulse,", debugVm, StringComparison.Ordinal);
         Assert.Contains("SP_Dbg_RasterPulseHint", debugVm, StringComparison.Ordinal);
+        // 换位（行主序）：故障码紧随当前位置进第一行末列，实时速度退到光栅脉冲之后（第二行第四列）
+        int positionIdx = debugVm.IndexOf("_itemPosition,", StringComparison.Ordinal);
+        int faultIdx = debugVm.IndexOf("_itemFault,", StringComparison.Ordinal);
+        int enableIdx = debugVm.IndexOf("_itemServoEnable,", StringComparison.Ordinal);
+        int rasterIdx = debugVm.IndexOf("_itemRasterPulse,", StringComparison.Ordinal);
+        int speedIdx = debugVm.IndexOf("_itemSpeed,", StringComparison.Ordinal);
+        Assert.True(positionIdx > 0 && positionIdx < faultIdx && faultIdx < enableIdx, "故障码应紧随当前位置（第一行末列）");
+        Assert.True(rasterIdx > 0 && rasterIdx < speedIdx, "实时速度应移到光栅脉冲之后（第二行第四列）");
+        Assert.Contains("RealtimeItems[i].LayoutRow = i / 5;", debugVm, StringComparison.Ordinal);
+        // 输入灯描述 = P5 出厂预设 12 个功能键（SI1 伺服使能 … SI12 下限位），语言切换时随 RefreshTexts 重取词
+        foreach (string key in new[]
+        {
+            "SP_Dbg_SiEnable", "SP_Dbg_SiStart", "SP_Dbg_SiPause", "SP_Dbg_SiEStop",
+            "SP_Dbg_SiResetHome", "SP_Dbg_SiAutoManual", "SP_Dbg_SiJogDown", "SP_Dbg_SiJogUp",
+            "SP_Dbg_SiLightCurtain", "SP_Dbg_SiOrigin", "SP_Dbg_SiUpperLimit", "SP_Dbg_SiLowerLimit",
+        })
+        {
+            Assert.Contains($"\"{key}\"", debugVm, StringComparison.Ordinal);
+        }
+        Assert.Contains("lamp.RefreshText()", debugVm, StringComparison.Ordinal);
+        string resxZh = ReadRepoFile(@"client\AppFramework.Resources\Internationalization\Language\LanguageResource.resx");
+        Assert.DoesNotContain("SP_Dbg_CardIo", resxZh, StringComparison.Ordinal);
+        Assert.Contains("SP_Dbg_SiJogDown", resxZh, StringComparison.Ordinal);
         // 旧「PLC 连接格 / IO 十六进制格 / Ready 占位脉冲格」不再出现（连接走标题徽标，IO 走状态灯卡片）
         Assert.DoesNotContain("_itemConnection", debugVm, StringComparison.Ordinal);
         Assert.DoesNotContain("_itemIo", debugVm, StringComparison.Ordinal);
         Assert.Contains("SpDebugReadoutValueFontSize", xaml, StringComparison.Ordinal);
         Assert.Contains("SpDebugReadoutLabelFontSize", xaml, StringComparison.Ordinal);
-        Assert.Contains("SpCardPaddingCompact", xaml, StringComparison.Ordinal);
         // 照扭力加权限门控：无 DeviceDebugOperate 权限时手动区整体禁用
         Assert.Contains("DataContext.CanDebugOperate", xaml, StringComparison.Ordinal);
         // 手动按钮必须走宿主大触控按钮样式（56 高 + 按压动画），再抬到 64

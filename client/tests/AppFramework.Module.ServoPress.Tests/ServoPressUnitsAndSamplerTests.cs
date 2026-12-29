@@ -63,6 +63,35 @@ public sealed class ServoPressUnitsAndSamplerTests
     }
 
     [Fact]
+    public void StepTimeDisplay_FormatsIntuitively()
+    {
+        ServoPressStep step = new() { StepTimeSeconds = 10 };
+        Assert.Equal(10_000, step.TimeTotalMs);
+        Assert.Equal("10 s", step.TimeDisplayText);
+
+        Assert.Equal("0 s", ServoPressStep.FormatTimeDisplay(0));
+        Assert.Equal("0.1 s", ServoPressStep.FormatTimeDisplay(100));
+        Assert.Equal("12.5 s", ServoPressStep.FormatTimeDisplay(12_500));
+        Assert.Equal("99.9 s", ServoPressStep.FormatTimeDisplay(99_900));
+        Assert.Equal("100 s", ServoPressStep.FormatTimeDisplay(100_000));
+        Assert.Equal("599.9 s", ServoPressStep.FormatTimeDisplay(599_900));
+        Assert.Equal("10:00", ServoPressStep.FormatTimeDisplay(600_000));
+        Assert.Equal("10:50", ServoPressStep.FormatTimeDisplay(650_000));
+        Assert.Equal("1:00:00", ServoPressStep.FormatTimeDisplay(3_600_000));
+        Assert.Equal("1:01:01", ServoPressStep.FormatTimeDisplay(3_661_000));
+
+        ServoPressStep longHold = new()
+        {
+            StepTimeHours = 1,
+            StepTimeMinutes = 2,
+            StepTimeSeconds = 3,
+            StepTimeMilliseconds = 456,
+        };
+        Assert.Equal(3_723_456, longHold.TimeTotalMs);
+        Assert.Equal("1:02:03", longHold.TimeDisplayText);
+    }
+
+    [Fact]
     public void DecodeSnapshotBlock_Uses10mmAndKgScalesAndCorrectBits()
     {
         ushort[] regs = new ushort[20];
