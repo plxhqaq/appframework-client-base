@@ -8,6 +8,7 @@ using System.Text.Json;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Setting;
+using AppFramework.Service.Persistence;
 
 namespace AppFramework.Module.ServoPress.Tests;
 
@@ -467,5 +468,30 @@ public sealed class ServoPressStationSettingsPanelViewModelTests
         Assert.Contains("G0-72 外部光栅尺计数方向", vm.PressStatusText);
     }
 
+    [Fact]
+    public void DisplayDecimalRows_AlignRangeWithProfileSavedValueRounding()
+    {
+        ServoPressStationSettingsPanelViewModel vm = new();
+        vm.Load(string.Empty, () => { });
+
+        // 显示小数位与档案「浮点数精度」同量程（0..20）：保存精度能设多细，显示就能开到位。
+        ServoPressSoftwareSettingRowViewModel pressureRow = vm.UnitSettingRows.Single(r => r.DisplayName == "压力显示小数位");
+        ServoPressSoftwareSettingRowViewModel positionRow = vm.UnitSettingRows.Single(r => r.DisplayName == "位置显示小数位");
+        Assert.Equal(SavedValueRounding.MinDecimalPlaces, pressureRow.NumberMinimum);
+        Assert.Equal(SavedValueRounding.MaxDecimalPlaces, pressureRow.NumberMaximum);
+        Assert.Equal(SavedValueRounding.MinDecimalPlaces, positionRow.NumberMinimum);
+        Assert.Equal(SavedValueRounding.MaxDecimalPlaces, positionRow.NumberMaximum);
+
+        vm.PressureDecimals = 20;
+        vm.PositionDecimals = 20;
+        Assert.Equal(20, vm.Section.PressureDecimals);
+        Assert.Equal(20, vm.Section.PositionDecimals);
+        vm.PressureDecimals = SavedValueRounding.MaxDecimalPlaces + 10;
+        Assert.Equal(SavedValueRounding.MaxDecimalPlaces, vm.Section.PressureDecimals);
+
+        // 单位转换器同量程：F20 不再被旧 0..6 上限截成 6 位。
+        ServoPressUnitConverter kg = ServoPressUnitConverter.Create(ServoPressureUnitMode.Kilogram, string.Empty, 1, 20);
+        Assert.Equal("1000." + new string('0', 20), kg.FormatFromKg(1000));
+    }
     private static string ServoPressUnitModeText(ServoPressStationSettingsPanelViewModel vm) => vm.Section.UnitConverter.UnitName;
 }

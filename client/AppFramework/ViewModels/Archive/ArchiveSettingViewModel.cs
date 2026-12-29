@@ -355,7 +355,7 @@ namespace AppFramework.ViewModels.Archive
         }
 
         private int _savedValueDecimalPlaces = SavedValueRounding.DefaultDecimalPlaces;
-        /// <summary>浮点数小数位数（默认 5 位；取值范围 0..15）</summary>
+        /// <summary>浮点数小数位数（默认 5 位；取值范围 0..20，与 <see cref="SavedValueRounding"/> 一致）</summary>
         public int SavedValueDecimalPlaces
         {
             get => _savedValueDecimalPlaces;

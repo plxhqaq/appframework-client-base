@@ -20,6 +20,7 @@ using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
+using AppFramework.Service.Persistence;
 
 namespace AppFramework.Module.ServoPress.Setting;
 
@@ -335,7 +336,7 @@ public sealed class ServoPressCalibrationRowViewModel : INotifyPropertyChanged
     public double SetPressureMaximum => _section.UnitConverter.FromKg(int.MaxValue);
     public double ActualPressureMinimum => SetPressureMinimum;
     public double ActualPressureMaximum => SetPressureMaximum;
-    public int PressureDecimals => Math.Clamp(_section.PressureDecimals, 0, 6);
+    public int PressureDecimals => Math.Clamp(_section.PressureDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
     public double PressureIncrement => PressureDecimals > 0
         ? Math.Round(Math.Pow(10, -Math.Min(PressureDecimals, 2)), 6)
         : 1;
@@ -486,7 +487,7 @@ public sealed class ServoPressCompensationRowViewModel : INotifyPropertyChanged
     public string ThresholdUnitLabel => _section.UnitConverter.UnitName;
     public double ThresholdMinimum => _section.UnitConverter.FromKg(int.MinValue);
     public double ThresholdMaximum => _section.UnitConverter.FromKg(int.MaxValue);
-    public int ThresholdDecimals => Math.Clamp(_section.PressureDecimals, 0, 6);
+    public int ThresholdDecimals => Math.Clamp(_section.PressureDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
     public double ThresholdIncrement => ThresholdDecimals > 0
         ? Math.Round(Math.Pow(10, -Math.Min(ThresholdDecimals, 2)), 6)
         : 1;
@@ -686,8 +687,8 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
     public int EnableDisableTimeoutMs { get => Section.EnableDisableTimeoutMs; set { Section.EnableDisableTimeoutMs = Math.Clamp(value, 200, 10000); Dirty(); } }
     public int OfflineFailureThreshold { get => Section.OfflineFailureThreshold; set { Section.OfflineFailureThreshold = Math.Clamp(value, 1, 20); Dirty(); } }
     public int CurvePointLimit { get => Section.CurvePointLimit; set { Section.CurvePointLimit = Math.Clamp(value, 1000, 1000000); Dirty(); } }
-    public int PressureDecimals { get => Section.PressureDecimals; set { Section.PressureDecimals = Math.Clamp(value, 0, 6); Dirty(); RefreshUnits(); } }
-    public int PositionDecimals { get => Section.PositionDecimals; set { Section.PositionDecimals = Math.Clamp(value, 0, 6); Dirty(); } }
+    public int PressureDecimals { get => Section.PressureDecimals; set { Section.PressureDecimals = Math.Clamp(value, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces); Dirty(); RefreshUnits(); } }
+    public int PositionDecimals { get => Section.PositionDecimals; set { Section.PositionDecimals = Math.Clamp(value, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces); Dirty(); } }
 
     public int PressureUnitModeIndex
     {
@@ -1055,11 +1056,11 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
             () => CustomPressureUnitFactor, value => CustomPressureUnitFactor = value, 0.000001, 1000000, 6, 0.1,
             () => IsCustomUnit));
         AddSoftwareRow(UnitSettingRows, ServoPressSoftwareSettingRowViewModel.Number(
-            "压力显示小数位", "压力数值界面显示小数位（0..6，默认 1）", "位", string.Empty,
-            () => PressureDecimals, value => PressureDecimals = (int)Math.Round(value), 0, 6, 0, 1));
+            "压力显示小数位", "压力数值界面显示小数位（0..20，默认 1；与档案浮点数精度同量程）", "位", string.Empty,
+            () => PressureDecimals, value => PressureDecimals = (int)Math.Round(value), SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces, 0, 1));
         AddSoftwareRow(UnitSettingRows, ServoPressSoftwareSettingRowViewModel.Number(
-            "位置显示小数位", "位置数值界面显示小数位（0..6，默认 2）", "位", string.Empty,
-            () => PositionDecimals, value => PositionDecimals = (int)Math.Round(value), 0,6, 0, 1));
+            "位置显示小数位", "位置数值界面显示小数位（0..20，默认 2；与档案浮点数精度同量程）", "位", string.Empty,
+            () => PositionDecimals, value => PositionDecimals = (int)Math.Round(value), SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces, 0, 1));
 
         // ----- 触发控制：触发与软件触发 -----
         AddSoftwareRow(TriggerSettingRows, ServoPressSoftwareSettingRowViewModel.Choice(

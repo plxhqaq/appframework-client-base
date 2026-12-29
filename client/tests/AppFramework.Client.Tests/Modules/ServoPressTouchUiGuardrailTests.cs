@@ -83,11 +83,12 @@ public sealed class ServoPressTouchUiGuardrailTests
         // 光栅脉冲格可点切换 mm/脉冲：MouseBinding 挂 TapCommand，ToolTip 走带切换提示的 ToolTipText
         Assert.Contains(@"MouseBinding MouseAction=""LeftClick"" Command=""{Binding TapCommand}""", xaml, StringComparison.Ordinal);
         Assert.Contains("ToolTip=\"{Binding ToolTipText}\"", xaml, StringComparison.Ordinal);
-        // IO 监控卡片：复用框架通用 IoIndicator 大灯瓦片；输入 6 列×2 行（带 P5 预设功能描述）、输出 4 列×2 行
+        // IO 监控卡片：复用框架通用 IoIndicator 大灯瓦片；输入 7 列×2 行 = SI1..SI12（带 P5 预设功能描述）
+        // + FN12/FN13（U5-17 功能位：报警清除/物料检测），输出 4 列×2 行，输入输出分组各带标题
         Assert.Contains("ui:IoIndicator", xaml, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding InputLamps}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding OutputLamps}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains(@"<UniformGrid Columns=""6""", xaml, StringComparison.Ordinal);
+        Assert.Contains(@"<UniformGrid Columns=""7""", xaml, StringComparison.Ordinal);
         Assert.Contains(@"<UniformGrid Columns=""4""", xaml, StringComparison.Ordinal);
         // 被隐藏的三张卡片标题文字连同资源键整体删除，且调试面板不再残留隐藏占位节点
         Assert.DoesNotContain("SP_Dbg_Card", xaml, StringComparison.Ordinal);
@@ -139,6 +140,13 @@ public sealed class ServoPressTouchUiGuardrailTests
         string resxZh = ReadRepoFile(@"client\AppFramework.Resources\Internationalization\Language\LanguageResource.resx");
         Assert.DoesNotContain("SP_Dbg_CardIo", resxZh, StringComparison.Ordinal);
         Assert.Contains("SP_Dbg_SiJogDown", resxZh, StringComparison.Ordinal);
+        // U5-17 功能位两盏（报警清除 bit12 / 物料检测 bit13）：进灯组、进指纹、有中英文案
+        Assert.Contains("\"SP_Dbg_FnAlarmClear\"", debugVm, StringComparison.Ordinal);
+        Assert.Contains("\"SP_Dbg_FnMaterialInspection\"", debugVm, StringComparison.Ordinal);
+        Assert.Contains("snapshot.FunctionInputBits,", debugVm, StringComparison.Ordinal);
+        Assert.Contains("InputLamps[12].SetOn(snapshot.IsAlarmClearInput);", debugVm, StringComparison.Ordinal);
+        Assert.Contains("InputLamps[13].SetOn(snapshot.IsMaterialInspectionInput);", debugVm, StringComparison.Ordinal);
+        Assert.Contains("SP_Dbg_FnAlarmClear", resxZh, StringComparison.Ordinal);
         // 旧「PLC 连接格 / IO 十六进制格 / Ready 占位脉冲格」不再出现（连接走标题徽标，IO 走状态灯卡片）
         Assert.DoesNotContain("_itemConnection", debugVm, StringComparison.Ordinal);
         Assert.DoesNotContain("_itemIo", debugVm, StringComparison.Ordinal);
@@ -561,11 +569,34 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.Contains("Grid.Column=\"1\" Margin=\"0,0,8,0\" VerticalAlignment=\"Stretch\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Grid.Column=\"2\" Margin=\"0,0,8,0\" VerticalAlignment=\"Stretch\"", xaml, StringComparison.Ordinal);
 
-        // 主页表格只读 + 紧凑行高/表头高：4-6 步序与 1 条数据链结果需一屏完整显示
-        Assert.Contains("<Setter Property=\"RowHeight\" Value=\"28\"/>", xaml, StringComparison.Ordinal);
-        Assert.Contains("<Setter Property=\"ColumnHeaderHeight\" Value=\"28\"/>", xaml, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Matches(xaml, "Style=\"{StaticResource HomeTableStyle}\"").Count);
+        // 主页表格样式对齐记录查询页基样式后，再套主题库 small 键（行高/列头高绑 RowHeightCompact），
+        // 视图不写死行高；序号走 hc 内置 DataGridRowHeader（LoadingRow 赋号），不建 SP_Col_No 序号列；保持只读；
+        // 定宽数值列改 SizeToHeader，保证中英文表头文字不被裁切
+        Assert.DoesNotContain("HomeTableStyle", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SP_Col_No", xaml, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(xaml, "Style=\"\\{StaticResource AntDataGridSmallStyle\\}\"").Count);
+        Assert.DoesNotContain("RowHeight=\"", xaml, StringComparison.Ordinal);
+        Assert.True(Regex.Matches(xaml, "Width=\"SizeToHeader\"").Count >= 6, "步序/数据链定宽列应全部 SizeToHeader");
+        string antTable = ReadRepoFile(Path.Combine("client", "AppFramework.UI", "Themes", "Controls", "AntTable.xaml"));
+        Assert.Contains("x:Key=\"AntDataGridSmallStyle\"", antTable, StringComparison.Ordinal);
+        Assert.Contains("RowHeightCompact", antTable, StringComparison.Ordinal);
+        // small 样式字号同步降档（密集档 FontSize75），否则正文号下整行列宽放不下
+        Assert.Contains("Property=\"FontSize\" Value=\"{Binding FontSize75", antTable, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(xaml, "LoadingRow=\"Table_LoadingRow\"").Count);
         Assert.Equal(2, Regex.Matches(xaml, "IsReadOnly=\"True\"").Count);
+        string viewCs = ReadRepoFile(Path.Combine("client", "AppFramework.Module.ServoPress.UI", "Views", "ServoPressStationView.xaml.cs"));
+        Assert.Contains("e.Row.Header = (e.Row.GetIndex() + 1).ToString()", viewCs, StringComparison.Ordinal);
+
+        // 数据链结果卡在上、步序卡在下（物理顺序与 Grid.Row 一致）；两个区块标题用 CommentFontSize 缩小省空间
+        Assert.True(
+            xaml.IndexOf("SP_Section_DataChainResult", StringComparison.Ordinal) <
+            xaml.IndexOf("SP_Section_Steps", StringComparison.Ordinal),
+            "数据链结果卡应定义在步序卡之前");
+        Assert.True(
+            xaml.IndexOf("<Border Grid.Row=\"0\"", StringComparison.Ordinal) <
+            xaml.IndexOf("<Border Grid.Row=\"1\" Margin=\"0,4,0,0\"", StringComparison.Ordinal),
+            "数据链 Border 应占 Grid.Row 0，步序 Border 占 Grid.Row 1");
+        Assert.Equal(2, Regex.Matches(xaml, "FontSize=\"\\{Binding CommentFontSize").Count);
 
         string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
         // 普通软件触发不再显示“软件触发 · 普通（启动运行）”提示
@@ -583,6 +614,22 @@ public sealed class ServoPressTouchUiGuardrailTests
         Assert.DoesNotContain("new(\"SP_Fig_CurrentFault\")", vm, StringComparison.Ordinal);
         Assert.DoesNotContain("new(\"SP_Fig_RasterPulse\")", vm, StringComparison.Ordinal);
         Assert.DoesNotContain("new(\"SP_Fig_ServoEnable\")", vm, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HomeErrors_ReportOnlyInAppBottomRightCard_NotCenteredDialog()
+    {
+        string context = ReadRepoFile(Path.Combine("client", "AppFramework.Module.ServoPress", "Runtime", "ServoPressContext.cs"));
+        // 声明应用内提示：组合根（App.xaml.cs）据此跳过该运行时的居中阻塞弹窗，消除居中+右下角双弹
+        Assert.Contains("public bool UsesInAppErrorNotification => true;", context, StringComparison.Ordinal);
+
+        string vm = ReadUiViewModels("ServoPressStationViewModel.cs");
+        // ErrorReported 统一收口 → 右下角粘滞错误卡（与容阻/绝缘/内阻模块同口径）
+        Assert.Contains("_context.ErrorReported += OnContextErrorReported;", vm, StringComparison.Ordinal);
+        Assert.Contains("_context.ErrorReported -= OnContextErrorReported;", vm, StringComparison.Ordinal);
+        Assert.Contains("RT_ERROR|{_context.ModuleId}|{StationName}|{e.Message}", vm, StringComparison.Ordinal);
+        // 手动报警清除/复位回原失败不再另发第二张卡（context 写 ErrorMessage 已由收口路径呈现）
+        Assert.DoesNotContain("RaiseOperationFailure(_context.ErrorMessage", vm, StringComparison.Ordinal);
     }
 
     [Fact]

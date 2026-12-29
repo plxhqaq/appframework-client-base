@@ -10,6 +10,7 @@
 
 using System.Globalization;
 using AppFramework.Module.ServoPress.Setting;
+using AppFramework.Service.Persistence;
 
 namespace AppFramework.Module.ServoPress.Models;
 
@@ -69,7 +70,7 @@ public sealed record ServoPressUnitConverter(
     public string FormatFromKg(double kilograms)
     {
         double display = FromKg(kilograms);
-        int decimals = Math.Clamp(Decimals, 0, 6);
+        int decimals = Math.Clamp(Decimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
         return display.ToString("F" + decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
     }
 
@@ -96,7 +97,7 @@ public sealed record ServoPressUnitConverter(
         ServoPressureUnitMode mode, string? customName, double customFactor, int decimals)
     {
         double factor = customFactor > 0 && double.IsFinite(customFactor) ? customFactor : 1.0;
-        return new ServoPressUnitConverter(mode, customName ?? string.Empty, factor, Math.Clamp(decimals, 0, 6));
+        return new ServoPressUnitConverter(mode, customName ?? string.Empty, factor, Math.Clamp(decimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces));
     }
 }
 

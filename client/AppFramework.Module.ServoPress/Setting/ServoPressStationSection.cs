@@ -12,6 +12,7 @@
 using System.Text.Json.Serialization;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
+using AppFramework.Service.Persistence;
 
 namespace AppFramework.Module.ServoPress.Setting;
 
@@ -76,8 +77,10 @@ public sealed class ServoPressStationSection
     /// <summary>自定义单位换算系数：1 kg = Factor × 自定义单位（>0）。</summary>
     public double CustomPressureUnitFactor { get; set; } = 1.0;
 
+    /// <summary>压力显示小数位（仅界面显示；取值范围与档案「浮点数精度」对齐 0..20）。</summary>
     public int PressureDecimals { get; set; } = 1;
 
+    /// <summary>位置显示小数位（仅界面显示；取值范围与档案「浮点数精度」对齐 0..20）。</summary>
     public int PositionDecimals { get; set; } = 2;
 
     // ========================================================================
@@ -172,8 +175,8 @@ public sealed class ServoPressStationSection
         EnableDisableTimeoutMs = Math.Clamp(EnableDisableTimeoutMs, 200, 10000);
         OfflineFailureThreshold = Math.Clamp(OfflineFailureThreshold, 1, 20);
         CurvePointLimit = Math.Clamp(CurvePointLimit, 1000, 1000000);
-        PressureDecimals = Math.Clamp(PressureDecimals, 0, 6);
-        PositionDecimals = Math.Clamp(PositionDecimals, 0, 6);
+        PressureDecimals = Math.Clamp(PressureDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
+        PositionDecimals = Math.Clamp(PositionDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
         SecondTriggerFunctionalBit = Math.Clamp(SecondTriggerFunctionalBit, 0, 13);
         SecondTriggerRawInputIndex = Math.Clamp(SecondTriggerRawInputIndex, 1, 12);
         TriggerDebounceMs = Math.Clamp(TriggerDebounceMs, 0, 2000);

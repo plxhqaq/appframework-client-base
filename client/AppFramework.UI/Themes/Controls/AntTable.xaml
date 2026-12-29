@@ -6,7 +6,7 @@
     <!-- ==================================================================================
          Ant Design 表格样式库（DataGrid / ListView / GridViewColumnHeader）
          ==================================================================================
-         覆盖键：AntDataGridBaseStyle / AntDataGridRowStyle / AntDataGridCellStyle / AntDataGridRowHeaderStyle /
+         覆盖键：AntDataGridBaseStyle / AntDataGridSmallStyle / AntDataGridRowStyle / AntDataGridCellStyle / AntDataGridRowHeaderStyle /
                  AntDataGridColumnHeaderStyle /
                  ListViewBaseStyle / ListViewItemBaseStyle（+ GridViewColumnHeader 隐式）
          【DataGrid 设计取舍】沿用 hc 原版模板（列头、全选角按钮、单元格、滚动条、行号），
@@ -149,6 +149,15 @@
         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+    </Style>
+
+    <!-- ===== 四之二、DataGrid small（紧凑）样式：只读密集表格（伺服压机主页步序/数据链）用，
+         字号降为密集档 FontSize75、行高与列头高改绑 RowHeightCompact（正文号 × 1.5），全部随字体档位伸缩；
+         配色/圆角/虚拟化/行号表头继承基样式，禁止在视图写死 FontSize / RowHeight ===== -->
+    <Style x:Key="AntDataGridSmallStyle" TargetType="DataGrid" BasedOn="{StaticResource AntDataGridBaseStyle}">
+        <Setter Property="FontSize" Value="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+        <Setter Property="RowHeight" Value="{Binding RowHeightCompact, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
+        <Setter Property="ColumnHeaderHeight" Value="{Binding RowHeightCompact, Source={x:Static stylemanager:FontSizeManager.Instance}}" />
     </Style>
 
     <!-- ===== 五、ListView（表格式列表） ===== -->

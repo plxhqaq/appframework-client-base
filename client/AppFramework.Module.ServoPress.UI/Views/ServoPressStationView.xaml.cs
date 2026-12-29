@@ -92,5 +92,9 @@ namespace AppFramework.Module.ServoPress.UI.Views
                 : LanguageManager.Instance[curve.LabelKey];
             Chart.SetCurve(curve.Key, curve.X, curve.Y, curve.ColorHex, label);
         }
+
+        /// <summary>步序/数据链表格行号：hc 内置 DataGridRowHeader 赋序号（与记录查询页同法，视图不承载业务判定）</summary>
+        private void Table_LoadingRow(object sender, System.Windows.Controls.DataGridRowEventArgs e)
+            => e.Row.Header = (e.Row.GetIndex() + 1).ToString();
     }
 }

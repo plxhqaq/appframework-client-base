@@ -31,6 +31,7 @@ using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
+using AppFramework.Module;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;
@@ -133,6 +134,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             context.StateMachine.StateChanged += OnStateChanged;
             context.StateMachine.Faulted += OnStateMachineFaulted;
             _context.SerialNumberChanged += OnSerialNumberChanged;
+            _context.ErrorReported += OnContextErrorReported;
             LanguageManager.Instance.PropertyChanged += OnLanguageChanged;
             _profileManager.ProfilesChanged += OnProfilesChanged;
 
@@ -441,8 +443,8 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             ServoPressStationSection station = _context.StationSection;
             ServoPressUnitConverter converter = station.UnitConverter;
             string unit = converter.UnitName;
-            string pressureFormat = "F" + Math.Clamp(station.PressureDecimals, 0, 6);
-            string positionFormat = "F" + Math.Clamp(station.PositionDecimals, 0, 6);
+            string pressureFormat = "F" + Math.Clamp(station.PressureDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
+            string positionFormat = "F" + Math.Clamp(station.PositionDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
 
             string currentPressureText = _snapshot.HasData
                 ? converter.FormatFromKg(_snapshot.PressureKg)
@@ -601,14 +603,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 await SafeWriteAsync(async () =>
                 {
                     bool ok = await _context.ClearAlarmFromHomeAsync().ConfigureAwait(false);
-                    if (!ok)
-                    {
-                        RaiseOperationFailure(_context.ErrorMessage ?? "报警清除失败");
-                    }
-                    else
+                    if (ok)
                     {
                         RaiseOperationSuccess("报警清除已发送");
                     }
+                    // 失败不再另发卡：context 写 ErrorMessage 已由 OnContextErrorReported 落右下角卡片
                     RefreshSnapshot();
                 });
             }
@@ -627,14 +626,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 await SafeWriteAsync(async () =>
                 {
                     bool ok = await _context.HomeReturnFromHomeAsync().ConfigureAwait(false);
-                    if (!ok)
-                    {
-                        RaiseOperationFailure(_context.ErrorMessage ?? "复位回原失败");
-                    }
-                    else
+                    if (ok)
                     {
                         RaiseOperationSuccess("复位回原已发送");
                     }
+                    // 失败不再另发卡：context 写 ErrorMessage 已由 OnContextErrorReported 落右下角卡片
                     RefreshSnapshot();
                 });
             }
@@ -740,6 +736,19 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>序列号变更回调（状态机后台轮询线程触发）：切回 UI 线程刷新信息区</summary>
         private void OnSerialNumberChanged(object? sender, EventArgs e)
             => ExecuteOnUIThread(RefreshSerialInfo);
+
+        /// <summary>
+        /// 工位错误上报（状态机写 ErrorMessage：急停/超时/PLC 失联/校验失败等）→ 右下角粘滞卡片。
+        /// 与容阻/绝缘/内阻模块同口径（context 声明 UsesInAppErrorNotification，组合根不再弹居中阻塞窗）。
+        /// </summary>
+        private void OnContextErrorReported(object? sender, StationErrorEventArgs e)
+            => ExecuteOnUIThread(() => _notification.RaiseCard(
+                key: $"RT_ERROR|{_context.ModuleId}|{StationName}|{e.Message}",
+                level: AppMessageLevel.Error,
+                title: StationName,
+                message: e.Message,
+                ack: true,
+                sticky: true));
 
         private void RefreshSerialInfo()
         {
@@ -937,6 +946,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             _context.StateMachine.StateChanged -= OnStateChanged;
             _context.StateMachine.Faulted -= OnStateMachineFaulted;
             _context.SerialNumberChanged -= OnSerialNumberChanged;
+            _context.ErrorReported -= OnContextErrorReported;
             LanguageManager.Instance.PropertyChanged -= OnLanguageChanged;
             _profileManager.ProfilesChanged -= OnProfilesChanged;
         }

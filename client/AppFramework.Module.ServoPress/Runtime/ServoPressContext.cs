@@ -743,6 +743,11 @@ public sealed class ServoPressContext : IStationRuntime, IScanStepHost
     public event EventHandler<StationErrorEventArgs>? ErrorReported;
 
     /// <inheritdoc />
+    /// <remarks>压机运行报错由主页 VM 订阅 ErrorReported 落右下角粘滞卡片（与电容/绝缘/内阻模块同口径），
+    /// 组合根不再桥接居中阻塞弹窗——否则同一条报错居中、右下角各弹一次，功能重复。</remarks>
+    public bool UsesInAppErrorNotification => true;
+
+    /// <inheritdoc />
     public IReadOnlyList<LiveCurveSnapshot> GetLiveCurves()
     {
         (double[] x, double[] y) = Sampler.GetCurveSnapshot();

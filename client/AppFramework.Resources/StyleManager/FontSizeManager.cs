@@ -53,6 +53,7 @@ namespace AppFramework.Resources.StyleManager
                     // 派生属性必须一并通知：XAML 侧（AntTable 的 DataGrid 行高/列头高）直接绑本属性，
                     // 少这一句则绑定了 RowHeightAuto 的样式在字号变化后不会刷新
                     OnPropertyChanged(nameof(RowHeightAuto));
+                    OnPropertyChanged(nameof(RowHeightCompact));
                     OnPropertyChanged(nameof(AlarmHeaderHeight));
                 }
             }
@@ -90,6 +91,12 @@ namespace AppFramework.Resources.StyleManager
         /// 自适应行高（正文字体的 3 倍）：供表格行高/列头高直接绑定，随字号同步伸缩
         /// </summary>
         public double RowHeightAuto => BodyFontSize * 3;
+
+        /// <summary>
+        /// 紧凑行高（正文字体的 1.5 倍，默认 30）：供只读密集表格（如伺服压机主页步序/数据链）
+        /// 的 small 样式绑定，行高/列头高同比伸缩，避免视图写死像素。
+        /// </summary>
+        public double RowHeightCompact => BodyFontSize * 1.5;
 
         /// <summary>
         /// 报警卡片标题栏高度（正文字体的 2 倍，默认 40）：比通用行高（3 倍=60）更紧凑，

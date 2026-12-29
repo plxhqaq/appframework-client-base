@@ -7,7 +7,8 @@
 //          光栅脉冲格默认显示换算 mm 值，点击切换为原始脉冲值；
 //        · 卡片 B 手动操作：手自动切换/报警清除 → 复位回原/零漂校正 →
 //          正负点动 → 光栅尺清零/伺服使能（主页已不再暴露这些能力）；
-//        · 卡片 C IO 监控：SI1..SI12 与 SO1..SO8 状态灯（输入输出都监控）。
+//        · 卡片 C IO 监控：SI1..SI12 与 SO1..SO8 状态灯（输入输出都监控）；
+//          输入组末两盏 FN12/FN13 = U5-17 功能位（报警清除/物料检测，与老程序 IO 页同址）。
 //        单步触发、寄存器读写与响应回显由设备功能页（通用 PLC 功能页）提供，此处不再重复。
 // ============================================================================
 
@@ -21,6 +22,7 @@ using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Setting;
+using AppFramework.Service.Persistence;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 
@@ -104,7 +106,11 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 "SP_Dbg_SiResetHome", "SP_Dbg_SiAutoManual", "SP_Dbg_SiJogDown", "SP_Dbg_SiJogUp",
                 "SP_Dbg_SiLightCurtain", "SP_Dbg_SiOrigin", "SP_Dbg_SiUpperLimit", "SP_Dbg_SiLowerLimit",
             ];
-            InputLamps = [.. Enumerable.Range(1, 12).Select(i => new ServoPressIoLampViewModel($"SI{i}", inputDescriptionKeys[i - 1]))];
+            List<ServoPressIoLampViewModel> inputLamps = [.. Enumerable.Range(1, 12).Select(i => new ServoPressIoLampViewModel($"SI{i}", inputDescriptionKeys[i - 1]))];
+            // 报警清除/物料检测不在物理 SI 端子上，取 U5-17 输入功能状态 bit12/bit13（老程序 IO 页同址），归入输入灯组末尾
+            inputLamps.Add(new("FN12", "SP_Dbg_FnAlarmClear"));
+            inputLamps.Add(new("FN13", "SP_Dbg_FnMaterialInspection"));
+            InputLamps = inputLamps;
             OutputLamps = [.. Enumerable.Range(1, 8).Select(i => new ServoPressIoLampViewModel($"SO{i}"))];
 
             _jogSpeedValue = context.StationSection.GetPressInt("G0-41");
@@ -123,7 +129,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
         /// <summary>卡片 A 的 10 格读数（固定顺序；界面按 5 列 × 2 行网格摆放，格坐标见 LayoutRow/LayoutColumn）</summary>
         public IReadOnlyList<ServoPressDebugItemViewModel> RealtimeItems { get; }
 
-        /// <summary>卡片 C 输入端子灯（SI1..SI12，取快照 U5-15 物理输入位）</summary>
+        /// <summary>卡片 C 输入端子灯（SI1..SI12 取快照 U5-15 物理输入位；末两盏 FN12/FN13 取 U5-17 功能位 报警清除/物料检测）</summary>
         public IReadOnlyList<ServoPressIoLampViewModel> InputLamps { get; }
 
         /// <summary>卡片 C 输出端子灯（SO1..SO8，取快照 U5-16 物理输出位）</summary>
@@ -164,6 +170,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 snapshot.HistoryFaultCode,
                 snapshot.InputPortBits,
                 snapshot.OutputPortBits,
+                snapshot.FunctionInputBits,
                 _context.TriggerStatusText);
 
             if (key == _lastKey)
@@ -173,7 +180,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
 
             _lastKey = key;
 
-            string positionFormat = "F" + Math.Clamp(station.PositionDecimals, 0, 6);
+            string positionFormat = "F" + Math.Clamp(station.PositionDecimals, SavedValueRounding.MinDecimalPlaces, SavedValueRounding.MaxDecimalPlaces);
 
             ConnectionText = connection;
             _itemState.SetValue(snapshot.HasData
@@ -220,10 +227,14 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
                 : ServoPressEnumText.ToFaultDisplayText(snapshot.HistoryFaultCode));
 
             // 卡片 C IO 状态灯：输入 SI1..SI12 / 输出 SO1..SO8（指纹含两组位，变化才到这）
-            for (int i = 0; i < InputLamps.Count; i++)
+            for (int i = 0; i < 12; i++)
             {
                 InputLamps[i].SetOn((snapshot.InputPortBits & (1 << i)) != 0);
             }
+
+            // 输入组末两盏 = U5-17 功能位：bit12 报警清除、bit13 物料检测
+            InputLamps[12].SetOn(snapshot.IsAlarmClearInput);
+            InputLamps[13].SetOn(snapshot.IsMaterialInspectionInput);
 
             for (int i = 0; i < OutputLamps.Count; i++)
             {
@@ -289,6 +300,7 @@ namespace AppFramework.Module.ServoPress.UI.ViewModels
             int HistoryFaultCode,
             int InputPortBits,
             int OutputPortBits,
+            int FunctionInputBits,
             string TriggerStatus);
 
         #endregion

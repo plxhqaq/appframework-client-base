@@ -210,7 +210,8 @@
                                           ItemTemplate="{StaticResource SpIoLampTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="6"/>
+                                        <!-- 14 盏 = SI1..SI12 + U5-17 功能位 FN12 报警清除 / FN13 物料检测 -->
+                                        <UniformGrid Columns="7"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>

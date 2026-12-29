@@ -10915,9 +10915,6 @@
   <data name="SP_Section_RangeBindings" xml:space="preserve">
     <value>绑定范围</value>
   </data>
-  <data name="SP_Col_No" xml:space="preserve">
-    <value>序号</value>
-  </data>
   <data name="SP_Col_Name" xml:space="preserve">
     <value>名称</value>
   </data>
@@ -11341,10 +11338,10 @@
     <value>点动速度</value>
   </data>
   <data name="SP_Dbg_IoInputs" xml:space="preserve">
-    <value>输入 SI1–SI12</value>
+    <value>输入</value>
   </data>
   <data name="SP_Dbg_IoOutputs" xml:space="preserve">
-    <value>输出 SO1–SO8</value>
+    <value>输出</value>
   </data>
   <data name="SP_Dbg_SiEnable" xml:space="preserve">
     <value>伺服使能</value>
@@ -11381,6 +11378,12 @@
   </data>
   <data name="SP_Dbg_SiLowerLimit" xml:space="preserve">
     <value>下限位</value>
+  </data>
+  <data name="SP_Dbg_FnAlarmClear" xml:space="preserve">
+    <value>报警清除信号</value>
+  </data>
+  <data name="SP_Dbg_FnMaterialInspection" xml:space="preserve">
+    <value>物料检测信号</value>
   </data>
   <data name="SP_Dbg_RasterPulseHint" xml:space="preserve">
     <value>点击切换 mm/脉冲显示</value>

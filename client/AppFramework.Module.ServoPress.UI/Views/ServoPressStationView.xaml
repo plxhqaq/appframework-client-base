@@ -60,37 +60,8 @@
             <Setter Property="ContentTemplateSelector" Value="{StaticResource AntStringContentTemplateSelector}"/>
         </Style>
 
-        <!-- 主页紧凑表格：覆盖全局 60px 行高/表头高，保证 4-6 步序 + 1 条数据链结果一屏可见 -->
-        <Style x:Key="HomeTableColumnHeaderStyle" TargetType="DataGridColumnHeader"
-               BasedOn="{StaticResource AntDataGridColumnHeaderStyle}">
-            <Setter Property="Padding" Value="4,0"/>
-            <Setter Property="FontSize" Value="13"/>
-        </Style>
-        <Style x:Key="HomeTableCellStyle" TargetType="DataGridCell"
-               BasedOn="{StaticResource AntDataGridCellStyle}">
-            <Setter Property="Padding" Value="4,0"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="HomeTableStyle" TargetType="DataGrid" BasedOn="{StaticResource AntDataGridBaseStyle}">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="RowHeight" Value="28"/>
-            <Setter Property="ColumnHeaderHeight" Value="28"/>
-            <Setter Property="CellStyle" Value="{StaticResource HomeTableCellStyle}"/>
-            <Setter Property="ColumnHeaderStyle" Value="{StaticResource HomeTableColumnHeaderStyle}"/>
-            <Setter Property="AutoGenerateColumns" Value="False"/>
-            <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="CanUserAddRows" Value="False"/>
-            <Setter Property="CanUserDeleteRows" Value="False"/>
-            <Setter Property="CanUserResizeRows" Value="False"/>
-            <Setter Property="HeadersVisibility" Value="Column"/>
-            <Setter Property="RowHeaderWidth" Value="0"/>
-            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-            <Setter Property="SelectionMode" Value="Single"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
-        </Style>
+        <!-- 主页表格样式对齐记录查询页：直接吃 AntDataGridBaseStyle 隐式样式（字号/行高/行号表头随 FontSizeManager），
+             序号走 hc 内置 DataGridRowHeader（LoadingRow 赋号），不再自建序号列与覆盖行高 -->
 
         <!-- 数据链结果行：沿用全局表格 hover/选中语义 -->
         <Style x:Key="DataChainRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource AntDataGridRowStyle}"/>
@@ -309,7 +280,7 @@
             </Grid>
         </Border>
 
-        <!-- 下部：左 = 实时压力-位移曲线，右 = 步序列表 + 数据链结果列表 -->
+        <!-- 下部：左 = 实时压力-位移曲线，右 = 数据链结果列表（上）+ 步序列表（下） -->
         <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*" MinWidth="300"/>
@@ -327,9 +298,9 @@
 
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <!-- 压装通常 4-6 步、数据链通常 1 条结果：步序卡按内容需要多分高度，避免 6 步时被截断 -->
-                    <RowDefinition Height="2.6*"/>
+                    <!-- 数据链结果通常 1 条放上；步序卡放下并按内容多分高度，避免 6 步时被截断 -->
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="2.6*"/>
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" CornerRadius="6" Padding="5,4"
@@ -340,39 +311,27 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Margin="2,0,0,2" FontWeight="Bold"
-                                   Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"
+                                   FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                   Text="{Binding [SP_Section_DataChainResult], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource AntTextBlockBaseStyle}"/>
-                        <DataGrid Grid.Row="1" Style="{StaticResource HomeTableStyle}"
-                                  RowStyle="{StaticResource StepRowStyle}"
-                                  ItemsSource="{Binding Steps}" IsReadOnly="True"
-                                  CanUserAddRows="False" SelectionMode="Single">
+                        <DataGrid Grid.Row="1" Style="{StaticResource AntDataGridSmallStyle}"
+                                  LoadingRow="Table_LoadingRow"
+                                  RowStyle="{StaticResource DataChainRowStyle}"
+                                  ItemsSource="{Binding DataChainResults}" IsReadOnly="True"
+                                  CanUserAddRows="False" SelectionMode="Single"
+                                  AutoGenerateColumns="False">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Width="42"
-                                                    Header="{Binding [SP_Col_No], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding StepNumber}"/>
-                                <DataGridTextColumn Width="*" MinWidth="70"
+                                <DataGridTextColumn Width="1.2*" MinWidth="100"
                                                     Header="{Binding [SP_Col_Name], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding DisplayName}"/>
-                                <DataGridTextColumn Width="66"
-                                                    Header="{Binding [SP_Col_PressPosition], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding PressPositionText}"/>
-                                <DataGridTextColumn Width="78"
-                                                    Header="{Binding [SP_Col_PressureMin], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding PressureMinText}"/>
-                                <DataGridTextColumn Width="78"
-                                                    Header="{Binding [SP_Col_PressureMax], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding PressureMaxText}"/>
-                                <DataGridTextColumn Width="86"
-                                                    Header="{Binding [SP_Col_HoldTime], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding HoldTimeText}"/>
-                                <DataGridTextColumn Width="78"
-                                                    Header="{Binding [SP_Col_MaxPressure], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding MaxPressureText}"/>
-                                <DataGridTemplateColumn Width="54"
+                                                    Binding="{Binding ItemName}"/>
+                                <DataGridTextColumn Width="1.5*" MinWidth="110"
+                                                    Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding ValueText}"/>
+                                <DataGridTemplateColumn Width="SizeToHeader" MinWidth="56"
                                                         Header="{Binding [SP_Col_Result], Source={x:Static lang:LanguageManager.Instance}}">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding ResultText}" Style="{StaticResource StepResultTextStyle}"/>
+                                            <TextBlock Text="{Binding ResultText}" Style="{StaticResource DataChainResultTextStyle}"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -389,24 +348,39 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Margin="2,0,0,2" FontWeight="Bold"
-                                   Text="{Binding [SP_Section_DataChainResult], Source={x:Static lang:LanguageManager.Instance}}"
+                                   FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
+                                   Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource AntTextBlockBaseStyle}"/>
-                        <DataGrid Grid.Row="1" Style="{StaticResource HomeTableStyle}"
-                                  RowStyle="{StaticResource DataChainRowStyle}"
-                                  ItemsSource="{Binding DataChainResults}" IsReadOnly="True"
-                                  CanUserAddRows="False" SelectionMode="Single">
+                        <DataGrid Grid.Row="1" Style="{StaticResource AntDataGridSmallStyle}"
+                                  LoadingRow="Table_LoadingRow"
+                                  RowStyle="{StaticResource StepRowStyle}"
+                                  ItemsSource="{Binding Steps}" IsReadOnly="True"
+                                  CanUserAddRows="False" SelectionMode="Single"
+                                  AutoGenerateColumns="False">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Width="1.2*" MinWidth="100"
+                                <DataGridTextColumn Width="*" MinWidth="70"
                                                     Header="{Binding [SP_Col_Name], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding ItemName}"/>
-                                <DataGridTextColumn Width="1.5*" MinWidth="110"
-                                                    Header="{Binding [STV_Value], Source={x:Static lang:LanguageManager.Instance}}"
-                                                    Binding="{Binding ValueText}"/>
-                                <DataGridTemplateColumn Width="64"
+                                                    Binding="{Binding DisplayName}"/>
+                                <DataGridTextColumn Width="SizeToHeader" MinWidth="66"
+                                                    Header="{Binding [SP_Col_PressPosition], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding PressPositionText}"/>
+                                <DataGridTextColumn Width="SizeToHeader" MinWidth="70"
+                                                    Header="{Binding [SP_Col_PressureMin], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding PressureMinText}"/>
+                                <DataGridTextColumn Width="SizeToHeader" MinWidth="70"
+                                                    Header="{Binding [SP_Col_PressureMax], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding PressureMaxText}"/>
+                                <DataGridTextColumn Width="SizeToHeader" MinWidth="78"
+                                                    Header="{Binding [SP_Col_HoldTime], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding HoldTimeText}"/>
+                                <DataGridTextColumn Width="SizeToHeader" MinWidth="70"
+                                                    Header="{Binding [SP_Col_MaxPressure], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    Binding="{Binding MaxPressureText}"/>
+                                <DataGridTemplateColumn Width="SizeToHeader" MinWidth="48"
                                                         Header="{Binding [SP_Col_Result], Source={x:Static lang:LanguageManager.Instance}}">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding ResultText}" Style="{StaticResource DataChainResultTextStyle}"/>
+                                            <TextBlock Text="{Binding ResultText}" Style="{StaticResource StepResultTextStyle}"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
