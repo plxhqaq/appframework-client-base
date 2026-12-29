@@ -188,7 +188,7 @@
              筛选字段标签放在输入框左侧（FilterLabeledField），折叠态首行只有输入框一行高（约 32），
              加卡片边框与内容上下各 2 仍低于 65 槽位，不再出现序列号输入框被裁切；
              卡片内边距统一由内容 Grid 的上下 2 承担。 -->
-        <Grid Grid.Row="0" Margin="10 5">
+        <Grid Grid.Row="0" Margin="10 4 10 5">
             <Grid.Style>
                 <Style TargetType="Grid">
                     <Setter Property="MinHeight" Value="65"/>

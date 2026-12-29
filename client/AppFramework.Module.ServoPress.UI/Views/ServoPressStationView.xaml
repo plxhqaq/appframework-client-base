@@ -113,8 +113,8 @@
 
     <!-- 卡片背景 RegionBrush 随明暗主题切换；Margin 与共享主页一致（间隙由 HomeView 外边距控制）。
          卡片高度由后台代码按宿主 ScrollViewer 视口自适应计算，不写死像素。 -->
-    <controls:StationCard x:Name="RootCard" Margin="2">
-    <Grid>
+    <controls:StationCard x:Name="RootCard">
+        <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -303,14 +303,12 @@
                     <RowDefinition Height="2.6*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" CornerRadius="6" Padding="5,4"
-                        Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-                    <Grid>
+                    <Grid Grid.Row="0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Margin="2,0,0,2" FontWeight="Bold"
+                        <TextBlock Grid.Row="0" Margin="2,0,0,0" FontWeight="Bold"
                                    FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                    Text="{Binding [SP_Section_DataChainResult], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource AntTextBlockBaseStyle}"/>
@@ -319,7 +317,7 @@
                                   RowStyle="{StaticResource DataChainRowStyle}"
                                   ItemsSource="{Binding DataChainResults}" IsReadOnly="True"
                                   CanUserAddRows="False" SelectionMode="Single"
-                                  AutoGenerateColumns="False">
+                                  AutoGenerateColumns="False" CanUserSortColumns="False" IsHitTestVisible="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Width="1.2*" MinWidth="100"
                                                     Header="{Binding [SP_Col_Name], Source={x:Static lang:LanguageManager.Instance}}"
@@ -338,16 +336,14 @@
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
-                </Border>
 
-                <Border Grid.Row="1" Margin="0,4,0,0" CornerRadius="6" Padding="5,4"
-                        Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource SplitBrush}" BorderThickness="1">
-                    <Grid>
+
+                    <Grid Grid.Row="1">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Margin="2,0,0,2" FontWeight="Bold"
+                        <TextBlock Grid.Row="0" Margin="2,0,0,0" FontWeight="Bold"
                                    FontSize="{Binding CommentFontSize, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                    Text="{Binding [SP_Section_Steps], Source={x:Static lang:LanguageManager.Instance}}"
                                    Style="{StaticResource AntTextBlockBaseStyle}"/>
@@ -356,7 +352,7 @@
                                   RowStyle="{StaticResource StepRowStyle}"
                                   ItemsSource="{Binding Steps}" IsReadOnly="True"
                                   CanUserAddRows="False" SelectionMode="Single"
-                                  AutoGenerateColumns="False">
+                                  AutoGenerateColumns="False" CanUserSortColumns="False" IsHitTestVisible="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Width="*" MinWidth="70"
                                                     Header="{Binding [SP_Col_Name], Source={x:Static lang:LanguageManager.Instance}}"
@@ -387,8 +383,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
-                </Border>
-            </Grid>
+                </Grid>
         </Grid>
     </Grid>
     </controls:StationCard>
