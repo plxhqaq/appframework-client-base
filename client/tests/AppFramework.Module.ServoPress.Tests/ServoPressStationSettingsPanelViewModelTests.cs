@@ -352,6 +352,38 @@ public sealed class ServoPressStationSettingsPanelViewModelTests
     }
 
     [Fact]
+    public void UnitEdits_DoNotPolluteGlobalContext_BeforeSave_AndPersistThroughWriteTo()
+    {
+        // 全局单位上下文的唯一事实源 = 运行时已保存段（ServoPressContext.LoadStationSection 灌入）；
+        // 面板编辑未保存前不得改写它（否则步序列/档案步序/保存元数据与主页实时压力口径分裂，取消编辑还会留脏单位）。
+        ServoPressStationSection saved = ServoPressStationSection.CreateDefault(); // 默认 Newton
+        ServoPressUnitContext.Update(saved);
+        try
+        {
+            ServoPressStationSettingsPanelViewModel vm = new();
+            vm.Load(JsonSerializer.Serialize(saved), () => { });
+
+            vm.PressureUnitModeIndex = (int)ServoPressureUnitMode.Custom;
+            vm.CustomPressureUnitName = "kN";
+            vm.CustomPressureUnitFactor = 0.00980665;
+
+            // 未保存：全局上下文仍按已生效单位显示，面板自身预览已反映编辑值
+            Assert.Equal("N", ServoPressUnitContext.Current.UnitName);
+            Assert.Contains("kN", vm.UnitPreviewText);
+
+            // 单位三字段随 WriteTo 往返持久（保存链路依赖此序列化结果）
+            ServoPressStationSection reloaded = JsonSerializer.Deserialize<ServoPressStationSection>(vm.WriteTo())!;
+            Assert.Equal(ServoPressureUnitMode.Custom, reloaded.PressureUnitMode);
+            Assert.Equal("kN", reloaded.CustomPressureUnitName);
+            Assert.Equal(0.00980665, reloaded.CustomPressureUnitFactor, 12);
+        }
+        finally
+        {
+            ServoPressUnitContext.Update(saved);
+        }
+    }
+
+    [Fact]
     public async Task ReadAndWritePress_RoundTripsThroughPanel()
     {
         FakeServoPressTransport transport = new();

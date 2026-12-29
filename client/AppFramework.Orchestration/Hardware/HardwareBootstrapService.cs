@@ -273,6 +273,14 @@ namespace AppFramework.Orchestration.Hardware
                         applied++;
                         AppLogger.Info($"硬件 {device.Name} 自启动/自动重连设置已更新（AutoStart={spec.AutoStart}, AutoReconnect={spec.AutoReconnect}, Interval={spec.ReconnectIntervalSeconds}s）", "Hardware", category: LogCategory.Device);
                     }
+
+                    if (TrySyncServoPressParametersJson(device, spec.Config))
+                    {
+                        // 仅压机参数段（ParametersJson，含单位/采集/判定等软件侧设置）变化 → 不断连热替换字符串；
+                        // ServoPressContext.StationSection 按 JSON 引用失效缓存，下次读取即按新段刷新单位上下文。
+                        applied++;
+                        AppLogger.Info($"硬件 {device.Name} 压机参数段已热应用（工位设置段随下次读取生效）", "Hardware", category: LogCategory.Device);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -780,6 +788,28 @@ namespace AppFramework.Orchestration.Hardware
         /// <summary>读取设备指纹（未知返回 null，比对时视为变化 → 重建）</summary>
         private string? GetFingerprint(string key)
             => _fingerprints.TryGetValue(key, out string? fingerprint) ? fingerprint : null;
+
+        /// <summary>
+        /// 热重载的「未变更」分支里同步压机参数段：配置与 live 设备的 ParametersJson 内容不同时整体替换
+        /// （同内容不重写，避免引用抖动触发无谓的段重载）。指纹只覆盖连接参数（Settings），
+        /// 单位等软件侧参数全在 ParametersJson 内，漏同步会导致保存后主页/调试页仍按旧段显示。
+        /// </summary>
+        internal static bool TrySyncServoPressParametersJson(IHardwareDevice device, object? config)
+        {
+            if (device is not IServoPressDevice servo || config is not ServoPressInstanceConfig servoConfig)
+            {
+                return false;
+            }
+
+            string incoming = servoConfig.ParametersJson ?? string.Empty;
+            if (string.Equals(servo.ParametersJson ?? string.Empty, incoming, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            servo.ParametersJson = incoming;
+            return true;
+        }
 
         /// <summary>注册表键（与 <see cref="HardwareRegistry"/> 一致）</summary>
         private static string BuildKey(HardwareCategory category, string name) => $"{category}:{name}";

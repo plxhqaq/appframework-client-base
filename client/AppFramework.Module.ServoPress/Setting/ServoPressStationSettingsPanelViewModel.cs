@@ -931,14 +931,10 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
         RefreshSoftwareRowStates();
     }
 
-    private void OnUnitChanged()
-    {
-        RefreshUnits();
-    }
-
     private void RefreshUnits()
     {
-        ServoPressUnitContext.Update(Section);
+        // 全局 ServoPressUnitContext 唯一写入方是运行时段加载（ServoPressContext.LoadStationSection）：
+        // 面板只刷新自身行与预览，保存热应用后主页/步序列/元数据随 Changed 事件统一切到新单位。
         foreach (ServoPressSettingRowViewModel row in _allRows) row.Refresh();
         foreach (ServoPressCalibrationRowViewModel row in _calibration) row.Refresh();
         foreach (ServoPressCompensationRowViewModel row in _compensation) row.Refresh();
