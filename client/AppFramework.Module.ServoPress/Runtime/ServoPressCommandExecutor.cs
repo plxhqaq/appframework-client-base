@@ -26,6 +26,32 @@ public static class ServoPressCommandExecutor
         await transport.WriteHoldingRegistersAsync(register, [0], ServoPressRequestPriority.High, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 强制触发输出功能位并保持一段时间后写回原值（P5-97..108 写 0x10 = 始终有效）。
+    /// 无论正常到时还是中途取消，finally 都以无取消令牌尽力回写原值，避免输出粘滞长鸣。
+    /// </summary>
+    public static async Task ForceOutputPulseAsync(
+        IServoPressTransport transport,
+        ushort register,
+        ushort forceValue,
+        int holdMs,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        ushort[] original = await transport
+            .ReadHoldingRegistersAsync(register, 1, ServoPressRequestPriority.High, cancellationToken)
+            .ConfigureAwait(false);
+        try
+        {
+            await transport.WriteHoldingRegistersAsync(register, [forceValue], ServoPressRequestPriority.High, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(Math.Clamp(holdMs, 100, 60000), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await transport.WriteHoldingRegistersAsync(register, [original[0]], ServoPressRequestPriority.High, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>写单个 16 位寄存器（High 优先级）。</summary>
     public static Task WriteRegisterAsync(
         IServoPressTransport transport,

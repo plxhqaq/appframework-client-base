@@ -11,6 +11,7 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Data.Processing.Engine;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Configuration;
+using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.Integration;
 using AppFramework.Module.ServoPress.Addressing;
@@ -34,6 +35,7 @@ public sealed class ServoPressStateMachineFactory
     private readonly IStateMachineManager _stateMachineManager;
     private readonly IPlcManager _plcManager;
     private readonly IConfigManager _configManager;
+    private readonly IHardwareRegistry _hardwareRegistry;
     private readonly IScanExternalValidation? _externalValidation;
     private readonly IRetestLimitGate? _retestLimitGate;
     private readonly ProcessingGraphEngine? _graphEngine;
@@ -42,12 +44,14 @@ public sealed class ServoPressStateMachineFactory
     /// <param name="stateMachineManager">状态机管理器</param>
     /// <param name="plcManager">PLC 管理器（按工位绑定的连接名解析客户端）</param>
     /// <param name="configManager">配置管理器（读工位设备级设置段 ModuleSectionJson）</param>
+    /// <param name="hardwareRegistry">统一硬件注册表（按名解析伺服压机实例，压机专用传输的唯一来源；与 Hipot/内阻工厂同构）</param>
     /// <param name="externalValidation">外部准入校验（null = 未接入集成层，仅本地档案规则校验）</param>
     public ServoPressStateMachineFactory(
         IProfileManager profileManager,
         IStateMachineManager stateMachineManager,
         IPlcManager plcManager,
         IConfigManager configManager,
+        IHardwareRegistry hardwareRegistry,
         IScanExternalValidation? externalValidation = null,
         IRetestLimitGate? retestLimitGate = null,
         ProcessingGraphEngine? graphEngine = null)
@@ -56,6 +60,7 @@ public sealed class ServoPressStateMachineFactory
         _stateMachineManager = stateMachineManager ?? throw new ArgumentNullException(nameof(stateMachineManager));
         _plcManager = plcManager ?? throw new ArgumentNullException(nameof(plcManager));
         _configManager = configManager ?? throw new ArgumentNullException(nameof(configManager));
+        _hardwareRegistry = hardwareRegistry ?? throw new ArgumentNullException(nameof(hardwareRegistry));
         _externalValidation = externalValidation;
         _retestLimitGate = retestLimitGate;
         _graphEngine = graphEngine;
@@ -91,7 +96,8 @@ public sealed class ServoPressStateMachineFactory
             plcClientName,
             servoPressName,
             _plcManager,
-            _configManager)
+            _configManager,
+            _hardwareRegistry)
         {
             Profile = profile,
             ExternalValidation = _externalValidation,

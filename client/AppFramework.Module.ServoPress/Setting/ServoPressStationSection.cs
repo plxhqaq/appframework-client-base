@@ -128,6 +128,19 @@ public sealed class ServoPressStationSection
     /// <summary>运行结束后自动零漂校正的延迟时间(ms)，默认 3000。</summary>
     public int AutoZeroDriftDelayMs { get; set; } = 3000;
 
+    /// <summary>NG 蜂鸣器挂接的输出功能寄存器码（P5-97..108 之一）；空 = 未启用。</summary>
+    public string NgBuzzerOutputCode { get; set; } = string.Empty;
+
+    /// <summary>NG 蜂鸣器强制触发时长(ms)，默认 1000；到时后把寄存器写回原值。</summary>
+    public int NgBuzzerDurationMs { get; set; } = 1000;
+
+    /// <summary>蜂鸣器可选输出点：地址 1377..1388（P5-97..P5-108）的输出功能映射寄存器。</summary>
+    public static IReadOnlyList<string> NgBuzzerOutputCodes { get; } =
+        ServoPressRegisterCatalog.All
+            .Where(d => d.Address is >= 1377 and <= 1388)
+            .Select(d => d.Code)
+            .ToList();
+
     // ========================================================================
     // 3. 压机参数（寄存器工程整数，按功能码 Key）
     // ========================================================================
@@ -185,6 +198,11 @@ public sealed class ServoPressStationSection
         TriggerConfirmTimeoutMs = Math.Clamp(TriggerConfirmTimeoutMs, 100, 10000);
         TriggerArmTimeoutMs = Math.Clamp(TriggerArmTimeoutMs, 0, 3600000);
         AutoZeroDriftDelayMs = Math.Clamp(AutoZeroDriftDelayMs, 0, 600000);
+        if (NgBuzzerOutputCode.Length > 0 && !NgBuzzerOutputCodes.Contains(NgBuzzerOutputCode))
+        {
+            NgBuzzerOutputCode = string.Empty;
+        }
+        NgBuzzerDurationMs = Math.Clamp(NgBuzzerDurationMs, 100, 60000);
         if (PressureUnitMode == ServoPressureUnitMode.Custom)
         {
             if (string.IsNullOrWhiteSpace(CustomPressureUnitName))

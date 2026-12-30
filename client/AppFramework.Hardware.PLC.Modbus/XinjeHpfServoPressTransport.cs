@@ -169,6 +169,33 @@ public static class ServoPressRtuCodec
         uint raw = unchecked((uint)(int)value);
         return ((ushort)(raw & 0xFFFF), (ushort)(raw >> 16));
     }
+
+    /// <summary>从 2 个连续寄存器组合 IEEE754 单精度（低字在前，与 <see cref="CombineInt32"/> 同字序）。</summary>
+    public static float CombineFloat(ushort low, ushort high) =>
+        BitConverter.Int32BitsToSingle(unchecked((int)((uint)low | ((uint)high << 16))));
+
+    public static (ushort Low, ushort High) SplitFloat(float value) =>
+        Split32(unchecked((uint)BitConverter.SingleToInt32Bits(value)));
+
+    /// <summary>从 4 个连续寄存器组合 IEEE754 双精度（低字在前，与 long 分支同字序）。</summary>
+    public static double CombineDouble(ReadOnlySpan<ushort> registers)
+    {
+        if (registers.Length != 4) throw new ArgumentException("double 需要 4 个寄存器", nameof(registers));
+        uint low = (uint)registers[0] | ((uint)registers[1] << 16);
+        uint high = (uint)registers[2] | ((uint)registers[3] << 16);
+        return BitConverter.Int64BitsToDouble(unchecked((long)(((ulong)high << 32) | low)));
+    }
+
+    public static ushort[] SplitDouble(double value)
+    {
+        ulong raw = unchecked((ulong)BitConverter.DoubleToInt64Bits(value));
+        ushort[] regs = new ushort[4];
+        for (int i = 0; i < 4; i++)
+        {
+            regs[i] = (ushort)((raw >> (i * 16)) & 0xFFFF);
+        }
+        return regs;
+    }
 }
 
 /// <summary>压机专用 Modbus-RTU 传输。</summary>
@@ -593,6 +620,16 @@ public sealed class XinjeHpfServoPressTransport : HardwareDeviceBase, IServoPres
             uint high = (uint)v[2] | ((uint)v[3] << 16);
             return (T)(object)unchecked((long)(((ulong)high << 32) | low));
         }
+        if (type == typeof(float))
+        {
+            ushort[] v = await ReadHoldingRegistersAsync(reg, 2, ServoPressRequestPriority.Normal, cancellationToken).ConfigureAwait(false);
+            return (T)(object)ServoPressRtuCodec.CombineFloat(v[0], v[1]);
+        }
+        if (type == typeof(double))
+        {
+            ushort[] v = await ReadHoldingRegistersAsync(reg, 4, ServoPressRequestPriority.Normal, cancellationToken).ConfigureAwait(false);
+            return (T)(object)ServoPressRtuCodec.CombineDouble(v);
+        }
         throw new NotSupportedException($"专用压机传输不支持读取类型 {type.Name}");
     }
 
@@ -620,6 +657,13 @@ public sealed class XinjeHpfServoPressTransport : HardwareDeviceBase, IServoPres
                     (ushort low, ushort high) = ServoPressRtuCodec.Split32(ui);
                     return WriteHoldingRegistersAsync(reg, [low, high], ServoPressRequestPriority.High, cancellationToken);
                 }
+            case float f:
+                {
+                    (ushort low, ushort high) = ServoPressRtuCodec.SplitFloat(f);
+                    return WriteHoldingRegistersAsync(reg, [low, high], ServoPressRequestPriority.High, cancellationToken);
+                }
+            case double d:
+                return WriteHoldingRegistersAsync(reg, ServoPressRtuCodec.SplitDouble(d), ServoPressRequestPriority.High, cancellationToken);
             default:
                 throw new NotSupportedException($"专用压机传输不支持写入类型 {value?.GetType().Name ?? "null"}");
         }

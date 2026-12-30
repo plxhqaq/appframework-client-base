@@ -180,6 +180,10 @@
 
                                 <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="触发相关寄存器（G0-03 硬件双 IO / G0-05 模拟量采样频率）"/>
                                 <ItemsControl ItemsSource="{Binding TriggerRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
+
+                                <TextBlock Style="{StaticResource SettingCardTitleStyle}" Margin="0,12,0,0" Text="NG 蜂鸣器（完成态强制触发输出点）"/>
+                                <TextBlock Style="{StaticResource HintStyle}" Text="总结果 NG 进入完成态时，向所选 P5-97..108 输出功能寄存器写 0x10（始终有效）强制触发蜂鸣，到时后写回原值；异常中止不触发。蜂鸣器接对应 SO 端子。"/>
+                                <ItemsControl ItemsSource="{Binding BuzzerSettingRows}" ItemTemplate="{StaticResource RegisterRowTemplate}"/>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

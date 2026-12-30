@@ -668,6 +668,7 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
     public ObservableCollection<ServoPressSoftwareSettingRowViewModel> CompensationToggleRows { get; } = [];
     public ObservableCollection<ServoPressSoftwareSettingRowViewModel> MaterialInspectionRows { get; } = [];
     public ObservableCollection<ServoPressSoftwareSettingRowViewModel> CalibrationToggleRows { get; } = [];
+    public ObservableCollection<ServoPressSoftwareSettingRowViewModel> BuzzerSettingRows { get; } = [];
 
     private readonly List<ServoPressSettingRowViewModel> _allRows = [];
     private readonly List<ServoPressCalibrationRowViewModel> _calibration = [];
@@ -771,6 +772,30 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
     public int AfterCompletedActionIndex { get => (int)Section.AfterCompletedAction; set { Section.AfterCompletedAction = (ServoPressAfterCompletedAction)Math.Clamp(value, 0, 1); Dirty(); } }
     public bool AutoZeroDriftEnabled { get => Section.AutoZeroDriftEnabled; set { Section.AutoZeroDriftEnabled = value; Dirty(); } }
     public int AutoZeroDriftDelayMs { get => Section.AutoZeroDriftDelayMs; set { Section.AutoZeroDriftDelayMs = Math.Clamp(value, 0, 600000); Dirty(); } }
+
+    // ===== NG 蜂鸣器：输出点选项索引 0 = 未启用，1..N 对应 ServoPressStationSection.NgBuzzerOutputCodes =====
+    public int NgBuzzerOutputIndex
+    {
+        get
+        {
+            IReadOnlyList<string> codes = ServoPressStationSection.NgBuzzerOutputCodes;
+            for (int i = 0; i < codes.Count; i++)
+            {
+                if (string.Equals(codes[i], Section.NgBuzzerOutputCode, StringComparison.Ordinal))
+                {
+                    return i + 1;
+                }
+            }
+            return 0;
+        }
+        set
+        {
+            IReadOnlyList<string> codes = ServoPressStationSection.NgBuzzerOutputCodes;
+            Section.NgBuzzerOutputCode = value >= 1 && value <= codes.Count ? codes[value - 1] : string.Empty;
+            Dirty();
+        }
+    }
+    public int NgBuzzerDurationMs { get => Section.NgBuzzerDurationMs; set { Section.NgBuzzerDurationMs = Math.Clamp(value, 100, 60000); Dirty(); } }
 
     // ===== 6 补偿与物料检测 =====
     public bool PositionCompensationEnabled { get => Section.PositionCompensationEnabled; set { Section.PositionCompensationEnabled = value; Dirty(); } }
@@ -1104,6 +1129,22 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
             () => RequireSerialNumberBeforeStart, value => RequireSerialNumberBeforeStart = value,
             () => IsSoftwareTriggerMode));
 
+        // ----- NG 蜂鸣器：总结果 NG 进完成态强制触发输出点、到时写回原值 -----
+        string[] buzzerOptions = new string[ServoPressStationSection.NgBuzzerOutputCodes.Count + 1];
+        buzzerOptions[0] = "未启用";
+        for (int i = 0; i < ServoPressStationSection.NgBuzzerOutputCodes.Count; i++)
+        {
+            string code = ServoPressStationSection.NgBuzzerOutputCodes[i];
+            buzzerOptions[i + 1] = $"{code}（{ServoPressRegisterCatalog.Find(code)?.DisplayName ?? code}）";
+        }
+        AddSoftwareRow(BuzzerSettingRows, ServoPressSoftwareSettingRowViewModel.Choice(
+            "NG 蜂鸣器输出点", "总结果 NG 进入完成态时，向所选 P5 输出功能寄存器写 0x10（始终有效）强制触发蜂鸣，到时后写回原值；异常中止不触发。", string.Empty, string.Empty,
+            ToOptionList(buzzerOptions), () => NgBuzzerOutputIndex, value => NgBuzzerOutputIndex = value));
+        AddSoftwareRow(BuzzerSettingRows, ServoPressSoftwareSettingRowViewModel.Number(
+            "NG 蜂鸣时长", "强制触发保持时间（默认 1000ms；范围 100..60000ms）", "ms", "P5-97..108",
+            () => NgBuzzerDurationMs, value => NgBuzzerDurationMs = (int)Math.Round(value), 100, 60000, 0, 100,
+            () => NgBuzzerOutputIndex > 0));
+
         // ----- 闭环校正：运行结束后延迟自动零漂校正 -----
         AddSoftwareRow(AutoZeroSettingRows, ServoPressSoftwareSettingRowViewModel.Switch(
             "运行结束后自动零漂校正", "测试完成进入完成态后，延迟指定时间自动执行一次零漂校正（F3-09）；离开完成态/停机自动取消", "F3-09",
@@ -1156,6 +1197,7 @@ public sealed class ServoPressStationSettingsPanelViewModel : INotifyPropertyCha
             nameof(TriggerPulseMs), nameof(TriggerConfirmTimeoutMs), nameof(TriggerArmTimeoutMs),
             nameof(RequireSerialNumberBeforeStart), nameof(AfterCompletedActionIndex),
             nameof(AutoZeroDriftEnabled), nameof(AutoZeroDriftDelayMs), nameof(PositionCompensationEnabled),
+            nameof(NgBuzzerOutputIndex), nameof(NgBuzzerDurationMs),
             nameof(MaterialInspectionEnabled), nameof(MaterialInspectionReverse), nameof(MaterialInspectionTerminal),
             nameof(MaterialInspectionHex), nameof(CalibrationEnabled)
         })

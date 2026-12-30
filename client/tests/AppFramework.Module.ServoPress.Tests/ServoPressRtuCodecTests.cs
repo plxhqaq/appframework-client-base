@@ -71,6 +71,28 @@ public sealed class ServoPressRtuCodecTests
     }
 
     [Fact]
+    public void FloatAndDoubleWordOrder_RoundTripLowWordFirst()
+    {
+        foreach (float value in new[] { 0f, 1.5f, -150.25f, 9.80665f, float.MinValue })
+        {
+            (ushort low, ushort high) = ServoPressRtuCodec.SplitFloat(value);
+            Assert.Equal(value, ServoPressRtuCodec.CombineFloat(low, high));
+        }
+
+        // IEEE754 单精度位模式锚定字序：1.0f = 0x3F800000 → 低字 0x0000、高字 0x3F80
+        (ushort low1, ushort high1) = ServoPressRtuCodec.SplitFloat(1.0f);
+        Assert.Equal((ushort)0x0000, low1);
+        Assert.Equal((ushort)0x3F80, high1);
+
+        foreach (double value in new[] { 0d, 1.5d, -150.25d, 9.80665d, double.MinValue })
+        {
+            ushort[] regs = ServoPressRtuCodec.SplitDouble(value);
+            Assert.Equal(4, regs.Length);
+            Assert.Equal(value, ServoPressRtuCodec.CombineDouble(regs));
+        }
+    }
+
+    [Fact]
     public void Options_DefaultRs485EvenParity115200_AndParseSettings()
     {
         XinjeHpfServoPressOptions defaults = XinjeHpfServoPressOptions.FromSettings("Press1", null);

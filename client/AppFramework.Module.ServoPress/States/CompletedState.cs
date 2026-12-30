@@ -5,8 +5,9 @@
 //          1) 结果块稳态读取（窗口 500ms/超时 5s，连续两次一致）；失败降级软件采样；
 //          2) 数据链评估（压机侧结果优先；压机 OK 才启用软件范围判定；显示单位投影）；
 //          3) 写入 Context.LastEvaluation / CurrentResult / 测试完成时间；
-//        驻留期间：若启用“运行结束后延迟自动零漂校正”，延迟到点后执行一次零漂校正
-//        （F3-09 脉冲）；离开完成态/停机时由状态机取消，不再发脉冲。
+//        驻留期间：①总结果 NG 且配置了蜂鸣器输出点时，向该 P5 输出功能寄存器写 0x10
+//        强制触发、到时（默认 1000ms）后写回原值；②若启用“运行结束后延迟自动零漂校正”，
+//        延迟到点后执行一次零漂校正（F3-09 脉冲）；离开完成态/停机时由状态机取消。
 //        其余时间无行为，等待主页“报警清除/复位回原”或清码复位回 Wait。
 // ============================================================================
 
@@ -18,6 +19,7 @@ using AppFramework.Data.Processing.Registry;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
+using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Setting;
@@ -137,6 +139,33 @@ public sealed class CompletedState : ServoPressStateBase
     public override async Task ExecuteAsync(IStateMachineContext context, CancellationToken cancellationToken = default)
     {
         ServoPressStationSection station = Context.StationSection;
+
+        // NG 蜂鸣：仅总结果 NG（异常中止不回传结果、不进本态，故不响）触发；
+        // 写 0x10 强制输出、到时写回原值，中途取消由执行器 finally 兜底回写。
+        ServoPressEvaluation? evaluation = Context.LastEvaluation;
+        if (station.NgBuzzerOutputCode.Length > 0 && evaluation is not null && !evaluation.ExecutionResult.OverallOk)
+        {
+            IServoPressTransport? buzzerTransport = Context.Transport;
+            ServoPressRegisterDescriptor? buzzerRegister = ServoPressRegisterCatalog.Find(station.NgBuzzerOutputCode);
+            if (buzzerTransport is { IsConnected: true } && buzzerRegister is not null)
+            {
+                try
+                {
+                    await ServoPressCommandExecutor.ForceOutputPulseAsync(
+                        buzzerTransport, (ushort)buzzerRegister.Address, 0x10, station.NgBuzzerDurationMs, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    // 离开完成态/停机属正常取消（原值已回写）
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Warn($"[{Context.StationName}] NG 蜂鸣器触发失败：{ex.Message}", "ServoPress", category: LogCategory.Test);
+                }
+            }
+        }
+
         if (!station.AutoZeroDriftEnabled)
         {
             return;
