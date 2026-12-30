@@ -7,7 +7,6 @@
 // ============================================================================
 
 using AppFramework.Core.Config.Model.Configuration;
-using AppFramework.Core.Config.Service;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;

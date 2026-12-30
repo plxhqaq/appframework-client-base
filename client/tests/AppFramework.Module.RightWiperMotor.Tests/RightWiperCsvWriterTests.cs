@@ -1,4 +1,3 @@
-using System.Text;
 using AppFramework.Core.AppInfo;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;

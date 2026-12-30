@@ -1,12 +1,10 @@
 using System.Net;
-using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AppFramework.Communication.Server;
 using AppFramework.Core.Config.Model;
-using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Server.Shared.Contracts;
 using AppFramework.Server.Shared.Enums;

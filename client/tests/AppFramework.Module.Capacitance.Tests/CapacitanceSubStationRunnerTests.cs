@@ -1,5 +1,4 @@
 using AppFramework.Hardware.Instrument;
-using AppFramework.Module.Capacitance.UI;
 using AppFramework.Module.Capacitance.Models;
 using AppFramework.Module.Capacitance.Testing;
 

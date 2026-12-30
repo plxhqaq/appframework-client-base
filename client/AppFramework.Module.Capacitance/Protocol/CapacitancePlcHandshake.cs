@@ -1,5 +1,4 @@
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.Capacitance.Models;
 
 namespace AppFramework.Module.Capacitance.Protocol;
 

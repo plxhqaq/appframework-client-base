@@ -1,8 +1,8 @@
 using System.IO.Compression;
 using System.Text;
+using AppFramework.Core.IO;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
-using AppFramework.Core.IO;
 using AppFramework.Core.Utils;
 using AppFramework.Entity.History;
 

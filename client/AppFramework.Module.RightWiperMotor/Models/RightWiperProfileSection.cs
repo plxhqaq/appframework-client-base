@@ -1,7 +1,5 @@
 using AppFramework.Core.Config.Model;
 using AppFramework.Core.Internationalization;
-using AppFramework.Module.RightWiperMotor.Models;
-using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.RightWiperMotor.Models;
 

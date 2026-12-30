@@ -10,7 +10,6 @@
 //        无硬件 / 无 UI；解析被测件用 GetService（不计入 serviceLocatorCalls）。
 // ============================================================================
 
-using System.IO;
 using AppFramework.Service.Profile.Extensions;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;

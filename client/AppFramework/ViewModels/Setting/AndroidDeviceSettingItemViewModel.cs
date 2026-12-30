@@ -3,8 +3,8 @@ using System.ComponentModel;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.ViewModels;
-using AppFramework.Hardware.Android;
 using AppFramework.Hardware.Abstractions;
+using AppFramework.Hardware.Android;
 using ReactiveUI;
 
 namespace AppFramework.ViewModels.Setting

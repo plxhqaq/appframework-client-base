@@ -47,8 +47,11 @@ public sealed class InternalResistanceProfileEditorTests
     public void ChannelCountIncrease_AppendsRows_WithFactoryDefaults_AndClampsAt16()
     {
         InternalResistanceProfileSectionEditorViewModel vm = new();
-        vm.Load(new InternalResistanceProfileSection { ChannelCount = 1,
-            Channels = InternalResistanceProfileSection.CreateDefaultChannels(1) }, () => { });
+        vm.Load(new InternalResistanceProfileSection
+        {
+            ChannelCount = 1,
+            Channels = InternalResistanceProfileSection.CreateDefaultChannels(1)
+        }, () => { });
 
         vm.ChannelCount = 20;
 

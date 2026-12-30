@@ -8,7 +8,6 @@
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DeviceUi;
-using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.UC2836B.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 

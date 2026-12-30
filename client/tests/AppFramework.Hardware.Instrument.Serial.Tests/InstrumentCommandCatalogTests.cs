@@ -1,8 +1,8 @@
-using AppFramework.Hardware.Instrument.UC2836B.UI.Catalogs;
 using AppFramework.Hardware.Instrument.TH2518A30.UI.Catalogs;
 using AppFramework.Hardware.Instrument.TH2690.UI.Catalogs;
 using AppFramework.Hardware.Instrument.TH9110;
 using AppFramework.Hardware.Instrument.TH9110.UI.Catalogs;
+using AppFramework.Hardware.Instrument.UC2836B.UI.Catalogs;
 using AppFramework.UI.Controls;
 
 namespace AppFramework.Hardware.Instrument.Serial.Tests;

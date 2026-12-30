@@ -22,7 +22,6 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Addressing;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
-using AppFramework.Module;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.UI.Controls;
 using AppFramework.UI.Notifications;

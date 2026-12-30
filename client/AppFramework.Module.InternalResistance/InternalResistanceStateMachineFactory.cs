@@ -1,9 +1,9 @@
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.FiniteStateMachine.Configuration;
 using AppFramework.Hardware.Manager;
+using AppFramework.Module.Integration;
 using AppFramework.Module.InternalResistance.States;
 using AppFramework.Module.InternalResistance.Testing;
-using AppFramework.Module.Integration;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;
 

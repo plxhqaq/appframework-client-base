@@ -20,7 +20,6 @@ using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.Modbus.Models;
 using AppFramework.Hardware.PLC.Modbus.Plugins;
 using HslCommunication;
-using HslCommunication.Core;
 using HslCommunication.Core.Pipe;
 using HslCommunication.ModBus;
 

@@ -1,5 +1,3 @@
-using AppFramework.Core.Config.Model;
-
 namespace AppFramework.Module.InternalResistance.Models;
 
 /// <summary>内腔电阻子站配置（仅保留结果/卡片身份，PLC 地址由工位号映射写死）。</summary>

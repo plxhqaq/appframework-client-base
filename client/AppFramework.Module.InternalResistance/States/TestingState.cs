@@ -4,11 +4,11 @@ using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
+using AppFramework.Module.Integration;
 using AppFramework.Module.InternalResistance.Instrument;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 using AppFramework.Module.InternalResistance.Testing;
-using AppFramework.Module.Integration;
 
 namespace AppFramework.Module.InternalResistance.States;
 

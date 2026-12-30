@@ -9,7 +9,6 @@
 // ============================================================================
 
 using System.Windows;
-using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.UI.ViewModels;
 using AppFramework.UI.Controls;
 

@@ -4,7 +4,6 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.InternalResistance;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 

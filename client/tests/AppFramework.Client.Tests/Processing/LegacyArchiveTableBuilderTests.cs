@@ -1,5 +1,4 @@
 using AppFramework.Data.Processing.Legacy;
-using AppFramework.Data.Processing.Models;
 
 namespace AppFramework.Client.Tests.Processing;
 

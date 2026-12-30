@@ -17,9 +17,9 @@ using System.Text.Json;
 using System.Windows.Input;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
-using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
+using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Service.Persistence;
 
 namespace AppFramework.Module.ServoPress.Setting;

@@ -7,7 +7,6 @@ using AppFramework.Data.Service.History;
 using AppFramework.Entity.History;
 using AppFramework.Entity.History.Base;
 using AppFramework.Module;
-using AppFramework.Service;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Persistence.Exporters;
 using AppFramework.Service.Persistence.Models;

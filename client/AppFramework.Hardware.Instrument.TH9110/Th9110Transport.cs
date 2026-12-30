@@ -19,7 +19,6 @@
 using System.IO.Ports;
 using System.Net.Sockets;
 using System.Text;
-using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.TH9110;
 

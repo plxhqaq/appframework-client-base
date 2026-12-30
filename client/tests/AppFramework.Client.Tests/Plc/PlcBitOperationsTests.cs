@@ -2,8 +2,6 @@ using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Addressing;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Hardware.PLC.ServoPress;
-using Xunit;
 
 namespace AppFramework.Client.Tests.Plc;
 

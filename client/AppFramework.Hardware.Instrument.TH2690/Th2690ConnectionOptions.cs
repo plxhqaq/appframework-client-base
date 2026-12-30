@@ -1,5 +1,3 @@
-using AppFramework.Hardware.Instrument;
-
 namespace AppFramework.Hardware.Instrument.TH2690;
 
 /// <summary>TH2690 物理连接模式。LAN 当前仅按 Raw TCP + LF 候选实现接入。</summary>

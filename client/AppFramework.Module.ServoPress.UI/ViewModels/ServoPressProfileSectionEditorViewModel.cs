@@ -15,7 +15,6 @@ using System.Runtime.CompilerServices;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Data.Processing.Models;
-using AppFramework.Module;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Service.Profile.Models;
 using ReactiveUI;

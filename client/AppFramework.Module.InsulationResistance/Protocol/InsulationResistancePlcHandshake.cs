@@ -1,5 +1,4 @@
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.InsulationResistance.Models;
 
 namespace AppFramework.Module.InsulationResistance.Protocol;
 

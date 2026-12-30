@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-using System.Windows;
 using AppFramework.Communication.Server;
 using AppFramework.Core.AppInfo;
 using AppFramework.Core.Config.Model.Configuration;

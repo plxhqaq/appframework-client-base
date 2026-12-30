@@ -1,6 +1,3 @@
-using System.Globalization;
-using AppFramework.Core.Config.Model.Configuration;
-
 namespace AppFramework.Hardware.PLC.Abstractions;
 
 /// <summary>位信号形态：整字取值 / 独立位设备 / 字内位（读改写或一次整字写入）。</summary>

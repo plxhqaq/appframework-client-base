@@ -9,7 +9,6 @@ using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Manager;
-using AppFramework.Module.InternalResistance;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Testing;
 using AppFramework.Module.InternalResistance.UI.ViewModels;
@@ -17,7 +16,6 @@ using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;
 using AppFramework.UI.Notifications;
-using ReactiveUI;
 using ReactiveUI.Builder;
 
 namespace AppFramework.Module.InternalResistance.Tests;

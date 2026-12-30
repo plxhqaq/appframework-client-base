@@ -12,12 +12,9 @@
 using System.Diagnostics;
 using System.IO.Ports;
 using AppFramework.Core.Config.Model.Configuration;
-using AppFramework.Core.LogHelper;
-using AppFramework.Core.LogHelper.Model;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Addressing;
 using AppFramework.Hardware.PLC.ServoPress;
-using HslCommunication.Core;
 
 namespace AppFramework.Hardware.PLC.Modbus;
 

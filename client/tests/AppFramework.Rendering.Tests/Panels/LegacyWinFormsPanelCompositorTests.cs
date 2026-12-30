@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using AppFramework.Data.Processing.Models;

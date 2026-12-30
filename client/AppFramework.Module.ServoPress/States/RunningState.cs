@@ -14,7 +14,6 @@ using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.FiniteStateMachine.Abstractions;
-using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;

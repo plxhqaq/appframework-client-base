@@ -1,5 +1,4 @@
 using AppFramework.Core.Config.Interface;
-using AppFramework.Core.Config.Model.Base;
 
 namespace AppFramework.Core.Config.Model.Configuration
 {

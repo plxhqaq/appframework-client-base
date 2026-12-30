@@ -1,8 +1,5 @@
-using System.Collections.ObjectModel;
 using AppFramework.Core.Internationalization;
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Hardware.Instrument;
-using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Hardware.Instrument.TH2690.UI.Catalogs;
 using AppFramework.Hardware.Instrument.UI;
 using ReactiveUI;

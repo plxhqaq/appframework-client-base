@@ -1,5 +1,3 @@
-using AppFramework.Hardware.Android;
-
 namespace AppFramework.Module.RightWiperMotor.Hardware;
 
 public enum AdbDjiRegister

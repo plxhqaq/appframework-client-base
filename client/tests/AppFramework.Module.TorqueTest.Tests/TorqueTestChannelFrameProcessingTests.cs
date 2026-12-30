@@ -3,7 +3,6 @@ using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.Integration;
 using AppFramework.Module.TorqueTest.Models;
-using AppFramework.Module.TorqueTest.States;
 using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.TorqueTest.Tests;

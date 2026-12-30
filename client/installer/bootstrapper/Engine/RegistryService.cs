@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 using Microsoft.Win32;
 
 namespace AppFramework.Installer.Engine;

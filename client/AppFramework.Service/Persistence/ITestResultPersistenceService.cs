@@ -1,5 +1,4 @@
 using AppFramework.Data.Processing.Models;
-using AppFramework.Service.Persistence.Models;
 
 namespace AppFramework.Service.Persistence
 {

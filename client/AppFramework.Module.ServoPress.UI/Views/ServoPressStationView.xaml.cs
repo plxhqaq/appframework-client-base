@@ -8,7 +8,6 @@
 
 using System.Windows;
 using AppFramework.Core.Internationalization;
-using AppFramework.Module;
 using AppFramework.Module.ServoPress.UI.ViewModels;
 
 namespace AppFramework.Module.ServoPress.UI.Views

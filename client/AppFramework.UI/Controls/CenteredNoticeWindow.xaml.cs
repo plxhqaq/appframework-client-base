@@ -2,9 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AppFramework.Core.Internationalization;
-using AppFramework.Resources.StyleManager;
 using AppFramework.UI.Notifications;
-using HandyControl.Controls;
 
 namespace AppFramework.UI.Controls
 {

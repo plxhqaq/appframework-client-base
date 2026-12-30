@@ -11,7 +11,6 @@ using AppFramework.Core.Share.ViewModels;
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Android;
-using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Runtime;
 using AppFramework.Module.RightWiperMotor.Services;

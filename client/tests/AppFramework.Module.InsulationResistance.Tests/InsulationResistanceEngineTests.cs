@@ -1,4 +1,3 @@
-using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Testing;

@@ -1,14 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AppFramework.Client.Tests.Integration;
 using AppFramework.Communication.Upload.Channels;
 using AppFramework.Communication.Upload.Mappers;
 using AppFramework.Communication.Upload.Models;
 using AppFramework.Communication.WebApi.Common;
 using AppFramework.Communication.WebApi.MesRelay;
 using AppFramework.Communication.WebApi.MesRelay.Models;
-using AppFramework.Service.Upload;
-using AppFramework.Client.Tests.Integration;
 
 namespace AppFramework.Client.Tests.Upload;
 

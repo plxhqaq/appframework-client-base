@@ -6,7 +6,6 @@
 using System.IO.Ports;
 using AppFramework.Hardware.PLC.Modbus;
 using AppFramework.Hardware.PLC.Modbus.Plugins;
-using AppFramework.Hardware.PLC.ServoPress;
 
 namespace AppFramework.Module.ServoPress.Tests;
 

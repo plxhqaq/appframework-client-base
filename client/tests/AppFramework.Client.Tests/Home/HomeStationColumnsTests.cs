@@ -3,7 +3,6 @@ using AppFramework.Module;
 using AppFramework.Orchestration.Stations;
 using AppFramework.Services;
 using AppFramework.ViewModels.Home;
-using Xunit;
 
 namespace AppFramework.Client.Tests.Home;
 

@@ -10,7 +10,6 @@
 
 using AppFramework.Hardware.Addressing;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.ServoPress.Models;
 
 namespace AppFramework.Module.ServoPress.Addressing;
 

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using AppFramework.Core.Config.Model.Configuration;
-using AppFramework.Data.Processing.Models;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Module.InsulationResistance.Models;

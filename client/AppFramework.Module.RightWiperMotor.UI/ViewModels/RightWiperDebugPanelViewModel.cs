@@ -9,9 +9,7 @@ using AppFramework.Core.Share.ViewModels;
 using AppFramework.Entity.SysUserManage.Base;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Android;
-using AppFramework.Module;
 using AppFramework.Module.RightWiperMotor.Hardware;
-using AppFramework.Module.RightWiperMotor.Models;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 

@@ -1,4 +1,3 @@
-using System.Threading.Channels;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Models;
 

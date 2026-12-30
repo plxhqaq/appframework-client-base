@@ -1,5 +1,4 @@
 using AppFramework.UI.Controls;
-using AppFramework.Hardware.Instrument.TH9110;
 using static AppFramework.UI.Controls.InstrumentCatalog;
 
 namespace AppFramework.Hardware.Instrument.TH9110.UI.Catalogs;

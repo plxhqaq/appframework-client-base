@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
 using AppFramework.Core.Internationalization;
-using HandyControl.Controls;
 
 namespace AppFramework.UI.Controls
 {

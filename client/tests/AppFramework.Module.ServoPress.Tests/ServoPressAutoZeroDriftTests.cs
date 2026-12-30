@@ -9,7 +9,6 @@ using AppFramework.Core.Config.Service;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Hardware.PLC.ServoPress;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Setting;

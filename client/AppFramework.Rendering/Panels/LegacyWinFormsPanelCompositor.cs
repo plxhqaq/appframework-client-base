@@ -1,16 +1,12 @@
 using System.Collections.Concurrent;
-using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Runtime.ExceptionServices;
-using System.Threading;
-using System.Windows.Forms;
 using AppFramework.Core.Internationalization;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Rendering.Charts;
-using AppFramework.Service.Persistence.Cases;
 using AppFramework.Service.Persistence.Models;
 using Sunny.UI;
 using WinFormsApplication = System.Windows.Forms.Application;

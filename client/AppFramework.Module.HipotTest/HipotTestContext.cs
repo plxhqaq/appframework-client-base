@@ -17,7 +17,6 @@ using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Data.Processing.Models;
 using AppFramework.FiniteStateMachine.Abstractions;
-using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;

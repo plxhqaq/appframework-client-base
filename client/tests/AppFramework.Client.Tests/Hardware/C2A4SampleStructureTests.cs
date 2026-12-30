@@ -96,8 +96,18 @@ public sealed class C2A4SampleStructureTests
 
         var src = new C2A4Sample
         {
-            A0 = 1.0, A1 = 2.0, A2 = 3.0, A3 = 4.0, E0 = 5.0, E1 = 6.0,
-            RawA0 = 111, RawA1 = 222, RawA2 = 333, RawA3 = 444, RawE0 = 555, RawE1 = 666,
+            A0 = 1.0,
+            A1 = 2.0,
+            A2 = 3.0,
+            A3 = 4.0,
+            E0 = 5.0,
+            E1 = 6.0,
+            RawA0 = 111,
+            RawA1 = 222,
+            RawA2 = 333,
+            RawA3 = 444,
+            RawE0 = 555,
+            RawE1 = 666,
         };
         var record = new DataCollectorRecord<C2A4DataFrame>
         {

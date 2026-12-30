@@ -9,10 +9,10 @@ using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.Integration;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Protocol;
 using AppFramework.Module.InsulationResistance.Testing;
+using AppFramework.Module.Integration;
 using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.InsulationResistance;

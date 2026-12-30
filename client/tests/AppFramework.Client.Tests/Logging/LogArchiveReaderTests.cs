@@ -1,4 +1,3 @@
-using System.IO;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.LogHelper.Query;
 

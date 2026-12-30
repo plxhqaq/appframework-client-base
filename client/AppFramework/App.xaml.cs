@@ -50,7 +50,6 @@ using AppFramework.Service.Maintenance.Extensions;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Persistence.Exporters;
 using AppFramework.Service.Persistence.Spool;
-using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Serialization;
 using AppFramework.Service.Station.Extensions;
 using AppFramework.Service.Statistics;

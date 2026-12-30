@@ -174,11 +174,11 @@ public sealed class InsulationResistanceChannelReadDisplayTests
 
     private static InsulationResistanceChannelConfig Channel(
         int id, string label, double? lower, double? upper, bool enabled) => new()
-    {
-        ChannelId = id,
-        Label = label,
-        LowerLimit = lower,
-        UpperLimit = upper,
-        Enabled = enabled
-    };
+        {
+            ChannelId = id,
+            Label = label,
+            LowerLimit = lower,
+            UpperLimit = upper,
+            Enabled = enabled
+        };
 }

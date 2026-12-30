@@ -8,7 +8,6 @@
 // ============================================================================
 
 using AppFramework.Data.Processing.Models;
-using AppFramework.Module;
 
 namespace AppFramework.Module.ServoPress.Models;
 

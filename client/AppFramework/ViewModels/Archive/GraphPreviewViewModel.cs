@@ -2,15 +2,12 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
 using System.Windows.Threading;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Data.Processing.Engine;
 using AppFramework.Data.Processing.Models;
-using AppFramework.Data.Processing.Tools.Shared;
 using AppFramework.Rendering;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Persistence.Cases;
@@ -18,14 +15,11 @@ using AppFramework.Service.Persistence.Models;
 using AppFramework.UI.Controls;
 using ReactiveUI;
 using ReactiveUI.Primitives;
-using Application = System.Windows.Application;
 // 别名：避开 AppFramework.Core.LogHelper 命名空间与同名类的查找歧义
 using AppLogger = AppFramework.Core.LogHelper.AppLogger;
 // 别名：WinForms 隐式 using 也引入 System.Drawing，画刷/颜色必须显式定向到 WPF 媒体类型
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
-using Color = System.Windows.Media.Color;
-using ColorConverter = System.Windows.Media.ColorConverter;
 using NodeOutput = AppFramework.Data.Processing.Models.NodeOutput;
 
 namespace AppFramework.ViewModels.Archive

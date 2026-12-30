@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace AppFramework.Client.Tests.Setting;
 
 /// <summary>

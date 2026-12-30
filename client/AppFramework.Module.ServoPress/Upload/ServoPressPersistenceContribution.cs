@@ -9,9 +9,7 @@
 
 using System.Text;
 using AppFramework.Data.Processing.Models;
-using AppFramework.Module;
 using AppFramework.Module.ServoPress.Models;
-using AppFramework.Service.Persistence.Models;
 
 namespace AppFramework.Module.ServoPress.Upload;
 

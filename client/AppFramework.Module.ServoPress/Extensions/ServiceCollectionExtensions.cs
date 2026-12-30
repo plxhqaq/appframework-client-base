@@ -3,7 +3,6 @@
 //  说明：伺服压机测试系统服务注册扩展方法。
 // ============================================================================
 
-using AppFramework.Module.ServoPress;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Upload;
 using Microsoft.Extensions.DependencyInjection;

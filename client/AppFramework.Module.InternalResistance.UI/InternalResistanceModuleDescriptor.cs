@@ -26,10 +26,8 @@ using AppFramework.Module.InternalResistance.Setting;
 using AppFramework.Module.InternalResistance.Testing;
 using AppFramework.Module.InternalResistance.UI.ViewModels;
 using AppFramework.Module.InternalResistance.UI.Views;
-using AppFramework.Orchestration.Stations;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;
-using AppFramework.Service.Upload;
 using AppFramework.UI.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 

@@ -332,7 +332,8 @@ public sealed class ServoPressStationSection
         SetPressValue($"PA-{4 * i - 1:00}", positionHundredthMm);
     }
 
-    [JsonIgnore] public bool PositionCompensationEnabled
+    [JsonIgnore]
+    public bool PositionCompensationEnabled
     {
         get => GetPressInt("PA-00") != 0;
         set => SetPressValue("PA-00", value ? 1 : 0);
@@ -355,7 +356,8 @@ public sealed class ServoPressStationSection
         SetPressValue($"G1-{3 + i * 4:00}", actualPressureKg);
     }
 
-    [JsonIgnore] public bool CalibrationEnabled
+    [JsonIgnore]
+    public bool CalibrationEnabled
     {
         get => GetPressInt("G1-00") != 0;
         set => SetPressValue("G1-00", value ? 1 : 0);

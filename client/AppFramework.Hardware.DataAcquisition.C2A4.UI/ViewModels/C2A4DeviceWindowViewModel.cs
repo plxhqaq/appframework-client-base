@@ -151,16 +151,16 @@ public sealed class C2A4DeviceWindowViewModel : ViewModelBase, IDisposable
             await Task.Run(PollCore).ConfigureAwait(false);
         }
         catch (Exception ex)
-            // 阶段 1 A2：Poll 后台化后异常不再自然弹到 UI 线程；捕获并记状态，避免定时器停摆
-            // 静默失败——沿用既有 StatusMessage 通道，不引入新告警面。
-            {
-                MarshalToUi(() => StatusMessage = ex.Message);
-            }
-            finally
-            {
-                // Dispose 与 Release 竞态时可能拿到已 Dispose 的门闸；忽略即可（Poll 本体已结束）。
-                try { _pollGate.Release(); } catch (ObjectDisposedException) { }
-            }
+        // 阶段 1 A2：Poll 后台化后异常不再自然弹到 UI 线程；捕获并记状态，避免定时器停摆
+        // 静默失败——沿用既有 StatusMessage 通道，不引入新告警面。
+        {
+            MarshalToUi(() => StatusMessage = ex.Message);
+        }
+        finally
+        {
+            // Dispose 与 Release 竞态时可能拿到已 Dispose 的门闸；忽略即可（Poll 本体已结束）。
+            try { _pollGate.Release(); } catch (ObjectDisposedException) { }
+        }
     }
 
     /// <summary>

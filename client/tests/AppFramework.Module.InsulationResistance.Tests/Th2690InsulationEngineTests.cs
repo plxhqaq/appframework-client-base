@@ -1,8 +1,6 @@
 using System.Reflection;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Module;
-using AppFramework.Module.Integration;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Module.InsulationResistance.Models;
@@ -11,6 +9,7 @@ using AppFramework.Module.InsulationResistance.Testing;
 using AppFramework.Module.InsulationResistance.UI;
 using AppFramework.Module.InsulationResistance.UI.ViewModels;
 using AppFramework.Module.InsulationResistance.UI.Views;
+using AppFramework.Module.Integration;
 
 namespace AppFramework.Module.InsulationResistance.Tests;
 

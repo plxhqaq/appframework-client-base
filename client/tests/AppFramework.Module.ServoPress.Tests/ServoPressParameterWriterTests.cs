@@ -3,7 +3,6 @@
 //  说明：寄存器读写器测试：块写/回读/触发模式联动/步序 6 段写入/不自动触发。
 // ============================================================================
 
-using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;
 using AppFramework.Module.ServoPress.Setting;

@@ -1,11 +1,9 @@
 using System.IO;
 using System.Runtime.CompilerServices;
 using AppFramework.Core.Config.Model;
-using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.Share.Model;
 using AppFramework.Module.InsulationResistance.Models;
-using AppFramework.Module.InsulationResistance.Testing;
 using AppFramework.Module.InsulationResistance.UI.ViewModels;
 using AppFramework.Service.Persistence;
 using AppFramework.Service.Profile.Manager;

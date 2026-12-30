@@ -1,5 +1,4 @@
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.UC2836B.UI.Catalogs;
 using AppFramework.Hardware.Instrument.UI;
 

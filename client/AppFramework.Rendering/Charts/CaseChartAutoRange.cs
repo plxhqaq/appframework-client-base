@@ -1,4 +1,3 @@
-using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Cases;
 
 namespace AppFramework.Rendering.Charts

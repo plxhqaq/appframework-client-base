@@ -9,7 +9,6 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Hardware.PLC.Modbus.Models;
 using AppFramework.Hardware.PLC.Plugins;
-using HslCommunication.Core;
 
 namespace AppFramework.Hardware.PLC.Modbus.Plugins;
 

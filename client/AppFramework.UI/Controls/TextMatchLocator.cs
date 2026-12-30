@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -143,13 +141,13 @@ namespace AppFramework.UI.Controls
             {
                 Rect bounds = element.TransformToVisual(root)
                     .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
-        
+
                 if (double.IsNaN(bounds.X) || double.IsNaN(bounds.Y)
                     || double.IsNaN(bounds.Width) || double.IsNaN(bounds.Height))
                 {
                     return true;
                 }
-        
+
                 const double Eps = 1.0;
                 return bounds.Right >= Eps
                     && bounds.Bottom >= Eps
@@ -162,7 +160,7 @@ namespace AppFramework.UI.Controls
                 return true;
             }
         }
-        
+
         /// <summary>
         /// 祖先链上任何一档 Opacity 接近于零（默认阈值 0.02）就当“用户看不到”，不收入命中。
         /// WPF 的 UIElement.IsVisible 不反映 Opacity，Opacity=0 子树仍报 Visible；面板如
@@ -174,7 +172,7 @@ namespace AppFramework.UI.Controls
         private static bool IsEffectivelyOpaque(FrameworkElement element, DependencyObject root)
         {
             const double OpaqueThreshold = 0.02;
-        
+
             DependencyObject? current = element;
             while (current is not null)
             {
@@ -182,18 +180,18 @@ namespace AppFramework.UI.Controls
                 {
                     return false;
                 }
-        
+
                 if (ReferenceEquals(current, root))
                 {
                     break;
                 }
-        
+
                 current = SafeGetParent(current);
             }
-        
+
             return true;
         }
-        
+
         private static DependencyObject? SafeGetParent(DependencyObject current)
         {
             try

@@ -126,10 +126,18 @@ public sealed class C2A4LohArrayTests
         {
             arr[i] = new C2A4Sample
             {
-                A0 = i * 1.0, A1 = i * 2.0, A2 = i * 3.0, A3 = i * 4.0,
-                E0 = i * 5.0, E1 = i * 6.0,
-                RawA0 = -i, RawA1 = i + 1, RawA2 = i + 2, RawA3 = i + 3,
-                RawE0 = i + 4, RawE1 = i + 5,
+                A0 = i * 1.0,
+                A1 = i * 2.0,
+                A2 = i * 3.0,
+                A3 = i * 4.0,
+                E0 = i * 5.0,
+                E1 = i * 6.0,
+                RawA0 = -i,
+                RawA1 = i + 1,
+                RawA2 = i + 2,
+                RawA3 = i + 3,
+                RawE0 = i + 4,
+                RawE1 = i + 5,
             };
         }
         return arr;

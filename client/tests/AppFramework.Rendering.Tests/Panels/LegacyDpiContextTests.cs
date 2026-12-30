@@ -1,4 +1,3 @@
-using System.Threading;
 using AppFramework.Rendering.Panels;
 
 namespace AppFramework.Rendering.Tests.Panels;

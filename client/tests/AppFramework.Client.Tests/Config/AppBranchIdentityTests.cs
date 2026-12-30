@@ -1,4 +1,3 @@
-using System.IO;
 using AppFramework.Core.Utils;
 
 namespace AppFramework.Client.Tests.Config;

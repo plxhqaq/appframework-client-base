@@ -1,5 +1,4 @@
 using System.IO;
-using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Persistence.Cases;
 using ScottPlot;
 using ScottPlot.Plottables;

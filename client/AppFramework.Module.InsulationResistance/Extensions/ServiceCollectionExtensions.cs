@@ -1,9 +1,9 @@
 using AppFramework.FiniteStateMachine.Abstractions;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
-using AppFramework.Module.Integration;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Testing;
+using AppFramework.Module.Integration;
 using AppFramework.Service.Profile.Manager;
 using Microsoft.Extensions.DependencyInjection;
 

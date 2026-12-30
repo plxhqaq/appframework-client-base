@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;

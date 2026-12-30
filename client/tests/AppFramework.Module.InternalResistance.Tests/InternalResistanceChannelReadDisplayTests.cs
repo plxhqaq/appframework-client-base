@@ -170,14 +170,14 @@ public sealed class InternalResistanceChannelReadDisplayTests
 
     private static InternalResistanceChannelConfig Channel(
         int id, string label, double? lower, double? upper, bool enabled) => new()
-    {
-        ChannelId = id,
-        Label = label,
-        LowerLimit = lower,
-        UpperLimit = upper,
-        RangeText = lower is not null && upper is not null
+        {
+            ChannelId = id,
+            Label = label,
+            LowerLimit = lower,
+            UpperLimit = upper,
+            RangeText = lower is not null && upper is not null
             ? $"[{lower.Value.ToString("R", CultureInfo.InvariantCulture)},{upper.Value.ToString("R", CultureInfo.InvariantCulture)}]"
             : string.Empty,
-        Enabled = enabled
-    };
+            Enabled = enabled
+        };
 }

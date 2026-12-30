@@ -1,7 +1,6 @@
 using System.IO.Ports;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.TH2690;
 

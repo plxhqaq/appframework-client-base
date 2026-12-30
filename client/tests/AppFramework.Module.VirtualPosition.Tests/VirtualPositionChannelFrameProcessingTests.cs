@@ -3,7 +3,6 @@ using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.PLC.Abstractions;
 using AppFramework.Module.Integration;
 using AppFramework.Module.VirtualPosition.Models;
-using AppFramework.Module.VirtualPosition.States;
 using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.VirtualPosition.Tests;

@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.IO;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Module.TorqueTest.Case;

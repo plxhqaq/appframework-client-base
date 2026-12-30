@@ -1,7 +1,6 @@
 using AppFramework.Module.TorqueTest.Case;
 using AppFramework.Module.VirtualPosition.Case;
 using AppFramework.Service.Persistence.Cases;
-using AppFramework.Rendering.Charts;
 
 namespace AppFramework.Rendering.Tests.Charts;
 

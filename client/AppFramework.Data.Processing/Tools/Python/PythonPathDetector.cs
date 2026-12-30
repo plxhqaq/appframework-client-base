@@ -8,7 +8,6 @@
 // ============================================================================
 
 using System.Diagnostics;
-using System.IO;
 using Microsoft.Win32;
 // 本程序集内已有 AppFramework.Data.Processing.Registry 命名空间，会遮蔽同名类型 Registry，故用别名引用
 using WinRegistry = Microsoft.Win32.Registry;

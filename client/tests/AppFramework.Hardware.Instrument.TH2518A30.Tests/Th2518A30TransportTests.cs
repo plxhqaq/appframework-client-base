@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using AppFramework.Hardware.Instrument.TH2518A30;
 
 namespace AppFramework.Hardware.Instrument.TH2518A30.Tests;
 

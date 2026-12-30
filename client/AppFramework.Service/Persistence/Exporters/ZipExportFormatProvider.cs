@@ -2,14 +2,10 @@ using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Utils;
-using AppFramework.Data.Processing.Models;
-using AppFramework.Data.Service.History;
 using AppFramework.Entity.History;
-using AppFramework.Entity.History.Base;
 using AppFramework.Service.Persistence.Models;
 
 // 访问同级的 TestDataFileWriter / TestRunFileContext / HistoryInfoColumnProvider
-using AppFramework.Service.Persistence;
 
 namespace AppFramework.Service.Persistence.Exporters;
 

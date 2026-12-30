@@ -1,4 +1,3 @@
-using System.Globalization;
 using AppFramework.Module.Capacitance.Models;
 
 namespace AppFramework.Module.Capacitance.Testing;

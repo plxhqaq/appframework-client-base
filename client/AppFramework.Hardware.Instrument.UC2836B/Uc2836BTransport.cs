@@ -1,6 +1,5 @@
 using System.IO.Ports;
 using System.Text;
-using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.UC2836B;
 

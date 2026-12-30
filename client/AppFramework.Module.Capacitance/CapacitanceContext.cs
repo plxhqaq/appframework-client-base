@@ -1,4 +1,3 @@
-using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
@@ -9,10 +8,10 @@ using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.Integration;
 using AppFramework.Module.Capacitance.Models;
 using AppFramework.Module.Capacitance.Protocol;
 using AppFramework.Module.Capacitance.Testing;
+using AppFramework.Module.Integration;
 using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.Capacitance;

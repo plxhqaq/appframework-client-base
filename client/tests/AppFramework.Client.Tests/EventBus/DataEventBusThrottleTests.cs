@@ -9,7 +9,6 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.EventBus;
 using AppFramework.Hardware.DataAcquisition.Models;
 

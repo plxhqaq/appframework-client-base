@@ -1,5 +1,3 @@
-using AppFramework.Data.Abstractions;
-
 namespace AppFramework.Data.EF.Initialization
 {
     /// <summary>

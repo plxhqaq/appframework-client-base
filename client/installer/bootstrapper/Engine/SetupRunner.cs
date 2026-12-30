@@ -4,7 +4,6 @@ using System.Text.Json;
 using AppFramework.Installer.Model;
 using AppFramework.Installer.Models;
 using AppFramework.Installer.Services;
-using Microsoft.Win32;
 
 namespace AppFramework.Installer.Engine;
 

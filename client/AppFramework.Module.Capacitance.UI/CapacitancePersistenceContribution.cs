@@ -1,5 +1,4 @@
 using AppFramework.Data.Processing.Models;
-using AppFramework.Module;
 
 namespace AppFramework.Module.Capacitance.UI;
 

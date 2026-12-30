@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using AppFramework.Core.Config.Model.Configuration;
 
 namespace AppFramework.Hardware.PLC.Abstractions;
 
@@ -107,15 +106,15 @@ public static class PlcSignalIo
             case PlcSignalMode.Word:
                 return await plc.ReadAsync<ushort>(signal.Address, cancellationToken).ConfigureAwait(false) != 0;
             case PlcSignalMode.StandaloneBit:
-            {
-                bool[] bits = await plc.ReadBitsAsync(signal.Address, 1, cancellationToken).ConfigureAwait(false);
-                return bits.Length > 0 && bits[0];
-            }
+                {
+                    bool[] bits = await plc.ReadBitsAsync(signal.Address, 1, cancellationToken).ConfigureAwait(false);
+                    return bits.Length > 0 && bits[0];
+                }
             case PlcSignalMode.WordBit:
-            {
-                ushort word = await plc.ReadAsync<ushort>(signal.Address, cancellationToken).ConfigureAwait(false);
-                return PlcBitOperations.GetBit(word, signal.BitIndex);
-            }
+                {
+                    ushort word = await plc.ReadAsync<ushort>(signal.Address, cancellationToken).ConfigureAwait(false);
+                    return PlcBitOperations.GetBit(word, signal.BitIndex);
+                }
             default:
                 throw new ArgumentOutOfRangeException(nameof(signal));
         }

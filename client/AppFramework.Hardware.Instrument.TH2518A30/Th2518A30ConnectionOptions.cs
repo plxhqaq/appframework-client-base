@@ -1,6 +1,5 @@
 using System.IO.Ports;
 using System.Net;
-using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.TH2518A30;
 

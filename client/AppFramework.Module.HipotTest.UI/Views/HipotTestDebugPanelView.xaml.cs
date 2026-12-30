@@ -2,7 +2,6 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Input;
 using AppFramework.Module.HipotTest.UI.ViewModels;
-using ReactiveUI;
 using ReactiveUI.Primitives;
 
 namespace AppFramework.Module.HipotTest.UI.Views

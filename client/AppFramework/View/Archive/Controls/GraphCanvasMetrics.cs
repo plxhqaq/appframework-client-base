@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Media;
 // 别名：本工程全局引入 System.Drawing，Point 与 System.Drawing.Point 同名会报 CS0104
 using Point = System.Windows.Point;

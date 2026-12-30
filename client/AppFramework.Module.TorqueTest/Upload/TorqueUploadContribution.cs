@@ -1,4 +1,3 @@
-using AppFramework.Data.Processing.Models;
 using AppFramework.Service.Upload;
 
 namespace AppFramework.Module.TorqueTest.Upload

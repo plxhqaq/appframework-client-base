@@ -6,7 +6,6 @@ using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Service.Profile.Models;
-using AppFramework.UI.Services;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 

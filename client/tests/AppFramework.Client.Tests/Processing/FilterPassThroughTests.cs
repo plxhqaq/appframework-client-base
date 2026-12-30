@@ -1,4 +1,3 @@
-using AppFramework.Data.Processing.Abstractions;
 using AppFramework.Data.Processing.Engine;
 using AppFramework.Data.Processing.Models;
 using AppFramework.Data.Processing.Registry;

@@ -1,13 +1,12 @@
 using System.Reflection;
-using System.Windows.Threading;
 using AppFramework.Core.Config.Model;
 using AppFramework.Core.Config.Model.Configuration;
 using AppFramework.Core.Config.Service;
 using AppFramework.Core.Internationalization;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Android;
-using AppFramework.Hardware.Scan.Abstractions;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Hardware.Scan.Abstractions;
 using AppFramework.Module.RightWiperMotor.Models;
 using AppFramework.Module.RightWiperMotor.Services;
 using AppFramework.Module.RightWiperMotor.States;
@@ -19,7 +18,6 @@ using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;
 using AppFramework.UI.Notifications;
 using Microsoft.Extensions.DependencyInjection;
-using ReactiveUI;
 using ReactiveUI.Builder;
 using ReactiveUI.Primitives;
 

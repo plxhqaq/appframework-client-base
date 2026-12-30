@@ -9,7 +9,6 @@
 
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DeviceUi;
-using AppFramework.Module;
 using AppFramework.Module.ServoPress.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 

@@ -7,7 +7,6 @@ using AppFramework.Model.Archive;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 // 别名：避开 AppFramework.Core.LogHelper 命名空间与同名类的查找歧义
-using AppLogger = AppFramework.Core.LogHelper.AppLogger;
 
 namespace AppFramework.ViewModels.Archive
 {

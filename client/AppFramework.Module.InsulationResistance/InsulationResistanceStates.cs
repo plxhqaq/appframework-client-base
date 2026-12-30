@@ -5,10 +5,10 @@ using AppFramework.FiniteStateMachine.Configuration;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
-using AppFramework.Module.Integration;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Protocol;
 using AppFramework.Module.InsulationResistance.Testing;
+using AppFramework.Module.Integration;
 using AppFramework.Service.Profile.Manager;
 using AppFramework.Service.Profile.Models;
 
@@ -87,7 +87,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 {
                     string message = Context.DeviceResolutionError;
                     await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                        message, DateTimeOffset.Now) with { SerialNumber = barcode },
+                        message, DateTimeOffset.Now) with
+                    { SerialNumber = barcode },
                         message, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -100,7 +101,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                     {
                         string message = limit.Message ?? "已达重测限制";
                         await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                            message, DateTimeOffset.Now) with { SerialNumber = barcode }, message,
+                            message, DateTimeOffset.Now) with
+                        { SerialNumber = barcode }, message,
                             cancellationToken, rejectKind: ScanRejectKind.RetestLimit).ConfigureAwait(false);
                         continue;
                     }
@@ -122,7 +124,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                             ? decision.Message ?? "开工检查未通过"
                             : $"{decision.ValidatorId}: {decision.Message}";
                         await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                            message, DateTimeOffset.Now) with { SerialNumber = barcode }, message,
+                            message, DateTimeOffset.Now) with
+                        { SerialNumber = barcode }, message,
                             cancellationToken, rejectKind: ScanRejectKind.OnlineValidation).ConfigureAwait(false);
                         continue;
                     }
@@ -132,7 +135,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 if (instrument is null || instrument.State != HardwareConnectionState.Connected)
                 {
                     await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub,
-                        $"仪器 {instrument?.Name ?? "-"} 未连接", DateTimeOffset.Now) with { SerialNumber = barcode },
+                        $"仪器 {instrument?.Name ?? "-"} 未连接", DateTimeOffset.Now) with
+                    { SerialNumber = barcode },
                         "仪器未连接", cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -152,7 +156,8 @@ public sealed class InsulationResistanceTestingState(InsulationResistanceContext
                 catch (Exception ex)
                 {
                     await CompleteAsync(sub, profile, InsulationResistanceEngineSupport.Failure(profile, sub, ex.Message, DateTimeOffset.Now,
-                        outcome: InsulationResistanceOutcome.Invalid) with { SerialNumber = barcode }, ex.Message,
+                        outcome: InsulationResistanceOutcome.Invalid) with
+                    { SerialNumber = barcode }, ex.Message,
                         cancellationToken).ConfigureAwait(false);
                 }
             }

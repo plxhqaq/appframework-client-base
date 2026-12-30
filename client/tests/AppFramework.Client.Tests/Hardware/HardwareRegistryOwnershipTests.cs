@@ -1,4 +1,3 @@
-using System.Reflection;
 using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Abstractions;
 using AppFramework.Hardware.DataAcquisition.Manager;

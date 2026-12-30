@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Windows;
 using AppFramework.Core.Internationalization;
 using AppFramework.Data.Processing.Models;
 // 别名：WinForms 隐式 using 也引入 System.Drawing，画刷/颜色必须显式定向到 WPF 媒体类型

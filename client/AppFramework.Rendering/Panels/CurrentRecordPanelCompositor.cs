@@ -7,8 +7,8 @@ using AppFramework.Service.Persistence.Cases;
 using AppFramework.Service.Persistence.Models;
 using Wpf = System.Windows;
 using WpfControls = System.Windows.Controls;
-using WpfMedia = System.Windows.Media;
 using WpfImaging = System.Windows.Media.Imaging;
+using WpfMedia = System.Windows.Media;
 using WpfThreading = System.Windows.Threading;
 
 namespace AppFramework.Rendering.Panels

@@ -1,5 +1,3 @@
-using AppFramework.Data.Processing.Models;
-using AppFramework.Module.InternalResistance;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 

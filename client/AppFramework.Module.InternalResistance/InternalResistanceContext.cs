@@ -9,11 +9,11 @@ using AppFramework.Hardware.DataAcquisition.Plugins;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
+using AppFramework.Module.Integration;
 using AppFramework.Module.InternalResistance.Instrument;
 using AppFramework.Module.InternalResistance.Models;
 using AppFramework.Module.InternalResistance.Protocol;
 using AppFramework.Module.InternalResistance.Testing;
-using AppFramework.Module.Integration;
 using AppFramework.Service.Profile.Models;
 
 namespace AppFramework.Module.InternalResistance;

@@ -1,8 +1,6 @@
 using System.Text;
-using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Hardware.Instrument.TH2690.UI.ViewModels;
-using ReactiveUI;
 using ReactiveUI.Builder;
 
 namespace AppFramework.Hardware.Instrument.Serial.Tests;

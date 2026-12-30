@@ -6,9 +6,9 @@ using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Instrument.TH2690;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.Integration;
 using AppFramework.Module.InsulationResistance.Models;
 using AppFramework.Module.InsulationResistance.Testing;
+using AppFramework.Module.Integration;
 
 namespace AppFramework.Module.InsulationResistance.Tests;
 

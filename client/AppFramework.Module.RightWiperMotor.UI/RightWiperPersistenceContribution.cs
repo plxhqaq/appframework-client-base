@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using AppFramework.Core.IO;
 using AppFramework.Data.Processing.Models;
-using AppFramework.Module;
 
 namespace AppFramework.Module.RightWiperMotor.UI;
 

@@ -118,31 +118,31 @@ namespace AppFramework.Orchestration.Hardware
         private sealed record StationAlarmSnapshot(
             string StationName,
             List<(HardwareAlarmPoint Point, bool Raw)> Readings);
-        
+
         private async Task PollOnceAsync(CancellationToken token)
         {
             // 阶段 1：按工位并行读取报警位（各工位独立 PLC 连接，可安全并发）
             using var semaphore = new SemaphoreSlim(_watchdog.AlarmStationParallelism);
             List<Task<StationAlarmSnapshot?>> readTasks = [];
-        
+
             foreach (IStationRuntime runtime in _runtimeProvider.Runtimes)
             {
                 if (token.IsCancellationRequested)
                 {
                     return;
                 }
-        
+
                 if (runtime is not IHardwareAlarmProvider provider)
                 {
                     continue;
                 }
-        
+
                 IReadOnlyList<HardwareAlarmPoint> points = provider.GetHardwareAlarmPoints();
                 if (points.Count == 0)
                 {
                     continue;
                 }
-        
+
                 IPlcClient? plc = runtime.PlcClient;
                 if (plc is null || !plc.IsConnected)
                 {
@@ -150,18 +150,18 @@ namespace AppFramework.Orchestration.Hardware
                     ResetStation(runtime.StationName, points);
                     continue;
                 }
-        
+
                 readTasks.Add(ReadStationAlarmBitsAsync(runtime.StationName, points, plc, semaphore, _watchdog.AlarmBitReadTimeoutMs, token));
             }
-        
+
             if (readTasks.Count == 0)
             {
                 return;
             }
-        
+
             // 阶段 2：等待全部并行读取完成
             StationAlarmSnapshot?[] snapshots = await Task.WhenAll(readTasks).ConfigureAwait(false);
-        
+
             // 阶段 3：单线程顺序汇总判定（边沿检测依赖上一轮状态，必须在同一线程更新）
             foreach (StationAlarmSnapshot? snap in snapshots)
             {
@@ -171,7 +171,7 @@ namespace AppFramework.Orchestration.Hardware
                 }
             }
         }
-        
+
         /// <summary>
         /// 读单个工位的报警位（同一工位内各地址仍串行，因共享同一 PLC 连接）。
         /// 各工位间由外部 SemaphoreSlim 限流并行。保持 static：并行阶段不碰实例状态，锁只留给汇总判定。
@@ -205,7 +205,7 @@ namespace AppFramework.Orchestration.Hardware
                 semaphore.Release();
             }
         }
-        
+
         /// <summary>
         /// 单工位报警快照汇总判定：在轮询线程上顺序执行，确保边沿检测的上一轮状态正确。
         /// </summary>
@@ -225,21 +225,21 @@ namespace AppFramework.Orchestration.Hardware
                 {
                     AppLogger.Debug($"报警位首次读取 工位 {snapshot.StationName} 地址 {point.Address} 原始值={raw}", "Alarm", category: LogCategory.Device);
                 }
-        
+
                 // 按监视点声明的触发方式把原始位折算成「报警是否成立」：低电平/下降沿型取反
                 bool alarmed = point.Trigger is HwAlarmTrigger.LowLevel or HwAlarmTrigger.FallingEdge ? !raw : raw;
                 // 电平型：成立期间每轮重报（有意的续期——表现层 AlarmCenter 按 Key 去重，
                 // 只会重置既有卡片的计时而不新增），故故障保持期间卡片常驻；故障消失后按档自动收起
                 bool levelTriggered = point.Trigger is HwAlarmTrigger.HighLevel or HwAlarmTrigger.LowLevel;
                 string key = BuildKey(snapshot.StationName, point.Key);
-        
+
                 bool was;
                 lock (_stateLock)
                 {
                     _lastStates.TryGetValue(key, out was);
                     _lastStates[key] = alarmed;
                 }
-        
+
                 // 未连接复位后的首轮：电平型立即重报，边沿型等下一次上升沿
                 if (alarmed && (!was || levelTriggered))
                 {

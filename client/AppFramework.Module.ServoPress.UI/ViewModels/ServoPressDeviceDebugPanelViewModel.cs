@@ -17,7 +17,6 @@ using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.PLC.ServoPress;
-using AppFramework.Module;
 using AppFramework.Module.ServoPress.Addressing;
 using AppFramework.Module.ServoPress.Models;
 using AppFramework.Module.ServoPress.Runtime;

@@ -81,27 +81,27 @@ namespace AppFramework.Data.Processing.Legacy
             [0] = new() { Code = 0, Curve = LegacyCurve.None, Kind = LegacyCalculationKind.CustomFormula },
 
             // 1-6：在 X 区间内统计 Y（axis=Y）
-            [1] = new() { Code = 1,  Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Max" },
-            [2] = new() { Code = 2,  Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Min" },
-            [3] = new() { Code = 3,  Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Max" },
-            [4] = new() { Code = 4,  Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Min" },
-            [5] = new() { Code = 5,  Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Average" },
-            [6] = new() { Code = 6,  Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Average" },
+            [1] = new() { Code = 1, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Max" },
+            [2] = new() { Code = 2, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Min" },
+            [3] = new() { Code = 3, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Max" },
+            [4] = new() { Code = 4, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Min" },
+            [5] = new() { Code = 5, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Average" },
+            [6] = new() { Code = 6, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "Y", Statistic = "Average" },
 
             // 7-12：在 Y 区间内统计 X（axis=X）
-            [7]  = new() { Code = 7,  Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Max" },
-            [8]  = new() { Code = 8,  Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Min" },
-            [9]  = new() { Code = 9,  Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Max" },
+            [7] = new() { Code = 7, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Max" },
+            [8] = new() { Code = 8, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Min" },
+            [9] = new() { Code = 9, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Max" },
             [10] = new() { Code = 10, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Min" },
-            [11] = new() { Code = 11, Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Average" },
+            [11] = new() { Code = 11, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Average" },
             [12] = new() { Code = 12, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Interval, StatisticsAxis = "X", Statistic = "Average" },
 
             // 14-15：XByY（由 Y 查 X，查询轴 Y，输出 X）
-            [14] = new() { Code = 14, Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Lookup, QueryAxis = "Y" },
+            [14] = new() { Code = 14, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Lookup, QueryAxis = "Y" },
             [15] = new() { Code = 15, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Lookup, QueryAxis = "Y" },
 
             // 16-17：YByX（由 X 查 Y，查询轴 X，输出 Y）
-            [16] = new() { Code = 16, Curve = LegacyCurve.Go,   Kind = LegacyCalculationKind.Lookup, QueryAxis = "X" },
+            [16] = new() { Code = 16, Curve = LegacyCurve.Go, Kind = LegacyCalculationKind.Lookup, QueryAxis = "X" },
             [17] = new() { Code = 17, Curve = LegacyCurve.Back, Kind = LegacyCalculationKind.Lookup, QueryAxis = "X" },
         };
 

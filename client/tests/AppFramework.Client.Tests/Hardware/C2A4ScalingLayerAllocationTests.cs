@@ -66,9 +66,18 @@ public sealed class C2A4ScalingLayerAllocationTests
         {
             arr[i] = new C2A4Sample
             {
-                A0 = i, A1 = i * 0.5, A2 = i * 0.25, A3 = i * 0.125,
-                E0 = i, E1 = -i,
-                RawA0 = i, RawA1 = i, RawA2 = i, RawA3 = i, RawE0 = i, RawE1 = i,
+                A0 = i,
+                A1 = i * 0.5,
+                A2 = i * 0.25,
+                A3 = i * 0.125,
+                E0 = i,
+                E1 = -i,
+                RawA0 = i,
+                RawA1 = i,
+                RawA2 = i,
+                RawA3 = i,
+                RawE0 = i,
+                RawE1 = i,
             };
         }
         return arr;

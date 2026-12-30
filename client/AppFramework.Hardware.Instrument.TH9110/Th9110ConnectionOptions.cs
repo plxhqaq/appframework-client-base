@@ -9,7 +9,6 @@
 // ============================================================================
 
 using System.IO.Ports;
-using AppFramework.Hardware.Instrument;
 
 namespace AppFramework.Hardware.Instrument.TH9110;
 

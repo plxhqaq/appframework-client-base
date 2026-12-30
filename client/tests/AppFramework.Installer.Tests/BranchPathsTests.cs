@@ -1,4 +1,3 @@
-using System.IO;
 using AppFramework.Installer.Engine;
 
 namespace AppFramework.Installer.Tests;

@@ -3,7 +3,6 @@ using System.Windows;
 using AppFramework.Core.Internationalization;
 using AppFramework.Core.Share.ViewModels;
 using AppFramework.Hardware.Abstractions;
-using AppFramework.Hardware.Instrument;
 using AppFramework.UI.Controls;
 using ReactiveUI;
 using ReactiveUI.Primitives;

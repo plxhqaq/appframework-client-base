@@ -4,9 +4,9 @@ using AppFramework.Hardware.Abstractions;
 using AppFramework.Hardware.Instrument;
 using AppFramework.Hardware.Manager;
 using AppFramework.Hardware.PLC.Abstractions;
-using AppFramework.Module.Integration;
 using AppFramework.Module.Capacitance.Models;
 using AppFramework.Module.Capacitance.Testing;
+using AppFramework.Module.Integration;
 
 namespace AppFramework.Module.Capacitance.Tests;
 

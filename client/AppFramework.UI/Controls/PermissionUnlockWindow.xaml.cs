@@ -8,7 +8,6 @@ using AppFramework.Core.Internationalization;
 using AppFramework.Core.LogHelper;
 using AppFramework.Core.LogHelper.Model;
 using AppFramework.Core.Utils;
-using AppFramework.Resources.StyleManager;
 using AppFramework.UI.Notifications;
 using HandyControl.Controls;
 
