@@ -48,173 +48,172 @@
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
-                            <!-- 卡片皮肤对齐全局：ElevatedBrush 浮层底 + EffectShadow 主题阴影（与侧栏弹层/数据链输出管理面板同口径）；
+                                    <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
+                                        <!-- 卡片皮肤对齐全局：ElevatedBrush 浮层底 + EffectShadow 主题阴影（与侧栏弹层/数据链输出管理面板同口径）；
                                  原“无阴影 + RegionBrush”会卡到同页背景上，卡与卡之间缺少升隔。 -->
-                            <Border Width="{Binding DataContext.CardWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="10" CornerRadius="8" BorderThickness="1"
+                                        <Border Width="{Binding DataContext.CardWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="10" CornerRadius="8" BorderThickness="1"
                                     BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource ElevatedBrush}"
                                     Effect="{DynamicResource EffectShadow}">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
 
-                                    <!-- 顶栏：分类色（采集器/PLC/扫码枪/其他）+ 状态指示灯 + 名称 + 类型；
+                                                <!-- 顶栏：分类色（采集器/PLC/扫码枪/其他）+ 状态指示灯 + 名称 + 类型；
                                          指示灯与底部设备卡、新版数据链悬浮卡形成同一族“颜色即状态”，下方状态胶囊不再重复画点。 -->
-                                    <Border Grid.Row="0" CornerRadius="7,7,0,0" Padding="12,10">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="{DynamicResource NodeNeutralBrush}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Collector}">
-                                                        <Setter Property="Background" Value="{DynamicResource NodeSourceBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Plc}">
-                                                        <Setter Property="Background" Value="{DynamicResource NodeAlgorithmBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Scanner}">
-                                                        <Setter Property="Background" Value="{DynamicResource NodeOutputBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.AndroidDevice}">
-                                                        <Setter Property="Background" Value="{DynamicResource NodeOutputBrush}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <DockPanel>
-                                            <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Fill="{Binding StateBrush}" VerticalAlignment="Center"/>
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Foreground="{DynamicResource ReverseTextBrush}" FontWeight="Bold"
+                                                <Border Grid.Row="0" CornerRadius="7,7,0,0" Padding="12,10">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource NodeNeutralBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Collector}">
+                                                                    <Setter Property="Background" Value="{DynamicResource NodeSourceBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Plc}">
+                                                                    <Setter Property="Background" Value="{DynamicResource NodeAlgorithmBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.Scanner}">
+                                                                    <Setter Property="Background" Value="{DynamicResource NodeOutputBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Category}" Value="{x:Static models:HardwareCategory.AndroidDevice}">
+                                                                    <Setter Property="Background" Value="{DynamicResource NodeOutputBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <DockPanel>
+                                                        <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Fill="{Binding StateBrush}" VerticalAlignment="Center"/>
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Foreground="{DynamicResource ReverseTextBrush}" FontWeight="Bold"
                                                        Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                                            <TextBlock Text="{Binding TypeText}" Foreground="{DynamicResource ReverseTextBrush}" HorizontalAlignment="Right"
+                                                        <TextBlock Text="{Binding TypeText}" Foreground="{DynamicResource ReverseTextBrush}" HorizontalAlignment="Right"
                                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeText}"/>
-                                        </DockPanel>
-                                    </Border>
+                                                    </DockPanel>
+                                                </Border>
 
-                                    <!-- 操作按钮区（顶部）：第一行 连接 /（重新连接 + 断开连接，断开在右侧），第二行 打开功能窗口单独一行 -->
-                                    <StackPanel Grid.Row="1" Margin="12,10,12,0">
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                            <controls:IconButtonControl IconGlyph="&#xe678;"
+                                                <!-- 操作按钮区（顶部）：第一行 连接 /（重新连接 + 断开连接，断开在右侧），第二行 打开功能窗口单独一行 -->
+                                                <StackPanel Grid.Row="1" Margin="12,10,12,0">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                                        <controls:IconButtonControl IconGlyph="&#xe678;"
                                                     Content="{Binding [DH_Connect], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Command="{Binding ConnectCommand}" MinWidth="88" Margin="4,0,0,0"
                                                     Style="{StaticResource SettingPrimaryButtonStyle}"
                                                     Visibility="{Binding ShowConnectButton, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-                                            <controls:IconButtonControl IconGlyph="&#xe78a;"
+                                                        <controls:IconButtonControl IconGlyph="&#xe78a;"
                                                     Content="{Binding [DH_Reconnect], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Command="{Binding ReconnectCommand}" MinWidth="88" Margin="4,0,0,0"
                                                     Style="{StaticResource SettingButtonStyle}"
                                                     Visibility="{Binding ShowConnectedActions, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-                                            <controls:IconButtonControl IconGlyph="&#xe68d;"
+                                                        <controls:IconButtonControl IconGlyph="&#xe68d;"
                                                     Content="{Binding [DH_Disconnect], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Command="{Binding DisconnectCommand}" MinWidth="88" Margin="4,0,0,0"
                                                     Style="{StaticResource SettingDangerButtonStyle}"
                                                     Visibility="{Binding ShowConnectedActions, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-                                        </StackPanel>
-                                        <!-- 打开功能窗口（单独一行；已连接且有功能页时，控制卡等预留类别不显示） -->
-                                        <controls:IconButtonControl IconGlyph="&#xe61d;"
+                                                    </StackPanel>
+                                                    <!-- 打开功能窗口（单独一行；已连接且有功能页时，控制卡等预留类别不显示） -->
+                                                    <controls:IconButtonControl IconGlyph="&#xe61d;"
                                                 Content="{Binding [DH_OpenDeviceWindow], Source={x:Static lang:LanguageManager.Instance}}"
                                                 Command="{Binding OpenDeviceWindowCommand}" MinWidth="120" Margin="4,8,0,0"
                                                 HorizontalAlignment="Left"
                                                 Style="{StaticResource SettingPrimaryButtonStyle}"
                                                 Visibility="{Binding ShowOpenWindowButton, Converter={StaticResource Boolean2VisibilityConverter}}"/>
-                                    </StackPanel>
+                                                </StackPanel>
 
-                                    <!-- 状态行（胶囊徒留）：指示灯已上移至顶栏，行内不再画点，避免“同色双报”；保留文本与色字。 -->
-                                    <Border Grid.Row="2" Margin="12,10,12,0" HorizontalAlignment="Left"
+                                                <!-- 状态行（胶囊徒留）：指示灯已上移至顶栏，行内不再画点，避免“同色双报”；保留文本与色字。 -->
+                                                <Border Grid.Row="2" Margin="12,10,12,0" HorizontalAlignment="Left"
                                             Padding="9,3" CornerRadius="11" Background="{DynamicResource SecondaryRegionBrush}">
-                                        <TextBlock Text="{Binding StateText}" VerticalAlignment="Center"
+                                                    <TextBlock Text="{Binding StateText}" VerticalAlignment="Center"
                                                    FontWeight="SemiBold" Foreground="{Binding StateBrush}"/>
-                                    </Border>
+                                                </Border>
 
-                                    <!-- 连接时间 / 运行时长 -->
-                                    <StackPanel Grid.Row="3" Margin="12,8,12,0">
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding [DH_ConnectedAtLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                <!-- 连接时间 / 运行时长 -->
+                                                <StackPanel Grid.Row="3" Margin="12,8,12,0">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding [DH_ConnectedAtLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                        Opacity="0.6" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding ConnectedAtText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                        <TextBlock Text="{Binding ConnectedAtText}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"/>
-                                        </DockPanel>
-                                        <DockPanel Margin="0,4,0,0">
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding [DH_RuntimeLabel], Source={x:Static lang:LanguageManager.Instance}}"
+                                                    </DockPanel>
+                                                    <DockPanel Margin="0,4,0,0">
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding [DH_RuntimeLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                        Opacity="0.6" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding RuntimeText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        </DockPanel>
-                                    </StackPanel>
+                                                        <TextBlock Text="{Binding RuntimeText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    </DockPanel>
+                                                </StackPanel>
 
-                                    <!-- 配置参数（只读键值快照） -->
-                                    <StackPanel Grid.Row="4" Margin="12,0,12,0">
-                                        <hc:Divider Style="{StaticResource SettingDividingStyle}"
+                                                <!-- 配置参数（只读键值快照） -->
+                                                <StackPanel Grid.Row="4" Margin="12,0,12,0">
+                                                    <hc:Divider Style="{StaticResource SettingDividingStyle}"
                                                     Content="{Binding [DH_ConfigLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Margin="0,10,0,4"/>
-                                        <ItemsControl ItemsSource="{Binding ConfigurationItems}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <DockPanel Margin="0,2">
-                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Opacity="0.6"
+                                                    <ItemsControl ItemsSource="{Binding ConfigurationItems}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <DockPanel Margin="0,2">
+                                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Opacity="0.6"
                                                                    MaxWidth="150" VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
-                                                        <TextBlock Text="{Binding Value}" HorizontalAlignment="Right"
+                                                                    <TextBlock Text="{Binding Value}" HorizontalAlignment="Right"
                                                                    MaxWidth="180" VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Value}"/>
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
+                                                                </DockPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
 
-                                    <!-- 内存日志（最近 30 条，滚动 + 空提示） -->
-                                    <StackPanel Grid.Row="5" Margin="12,0,12,12">
-                                        <hc:Divider Style="{StaticResource SettingDividingStyle}"
+                                                <!-- 内存日志（最近 30 条，滚动 + 空提示） -->
+                                                <StackPanel Grid.Row="5" Margin="12,0,12,12">
+                                                    <hc:Divider Style="{StaticResource SettingDividingStyle}"
                                                     Content="{Binding [DH_LogsLabel], Source={x:Static lang:LanguageManager.Instance}}"
                                                     Margin="0,10,0,4"/>
-                                        <Grid Height="118">
-                                            <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
-                                                <!-- 阶段 1（性能优化 A4）：卡内日志上限 30 条。虽量级不大，但卡内默认 StackPanel
+                                                    <Grid MaxHeight="130">
+                                                        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                                                            <!-- 阶段 1（性能优化 A4）：卡内日志上限 30 条。虽量级不大，但卡内默认 StackPanel
                                                      不会虚拟化；接 VSP 后与卡外部的 CardScrollViewer 无行为冲突。 -->
-                                                <ItemsControl ItemsSource="{Binding LogItems}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <VirtualizingStackPanel/>
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <DockPanel Margin="0,1">
-                                                                <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}"
+                                                            <ItemsControl ItemsSource="{Binding LogItems}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <VirtualizingStackPanel/>
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <DockPanel Margin="0,1">
+                                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}"
                                                                            FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                                                            Foreground="{Binding LevelBrush}" VerticalAlignment="Center"/>
-                                                                <TextBlock Text="{Binding Message}" Margin="6,0,0,0"
+                                                                            <TextBlock Text="{Binding Message}" Margin="6,0,0,0"
                                                                            FontSize="{Binding FontSize75, Source={x:Static stylemanager:FontSizeManager.Instance}}"
                                                                            Foreground="{Binding LevelBrush}"
                                                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}"/>
-                                                            </DockPanel>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                            <TextBlock Text="{Binding [DH_NoLogs], Source={x:Static lang:LanguageManager.Instance}}"
+                                                                        </DockPanel>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </ScrollViewer>
+                                                        <TextBlock Text="{Binding [DH_NoLogs], Source={x:Static lang:LanguageManager.Instance}}"
                                                        Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding LogItems.Count}" Value="0">
-                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Grid>
-                                    </StackPanel>
-
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource AntTextBlockBaseStyle}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding LogItems.Count}" Value="0">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </DataTemplate>
